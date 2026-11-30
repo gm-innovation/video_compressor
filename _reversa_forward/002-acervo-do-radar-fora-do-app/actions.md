@@ -22,7 +22,7 @@
 | A-15 | Prova do bordo: o padrão fora do app, a migração que move e o índice por dia | `tests/test-acervo-fora-do-app.py` | A-03, A-05 | FEITA — 11/11 |
 | A-16 | Prova do terra: o `indice` guardado/devoldido, o corte por item e a migração da coluna | `tests/test-catalogo-do-hd-guarda-o-acervo.py` | A-09, A-11 | FEITA — 11/11 |
 | A-17 | Entrar na regressão (bloco `RODADA 0.35.0`) | `tools/regressao-0130.py` | A-15, A-16 | FEITA |
-| A-18 | Bump 0.35.0, instalador, commit/push, deploy na VPS, release e vault | `VERSION`, `desktop/package.json`, `tools/publicar-releases.py` | A-17 | PENDENTE (aguarda o portão) |
+| A-18 | Bump 0.35.0, instalador, commit/push, deploy na VPS, release e vault | `VERSION`, `desktop/package.json`, `tools/publicar-releases.py` | A-17 | FEITA — commits `f6e5f97`+`5e82889`+`24a1926`, release `v0.35.0` (id 463679363, 171.916.579 B), VPS 0.35.0, vault `2491ab9` |
 
 ## Fora do escopo desta rodada (declarado)
 
@@ -30,5 +30,5 @@
 |----|------|---------|
 | B-01 | Lista de blocos de um dia ANTIGO sob demanda (tipo novo na fila de pedidos) | o índice diz o dia e a contagem; os minutos daquele dia voltariam por um pedido novo ao bordo |
 | B-02 | Prazo de retenção por cima do anel | D3 fechado com o dono: o anel continua sendo a regra |
-| B-03 | Miniaturas na fita e "baixar o intervalo" num arquivo contínuo | Fase 4 P1/P2 herdada do `001` |
+| B-03 | Miniaturas na fita e "baixar o intervalo" num arquivo contínuo | **o "baixar o intervalo" virou a feature `003-intervalo-continuo` (rodada 0.36.0)**; a miniatura fica para depois |
 | B-04 | Recuperar os 3.998 blocos apagados em 30/11/2026 | os arquivos não existem mais (medido no bordo e no terra) |
