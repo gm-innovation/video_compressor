@@ -53,7 +53,15 @@ o buffer tem que acontecer enquanto o bloco anterior está sendo transmitido"*.
 | L-03 | A pré-busca é de **1 bloco** (D-03); N blocos não foi medido | 🟡 INFERRED |
 | L-04 | Prova de **campo** com o acervo real do bordo (a bancada usa blocos sintéticos) | 🟡 pendente no PC de captura |
 
-## 5. Veredito
+## 5. Publicação
+
+- **Release `v0.38.0` id 463901720** (*latest*) — `LECSOR-0.38.0-x64.exe` **171.923.192 B** sha256
+  **`21989bc5750c7e9a76cfd2b8cff339a8402e650befb1a8fa4e0f759ef4dd2d39`**.
+- **VPS** `VERSION = 0.38.0`, `pipeline-api.service` active; `/app/app.js` serve `preBuscar` e
+  `/fronts/vms.css` serve `duplo-video`.
+- Commits: `ebcb54e` (código + provas + Reversa) → `44fd8d7` (bump + sync).
+
+## 6. Veredito
 
 A correção é de **leitura** (o bordo não muda) e a causa medida (recriação do `<video>` + pedido tardio do
 próximo) está **presa à prova**: a emenda de bloco passa a ser troca de visibilidade, com o próximo bloco
