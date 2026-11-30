@@ -1,0 +1,51 @@
+openapi: 3.0.3
+info:
+  title: API do pipeline de video bordo->terra (legado)
+  version: "0.32.0"
+  description: >
+    API unica do lado terra e do bordo (ground/api.py). Rotas locais (bordo) e remotas (terra) no mesmo
+    servidor; "local" = 127.0.0.1/::1. Fonte: ground/api.py do_GET/do_POST (linhas ~3539+).
+servers:
+  - url: http://127.0.0.1:8765
+paths:
+  /api/saude:
+    get: {summary: estado do servidor e anuncio, x-legado: api.py:3548}
+  /api/eu:
+    get: {summary: usuario da sessao, x-legado: api.py:3597}
+  /api/embarcacoes:
+    get: {summary: embarcacoes visiveis ao usuario, x-legado: api.py:3779}
+  /api/cameras:
+    get: {summary: cameras visiveis (cliente nunca recebe ip/porta), x-legado: api.py:4348}
+  /api/transmissao:
+    get: {summary: transmissoes, x-legado: api.py:3896}
+    post: {summary: cliente pede transmissao, x-legado: api.py:659}
+  /api/ordens:
+    get: {summary: fila de ordens (bordo), x-legado: api.py:3964}
+  /api/estado-desejado:
+    get: {summary: bordo le o desejo, x-legado: api.py:3998}
+  /api/estado-real:
+    post: {summary: bordo conta o real, x-legado: api.py:770}
+  /api/config-desejada:
+    get: {summary: bordo le config publicada, x-legado: api.py:4028}
+  /api/config/aplicar:
+    post: {summary: bordo aplica config local, x-legado: api.py:1415}
+  /api/config-aplicada:
+    post: {summary: bordo confirma o que aplicou/recusou, x-legado: api.py:1510}
+  /api/saude-do-bordo:
+    get: {summary: ultima e serie de saude, x-legado: api.py:4044}
+    post: {summary: bordo envia retrato, x-legado: api.py:2039}
+  /api/hd/catalogo:
+    get: {summary: catalogo do HD do radar, x-legado: api.py:4072}
+  /api/hd/baixar:
+    get: {summary: cliente baixa trecho, x-legado: api.py:4121}
+  /api/licenca:
+    get: {summary: estado da licenca (local), x-legado: api.py:3800}
+  /api/licencas:
+    get: {summary: admin lista/gera licencas, x-legado: api.py:3868}
+  /api/trechos:
+    get: {summary: trechos de 1 minuto, x-legado: api.py:3653}
+  /api/producao:
+    get: {summary: cards de producao, x-legado: api.py:4242}
+  /api/varredura:
+    post: {summary: varre dispositivos desta maquina, x-legado: api.py:4318}
+x-coverage: "Rotas extraidas por grep (api.py, 81 despachos rota ==). Contrato completo nao reconstruido. 🟡"

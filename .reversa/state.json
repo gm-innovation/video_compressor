@@ -8,16 +8,50 @@
   "doc_level": "completo",
   "output_folder": "_reversa_sdd",
   "forward_folder": "_reversa_forward",
-  "phase": null,
-  "completed": [],
-  "pending": [
+  "phase": "concluido",
+  "completed": [
     "reconhecimento",
     "escavacao",
     "interpretacao",
     "geracao",
     "revisao"
   ],
-  "checkpoints": {},
+  "pending": [],
+  "checkpoints": {
+    "reconhecimento": {
+      "at": "2026-11-30T14:38:10Z",
+      "by": "scout",
+      "status": "concluido"
+    },
+    "archaeologist": {
+      "at": "2026-11-30T15:10:00Z",
+      "by": "reversa-archaeologist",
+      "status": "concluido",
+      "modules_analyzed": ["repasse","envios","gravacoes","hd","medicoes-hd","ordens","relatorio-cenario2","trechos","ffmpeg","mediamtx","python","smoke"]
+    },
+    "detective": {
+      "at": "2026-11-30T15:15:00Z",
+      "by": "reversa-detective",
+      "status": "concluido",
+      "adrs": ["0001","0002","0003","0004"]
+    },
+    "architect": {
+      "at": "2026-11-30T15:20:00Z",
+      "by": "reversa-architect",
+      "status": "concluido"
+    },
+    "writer": {
+      "at": "2026-11-30T15:30:00Z",
+      "by": "reversa-writer",
+      "status": "concluido",
+      "units": 12
+    },
+    "reviewer": {
+      "at": "2026-11-30T15:35:00Z",
+      "by": "reversa-reviewer",
+      "status": "concluido"
+    }
+  },
   "engines": [
     "claude-code",
     "opencode",

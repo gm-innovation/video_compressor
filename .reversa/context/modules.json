@@ -1,0 +1,19 @@
+{
+  "gerado_por": "reversa-archaeologist",
+  "gerado_em": "2026-11-30",
+  "granularity": "feature",
+  "modulos": [
+    {"feature": "repasse", "arquivos": ["ground/repasse.py"], "responsabilidade": "repassa o fluxo ja comprimido ao lado terra (runOnReady do mediamtx, -c copy), publica cadastro/qualidade/envio", "confianca": "🟢"},
+    {"feature": "envios", "arquivos": ["ground/ingestao.py", "ground/etapas.py", "ground/enviar_para_vps.py", "ground/entrada.py"], "responsabilidade": "ingestao de video de teste (arquivo/link/camera), medicao entrada x saida", "confianca": "🟢"},
+    {"feature": "gravacoes", "arquivos": ["ground/gravacao.py", "ground/api.py:2294-2469"], "responsabilidade": "gravacao no lado terra do que ja chegou; aviso e apagamento ao sair da tela", "confianca": "🟢"},
+    {"feature": "hd", "arquivos": ["ground/gravacao_continua.py", "ground/api.py:847-1059"], "responsabilidade": "gravacao full-time do radar no HD do bordo em blocos de 60s, anel de disco, catalogo e pedido de trecho", "confianca": "🟢"},
+    {"feature": "medicoes-hd", "arquivos": ["ground/producao.py", "ground/entrada.py", "ground/saude_do_bordo.py"], "responsabilidade": "medicoes de banda/compressao/fps/latencia e saude do bordo", "confianca": "🟢"},
+    {"feature": "ordens", "arquivos": ["ground/agente_de_ordens.py"], "responsabilidade": "agente do bordo que obedece ordem e configuracao publicada por terra", "confianca": "🟢"},
+    {"feature": "relatorio-cenario2", "arquivos": ["ground/gerar-relatorio-cenario2.py", "ground/EVIDENCIA-cenario2-terra-bordo.md"], "responsabilidade": "relatorio do cenario 2 (terra-bordo)", "confianca": "🟡"},
+    {"feature": "trechos", "arquivos": ["ground/trecho.py"], "responsabilidade": "trecho de 1 minuto como prova da compressao; atestado calculado x declarado", "confianca": "🟢"},
+    {"feature": "ffmpeg", "arquivos": ["tools/ffmpeg/ffmpeg.exe", "tools/ffmpeg/ffprobe.exe", "ground/ferramentas.py:30-37"], "responsabilidade": "binario de encode/decode embutido no pacote", "confianca": "🟢"},
+    {"feature": "mediamtx", "arquivos": ["tools/mediamtx/mediamtx.exe", "tools/mediamtx/mediamtx.yml", "ground/mediamtx.yml"], "responsabilidade": "servidor de midia SRT->WebRTC/HLS/RTSP", "confianca": "🟢"},
+    {"feature": "python", "arquivos": ["tools/python/python.exe"], "responsabilidade": "Python portatil embutido no pacote", "confianca": "🟢"},
+    {"feature": "smoke", "arquivos": ["tools/smoke/ponta-a-ponta.py", "tools/smoke/medidor.py", "tools/smoke/jornadas/"], "responsabilidade": "smoke de ponta a ponta J1-J10 com medida real", "confianca": "🟢"}
+  ]
+}

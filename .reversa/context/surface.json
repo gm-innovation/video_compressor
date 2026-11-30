@@ -1,0 +1,220 @@
+{
+  "generated_at": "2026-11-30T14:38:01Z",
+  "project_root": "C:/Users/EngenhariaGoogleMari/lecsor-pipeline-video",
+  "languages": [
+    {
+      "name": "Markdown",
+      "extensions": [
+        ".md"
+      ],
+      "file_count": 523
+    },
+    {
+      "name": "Python",
+      "extensions": [
+        ".py"
+      ],
+      "file_count": 246
+    },
+    {
+      "name": "YAML",
+      "extensions": [
+        ".yaml",
+        ".yml"
+      ],
+      "file_count": 169
+    },
+    {
+      "name": "JSON",
+      "extensions": [
+        ".json"
+      ],
+      "file_count": 80
+    },
+    {
+      "name": "JavaScript",
+      "extensions": [
+        ".js"
+      ],
+      "file_count": 20
+    },
+    {
+      "name": "Shell",
+      "extensions": [
+        ".sh"
+      ],
+      "file_count": 14
+    },
+    {
+      "name": "SQL",
+      "extensions": [
+        ".sql"
+      ],
+      "file_count": 11
+    },
+    {
+      "name": "HTML",
+      "extensions": [
+        ".html"
+      ],
+      "file_count": 10
+    },
+    {
+      "name": "TOML",
+      "extensions": [
+        ".toml"
+      ],
+      "file_count": 9
+    },
+    {
+      "name": "CSS",
+      "extensions": [
+        ".css"
+      ],
+      "file_count": 5
+    },
+    {
+      "name": "TypeScript",
+      "extensions": [
+        ".ts"
+      ],
+      "file_count": 1
+    }
+  ],
+  "primary_language": "Markdown",
+  "frameworks": [],
+  "package_manager": null,
+  "entry_points": [
+    {
+      "path": "supabase/functions/telemetria-ingestao/index.ts",
+      "type": "app_entry"
+    }
+  ],
+  "config_files": [
+    ".env.example",
+    "docker-compose.yml"
+  ],
+  "ci_cd": [],
+  "database_hints": [
+    {
+      "path": ".agents/skills/reversa-designer/references/templates/data_migration_plan.md",
+      "type": "migration"
+    },
+    {
+      "path": ".agents/skills/reversa-migrate/references/templates/migration_brief.md",
+      "type": "migration"
+    },
+    {
+      "path": ".agents/skills/reversa-reconstructor/references/reconstruction-plan-migration-template.md",
+      "type": "migration"
+    },
+    {
+      "path": ".agents/skills/reversa-strategist/references/migration-strategies.md",
+      "type": "migration"
+    },
+    {
+      "path": ".agents/skills/reversa-strategist/references/templates/migration_strategy.md",
+      "type": "migration"
+    },
+    {
+      "path": ".claude/skills/reversa-designer/references/templates/data_migration_plan.md",
+      "type": "migration"
+    },
+    {
+      "path": ".claude/skills/reversa-migrate/references/templates/migration_brief.md",
+      "type": "migration"
+    },
+    {
+      "path": ".claude/skills/reversa-reconstructor/references/reconstruction-plan-migration-template.md",
+      "type": "migration"
+    },
+    {
+      "path": ".claude/skills/reversa-strategist/references/migration-strategies.md",
+      "type": "migration"
+    },
+    {
+      "path": ".claude/skills/reversa-strategist/references/templates/migration_strategy.md",
+      "type": "migration"
+    },
+    {
+      "path": "db/migracao-observador.sql",
+      "type": "sql"
+    },
+    {
+      "path": "db/migracao-tecnico.sql",
+      "type": "sql"
+    },
+    {
+      "path": "db/schema-fase4.sql",
+      "type": "sql"
+    },
+    {
+      "path": "db/schema-fase5.sql",
+      "type": "sql"
+    },
+    {
+      "path": "db/schema-fase6.sql",
+      "type": "sql"
+    },
+    {
+      "path": "db/schema-fase7.sql",
+      "type": "sql"
+    },
+    {
+      "path": "db/schema-ingestao.sql",
+      "type": "sql"
+    },
+    {
+      "path": "db/schema-transmissao.sql",
+      "type": "sql"
+    },
+    {
+      "path": "db/schema.sql",
+      "type": "sql"
+    },
+    {
+      "path": "supabase/migrations/20261109140000_pipeline_telemetria.sql",
+      "type": "sql"
+    },
+    {
+      "path": "supabase/migrations/20261111130000_cameras_sem_endereco_para_cliente.sql",
+      "type": "sql"
+    }
+  ],
+  "test_framework": "unittest",
+  "test_file_count": 81,
+  "modules": [
+    "ground/.repasse",
+    "ground/envios",
+    "ground/gravacoes",
+    "ground/hd",
+    "ground/medicoes-hd",
+    "ground/ordens",
+    "ground/relatorio-cenario2",
+    "ground/trechos",
+    "tools/ffmpeg",
+    "tools/mediamtx",
+    "tools/python",
+    "tools/smoke"
+  ],
+  "total_files": 2432,
+  "organization_suggestion": {
+    "granularity": "feature",
+    "rationale": "Sem sinal claro de rota/domínio; fallback por features.",
+    "signals": [],
+    "features": [
+      ".repasse",
+      "envios",
+      "gravacoes",
+      "hd",
+      "medicoes-hd",
+      "ordens",
+      "relatorio-cenario2",
+      "trechos",
+      "ffmpeg",
+      "mediamtx",
+      "python",
+      "smoke"
+    ]
+  }
+}
