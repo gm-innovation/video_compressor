@@ -879,6 +879,42 @@ function blocoIlegivelDoCatalogo() {
   return null;
 }
 
+/* O ACERVO DO BARCO POR DIA (dono, 30/11/2026: "onde estão as gravações anteriores? ficou o final de
+   semana inteiro gravando e não posso ver nada"). O bordo publica o `indice` do acervo — uma linha por
+   dia com quantos blocos aquele dia tem — e é isso que responde "o que o HD tem" mesmo quando os
+   minutos daquele dia já saíram da lista que o terra guarda. A pasta do acervo agora fica FORA do
+   aplicativo (`acervo_fora_do_app`), então a atualização do app no PC de captura não apaga mais nada. */
+function acervoDoCatalogo() {
+  const dias = {};
+  for (const c of (((S.hd || {}).catalogos) || [])) {
+    for (const d of (c.indice || [])) {
+      const dia = String(d.dia || '').slice(0, 10);
+      if (!dia) continue;
+      const it = dias[dia] || (dias[dia] = { dia: dia, blocos: 0, bytes: 0, primeiro: '', ultimo: '' });
+      it.blocos += Number(d.blocos) || 0;
+      it.bytes += Number(d.bytes) || 0;
+      if (d.primeiro && (!it.primeiro || String(d.primeiro) < it.primeiro)) it.primeiro = String(d.primeiro);
+      if (d.ultimo && (!it.ultimo || String(d.ultimo) > it.ultimo)) it.ultimo = String(d.ultimo);
+    }
+  }
+  return Object.keys(dias).sort().map((k) => dias[k]);
+}
+
+function dataLegivel(iso) {
+  const s = String(iso || '');
+  return s.length >= 16 ? (s.slice(8, 10) + '/' + s.slice(5, 7) + ' ' + s.slice(11, 16)) : '';
+}
+
+/* "o HD do barco tem gravação de 27/11 16:25 até agora" — o acervo REAL, dito sem enfeite. */
+function notaDoAcervo() {
+  const acervo = acervoDoCatalogo();
+  if (!acervo.length) return '';
+  const dias = acervo.length;
+  const blocos = acervo.reduce((s, d) => s + d.blocos, 0);
+  return 'o HD do barco tem ' + blocos + ' bloco(s) em ' + dias + ' dia(s), de '
+    + dataLegivel(acervo[0].primeiro || acervo[0].dia) + ' até agora';
+}
+
 function notaPil(texto) { const p = document.createElement('p'); p.className = 'nota'; p.textContent = texto; return p; }
 
 /* ------------------------------------------------------------------------- A LINHA DO TEMPO DO "NVR"
@@ -924,11 +960,19 @@ function desenharLinhaDoDia() {
   const embarcacoes = [...new Set(blocos.map((b) => b.embarcacao).filter(Boolean))];
   const conta = $('ldd-conta');
   if (conta) {
+    /* O ACERVO APARECE MESMO QUANDO O DIA NÃO TEM OS MINUTOS NO TERRA: o dia escolhido pode estar no
+       índice do bordo (o HD tem a gravação) sem os blocos daquele dia na lista que o terra guarda. */
+    const doAcervo = acervoDoCatalogo().find((d) => d.dia === dia);
+    const acervo = notaDoAcervo();
     conta.textContent = (blocos.length
       ? (blocos.length + ' minuto(s) gravado(s) neste dia'
          + (embarcacoes.length > 1 ? ' · ' + embarcacoes.length + ' embarcações: ' + embarcacoes.join(', ') : '')
          + (dia === hoje && porMinuto[new Date().toTimeString().slice(0, 5)] ? ' · gravando agora' : ''))
-      : 'nenhum minuto gravado neste dia')
+      : (doAcervo
+          ? ('neste dia o HD do barco tem gravação (' + doAcervo.blocos + ' bloco(s), de '
+             + dataLegivel(doAcervo.primeiro) + ' até ' + dataLegivel(doAcervo.ultimo) + ')')
+          : 'nenhum minuto gravado neste dia'))
+      + (acervo ? ' · ' + acervo : '')
       + (ilegivel ? ' · o bordo está gravando blocos que não abrem' : '');
     conta.classList.toggle('aviso', !!ilegivel);
   }

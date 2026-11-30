@@ -20,6 +20,21 @@ RAIZ = pathlib.Path(__file__).resolve().parent.parent
 # `ambiente.json` que esta' no repositorio, e passaria a falar com a producao em vez de responder em casa.
 os.environ["LECSOR_SEM_AMBIENTE"] = "1"
 PROVAS = (
+    # RODADA 0.35.0 — O ACERVO NAO PODE MORAR DENTRO DO APLICATIVO (dono, 30/11/2026: *"no cliente,
+    # gravacoes, nao quero por blocos, preciso que seja continuo, e onde estao as gravacoes anteriores?
+    # ficou o final de semana inteiro gravando e nao posso ver nada"*). MEDIDO no banco real
+    # (`saude_bordo`, bordo `DESKTOP-78DSH57`): o bordo tinha 3.998 blocos (27/11 16:25 -> 30/11 10:46)
+    # e o acervo ZEROU na subida 0.30.0->0.31.0 (30/11 10:46:51) e de novo na 0.31.0->0.34.0 (13:13:07):
+    # o acervo morava em `resources/servidor/ground/hd`, DENTRO do pacote, e a instalacao substitui a
+    # pasta do aplicativo. Duas provas novas:
+    #  (1) `tests/test-acervo-fora-do-app.py` — o padrao passa a ser a pasta do USUARIO (fora do app),
+    #      `migrar_acervo_antigo()` MOVE o acervo da pasta antiga (nada e' apagado) e `indice()` agrupa
+    #      o acervo por dia (a resposta a "onde estao as gravacoes anteriores?");
+    #  (2) `tests/test-catalogo-do-hd-guarda-o-acervo.py` — o terra guarda o `indice` do acervo, o corte
+    #      por CARACTERE (que quebrava o JSON na tela) virou corte por ITEM e a migracao cria a coluna
+    #      `indice` na instalacao que ATUALIZA.
+    "tests/test-acervo-fora-do-app.py",
+    "tests/test-catalogo-do-hd-guarda-o-acervo.py",
     # RODADA 0.34.0 — A TELA DE GRAVACOES VIRA UM CAMINHO SO' (dono, 30/11/2026, com a tela aberta:
     # *"isso esta' muito confuso, nao precisa tambem dessa lista no bloco abaixo 'Gravado a bordo...', e o
     # player continua nao funcionando"*). O dono mandou tirar os TRES caminhos redundantes para a mesma

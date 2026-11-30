@@ -514,13 +514,101 @@ def _medir_volume(caminho: str, nome: str = "") -> dict | None:
             "usado_pct": round(100.0 * uso.used / uso.total, 1) if uso.total else None}
 
 
+def _pasta_do_acervo() -> pathlib.Path:
+    """Onde o acervo mora por PADRAO — FORA da pasta do aplicativo (dono, 30/11/2026).
+
+    Ate' a 0.34.0 o padrao era `RAIZ/ground/hd`, DENTRO do pacote: a instalacao/atualizacao roda o
+    desinstalador antigo e substitui `$INSTDIR`, e o acervo ia junto. MEDIDO em 30/11/2026: o bordo de
+    bancada tinha 3.998 blocos (o fim de semana inteiro, de 27/11 16:25 a 30/11 10:46) e o acervo zerou
+    nas subidas 0.30.0->0.31.0 (10:46) e 0.31.0->0.34.0 (13:13). Agora o padrao e' a pasta do USUARIO —
+    a mesma ideia do `LECSOR_BANCO` e do `LECSOR_HD_CONFIG`, que a atualizacao nao toca.
+    """
+    if os.name == "nt":
+        base = (os.environ.get("LOCALAPPDATA") or os.environ.get("APPDATA") or "").strip()
+        if base:
+            return pathlib.Path(base) / "LECSOR" / "hd"
+    return pathlib.Path.home() / ".local" / "share" / "lecsor" / "hd"
+
+
+PASTA_ANTIGA_DO_ACERVO = RAIZ / "ground" / "hd"   # o padrao ate' a 0.34.0 (DENTRO do pacote)
+
+
 def diretorio() -> pathlib.Path:
-    """Onde os blocos ficam AGORA: o override de bancada, a escolha do admin ou a pasta do aplicativo."""
+    """Onde os blocos ficam AGORA: o override de bancada, a escolha do admin ou a pasta do usuario."""
     amb = (os.environ.get("LECSOR_HD_DIR") or "").strip()
     if amb:
         return pathlib.Path(amb)
     p = str(escolha().get("pasta") or "").strip()
-    return pathlib.Path(p) if p else (RAIZ / "ground" / "hd")
+    return pathlib.Path(p) if p else _pasta_do_acervo()
+
+
+def acervo_fora_do_aplicativo() -> bool:
+    """A pasta do acervo esta' FORA da pasta do aplicativo? (a atualizacao nao apaga o acervo)"""
+    try:
+        alvo = diretorio().resolve()
+        pacote = RAIZ.resolve()
+    except OSError:
+        return False
+    try:
+        alvo.relative_to(pacote)
+    except ValueError:
+        return True
+    return False
+
+
+def migrar_acervo_antigo() -> dict:
+    """Move o acervo que ficou na pasta do APLICATIVO (padrao ate' a 0.34.0) para a pasta fixa.
+
+    Nada e' apagado: os blocos sao MOVIDOS. Idempotente — a segunda vez nao acha o que mover.
+    """
+    alvo = diretorio()
+    antigo = PASTA_ANTIGA_DO_ACERVO
+    try:
+        if alvo.resolve() == antigo.resolve():
+            return {"ok": True, "moveram": 0, "motivo": "o acervo ja' esta' no lugar certo"}
+    except OSError:
+        return {"ok": True, "moveram": 0, "motivo": "nao deu para comparar as pastas"}
+    try:
+        arquivos = sorted(antigo.glob("bloco-*.mp4"))
+    except OSError:
+        return {"ok": True, "moveram": 0, "motivo": "sem acervo antigo"}
+    if not arquivos:
+        return {"ok": True, "moveram": 0, "motivo": "sem acervo antigo"}
+    try:
+        alvo.mkdir(parents=True, exist_ok=True)
+    except OSError as e:
+        return {"ok": False, "moveram": 0, "motivo": f"nao consegui criar {alvo}: {e}"}
+    moveram = 0
+    for a in arquivos:
+        destino = alvo / a.name
+        if destino.exists():
+            continue
+        try:
+            shutil.move(str(a), str(destino))
+            moveram += 1
+        except OSError as e:
+            _log(f"aviso: nao consegui mover o bloco {a.name} do acervo antigo ({e})")
+    if moveram:
+        _log(f"acervo MIGRADO de {antigo} para {alvo}: {moveram} bloco(s) — a atualizacao nao apaga mais")
+    return {"ok": True, "moveram": moveram, "de": str(antigo), "para": str(alvo)}
+
+
+def indice() -> list[dict]:
+    """O ACERVO por DIA — o que o HD tem de verdade, do mais antigo ao mais novo.
+
+    E' o que responde "onde estao as gravacoes anteriores?" (dono, 30/11/2026) sem carregar a lista
+    inteira de blocos: uma linha por dia, pequena mesmo com o acervo de meses.
+    """
+    por_dia: dict[str, dict] = {}
+    for b in blocos():
+        dia = str(b["inicio"])[:10]
+        it = por_dia.setdefault(dia, {"dia": dia, "blocos": 0, "bytes": 0, "primeiro": "", "ultimo": ""})
+        it["blocos"] += 1
+        it["bytes"] += int(b.get("bytes") or 0)
+        if not it["primeiro"]:
+            it["primeiro"] = b["inicio"]
+        it["ultimo"] = b["inicio"]
+    return [por_dia[k] for k in sorted(por_dia)]
 
 
 def reiniciar_gravador() -> bool:
@@ -786,6 +874,13 @@ def resumo() -> dict:
             "discos": discos(),
             "blocos": len(bs), "bytes": usado,
             "primeiro": bs[0]["inicio"] if bs else "", "ultimo": bs[-1]["inicio"] if bs else "",
+            # O ACERVO DE VERDADE (dono, 30/11/2026: "onde estao as gravacoes anteriores?"): a pasta
+            # fica FORA do aplicativo (`acervo_fora_do_app` — a atualizacao nao apaga mais), o `indice`
+            # diz o que o HD tem dia a dia (uma linha por dia: cabe no catalogo inteiro) e
+            # `acervo_comeca_em` diz onde o acervo comeca — a tela mostra o buraco em vez de fingir.
+            "acervo_fora_do_app": acervo_fora_do_aplicativo(),
+            "acervo_comeca_em": (bs[0]["inicio"] if bs else ""),
+            "indice": indice(),
             "livre_bytes": livre, "total_bytes": total,
             # O RELE' (dono, 27/11/2026): com ele a camera que o gravador ja' segura tambem alimenta o
             # vivo — a tela mostra que o vivo NAO esta' abrindo o dispositivo. `de_pe` e' a MEDIDA do
@@ -944,6 +1039,11 @@ def rodar(uma_vez: bool = False) -> int:
         _arquivo_do_pid().write_text(f"{os.getpid()}\n{processos.criado_em(os.getpid())}", encoding="utf-8")
     except Exception:
         pass
+    # O ACERVO ANTIGO NAO PODE FICAR PARA TRAS (dono, 30/11/2026): quem gravou na pasta do aplicativo
+    # (o padrao ate' a 0.34.0) tem os blocos MOVIDOS para a pasta fixa ANTES de o gravador subir.
+    mig = migrar_acervo_antigo()
+    if mig.get("moveram"):
+        _log(f"acervo antigo migrado: {mig['moveram']} bloco(s) de {mig.get('de')} para {mig.get('para')}")
     proc = None
     while True:
         # O DESEJO manda (dono, 26/11/2026): desligou na tela, o laco sai e o gravador para — sem

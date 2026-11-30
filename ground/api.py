@@ -849,15 +849,41 @@ def hd_dir() -> Path:
     return gravacao_modulo.diretorio() / "hd"
 
 
-def guardar_catalogo_do_hd(embarcacao_id: str, camera_id: str, resumo: dict, blocos: list) -> dict:
-    """Terra guarda o CATALOGO do HD do bordo (o que existe, por horario) — nunca o video inteiro."""
+def _json_que_cabe(itens: list, teto: int) -> str:
+    """Serializa a lista com o MAIOR sufixo que ainda e' JSON VALIDO (nunca corta o texto no meio).
+
+    O corte antigo era por CARACTERE (`texto[:200000]`): o JSON saia truncado e a tela do cliente nao
+    conseguia abrir a lista. Aqui o corte e' por ITEM — se nao couber, o item mais antigo sai e o texto
+    continua sendo JSON de verdade.
+    """
+    if not itens:
+        return "[]"
+    corte = list(itens)
+    while corte:
+        texto = json.dumps(corte, ensure_ascii=False)
+        if len(texto) <= teto:
+            return texto
+        corte = corte[max(1, len(corte) // 10):]
+    return "[]"
+
+
+def guardar_catalogo_do_hd(embarcacao_id: str, camera_id: str, resumo: dict, blocos: list,
+                           indice: list | None = None) -> dict:
+    """Terra guarda o CATALOGO do HD do bordo (o que existe, por horario) — nunca o video inteiro.
+
+    Alem dos blocos (a lista do dia, que a linha do tempo desenha), guarda o `indice` do ACERVO — uma
+    linha por dia com quantos blocos aquele dia tem (dono, 30/11/2026: "onde estao as gravacoes
+    anteriores?"). E' pequeno e diz o que o HD tem de verdade, mesmo com meses de gravacao.
+    """
     with conexao() as c:
-        c.execute("""INSERT INTO hd_catalogo (embarcacao_id,camera_id,resumo,blocos,atualizado_em)
-                     VALUES (?,?,?,?,?) ON CONFLICT(embarcacao_id,camera_id) DO UPDATE SET
-                       resumo=excluded.resumo, blocos=excluded.blocos, atualizado_em=excluded.atualizado_em""",
-                  (embarcacao_id, camera_id, json.dumps(resumo or {}, ensure_ascii=False)[:4000],
-                   json.dumps((blocos or [])[-500:], ensure_ascii=False)[:200000], em_iso()))
-    return {"ok": True, "camera_id": camera_id, "blocos": len(blocos or [])}
+        c.execute("""INSERT INTO hd_catalogo (embarcacao_id,camera_id,resumo,blocos,indice,atualizado_em)
+                     VALUES (?,?,?,?,?,?) ON CONFLICT(embarcacao_id,camera_id) DO UPDATE SET
+                       resumo=excluded.resumo, blocos=excluded.blocos, indice=excluded.indice,
+                       atualizado_em=excluded.atualizado_em""",
+                  (embarcacao_id, camera_id, json.dumps(resumo or {}, ensure_ascii=False)[:60000],
+                   _json_que_cabe(blocos or [], 200000),
+                   json.dumps(indice or [], ensure_ascii=False)[:60000], em_iso()))
+    return {"ok": True, "camera_id": camera_id, "blocos": len(blocos or []), "dias": len(indice or [])}
 
 
 def catalogo_do_hd(embarcacao_id: str, camera_id: str = "") -> dict:
@@ -896,6 +922,13 @@ def catalogo_do_hd(embarcacao_id: str, camera_id: str = "") -> dict:
             l["blocos"] = json.loads(l["blocos"] or "[]")
         except Exception:
             l["blocos"] = []
+        # O ACERVO por dia (dono, 30/11/2026): a tela mostra os dias que EXISTEM no HD do bordo sem
+        # precisar de todos os blocos na memoria — e o cliente acha o fim de semana sem depender da
+        # cauda de 500 blocos.
+        try:
+            l["indice"] = json.loads(l.get("indice") or "[]")
+        except Exception:
+            l["indice"] = []
         saida.append(l)
     # Cada pedido ganha a IDADE (segundos): a tela escreve "pedido enviado ao barco há X min" em vez de um
     # "chegando…" mudo (dono, 26/11/2026) e sabe quando o pedido caiu por `sem_resposta`.
@@ -2586,6 +2619,13 @@ def inicializar(semear_demo: bool = False) -> None:
         if colunas_estado and "gravando_medido" not in colunas_estado:
             c.execute("ALTER TABLE estado_bordo ADD COLUMN gravando_medido INTEGER NOT NULL DEFAULT 0")
             print("[api] migracao aplicada: gravando_medido em estado_bordo", flush=True)
+        # O ACERVO DO HD (dono, 30/11/2026: "onde estao as gravacoes anteriores?"): o bordo passou a
+        # publicar o acervo por DIA e o terra guarda essa lista — uma linha por dia, pequena mesmo com
+        # meses de gravacao. Instalacao que ATUALIZA ganha a coluna aqui, sem passo manual no cliente.
+        colunas_hd = {r["name"] for r in c.execute("PRAGMA table_info(hd_catalogo)")}
+        if colunas_hd and "indice" not in colunas_hd:
+            c.execute("ALTER TABLE hd_catalogo ADD COLUMN indice TEXT DEFAULT ''")
+            print("[api] migracao aplicada: indice em hd_catalogo", flush=True)
         # Papel `tecnico` (bordo) precisa do CHECK novo. SQLite nao altera CHECK no lugar: o
         # `db/migracao-tecnico.sql` recria a tabela preservando as linhas, e roda aqui para a
         # instalacao que ATUALIZA se consertar sozinha (o dono nao faz passo manual no cliente).
@@ -6070,7 +6110,8 @@ class Handler(SimpleHTTPRequestHandler):
             if not emb or not cam_id:
                 return self._json(422, {"erro": "informe a embarcacao e a camera"})
             blocos = d.get("blocos") if isinstance(d.get("blocos"), list) else []
-            r = guardar_catalogo_do_hd(emb, cam_id, d.get("resumo") or {}, blocos)
+            indice = d.get("indice") if isinstance(d.get("indice"), list) else []
+            r = guardar_catalogo_do_hd(emb, cam_id, d.get("resumo") or {}, blocos, indice)
             return self._json(200, r, {"Cache-Control": "no-store"})
         if rota == "/api/hd/trecho":
             # O BORDO envia o bloco que o cliente pediu (corpo cru = o proprio mp4). Quem envia e' o

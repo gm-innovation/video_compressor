@@ -88,17 +88,20 @@ def main() -> int:  # noqa: C901
     disco_b = tmp / "disco-b"
     disco_b.mkdir(parents=True, exist_ok=True)
     os.environ.pop("LECSOR_HD_DIR", None)
+    os.environ["LOCALAPPDATA"] = str(tmp / "local")   # 0.35.0: o padrão do acervo é a pasta do USUÁRIO
     sys.path.insert(0, str(GROUND))
     import gravacao_continua as g  # noqa: PLC0415
 
     # a escolha e o desejo da prova ficam na pasta da prova (nunca no repositório)
     g.CONFIG_DO_HD = tmp / "config.json"
-    g.RAIZ = tmp
+    g.RAIZ = tmp / "app"
 
-    # 1) sem escolha: padrão = pasta do aplicativo
+    # 1) sem escolha: padrão = FORA da pasta do aplicativo (dono, 30/11/2026 — a atualização apagava o acervo)
     falta = g.diretorio()
-    exigir(falta == tmp / "ground" / "hd" and g.escolha()["origem"] == "padrao",
-           f"sem escolha, a gravação fica no padrão da instalação ({falta})")
+    exigir(falta == tmp / "local" / "LECSOR" / "hd" and g.escolha()["origem"] == "padrao",
+           f"sem escolha, a gravação fica no padrão do USUÁRIO, fora do aplicativo ({falta})")
+    exigir(g.acervo_fora_do_aplicativo() is True,
+           "o padrão do acervo está FORA da pasta do aplicativo (a atualização não apaga mais)")
     exigir(g.cota_bytes() is None, "e sem cota escolhida não há limite de cota (o anel só olha a reserva)")
 
     # 2) o admin escolhe DISCO + COTA (GB) e a escolha mora em lugar FIXO

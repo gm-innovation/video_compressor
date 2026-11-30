@@ -440,11 +440,18 @@ def publicar_catalogo(base: str, token: str, emb: str) -> None:
         return
     try:
         resumo = g.resumo()
-        blocos = g.blocos()[-500:]
+        # O ACERVO INTEIRO (dono, 30/11/2026: "onde estao as gravacoes anteriores?"): o `indice` leva
+        # UMA LINHA POR DIA — resposta a "o que o HD tem" com meses de gravacao sem inflar o catalogo —
+        # e a lista de blocos vai junto (o dia inteiro) para a linha do tempo. Antes o bordo mandava so'
+        # a cauda `[-500:]` (~8 h) e o fim de semana nunca aparecia. O terra corta por ITEM, nunca no
+        # meio do JSON.
+        blocos = g.blocos()[-2000:]
+        indice = g.indice()
         # A CAMERA do catalogo e' a do radar do cadastro (a que o admin nomeou em terra). Sem cadastro
         # que case, fica o alvo ("radar") — o resumo ja' leva o MOTIVO medido (dono, 26/11/2026).
         _http("POST", f"{base}/api/hd/catalogo",
-              {"embarcacao_id": emb, "camera_id": g.camera_id(), "resumo": resumo, "blocos": blocos},
+              {"embarcacao_id": emb, "camera_id": g.camera_id(), "resumo": resumo,
+               "blocos": blocos, "indice": indice},
               token=token)
     except Exception as e:
         _log(f"aviso: nao consegui publicar o catalogo do HD ({type(e).__name__}: {e})")

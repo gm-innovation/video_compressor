@@ -106,6 +106,7 @@ CREATE TABLE IF NOT EXISTS hd_catalogo (
   camera_id     TEXT NOT NULL,
   resumo        TEXT DEFAULT '',                  -- JSON do resumo (blocos, bytes, primeiro, ultimo, livre)
   blocos        TEXT DEFAULT '',                  -- JSON da lista recente de blocos (arquivo/inicio/bytes)
+  indice        TEXT DEFAULT '',                  -- JSON do ACERVO por DIA: o que o HD do bordo tem de verdade
   atualizado_em TEXT NOT NULL,
   PRIMARY KEY (embarcacao_id, camera_id)
 );
