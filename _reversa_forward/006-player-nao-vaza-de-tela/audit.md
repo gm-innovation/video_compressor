@@ -35,7 +35,17 @@
 ## 4. Veredito
 
 **Funcionou 100%** na bancada. O player só aparece em Gravações; sai (e pausa) nas outras telas; e a agulha
-acompanha o vídeo. **Nada muda no bordo.** Fecha com a suíte completa (RODADA 0.39.0) verde.
+acompanha o vídeo. **Nada muda no bordo.** Suíte completa (RODADA 0.39.0) — **71/71 verde**.
+
+## 5. Publicação
+
+| Item | Valor |
+|------|-------|
+| commits | `ef2e27c` (código + provas + Reversa) → `5cb3a28` (bump + sync) — `origin/main` = `5cb3a28` |
+| VPS | `VERSION = 0.39.0`, `pipeline-api.service` **active**, `saude/bordo/admin/app = 200/200/200/200`; `/app/app.js` serve `agulhaDoVideo` |
+| release | `v0.39.0` (id **463956159**, *latest*) |
+| instalador | `LECSOR-0.39.0-x64.exe` **171 924 148 B** sha256 **`8fd156e7ec30e41eb8dab3d78340de1f2c432d18494617537294c3a00a662a95`** (digest bate) |
+| vault | nota + bullet em `20-runbooks/` (commit `04897d7`, **86 notas**) |
 
 > Pendência honesta (fora desta feature): o *arquivo único* de gravação contínua **no bordo** segue como
 > lacuna L-03 do audit da 004 — a contiguidade aqui é de **leitura** (a fita costura os blocos), não de
