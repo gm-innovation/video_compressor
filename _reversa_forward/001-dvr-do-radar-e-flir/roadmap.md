@@ -64,3 +64,19 @@ o arquivo escapava. Nenhuma porta nova no bordo, nenhum protocolo novo: o canal 
   de `desenharTela()`, depois de `carregarHd()`.
 - **Pronto:** linha do tempo visível e navegável na tela de Gravações; minuto gravado toca; buraco não
   clica; J5 apaga o gravado em terra ao sair; regressão verde; dois testes novos na suíte.
+
+## 7. Delta da rodada 0.34.0 (a tela vira um caminho só)
+
+O dono rejeitou a 0.33.0 com a tela aberta: *"isso está muito confuso, não precisa também dessa lista no
+bloco abaixo 'Gravado a bordo...', e o player continua não funcionando"*. Decisões D1–D4 fechadas:
+
+| Componente | Mudança |
+|------------|---------|
+| `app/index.html` | SAI a barra `#hd-filtro` (`de…até`, hora, minuto, `#hd-filtrar`, `#hd-tudo`, os 4 atalhos); ENTRA o passo de dia (`‹` `campo date` `›`) + "hoje" |
+| `app/app.js` | saem `encherSeletoresDoPeriodo`/`aplicarAtalho`/`lerPeriodo`/`montarBarraDoTempo`/`blocoDoHd`; `blocoDeTerra` → "Suas gravações"; `desenharTela` empilha só ela; `ldd-conta` avisa bloco ilegível; `desenharTrecho` explica o SPS/PPS e não oferece "pedir de novo"; a linha do tempo nomeia as embarcações |
+| `fronts/vms.css` | saem `.grupo-hd`/`.faixa-hd input`/`.faixa-hd select`; entra o passo de dia |
+| `ground/gravacao_continua.py` | `_avcc_do_bloco()` + `bloco_ilegivel()`; o `resumo()` publica `"bloco_ilegivel"` (D4) |
+
+**A causa do player não era a tela:** o app INSTALADO no PC de captura não tem o `-flags +global_header`
+da 0.32.0 (medido: 0 ocorrências); os 5 trechos em disco têm `avcC` de 8 bytes e não abrem em player
+nenhum. O gravado antigo não tem conserto — a entrega é instalar o instalador novo no PC de captura.
