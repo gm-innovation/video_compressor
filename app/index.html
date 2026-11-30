@@ -86,14 +86,15 @@
       <span class="rotulo-hd" id="hd-resumo"></span>
     </div>
 
-    <!-- A LINHA DO TEMPO DO DVR (dono, 30/11/2026: "essa tela de gravações não é o que buscamos, e o
-         player nem funciona. o que precisamos é de algo como um app de dvr ou nvr"). DOIS NÍVEIS, como
-         num NVR: o DIA (24 horas, uma barra por hora) e os MINUTOS da hora escolhida. O que existe
-         (gravado) e o que NÃO existe (buraco) ficam separados, e o "agora" aparece marcado. Clicar num
-         minuto gravado puxa aquele bloco do computador de captura e abre o player. -->
+    <!-- A LINHA DO TEMPO CONTÍNUA, MODELO NVR (dono, 30/11/2026: "modelo 3, mas a gravação deve ser
+         contínua, mesmo que seja gravado em blocos, na linha do tempo não deve ter a divisão dos blocos").
+         UMA FITA só: a régua em cima, o trecho gravado como uma faixa contínua (os blocos de 60 s são
+         costurados e NÃO aparecem como emenda), o cursor com o horário e o zoom 24h/2h/1h/30m. O que não
+         existe no catálogo fica VAZIO. Clicar leva o cursor e assiste dali; ARRASTAR marca o trecho. -->
     <div class="linha-do-dia oculto" id="hd-linha-do-dia" data-testid="linha-do-dia">
       <div class="ldd-cabecalho">
         <span class="ldd-titulo">Linha do tempo <b id="ldd-dia">—</b></span>
+        <span class="ldd-zoom" id="ldd-zoom"></span>
         <span class="ldd-legenda">
           <span class="ldd-amostra gravado"></span>gravado
           <span class="ldd-amostra buraco"></span>sem gravação
@@ -101,10 +102,18 @@
         </span>
         <span class="ldd-conta" id="ldd-conta"></span>
       </div>
-      <div class="ldd-horas" id="ldd-horas"></div>
-      <div class="ldd-minutos" id="ldd-minutos"></div>
-      <!-- O INTERVALO CONTÍNUO (dono, 30/11/2026: "não quero por blocos, preciso que seja contínuo"):
-           o cliente pede o PERÍODO e baixa UM arquivo — o terra junta os blocos. -->
+      <div class="ldd-trilha" id="ldd-trilha"
+           title="clique para levar o cursor e assistir dali · arraste para marcar o trecho">
+        <div class="ldd-regua" id="ldd-regua"></div>
+        <div class="ldd-campo" id="ldd-campo">
+          <div class="ldd-fita" id="ldd-fita"></div>
+          <div class="ldd-selecao oculto" id="ldd-selecao"></div>
+          <div class="ldd-agora oculto" id="ldd-agora"></div>
+          <div class="ldd-cursor" id="ldd-cursor"><i></i><b>--:--</b></div>
+        </div>
+      </div>
+      <!-- O TRECHO MARCADO e o INTERVALO CONTÍNUO (dono, 30/11/2026: "não quero por blocos, preciso que
+           seja contínuo"): o cliente marca o trecho e baixa UM arquivo — o terra junta os blocos. -->
       <div class="ldd-intervalo oculto" id="ldd-intervalo"></div>
     </div>
 

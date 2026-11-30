@@ -308,36 +308,43 @@ table.historico tr:last-child td{border-bottom:0}
 .ldd-amostra.agora{background:none;border:1px solid #f59e0b}
 .ldd-agora-amostra{width:3px;height:12px;background:#f59e0b;display:inline-block;border-radius:1px}
 .ldd-conta{margin-left:auto;font-size:11px;color:var(--fraco,#94a3b8)}
-/* nível 1 — o DIA: a hora é uma COLUNA; o preenchimento sobe do fundo na proporção dos minutos gravados
-   e o rótulo da hora fica em cima, num chip escuro (lê-se tanto sobre o azul quanto sobre o vazio). */
-.ldd-horas{display:grid;grid-template-columns:repeat(24,1fr);gap:3px;height:46px}
-.ldd-hora{position:relative;border:1px solid #26364d;border-radius:4px;background:#0b1220;padding:0;
-  overflow:hidden;font-size:9px;color:#5c6b82;display:flex;align-items:flex-start;justify-content:center;
-  font-family:'JetBrains Mono',Consolas,monospace;cursor:pointer}
-.ldd-hora .ldd-cheio{position:absolute;left:0;right:0;bottom:0;background:#2563eb;display:block;
-  border-top:1px solid #60a5fa;min-height:2px}
-.ldd-hora span{position:relative;z-index:1;margin-top:2px;padding:0 3px;border-radius:3px;
-  background:rgba(2,6,23,.62)}
-.ldd-hora.tem{color:#e6eefb;border-color:#2b4a75}
-.ldd-hora.escolhida{border-color:#60a5fa;box-shadow:0 0 0 1px #60a5fa}
-.ldd-hora.agora{border-bottom:3px solid #f59e0b}
-/* nível 2 — os MINUTOS da hora escolhida */
-.ldd-minutos{display:grid;grid-template-columns:repeat(60,1fr);gap:2px;margin-top:7px}
-.ldd-minuto{height:22px;border:1px solid #1e293b;border-radius:3px;background:#0d1420;padding:0}
-.ldd-minuto.gravado{background:#1d4ed8;border-color:#3b82f6;cursor:pointer}
-.ldd-minuto.gravado:hover{background:#2563eb}
-.ldd-minuto.buraco{opacity:.55}
-.ldd-minuto.agora{border-color:#f59e0b;box-shadow:0 0 0 1px #f59e0b}
+/* O ZOOM da fita (24h/2h/1h/30m), no cabeçalho, como no DVR de referência. */
+.ldd-zoom{display:flex;gap:4px}
+.ldd-zoom .pil{font-size:10px;padding:2px 8px}
+.ldd-zoom .pil.escolhido{background:#1d4ed8;border-color:#3b82f6;color:#fff}
+/* A FITA CONTÍNUA (dono, 30/11/2026: "a gravação deve ser contínua ... na linha do tempo não deve ter a
+   divisão dos blocos"): a régua em cima, o trecho gravado como UMA faixa (sem emenda), o vazio do fundo,
+   o "agora" em amarelo, a seleção e o cursor. O vazio é tão importante quanto o azul: é o que não existe. */
+.ldd-trilha{position:relative;padding-top:15px;touch-action:none;user-select:none;-webkit-user-select:none;
+  cursor:crosshair}
+.ldd-regua{position:relative;height:13px}
+.ldd-tick{position:absolute;top:0;bottom:0;width:0;border-left:1px solid #1b2740}
+.ldd-tick.hora{border-left-color:#33507a}
+.ldd-tick span{position:absolute;left:3px;top:-1px;font-size:9px;color:#64748b;
+  font-family:'JetBrains Mono',Consolas,monospace;white-space:nowrap}
+.ldd-campo{position:relative;height:34px;background:#0b1220;border:1px solid #1e293b;border-radius:6px;
+  overflow:hidden}
+.ldd-fita{position:absolute;inset:0}
+.ldd-faixa{position:absolute;top:0;bottom:0;background:linear-gradient(#2563eb,#1d4ed8);
+  border-left:1px solid #60a5fa;border-right:1px solid #60a5fa}
+.ldd-faixa:hover{background:linear-gradient(#3b82f6,#2563eb)}
+.ldd-selecao{position:absolute;top:0;bottom:0;background:rgba(96,165,250,.30);
+  border-left:1px solid #93c5fd;border-right:1px solid #93c5fd;pointer-events:none}
+.ldd-agora{position:absolute;top:0;bottom:0;width:2px;background:#f59e0b;pointer-events:none}
+.ldd-cursor{position:absolute;top:0;bottom:0;width:0;pointer-events:none}
+.ldd-cursor i{position:absolute;top:0;bottom:0;left:0;width:2px;background:#f43f5e;
+  box-shadow:0 0 4px rgba(244,63,94,.85)}
+.ldd-cursor b{position:absolute;bottom:2px;left:0;transform:translateX(-50%);background:#f43f5e;color:#fff;
+  font-size:10px;padding:1px 5px;border-radius:4px;white-space:nowrap;font-weight:600;
+  font-family:'JetBrains Mono',Consolas,monospace}
+.ldd-cursor.oculto,.ldd-agora.oculto,.ldd-selecao.oculto{display:none}
 .ldd-intervalo{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:9px;padding-top:8px;
   border-top:1px dashed #26364d;font-size:11px;color:var(--fraco,#94a3b8)}
 .ldd-int-rotulo{color:#cbd5e1}
-.ldd-int-min{background:#0b1220;color:#e6eefb;border:1px solid #26364d;border-radius:4px;
-  font-size:11px;padding:2px 4px}
 .ldd-int-estado{color:#93c5fd}
 .ldd-int-estado.aviso{color:var(--aviso,#f59e0b)}
 @media (max-width:720px){
   .linha-do-dia{margin:10px 10px 0;padding:10px}
-  .ldd-horas{grid-template-columns:repeat(12,1fr);height:auto}
-  .ldd-hora{height:26px}
-  .ldd-minutos{grid-template-columns:repeat(30,1fr)}
+  .ldd-campo{height:30px}
+  .ldd-zoom .pil{padding:2px 6px}
 }

@@ -12,7 +12,11 @@ const S = {
   /* transmissao a pedido do cliente: o que esta' no ar, o historico e o tempo configurado */
   transmissao: { abertas: [], historico: [], tempos: [], tempo_maximo_s: 900 }, minhas: [],
     /* HD do radar de oleo: o catalogo do que existe no PC de captura (nada de video sem pedido) */
-    hd: null
+    hd: null,
+  /* A LINHA DO TEMPO CONTÍNUA (dono, 30/11/2026: "modelo 3 ... sem a divisão dos blocos"): a janela do
+     zoom (minutos visíveis), o cursor (minuto do dia), a seleção marcada por arraste e o arraste em si. */
+  janela: 1440, cursor: null, selecao: null, arrastando: null, janelaIni: null,
+  blocosDoDia: [], intervalo: null
   };
 const $ = (id) => document.getElementById(id);
 const limpar = (el) => { while (el.firstChild) el.removeChild(el.firstChild); };
@@ -842,7 +846,7 @@ function andarDia(passo) {
   if (alvo > partesLocais(new Date()).data) return diaEscolhido();
   const campo = $('hd-de-data');
   if (campo) campo.value = alvo;
-  S.horaEscolhida = '';
+  S.cursor = null; S.selecao = null;
   return alvo;
 }
 
@@ -917,18 +921,96 @@ function notaDoAcervo() {
 
 function notaPil(texto) { const p = document.createElement('p'); p.className = 'nota'; p.textContent = texto; return p; }
 
-/* ------------------------------------------------------------------------- A LINHA DO TEMPO DO "NVR"
-   (dono, 30/11/2026: "essa tela de gravações não é o que buscamos ... o que precisamos é de algo como um
-   app de dvr ou nvr"). O que o cliente vê aqui é o que EXISTE, em dois níveis — como num NVR de verdade:
+/* ---------------------------------------------------- A LINHA DO TEMPO CONTÍNUA (o "NVR" do cliente)
+   (dono, 30/11/2026: "modelo 3, mas a gravação deve ser contínua, mesmo que seja gravado em blocos, na
+   linha do tempo não deve ter a divisão dos blocos"). O bordo grava em BLOCOS de 60 s; o cliente vê UMA
+   FITA: os blocos vizinhos são costurados e só uma PARADA de verdade abre um vão. A régua tem 4 zoom
+   (24h/2h/1h/30m), o cursor marca a posição e ARRASTAR marca o trecho (assistir / baixar).
 
-     · DIA    — 24 horas; cada hora enche na proporção dos minutos gravados e o buraco fica à vista;
-     · MINUTOS— a hora escolhida, minuto a minuto; o minuto GRAVADO é clicável (puxa aquele bloco do
-                computador de captura e abre o player) e o minuto sem gravação é buraco.
+   O desenho é o do NVR de referência (o modelo 3 que o dono escolheu): a régua de horas em cima, a fita
+   com o trecho gravado, o cursor e os controles. O que NÃO existe no catálogo fica VAZIO — nunca pintado.
+   A fonte é a mesma de sempre: o `inicio` de cada bloco que o bordo publica. Nada é inventado. */
+const BLOCO_SEGUNDOS = 60;
+const FAIXA_TOLERANCIA_SEGUNDOS = 90;      /* um bloco perdido NÃO abre vão; 2 ou mais abrem */
+const JANELAS_DA_FITA = [['24h', 1440], ['2h', 120], ['1h', 60], ['30m', 30]];
 
-   A fonte é o catálogo que o bordo já publica (`inicio` em ISO, um bloco por minuto). Nada é inventado:
-   hora sem bloco no catálogo aparece como buraco, e não como "gravado". */
 function blocosDoDia(dia) {
   return trechosDoCatalogo().filter((b) => String(b.inicio).slice(0, 10) === dia);
+}
+
+/* O minuto do relógio (0..1440) a partir do `inicio` do bloco — o componente LOCAL do ISO, que é o
+   relógio do barco (o mesmo que o resto da tela já usa). */
+function minutosDoISO(iso) {
+  const s = String(iso || '');
+  const h = Number(s.slice(11, 13)), m = Number(s.slice(14, 16));
+  return (Number.isFinite(h) && Number.isFinite(m)) ? h * 60 + m : NaN;
+}
+function hhmm(min) {
+  const m = Math.max(0, Math.min(1440, Math.round(Number(min) || 0)));
+  /* a fita pode TERMINAR na meia-noite (o último bloco do dia): 1440 é "24:00", não "00:00" — senão o
+     fim de um trecho que atravessa o fim do dia apareceria antes do começo dele. */
+  return m >= 1440 ? '24:00' : (dois(Math.floor(m / 60) % 24) + ':' + dois(m % 60));
+}
+
+/* AS FAIXAS CONTÍNUAS (o coração do pedido do dono): os blocos vizinhos viram UM trecho só. O buraco de
+   UM bloco (a captura engasgou um minuto) NÃO abre vão — é exatamente o que faria reaparecer a "divisão
+   dos blocos". Um vão só aparece quando a gravação parou DE VERDADE. */
+function faixasDoDia(blocos) {
+  const itens = blocos.map((b) => ({ min: minutosDoISO(b.inicio), b: b }))
+    .filter((x) => Number.isFinite(x.min))
+    .sort((x, y) => x.min - y.min);
+  const salto = 1 + FAIXA_TOLERANCIA_SEGUNDOS / BLOCO_SEGUNDOS;      /* 1,5 bloco */
+  const faixas = [];
+  for (const it of itens) {
+    const ult = faixas[faixas.length - 1];
+    if (ult && it.min - ult.ultimoMin <= salto) {
+      ult.fimMin = it.min; ult.ultimoMin = it.min; ult.itens.push(it);
+    } else {
+      faixas.push({ iniMin: it.min, fimMin: it.min, ultimoMin: it.min, itens: [it] });
+    }
+  }
+  return faixas;
+}
+
+/* A janela visível da fita (o zoom). 24h mostra o dia inteiro; os outros níveis ficam centrados no cursor
+   — e CONGELAM durante um arraste (senão a seleção fugiria debaixo do dedo). */
+function janelaDaFita() {
+  const janela = Number(S.janela) || 1440;
+  if (janela >= 1440) return 0;
+  if (S.arrastando && Number.isFinite(Number(S.janelaIni))) return Number(S.janelaIni);
+  const c = Number.isFinite(Number(S.cursor)) ? Number(S.cursor) : 720;
+  return Math.max(0, Math.min(1440 - janela, Math.round(c - janela / 2)));
+}
+
+/* O bloco que cobre o minuto do cursor (ou o bloco gravado mais próximo, a menos de 1,5 min). */
+function blocoDoCursor(blocos) {
+  const c = Number(S.cursor);
+  if (!Number.isFinite(c)) return null;
+  let exato = null, perto = null, dist = 1e9;
+  for (const b of (blocos || [])) {
+    const m = minutosDoISO(b.inicio);
+    if (!Number.isFinite(m)) continue;
+    if (m === Math.round(c)) exato = b;
+    const d = Math.abs(m - c);
+    if (d < dist) { dist = d; perto = b; }
+  }
+  return exato || (dist <= 1.5 ? perto : null);
+}
+
+/* O primeiro bloco gravado que cai na seleção marcada. */
+function blocoDaSelecao(blocos, sel) {
+  if (!sel) return null;
+  const dentro = (blocos || []).filter((b) => {
+    const m = minutosDoISO(b.inicio);
+    return Number.isFinite(m) && m >= sel.de - 1.5 && m <= sel.ate + 0.5;
+  });
+  dentro.sort((a, b) => minutosDoISO(a.inicio) - minutosDoISO(b.inicio));
+  return dentro[0] || null;
+}
+
+function minutosDaSelecao(sel) {
+  if (!sel) return 0;
+  return Math.max(1, Math.min(120, Math.round(sel.ate - sel.de) || 1));
 }
 
 function desenharLinhaDoDia() {
@@ -936,27 +1018,18 @@ function desenharLinhaDoDia() {
   if (!cx) return;
   if (S.tela !== 'gravacoes') { cx.classList.add('oculto'); return; }
   cx.classList.remove('oculto');
+  ligarTrilha();
   const hoje = partesLocais(new Date()).data;
   const dia = (($('hd-de-data') || {}).value || '').slice(0, 10) || hoje;
   const blocos = blocosDoDia(dia);
-  /* minuto (HH:MM) -> bloco; a hora escolhida nasce na hora do bloco mais recente do dia (no "agora",
-     quando o dia é hoje) e NÃO se perde a cada ciclo de 5 s: ela é guardada por dia. */
-  const porMinuto = {};
-  for (const b of blocos) porMinuto[String(b.inicio).slice(11, 16)] = b;
-  if (S.diaEscolhido !== dia) { S.diaEscolhido = dia; S.horaEscolhida = ''; }
-  if (!/^\d{2}$/.test(String(S.horaEscolhida || ''))) {
-    S.horaEscolhida = dia === hoje
-      ? dois(new Date().getHours())
-      : (blocos.length ? String(blocos[blocos.length - 1].inicio).slice(11, 13) : '00');
-  }
-  const hh = S.horaEscolhida;
+  S.blocosDoDia = blocos;
 
   const rotuloDia = $('ldd-dia');
   if (rotuloDia) rotuloDia.textContent = dia.split('-').reverse().join('/');
   const ilegivel = blocoIlegivelDoCatalogo();
   /* O OBSERVADOR VE EMBARCACOES DEMAIS (dono: "petrobras ou ibama pode acessar todas as embarcacoes de
      todas as empresas"). A linha do tempo junta os trechos de TODAS elas, entao o nome de cada uma
-     precisa estar A VISTA — no cabecalho do dia e no `title` de cada minuto. */
+     precisa estar A VISTA — no cabecalho do dia e no `title` de cada trecho. */
   const embarcacoes = [...new Set(blocos.map((b) => b.embarcacao).filter(Boolean))];
   const conta = $('ldd-conta');
   if (conta) {
@@ -964,10 +1037,11 @@ function desenharLinhaDoDia() {
        índice do bordo (o HD tem a gravação) sem os blocos daquele dia na lista que o terra guarda. */
     const doAcervo = acervoDoCatalogo().find((d) => d.dia === dia);
     const acervo = notaDoAcervo();
+    const gravandoAgora = dia === hoje && blocos.some((b) => minutosDoISO(b.inicio) === (new Date().getHours() * 60 + new Date().getMinutes()));
     conta.textContent = (blocos.length
       ? (blocos.length + ' minuto(s) gravado(s) neste dia'
          + (embarcacoes.length > 1 ? ' · ' + embarcacoes.length + ' embarcações: ' + embarcacoes.join(', ') : '')
-         + (dia === hoje && porMinuto[new Date().toTimeString().slice(0, 5)] ? ' · gravando agora' : ''))
+         + (gravandoAgora ? ' · gravando agora' : ''))
       : (doAcervo
           ? ('neste dia o HD do barco tem gravação (' + doAcervo.blocos + ' bloco(s), de '
              + dataLegivel(doAcervo.primeiro) + ' até ' + dataLegivel(doAcervo.ultimo) + ')')
@@ -992,114 +1066,215 @@ function desenharLinhaDoDia() {
     resumo.classList.toggle('aviso', !!resumo.textContent);
   }
 
-  /* ---- NÍVEL 1: o DIA ---- */
-  const casaDasHoras = $('ldd-horas');
-  if (casaDasHoras) {
-    limpar(casaDasHoras);
-    for (let h = 0; h < 24; h++) {
-      const h2 = dois(h);
-      const doHora = blocos.filter((b) => String(b.inicio).slice(11, 13) === h2).length;
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'ldd-hora' + (doHora ? ' tem' : '') + (h2 === hh ? ' escolhida' : '')
-        + (dia === hoje && Number(h2) === new Date().getHours() ? ' agora' : '');
-      b.dataset.hora = h2;
-      b.title = h2 + ' h — ' + (doHora ? doHora + ' minuto(s) gravado(s)' : 'sem gravação');
-      const cheio = document.createElement('i');
-      cheio.className = 'ldd-cheio';
-      cheio.style.height = Math.round(100 * doHora / 60) + '%';
-      const t = document.createElement('span');
-      t.textContent = h2;
-      b.append(cheio, t);
-      b.addEventListener('click', () => {
-        S.horaEscolhida = h2;
-        const de = $('hd-de-data'); if (de) de.value = dia;
-        desenharLinhaDoDia();
-      });
-      casaDasHoras.appendChild(b);
+  /* ---- o cursor: nasce no "agora" (hoje) ou no fim do último trecho; NÃO se perde a cada ciclo ---- */
+  const faixas = faixasDoDia(blocos);
+  const agoraMin = dia === hoje ? (new Date().getHours() * 60 + new Date().getMinutes()) : null;
+  if (S.diaEscolhido !== dia) { S.diaEscolhido = dia; S.cursor = null; S.selecao = null; S.intervalo = null; }
+  if (S.intervalo && S.intervalo.dia && S.intervalo.dia !== dia) S.intervalo = null;
+  if (S.cursor === null || S.cursor === '' || !Number.isFinite(Number(S.cursor))) {
+    S.cursor = agoraMin !== null ? agoraMin : (faixas.length ? faixas[faixas.length - 1].fimMin : 720);
+  }
+  const janela = Number(S.janela) || 1440;
+  const ini = janelaDaFita();
+  const pos = (m) => ((m - ini) / janela) * 100;
+
+  /* ---- A RÉGUA (o zoom decide o passo) ---- */
+  const regua = $('ldd-regua');
+  if (regua) {
+    limpar(regua);
+    const passo = janela >= 1440 ? 60 : (janela >= 120 ? 30 : (janela >= 60 ? 15 : 5));
+    for (let m = Math.ceil(ini / passo) * passo; m <= ini + janela; m += passo) {
+      const t = document.createElement('i');
+      t.className = 'ldd-tick' + (m % 60 === 0 ? ' hora' : '');
+      t.style.left = pos(m) + '%';
+      const l = document.createElement('span');
+      l.textContent = janela >= 1440 ? hhmm(m).slice(0, 2) : hhmm(m);
+      t.appendChild(l);
+      regua.appendChild(t);
     }
   }
 
-  /* ---- NÍVEL 2: os MINUTOS da hora escolhida ---- */
-  const casaDosMin = $('ldd-minutos');
-  if (!casaDosMin) return;
-  limpar(casaDosMin);
-  const agoraMin = new Date().toTimeString().slice(0, 5);
-  for (let m = 0; m < 60; m++) {
-    const mm = dois(m);
-    const chave = hh + ':' + mm;
-    const bloco = porMinuto[chave];
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.dataset.minuto = chave;
-    b.className = 'ldd-minuto ' + (bloco ? 'gravado' : 'buraco')
-      + (dia === hoje && chave === agoraMin ? ' agora' : '');
-    b.title = chave + (bloco
-      ? ' · ' + (bloco.embarcacao ? bloco.embarcacao + ' · ' : '') + 'gravado (' + emMB(bloco.bytes) + ') — clique para ver'
-      : ' · sem gravação');
-    if (bloco) {
-      b.addEventListener('click', () => tocarTrecho(bloco.camera_id, bloco.arquivo));
-    } else {
-      b.disabled = true;
+  /* ---- A FITA: UMA faixa por trecho contínuo. Os blocos de 60 s NÃO aparecem como emenda. ---- */
+  const fita = $('ldd-fita');
+  if (fita) {
+    limpar(fita);
+    for (const f of faixas) {
+      if (f.fimMin < ini - 1 || f.iniMin > ini + janela) continue;
+      const e = document.createElement('div');
+      e.className = 'ldd-faixa';
+      e.style.left = pos(f.iniMin) + '%';
+      e.style.width = Math.max(0.15, pos(f.fimMin + 1) - pos(f.iniMin)) + '%';
+      e.dataset.ini = hhmm(f.iniMin);
+      e.dataset.fim = hhmm(f.fimMin + 1);
+      e.title = hhmm(f.iniMin) + ' → ' + hhmm(f.fimMin + 1) + ' · ' + f.itens.length
+        + ' bloco(s) de 1 min, costurados sem emenda';
+      fita.appendChild(e);
     }
-    casaDosMin.appendChild(b);
   }
 
-  /* ---- NÍVEL 3: o INTERVALO CONTÍNUO (dono, 30/11/2026: "não quero por blocos, preciso que seja
-     contínuo"). O cliente escolhe quantos minutos e o TERRA junta os blocos do período num arquivo
-     só — ele baixa UM arquivo, não sessenta. Sem bloco na hora escolhida, a faixa não aparece. */
-  const casaInt = $('ldd-intervalo');
-  if (casaInt) {
-    limpar(casaInt);
-    const blocoDaHora = blocos.find((b) => String(b.inicio).slice(11, 13) === hh);
-    if (!blocoDaHora) {
-      casaInt.classList.add('oculto');
-    } else {
-      /* O intervalo COMECA no primeiro minuto GRAVADO da hora (nao no minuto zero): e' o que a fita
-         mostra. `de` e' o `inicio` do bloco (ISO com fuso) — o mesmo instante que o bordo gravou. */
-      const de = String(blocoDaHora.inicio);
-      const it = S.intervalo;
-      const vivo = it && it.camera_id === blocoDaHora.camera_id && it.de === de;
-      const deMin = (vivo && Number(it.minutos)) || 10;
-      casaInt.classList.remove('oculto');
-      const rot = document.createElement('span');
-      rot.className = 'ldd-int-rotulo';
-      rot.textContent = 'Baixar o intervalo contínuo a partir de ' + de.slice(11, 16) + ':';
-      const escolha = document.createElement('select');
-      escolha.className = 'ldd-int-min';
-      for (const n of [5, 10, 15, 30, 60]) {
-        const o = document.createElement('option');
-        o.value = String(n); o.textContent = n + ' minutos';
-        if (n === deMin) o.selected = true;
-        escolha.appendChild(o);
-      }
-      const botao = document.createElement('button');
-      botao.type = 'button'; botao.className = 'pil'; botao.textContent = 'baixar o intervalo';
-      botao.addEventListener('click', () => pedirIntervalo(blocoDaHora.camera_id, de, Number(escolha.value)));
-      const estado = document.createElement('span');
-      estado.className = 'ldd-int-estado';
-      if (vivo) {
-        const erro = it.erro || it.erro_de_juncao;
-        if (erro) {
-          estado.textContent = erro;
-          estado.classList.add('aviso');
-        } else if (it.pronto) {
-          estado.textContent = it.total + ' minuto(s) em UM arquivo (' + emMB(it.bytes || 0) + ') — ';
-          const a = document.createElement('a');
-          a.className = 'pil'; a.textContent = 'baixar o arquivo'; a.href = it.url;
-          estado.appendChild(a);
-          if (it.erros && it.erros.length) {
-            estado.append(' · ' + it.erros.length + ' trecho(s) não vieram: ' + it.erros[0].motivo);
-            estado.classList.add('aviso');
-          }
-        } else {
-          estado.textContent = 'juntando: ' + it.prontos + ' de ' + it.total
-            + ' minuto(s) já chegaram do barco — a página se atualiza sozinha';
-        }
-      }
-      casaInt.append(rot, escolha, botao, estado);
+  /* ---- O "AGORA" (só no dia de hoje, e só se estiver na janela) ---- */
+  const agora = $('ldd-agora');
+  if (agora) {
+    if (agoraMin !== null && agoraMin >= ini && agoraMin <= ini + janela) {
+      agora.style.left = pos(agoraMin) + '%'; agora.classList.remove('oculto');
+    } else { agora.classList.add('oculto'); }
+  }
+
+  /* ---- A SELEÇÃO (marcada por arraste) ---- */
+  const sel = S.selecao;
+  const caixaSel = $('ldd-selecao');
+  if (caixaSel) {
+    if (sel) {
+      caixaSel.classList.remove('oculto');
+      caixaSel.style.left = pos(sel.de) + '%';
+      caixaSel.style.width = Math.max(0.2, pos(sel.ate) - pos(sel.de)) + '%';
+    } else { caixaSel.classList.add('oculto'); }
+  }
+
+  /* ---- O CURSOR ---- */
+  const cur = $('ldd-cursor');
+  if (cur) {
+    cur.classList.remove('oculto');
+    cur.style.left = pos(S.cursor) + '%';
+    const b = cur.querySelector('b');
+    if (b) b.textContent = hhmm(S.cursor);
+  }
+
+  /* ---- O ZOOM ---- */
+  const zoom = $('ldd-zoom');
+  if (zoom) {
+    limpar(zoom);
+    for (const par of JANELAS_DA_FITA) {
+      const bt = document.createElement('button');
+      bt.type = 'button';
+      bt.className = 'pil ldd-zoom-bt' + (janela === par[1] ? ' escolhido' : '');
+      bt.textContent = par[0];
+      bt.dataset.janela = String(par[1]);
+      bt.title = 'ver ' + par[0] + ' da fita';
+      bt.addEventListener('click', () => { S.janela = par[1]; S.janelaIni = null; desenharLinhaDoDia(); });
+      zoom.appendChild(bt);
     }
   }
+
+  /* ---- AS AÇÕES DO TRECHO MARCADO (e o estado do intervalo em voo) ---- */
+  desenharIntervalo(blocos);
+}
+
+/* A FAIXA DE AÇÕES: "trecho marcado de X a Y (N min) — assistir / baixar" e o estado do intervalo que o
+   TERRA junta num arquivo só (o dono: "não quero por blocos, preciso que seja contínuo"). */
+function desenharIntervalo(blocos) {
+  const cx = $('ldd-intervalo');
+  if (!cx) return;
+  limpar(cx);
+  const sel = S.selecao;
+  const it = S.intervalo;
+  if (!sel && !it) { cx.classList.add('oculto'); return; }
+  cx.classList.remove('oculto');
+  if (sel) {
+    const minutos = minutosDaSelecao(sel);
+    const tem = !!blocoDaSelecao(blocos, sel);
+    const rot = document.createElement('span');
+    rot.className = 'ldd-int-rotulo';
+    rot.textContent = 'Trecho marcado: ' + hhmm(sel.de) + ' → ' + hhmm(sel.ate) + ' (' + minutos + ' min)'
+      + (tem ? '' : ' — sem gravação neste trecho');
+    const b1 = document.createElement('button');
+    b1.type = 'button'; b1.className = 'pil'; b1.textContent = 'assistir dali';
+    b1.disabled = !tem;
+    b1.addEventListener('click', () => {
+      const b = blocoDaSelecao(blocos, sel);
+      if (b) tocarTrecho(b.camera_id, b.arquivo);
+    });
+    const b2 = document.createElement('button');
+    b2.type = 'button'; b2.className = 'pil'; b2.textContent = 'baixar o trecho (' + minutos + ' min)';
+    b2.disabled = !tem;
+    b2.addEventListener('click', () => {
+      const b = blocoDaSelecao(blocos, sel);
+      if (!b) { return; }
+      pedirIntervalo(b.camera_id, b.inicio, minutosDaSelecao(sel));
+    });
+    const b3 = document.createElement('button');
+    b3.type = 'button'; b3.className = 'pil'; b3.textContent = 'limpar';
+    b3.addEventListener('click', () => { S.selecao = null; desenharLinhaDoDia(); });
+    cx.append(rot, b1, b2, b3);
+  }
+  const estado = document.createElement('span');
+  estado.className = 'ldd-int-estado';
+  if (it) {
+    const erro = it.erro || it.erro_de_juncao;
+    if (erro) {
+      estado.textContent = erro;
+      estado.classList.add('aviso');
+    } else if (it.pronto) {
+      estado.textContent = it.total + ' minuto(s) em UM arquivo (' + emMB(it.bytes || 0) + ') — ';
+      const a = document.createElement('a');
+      a.className = 'pil'; a.textContent = 'baixar o arquivo'; a.href = it.url;
+      estado.appendChild(a);
+      if (it.erros && it.erros.length) {
+        estado.append(' · ' + it.erros.length + ' trecho(s) não vieram: ' + it.erros[0].motivo);
+        estado.classList.add('aviso');
+      }
+    } else {
+      estado.textContent = 'juntando: ' + it.prontos + ' de ' + it.total
+        + ' minuto(s) já chegaram do barco — a página se atualiza sozinha';
+    }
+  }
+  cx.appendChild(estado);
+}
+
+/* O minuto (0..1440) debaixo do ponteiro, dentro da janela visível. */
+function minutoDoEvento(ev) {
+  const campo = $('ldd-campo');
+  if (!campo) return null;
+  const r = campo.getBoundingClientRect();
+  if (!r.width) return null;
+  const janela = Number(S.janela) || 1440;
+  const m = janelaDaFita() + ((ev.clientX - r.left) / r.width) * janela;
+  return Math.max(0, Math.min(1440, m));
+}
+
+/* A TRILHA É O CONTROLE (dono: "clique = levar o cursor e assistir dali; arrastar = marcar o trecho").
+   Os ouvintes ficam no pai (a trilha), que NÃO é reconstruído a cada ciclo — só os filhos são. */
+function ligarTrilha() {
+  const trilha = $('ldd-trilha');
+  if (!trilha || trilha.dataset.ligada === '1') return;
+  trilha.dataset.ligada = '1';
+  trilha.addEventListener('pointerdown', (ev) => {
+    const m = minutoDoEvento(ev);
+    if (m === null) return;
+    S.arrastando = { base: m, min: m, max: m, moveu: false };
+    S.janelaIni = janelaDaFita();
+    try { trilha.setPointerCapture(ev.pointerId); } catch (e) { /* sem captura, segue */ }
+    ev.preventDefault();
+  });
+  trilha.addEventListener('pointermove', (ev) => {
+    const a = S.arrastando;
+    if (!a) return;
+    const m = minutoDoEvento(ev);
+    if (m === null) return;
+    a.min = Math.min(a.base, m); a.max = Math.max(a.base, m);
+    if (Math.abs(m - a.base) >= 1) a.moveu = true;
+    S.selecao = a.moveu ? { de: Math.round(a.min), ate: Math.round(a.max) } : null;
+    S.cursor = Math.round(m);
+    desenharLinhaDoDia();
+  });
+  const soltar = () => {
+    const a = S.arrastando;
+    S.arrastando = null; S.janelaIni = null;
+    if (!a) return;
+    if (a.moveu) {
+      S.selecao = { de: Math.round(a.min), ate: Math.round(a.max) };
+      S.cursor = S.selecao.de;
+    } else {
+      S.selecao = null;
+      S.intervalo = null;
+      S.cursor = Math.round(a.base);
+      const b = blocoDoCursor(S.blocosDoDia);
+      if (b) tocarTrecho(b.camera_id, b.arquivo);
+    }
+    desenharLinhaDoDia();
+  };
+  trilha.addEventListener('pointerup', soltar);
+  trilha.addEventListener('pointercancel', () => { S.arrastando = null; S.janelaIni = null; });
 }
 
 /* O cliente pediu o INTERVALO: o terra pede os blocos ao bordo, junta e devolve UM arquivo. */
@@ -1107,7 +1282,7 @@ async function pedirIntervalo(cameraId, de, minutos) {
   const r = await api('/api/hd/intervalo', {
     method: 'POST', body: JSON.stringify({ camera_id: cameraId, de: de, minutos: minutos }) });
   if (!r.ok) { alert((r.corpo && r.corpo.erro) || 'não consegui pedir o intervalo'); return; }
-  S.intervalo = Object.assign({ de: de, camera_id: cameraId, minutos: minutos }, r.corpo || {});
+  S.intervalo = Object.assign({ de: de, camera_id: cameraId, minutos: minutos, dia: S.diaEscolhido }, r.corpo || {});
   if (S.tela === 'gravacoes') desenharLinhaDoDia();
 }
 /* Acompanha o intervalo em voo: "3 de 10 minutos chegaram" ate' o terra juntar o arquivo. */
@@ -1117,7 +1292,7 @@ async function atualizarIntervalo() {
   const r = await api('/api/hd/intervalo', {
     method: 'POST', body: JSON.stringify({ camera_id: it.camera_id, de: it.de, minutos: it.minutos }) });
   if (!r.ok) return;
-  S.intervalo = Object.assign({ de: it.de, camera_id: it.camera_id, minutos: it.minutos }, r.corpo || {});
+  S.intervalo = Object.assign({ de: it.de, camera_id: it.camera_id, minutos: it.minutos, dia: it.dia }, r.corpo || {});
   if (S.tela === 'gravacoes') desenharLinhaDoDia();
 }
 
@@ -1870,7 +2045,7 @@ const elAno = $('ano'); if (elAno) elAno.textContent = String(new Date().getFull
 /* O DIA DA GRAVAÇÃO (dono, 30/11/2026: "isso está muito confuso"). Um clique por passo — nada de
    digitar. O campo `date` fica para quem quer pular longe; "hoje" volta ao dia corrente. */
 const campoDia = $('hd-de-data');
-if (campoDia) campoDia.addEventListener('change', () => { S.horaEscolhida = ''; desenharTela(); });
+if (campoDia) campoDia.addEventListener('change', () => { S.cursor = null; S.selecao = null; desenharTela(); });
 const botaoDiaAntes = $('hd-dia-antes');
 if (botaoDiaAntes) botaoDiaAntes.addEventListener('click', () => { andarDia(-1); desenharTela(); });
 const botaoDiaDepois = $('hd-dia-depois');
@@ -1878,7 +2053,7 @@ if (botaoDiaDepois) botaoDiaDepois.addEventListener('click', () => { andarDia(1)
 const botaoHoje = $('hd-hoje');
 if (botaoHoje) botaoHoje.addEventListener('click', () => {
   const campo = $('hd-de-data'); if (campo) campo.value = '';
-  S.horaEscolhida = ''; desenharTela();
+  S.cursor = null; S.selecao = null; desenharTela();
 });
 
 /* HD do radar: o cliente ve o catalogo, pede o trecho e baixa (o bordo e' quem envia). */
