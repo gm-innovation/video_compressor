@@ -5,14 +5,15 @@
   "short-name": "reproducao-continua-sem-travar",
   "started-at": "2026-11-30T17:05:00-03:00",
   "updated-at": "2026-11-30T17:05:00-03:00",
-  "current-stage": "sync",
+  "current-stage": "done",
   "stages-completed": [
     "requirements",
     "clarify",
     "plan",
     "to-do",
     "coding",
-    "audit"
+    "audit",
+    "sync"
   ],
   "artifacts": {
     "requirements": "_reversa_forward/005-reproducao-continua-sem-travar/requirements.md",
