@@ -1296,72 +1296,166 @@ async function atualizarIntervalo() {
   if (S.tela === 'gravacoes') desenharLinhaDoDia();
 }
 
-/* O player: abre quando o cliente clica em "ver" (ou num segmento da barra). Puxa o trecho do bordo e toca
-   ENQUANTO chega; quando o trecho acaba, a linha do tempo emenda no próximo (D5). */
-function desenharTrecho() {
-  const cx = $('hd-trecho');
-  if (!cx) return;
-  const t = S.tocando;
-  if (!t) { cx.classList.add('oculto'); limpar(cx); cx.dataset.impressao = ''; return; }
-  cx.classList.remove('oculto');
-  const p = pedidoDoTrecho(t.camera_id, t.arquivo);
-  const chegando = p && p.estado === 'pedido';
-  const pronto = p && p.estado === 'enviado';
-  const parcial = (p && p.parcial_bytes) || 0;
-  const impressao = JSON.stringify([t.camera_id, t.arquivo, p && p.estado, parcial]);
-  if (cx.dataset.impressao === impressao) return;   // nada mudou: não recarrega o vídeo
-  cx.dataset.impressao = impressao;
-  const antigo = cx.querySelector('video');
-  const ondeParou = antigo ? antigo.currentTime : 0;
+/* O player: abre quando o cliente clica na fita (ou num trecho dela) e EMENDA um bloco no outro (D5).
+   CONTINUIDADE (dono, 30/11/2026: "quando passa para o outro bloco a imagem para pra carregar, o buffer
+   tem que acontecer enquanto o bloco anterior está sendo transmitido"). Por isso são DOIS <video> na
+   MESMA caixa: um na tela (o que toca) e um OCULTO. Enquanto o bloco atual toca, o PRÓXIMO é BAIXADO
+   INTEIRO (blob) e fica pronto no <video> oculto; quando o atual acaba, a troca é só VISIBILIDADE — sem
+   recriar o elemento (era a recriação que dava a pausa "para carregar"). */
+let PLAYER = null;
+const PRE = {};          // arquivo -> URL do blob (o bloco inteiro já baixado)
+const PRE_VOANDO = {};   // arquivo -> promessa da pré-busca em voo
+const PRE_ORDEM = [];    // a ordem de chegada dos blobs (para não crescer sem fim)
+
+function tituloDoArquivo(arquivo) {
+  return String(arquivo).replace('bloco-', '').replace('.mp4', '')
+    .replace(/(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})/, '$3/$2/$1 $4:$5:$6');
+}
+
+function proximoBlocoDe(arquivo) {
+  const lista = trechosDoCatalogo();
+  const i = lista.findIndex((b) => b.arquivo === arquivo);
+  return i >= 0 ? (lista[i + 1] || null) : null;
+}
+
+/* A URL do trecho no canal do bordo (o endpoint que serve o arquivo que CRESCE). */
+function urlDoTrecho(bloco) {
+  const p = pedidoDoTrecho(bloco.camera_id, bloco.arquivo);
+  if (!p) return null;
+  return '/api/hd/tocar?id=' + encodeURIComponent(p.id) + '&q=' + (p.parcial_bytes || 0);
+}
+
+/* A PRÉ-BUSCA: baixa o bloco INTEIRO para um blob — é o "buffer enquanto o bloco anterior está sendo
+   transmitido" que o dono pediu. Só vale a pena quando o bloco já está COMPLETO em terra (`enviado`);
+   um que ainda está chegando toca direto (o prefixo é decodificável — mp4 fragmentado). */
+function preBuscar(bloco) {
+  const p = pedidoDoTrecho(bloco.camera_id, bloco.arquivo);
+  if (!p || p.estado !== 'enviado') return Promise.resolve(null);
+  if (PRE[bloco.arquivo]) return Promise.resolve(PRE[bloco.arquivo]);
+  if (PRE_VOANDO[bloco.arquivo]) return PRE_VOANDO[bloco.arquivo];
+  const url = urlDoTrecho(bloco);
+  if (!url) return Promise.resolve(null);
+  PRE_VOANDO[bloco.arquivo] = fetch(url, { cache: 'no-store' })
+    .then((r) => (r.ok ? r.blob() : null))
+    .then((b) => { if (b) { PRE[bloco.arquivo] = URL.createObjectURL(b); PRE_ORDEM.push(bloco.arquivo); } return PRE[bloco.arquivo] || null; })
+    .catch(() => null)
+    .then((u) => {
+      delete PRE_VOANDO[bloco.arquivo];
+      while (PRE_ORDEM.length > 4) { const velho = PRE_ORDEM.shift(); if (PRE[velho]) { URL.revokeObjectURL(PRE[velho]); delete PRE[velho]; } }
+      return u;
+    });
+  return PRE_VOANDO[bloco.arquivo];
+}
+
+/* O pedido do bloco ao bordo, UMA vez por sessão (o redesenho da tela não repete o pedido). */
+function pedirSeFalta(camera_id, arquivo) {
+  if (pedidoDoTrecho(camera_id, arquivo)) return;
+  const chave = camera_id + '|' + arquivo;
+  if (S.pedidosFeitos && S.pedidosFeitos[chave]) return;
+  (S.pedidosFeitos = S.pedidosFeitos || {})[chave] = 1;
+  pedirTrechoDoHd(camera_id, arquivo, null, true);
+}
+
+/* Monta o player UMA vez (o cabeçalho + os DOIS <video> + o estado + as ações). */
+function montarPlayer(cx) {
+  if (PLAYER && PLAYER.cx === cx) return PLAYER;
   limpar(cx);
   const chapeu = document.createElement('div'); chapeu.className = 'chapeu-trecho';
-  const h = document.createElement('h2'); h.textContent = 'Reprodução do trecho · ' + String(t.arquivo).replace('bloco-', '').replace('.mp4', '')
-    .replace(/(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})/, '$3/$2/$1 $4:$5:$6');
+  const h = document.createElement('h2'); h.id = 'hd-trecho-h';
   const fechar = document.createElement('button'); fechar.className = 'pil'; fechar.textContent = 'fechar';
   fechar.addEventListener('click', () => { S.tocando = null; desenharTrecho(); });
   chapeu.append(h, fechar);
-  cx.appendChild(chapeu);
-  /* A BARRA DE BLOCO SAIU DAQUI (dono, 30/11/2026: "isso está muito confuso"): ela repetia a linha do
-     tempo que está logo acima. O player é o player. */
+  const caixa = document.createElement('div'); caixa.className = 'duplo-video';
+  const v0 = document.createElement('video'); v0.className = 'video-trecho na-tela';
+  v0.controls = true; v0.playsInline = true; v0.preload = 'auto';
+  const v1 = document.createElement('video'); v1.className = 'video-trecho';
+  v1.controls = true; v1.playsInline = true; v1.preload = 'auto';
+  caixa.append(v0, v1);
+  const estado = document.createElement('div'); estado.className = 'estado-trecho';
+  const acoes = document.createElement('div'); acoes.className = 'acoes-trecho';
+  cx.append(chapeu, caixa, estado, acoes);
+  PLAYER = { cx: cx, h: h, caixa: caixa, vids: [v0, v1], ativo: 0, arq: null, estado: estado, acoes: acoes };
+  v0.addEventListener('ended', () => aoTerminarSlot(0));
+  v1.addEventListener('ended', () => aoTerminarSlot(1));
+  return PLAYER;
+}
+
+/* Põe o bloco no slot. `tocar=false` = só PRÉ-CARREGA (não aparece, não toca — é o buffer do próximo). */
+function usarSlot(slot, bloco, tocar) {
+  const P = PLAYER;
+  const v = P.vids[slot];
+  const p = pedidoDoTrecho(bloco.camera_id, bloco.arquivo);
+  if (!p) return false;
+  const url = PRE[bloco.arquivo] || urlDoTrecho(bloco);
+  if (!url) return false;
+  if (v.dataset.arquivo !== bloco.arquivo || v.dataset.url !== url) {
+    v.dataset.arquivo = bloco.arquivo;
+    v.dataset.url = url;
+    v.dataset.pedido = p.id;
+    v.src = url;
+    v.load();
+  }
+  if (tocar) {
+    P.vids[1 - slot].classList.remove('na-tela');
+    v.classList.add('na-tela');
+    P.ativo = slot;
+    const pr = v.play(); if (pr && pr.catch) pr.catch(() => { /* o autoplay pode esperar o gesto */ });
+  }
+  return true;
+}
+
+/* Um bloco acabou: emenda no PRÓXIMO (D5). Se o próximo já está pré-carregado no slot oculto, isso é
+   TROCA DE VISIBILIDADE (sem recarregar) — é isto que tira a pausa "para carregar". */
+function aoTerminarSlot(slot) {
+  const P = PLAYER;
+  if (!P || slot !== P.ativo || !S.tocando) return;
+  const proximo = proximoBlocoDe(S.tocando.arquivo);
+  if (!proximo) return;                       // fim da linha: para na última imagem
+  S.tocando = { camera_id: proximo.camera_id, arquivo: proximo.arquivo };
+  const oculto = 1 - P.ativo;
+  if (P.vids[oculto].dataset.arquivo === proximo.arquivo) {
+    P.arq = proximo.arquivo;                  // troca: o próximo JÁ está no oculto
+    usarSlot(oculto, proximo, true);
+  } else {
+    desenharTrecho();                         // ainda não chegou: o caminho normal decide
+  }
+  const depois = proximoBlocoDe(proximo.arquivo);
+  if (depois) preBuscar(depois);              // a pré-busca continua avançando
+  pintaEstadoDoTrecho();
+}
+
+/* O estado (chegando/pronto/erro) e as ações (baixar/pedir de novo) do trecho atual. */
+function pintaEstadoDoTrecho() {
+  const P = PLAYER;
+  if (!P || !S.tocando) return;
+  const t = S.tocando;
+  const p = pedidoDoTrecho(t.camera_id, t.arquivo);
+  const pronto = p && p.estado === 'enviado';
+  const parcial = (p && p.parcial_bytes) || 0;
+  const jogavel = p && p.estado !== 'erro' && p.estado !== 'sem_resposta';
+  P.caixa.classList.toggle('oculto', !jogavel);
+  P.estado.classList.toggle('aviso', !!(p && p.estado === 'erro'));
   if (!p) {
-    cx.appendChild(notaPil('pedindo o trecho ao computador de captura…'));
+    P.estado.textContent = 'pedindo o trecho ao computador de captura…';
   } else if (p.estado === 'erro') {
-    /* BLOCO SEM SPS/PPS (6/2026): pedir de novo NÃO resolve — o arquivo já está assim no disco do bordo.
-       A tela diz o que aconteceu e o que fazer, em vez de deixar o cliente em loop. */
     const velho = /SPS\/PPS/i.test(p.motivo || '');
-    const nota = notaPil(velho
+    P.estado.textContent = velho
       ? 'este trecho é anterior à correção do gravador (o bloco saiu sem SPS/PPS) e não abre em nenhum '
         + 'player — os blocos gravados a partir da atualização do PC de captura já tocam.'
-      : 'o bordo não conseguiu enviar este trecho: ' + (p.motivo || 'motivo não informado'));
-    nota.classList.add('aviso');
-    cx.appendChild(nota);
+      : 'o bordo não conseguiu enviar este trecho: ' + (p.motivo || 'motivo não informado');
   } else if (p.estado === 'sem_resposta') {
-    cx.appendChild(notaPil('o bordo não respondeu ainda — as imagens continuam no HD da embarcação.'));
+    P.estado.textContent = 'o bordo não respondeu ainda — as imagens continuam no HD da embarcação.';
   } else {
-    const v = document.createElement('video');
-    v.controls = true; v.autoplay = true; v.playsInline = true; v.className = 'video-trecho';
-    v.src = '/api/hd/tocar?id=' + encodeURIComponent(p.id) + '&q=' + (parcial || 0);
-    if (ondeParou > 0.5) v.addEventListener('loadedmetadata', () => { try { v.currentTime = ondeParou; } catch (e) { /* ignora */ } });
-    /* D5: acabou o trecho, emenda no PRÓXIMO da linha do tempo (e o "agora" fecha a linha). */
-    v.addEventListener('ended', () => {
-      const lista = trechosDoCatalogo();
-      const i = lista.findIndex((b) => b.arquivo === t.arquivo);
-      const proximo = i >= 0 ? lista[i + 1] : null;
-      if (proximo) tocarTrecho(proximo.camera_id, proximo.arquivo);
-    });
-    cx.appendChild(v);
-    const estado = document.createElement('div'); estado.className = 'estado-trecho';
-    estado.textContent = pronto
+    P.estado.textContent = pronto
       ? ('trecho completo em terra · ' + emMB(p.bytes || 0) + ' — guardado no lado terra')
-      : ('chegando do bordo em tempo real: já recebi ' + emMB(parcial) +
-         ' — o vídeo toca o que chegou e continua buscando' + textoDeEspera(p.ha_segundos));
-    cx.appendChild(estado);
+      : ('chegando do bordo em tempo real: já recebi ' + emMB(parcial)
+         + ' — o vídeo toca o que chegou e continua buscando' + textoDeEspera(p.ha_segundos));
   }
-  const acoes = document.createElement('div'); acoes.className = 'acoes-trecho';
+  limpar(P.acoes);
   if (pronto) {
     const b = document.createElement('a'); b.className = 'pil'; b.textContent = 'baixar';
     b.href = '/api/hd/baixar?id=' + encodeURIComponent(p.id);
-    acoes.appendChild(b);
+    P.acoes.appendChild(b);
   }
   /* "pedir de novo" SÓ quando repetir pode dar outro resultado. Bloco sem SPS/PPS está perdido: insistir
      é mentir para o cliente (dono, 30/11/2026). */
@@ -1369,18 +1463,53 @@ function desenharTrecho() {
   if (p && (p.estado === 'sem_resposta' || (p.estado === 'erro' && !perdido))) {
     const r = document.createElement('button'); r.className = 'pil'; r.textContent = 'pedir de novo';
     r.addEventListener('click', () => pedirTrechoDoHd(t.camera_id, t.arquivo, null));
-    acoes.appendChild(r);
+    P.acoes.appendChild(r);
   }
-  cx.appendChild(acoes);
 }
 
-/* O cliente clicou em "ver": o trecho é pedido ao bordo (se ainda não foi) e o player abre na hora. */
+function desenharTrecho() {
+  const cx = $('hd-trecho');
+  if (!cx) return;
+  const t = S.tocando;
+  if (!t) { cx.classList.add('oculto'); limpar(cx); PLAYER = null; return; }
+  cx.classList.remove('oculto');
+  const P = montarPlayer(cx);
+  const p = pedidoDoTrecho(t.camera_id, t.arquivo);
+  const proximo = proximoBlocoDe(t.arquivo);
+  P.h.textContent = 'Reprodução do trecho · ' + tituloDoArquivo(t.arquivo);
+  if (!p) pedirSeFalta(t.camera_id, t.arquivo);
+  /* A ORDEM do PRÓXIMO bloco vai CEDO (não no fim do atual) — o bordo já começa a mandar. */
+  if (proximo) pedirSeFalta(proximo.camera_id, proximo.arquivo);
+  const jogavel = p && p.estado !== 'erro' && p.estado !== 'sem_resposta';
+  if (jogavel && P.arq !== t.arquivo) {
+    P.arq = t.arquivo;
+    const oculto = 1 - P.ativo;
+    if (P.vids[oculto].dataset.arquivo === t.arquivo) usarSlot(oculto, t, true);
+    else usarSlot(P.ativo, t, true);
+  }
+  /* A PRÉ-BUSCA do próximo: baixa o bloco inteiro e o deixa pronto no <video> oculto. */
+  if (proximo) {
+    const livre = 1 - P.ativo;
+    if (P.vids[livre].dataset.arquivo !== t.arquivo) {
+      preBuscar(proximo).then((url) => {
+        if (!PLAYER || PLAYER !== P) return;
+        if (!S.tocando || S.tocando.arquivo !== t.arquivo) return;   // o cliente mudou de bloco: não pisa
+        if (P.vids[livre].dataset.arquivo === t.arquivo) return;
+        if (url) usarSlot(livre, proximo, false);
+      });
+    }
+  }
+  pintaEstadoDoTrecho();
+}
+
+/* O cliente clicou na fita (ou num trecho): o trecho é pedido ao bordo (se ainda não foi) e o player abre
+   na hora. O buffer do PRÓXIMO bloco já começa aqui. */
 function tocarTrecho(camera_id, arquivo) {
   S.tocando = { camera_id: camera_id, arquivo: arquivo };
-  const p = pedidoDoTrecho(camera_id, arquivo);
-  if (!p || p.estado === 'sem_resposta' || p.estado === 'erro') pedirTrechoDoHd(camera_id, arquivo, null);
+  if (!pedidoDoTrecho(camera_id, arquivo)) pedirSeFalta(camera_id, arquivo);
   desenharTrecho();
 }
+
 
 
 /* BLOCO 2 — o que já chegou EM TERRA nas transmissões (o vídeo que passou pela rede). Nada é apagado
@@ -2062,12 +2191,13 @@ async function carregarHd() {
   S.hd = (r.ok && r.corpo) || { catalogos: [], pedidos: [] };
   return S.hd;
 }
-async function pedirTrechoDoHd(cameraId, arquivo, botao) {
+async function pedirTrechoDoHd(cameraId, arquivo, botao, silencioso) {
   if (botao) { botao.disabled = true; botao.textContent = 'pedindo…'; }
   const r = await api('/api/hd/pedir', { method: 'POST', body: JSON.stringify({ camera_id: cameraId, arquivo }) });
   if (r.ok) { await carregarHd(); desenharTela(); return; }
   if (botao) { botao.disabled = false; botao.textContent = 'pedir'; }
-  alert((r.corpo && r.corpo.erro) || 'não consegui pedir este trecho');
+  /* A pré-busca dispara o pedido sozinha: um alerta ali seria um susto sem clique nenhum. */
+  if (!silencioso) alert((r.corpo && r.corpo.erro) || 'não consegui pedir este trecho');
 }
 setInterval(relogios, 1000); setInterval(() => { if (S.tela === 'visualizar') pintarEstados(); }, 2000);
 /* "estou aqui" da transmissao (10 s): e' o que mantem viva a sessao aberta nesta tela */

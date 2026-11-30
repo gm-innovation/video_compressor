@@ -20,6 +20,18 @@ RAIZ = pathlib.Path(__file__).resolve().parent.parent
 # `ambiente.json` que esta' no repositorio, e passaria a falar com a producao em vez de responder em casa.
 os.environ["LECSOR_SEM_AMBIENTE"] = "1"
 PROVAS = (
+    # RODADA 0.38.0 — A REPRODUCAO CONTINUA SEM TRAVAR (feature Reversa 005). Dono, 30/11/2026: *"quando
+    # passa para o outro bloco a imagem para pra carregar, o buffer tem que acontecer enquanto o bloco
+    # anterior esta' sendo transmitido"*. A causa era NOSSA, no player: `desenharTrecho()` recriava o
+    # `<video>` a cada troca de bloco e so' pedia o proximo no fim do atual. Agora sao DOIS `<video>` (um
+    # na tela, um oculto), o proximo bloco e' BAIXADO INTEIRO (blob) enquanto o atual toca e a emenda e'
+    # TROCA DE VISIBILIDADE (sem recriar elemento, sem pedir `src` novo). Prova de tela nova:
+    #  (1) `tests/e2e-reproducao-continua-sem-travar.py` — mede os dois `<video>`, o buffer do proximo no
+    #      oculto e a emenda por visibilidade (o mesmo par de elementos). As provas do play (0.34.0) e do
+    #      radar (0.33.0) passam a olhar o `<video>` ATIVO (`.video-trecho.na-tela`), nao o primeiro.
+    #  (2) A fita continua da 0.37.0 e as provas do play (0.34.0) / do radar (0.33.0) seguem na suite —
+    #      so' passaram a olhar o `<video>` ATIVO (`.video-trecho.na-tela`).
+    "tests/e2e-reproducao-continua-sem-travar.py",
     # RODADA 0.37.0 — A LINHA DO TEMPO VIRA UM DVR/NVR DE VERDADE, COM A FITA CONTINUA (dono,
     # 30/11/2026: *"te enviei alguns modelos de linha do tempo, a que temos hoje nao e' o que quero"* e,
     # depois de escolher o modelo 3, *"a gravacao deve ser continua, mesmo que seja gravado em blocos, na

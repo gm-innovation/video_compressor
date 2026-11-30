@@ -254,10 +254,13 @@ def main() -> int:  # noqa: C901  (a prova e' longa de proposito: mede a jornada
             print("== 4. o play: clicar na FITA (no minuto gravado) abre o PLAYER (o 'dar play' que faltava)")
             clicar_no_minuto(pag, novo["inicio"])
             pag.wait_for_selector("#hd-trecho:not(.oculto)", timeout=15000)
-            pag.wait_for_selector(".video-trecho", timeout=15000)
-            src = pag.get_attribute(".video-trecho", "src") or ""
+            pag.wait_for_selector(".video-trecho.na-tela", timeout=15000)
+            # 0.38.0: DOIS <video> (o que toca + o que pré-carrega o próximo). O que toca é o `na-tela`.
+            ativo = pag.locator(".video-trecho.na-tela").first
+            ped = ativo.get_attribute("data-pedido") or ""
+            src = ativo.get_attribute("src") or ""
             checar("o player aponta para o trecho puxado do computador de captura",
-                   "/api/hd/tocar?id=ped-0001" in src, src)
+                   ped == "ped-0001" and "/api/hd/tocar?id=ped-0001" in src, f"{ped} · {src[:60]}")
 
             print()
             print("== 5. o trecho que ja' chegou: 200 + o arquivo INTEIRO, e aceita Range")
@@ -277,21 +280,24 @@ def main() -> int:  # noqa: C901  (a prova e' longa de proposito: mede a jornada
                    f"{med['range']} · {med['rangeBytes']} B")
 
             print()
-            print("== 6. o <video> NAO e' recriado enquanto o trecho nao muda (o play nao reinicia)")
-            handle = pag.query_selector(".video-trecho")
+            print("== 6. o player e' DOIS <video> e nenhum e' recriado na atualizacao da tela (nao reinicia)")
+            handles = pag.query_selector_all(".video-trecho")
             pag.wait_for_timeout(6000)
-            ligado = pag.evaluate("(e) => !!(e && e.isConnected)", handle)
-            checar("o <video> do play continua o MESMO durante a atualizacao da tela (nao reinicia)", ligado)
+            ligados = [pag.evaluate("(e) => !!(e && e.isConnected)", h) for h in handles]
+            checar("o player e' de DOIS <video> e os dois continuam os MESMOS durante a atualizacao da tela",
+                   len(handles) == 2 and all(ligados), f"{len(handles)} video(s), conectados={ligados}")
 
             print()
             print("== 7. o trecho que AINDA ESTA' CHEGANDO: o player abre e a tela diz quanto ja' chegou (D4)")
             clicar_no_minuto(pag, meio["inicio"])
-            pag.wait_for_selector(".video-trecho", timeout=15000)
+            pag.wait_for_selector(".video-trecho.na-tela", timeout=15000)
             pag.wait_for_timeout(1500)
             estado = pag.locator("#hd-trecho .estado-trecho").inner_text()
-            src2 = pag.get_attribute(".video-trecho", "src") or ""
+            ativo2 = pag.locator(".video-trecho.na-tela").first
+            ped2 = ativo2.get_attribute("data-pedido") or ""
+            src2 = ativo2.get_attribute("src") or ""
             checar("tocar o trecho que esta' chegando abre o player do lado do bordo (D4)",
-                   "/api/hd/tocar?id=ped-0002" in src2, src2)
+                   ped2 == "ped-0002" and "/api/hd/tocar?id=ped-0002" in src2, f"{ped2} · {src2[:60]}")
             checar("a tela diz quanto do trecho ja' chegou, sem prometer mais do que tem",
                    "chegando do bordo" in estado and f"{parcial_esperado / 1048576:.1f} MB" in estado, estado)
             print(f"     parcial medido: {parcial_esperado} B — a tela escreveu: {estado}")

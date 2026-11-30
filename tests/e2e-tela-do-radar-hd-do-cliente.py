@@ -193,10 +193,14 @@ def main() -> int:
             print("== 3. o trecho que JA' chegou em terra toca no player e BAIXA")
             clicar_no_minuto(pag, blocos[0]["inicio"])
             pag.wait_for_selector("#hd-trecho:not(.oculto)", timeout=15000)
-            pag.wait_for_selector(".video-trecho", timeout=15000)
-            src = pag.get_attribute(".video-trecho", "src") or ""
+            pag.wait_for_selector(".video-trecho.na-tela", timeout=15000)
+            # 0.38.0: DOIS <video> (o que toca e o que pre-carrega o proximo). O que esta' tocando e' o
+            # que tem a classe `na-tela` — e' nele que o player aponta o pedido.
+            ativo = pag.locator(".video-trecho.na-tela").first
+            ped = ativo.get_attribute("data-pedido") or ""
+            src = ativo.get_attribute("src") or ""
             checar("o trecho do radar que ja' esta' em terra abre no player",
-                   "/api/hd/tocar?id=ped-0001" in src, src)
+                   ped == "ped-0001" and "/api/hd/tocar?id=ped-0001" in src, f"{ped} · {src[:60]}")
             baixar = pag.locator('#hd-trecho a[href*="/api/hd/baixar?id="]')
             checar("o trecho pronto oferece o BAIXAR", baixar.count() == 1, f"{baixar.count()} link(s)")
             with pag.expect_download() as dl:

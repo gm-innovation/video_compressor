@@ -286,7 +286,12 @@ table.historico tr:last-child td{border-bottom:0}
   background:var(--painel,#0f172a);display:flex;flex-direction:column;gap:10px}
 .chapeu-trecho{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .chapeu-trecho h2{margin:0;font-size:14px}
-.video-trecho{width:100%;max-height:60vh;background:#000;border-radius:8px}
+/* O PLAYER CONTÍNUO: DOIS <video> empilhados na MESMA célula. O que tem a classe `na-tela` é o visível;
+   o outro fica oculto (visibility:hidden — não recebe clique e continua podendo pré-carregar). A troca de
+   bloco é só a classe mudar de um para o outro — NUNCA se recria o <video>. */
+.duplo-video{display:grid;width:100%;background:#000;border-radius:8px;overflow:hidden}
+.duplo-video .video-trecho{grid-area:1 / 1;width:100%;max-height:60vh;background:#000;border-radius:8px}
+.duplo-video .video-trecho:not(.na-tela){visibility:hidden}
 .estado-trecho{font-size:12px;color:var(--fraco,#94a3b8)}
 .acoes-trecho{display:inline-flex;align-items:center;gap:6px}
 
