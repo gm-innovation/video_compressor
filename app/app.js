@@ -937,6 +937,103 @@ function montarBarraDoTempo(meu) {
 
 function notaPil(texto) { const p = document.createElement('p'); p.className = 'nota'; p.textContent = texto; return p; }
 
+/* ------------------------------------------------------------------------- A LINHA DO TEMPO DO "NVR"
+   (dono, 30/11/2026: "essa tela de gravações não é o que buscamos ... o que precisamos é de algo como um
+   app de dvr ou nvr"). O que o cliente vê aqui é o que EXISTE, em dois níveis — como num NVR de verdade:
+
+     · DIA    — 24 horas; cada hora enche na proporção dos minutos gravados e o buraco fica à vista;
+     · MINUTOS— a hora escolhida, minuto a minuto; o minuto GRAVADO é clicável (puxa aquele bloco do
+                computador de captura e abre o player) e o minuto sem gravação é buraco.
+
+   A fonte é o catálogo que o bordo já publica (`inicio` em ISO, um bloco por minuto). Nada é inventado:
+   hora sem bloco no catálogo aparece como buraco, e não como "gravado". */
+function blocosDoDia(dia) {
+  return trechosDoCatalogo().filter((b) => String(b.inicio).slice(0, 10) === dia);
+}
+
+function desenharLinhaDoDia() {
+  const cx = $('hd-linha-do-dia');
+  if (!cx) return;
+  if (S.tela !== 'gravacoes') { cx.classList.add('oculto'); return; }
+  cx.classList.remove('oculto');
+  const hoje = partesLocais(new Date()).data;
+  const dia = (($('hd-de-data') || {}).value || '').slice(0, 10) || hoje;
+  const blocos = blocosDoDia(dia);
+  /* minuto (HH:MM) -> bloco; a hora escolhida nasce na hora do bloco mais recente do dia (no "agora",
+     quando o dia é hoje) e NÃO se perde a cada ciclo de 5 s: ela é guardada por dia. */
+  const porMinuto = {};
+  for (const b of blocos) porMinuto[String(b.inicio).slice(11, 16)] = b;
+  if (S.diaEscolhido !== dia) { S.diaEscolhido = dia; S.horaEscolhida = ''; }
+  if (!/^\d{2}$/.test(String(S.horaEscolhida || ''))) {
+    S.horaEscolhida = dia === hoje
+      ? dois(new Date().getHours())
+      : (blocos.length ? String(blocos[blocos.length - 1].inicio).slice(11, 13) : '00');
+  }
+  const hh = S.horaEscolhida;
+
+  const rotuloDia = $('ldd-dia');
+  if (rotuloDia) rotuloDia.textContent = dia.split('-').reverse().join('/');
+  const conta = $('ldd-conta');
+  if (conta) {
+    conta.textContent = blocos.length
+      ? (blocos.length + ' minuto(s) gravado(s) neste dia'
+         + (dia === hoje && porMinuto[new Date().toTimeString().slice(0, 5)] ? ' · gravando agora' : ''))
+      : 'nenhum minuto gravado neste dia';
+  }
+
+  /* ---- NÍVEL 1: o DIA ---- */
+  const casaDasHoras = $('ldd-horas');
+  if (casaDasHoras) {
+    limpar(casaDasHoras);
+    for (let h = 0; h < 24; h++) {
+      const h2 = dois(h);
+      const doHora = blocos.filter((b) => String(b.inicio).slice(11, 13) === h2).length;
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'ldd-hora' + (doHora ? ' tem' : '') + (h2 === hh ? ' escolhida' : '')
+        + (dia === hoje && Number(h2) === new Date().getHours() ? ' agora' : '');
+      b.dataset.hora = h2;
+      b.title = h2 + ' h — ' + (doHora ? doHora + ' minuto(s) gravado(s)' : 'sem gravação');
+      const cheio = document.createElement('i');
+      cheio.className = 'ldd-cheio';
+      cheio.style.height = Math.round(100 * doHora / 60) + '%';
+      const t = document.createElement('span');
+      t.textContent = h2;
+      b.append(cheio, t);
+      b.addEventListener('click', () => {
+        S.horaEscolhida = h2;
+        const de = $('hd-de-data'); if (de) de.value = dia;
+        desenharLinhaDoDia();
+      });
+      casaDasHoras.appendChild(b);
+    }
+  }
+
+  /* ---- NÍVEL 2: os MINUTOS da hora escolhida ---- */
+  const casaDosMin = $('ldd-minutos');
+  if (!casaDosMin) return;
+  limpar(casaDosMin);
+  const agoraMin = new Date().toTimeString().slice(0, 5);
+  for (let m = 0; m < 60; m++) {
+    const mm = dois(m);
+    const chave = hh + ':' + mm;
+    const bloco = porMinuto[chave];
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.minuto = chave;
+    b.className = 'ldd-minuto ' + (bloco ? 'gravado' : 'buraco')
+      + (dia === hoje && chave === agoraMin ? ' agora' : '');
+    b.title = chave + (bloco ? ' · gravado (' + emMB(bloco.bytes) + ') — clique para ver'
+                             : ' · sem gravação');
+    if (bloco) {
+      b.addEventListener('click', () => tocarTrecho(bloco.camera_id, bloco.arquivo));
+    } else {
+      b.disabled = true;
+    }
+    casaDosMin.appendChild(b);
+  }
+}
+
 /* O player: abre quando o cliente clica em "ver" (ou num segmento da barra). Puxa o trecho do bordo e toca
    ENQUANTO chega; quando o trecho acaba, a linha do tempo emenda no próximo (D5). */
 function desenharTrecho() {
@@ -1210,6 +1307,9 @@ function desenharTela() {
   $('sub-tela').textContent = sub + (emb ? ' · ' + emb : '');
   $('controles').classList.toggle('oculto', S.tela !== 'visualizar');
   $('hd-filtro').classList.toggle('oculto', S.tela !== 'gravacoes');
+  // A LINHA DO TEMPO do DVR e' da tela de Gravacoes: fora dela, some (nao e' enfeite fixo). O
+  // `desenharLinhaDoDia()` do ramo de gravacoes volta a mostrar logo abaixo.
+  $('hd-linha-do-dia').classList.toggle('oculto', S.tela !== 'gravacoes');
   $('paginacao').classList.add('oculto');
   const t = S.tela;
   if (t === 'alertas') {
@@ -1234,6 +1334,7 @@ function desenharTela() {
     /* O PLAY (dono, 27/11/2026): a linha do tempo + o player ficam colados na tabela do HD e se atualizam
        sozinhos enquanto o trecho chega do bordo (o `parcial_bytes` cresce e a impressão muda). */
     encherSeletoresDoPeriodo();
+    desenharLinhaDoDia();
     desenharTrecho();
   } else if (t === 'cameras') {
     /* A coluna Tipo (dono, 25/11/2026): radar de óleo e FLIR (térmica) aparecem nomeados — o

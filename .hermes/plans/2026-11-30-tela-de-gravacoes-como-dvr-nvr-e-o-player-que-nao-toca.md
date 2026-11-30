@@ -159,6 +159,23 @@ há linha do tempo de 24 h, e o que toca é o arquivo de **um** pedido — não 
 | 5 — gravado em terra (J5) | **A FAZER** | — |
 | 6 — prova, docs e publicação | **EM CURSO** (regressão + release 0.32.0) | `tools/regressao-0130.py` |
 
+### Status da execução (30/11/2026 — rodada 0.33.0): a tela DVR/NVR e a J5
+
+| Fase | Estado | Prova |
+|------|--------|-------|
+| 4 — tela DVR/NVR · **P0** linha do tempo 24 h | **FEITA** (`#hd-linha-do-dia`: 24 barras de hora com preenchimento proporcional + "agora"; 60 minutos da hora escolhida; minuto gravado clica → `/api/hd/pedir` → player; buraco não clica; esconde fora de Gravações) | `tests/e2e-dvr-linha-do-tempo.py` — **16/16 verde** no Chromium |
+| 4 — Grade só radar+FLIR · **P1** / "baixar intervalo" · **P1** / miniaturas · **P2** | **A FAZER** | — |
+| 3 — túnel de leitura (Range/cache em terra) | **A FAZER** (o clique usa a rota de sempre, `/api/hd/pedir`) | — |
+| 5 — **P1** J5: sair da tela apaga o gravado em terra | **FEITA** (o ramo `tipo == "encerrar"` de `_executar_saida` agora apaga o arquivo, marca `gravacoes.apagada_em` e audita `cliente_saiu_da_tela` + `gravacoes_apagadas`) | `tests/test-j5-saida-da-tela-apaga-o-gravado.py` — **5/5 verde**, e **4/5 falham** com a correção fora (prova vermelha medida) |
+| 5 — **P2** tabela "gravado em terra" no mesmo player | **A FAZER** | — |
+| 6 — prova, docs e publicação | **EM CURSO** (regressão + release 0.33.0) | `tools/regressao-0130.py` |
+
+**O que o dono ganha nesta rodada:** a tela de Gravações deixou de ser uma tabela e virou **DVR/NVR** —
+o dia inteiro numa régua (vê-se o buraco, não só o que existe, e a hora de agora está marcada) e os
+minutos da hora escolhida, em que **clicar no minuto gravado toca aquele trecho** e clicar no buraco não
+faz nada. E a regra que ele escreveu (J5: *"quando ele desligar o sistema ou sair da tela os arquivos
+serão apagados"*) passou a valer também no caminho do "encerrar", que era por onde o arquivo escapava.
+
 **O que o cliente já ganha nesta rodada:** o "ver" de um bloco **fechado** passa a abrir imagem (antes não
 abria nenhum); o bloco do minuto corrente responde *"bloco ainda em gravacao"* em vez de entregar um
 arquivo cortado; trecho cortado ou sem SPS/PPS não vira "pronto em terra".

@@ -97,6 +97,25 @@
       <span class="rotulo-hd" id="hd-resumo"></span>
     </div>
 
+    <!-- A LINHA DO TEMPO DO DVR (dono, 30/11/2026: "essa tela de gravações não é o que buscamos, e o
+         player nem funciona. o que precisamos é de algo como um app de dvr ou nvr"). DOIS NÍVEIS, como
+         num NVR: o DIA (24 horas, uma barra por hora) e os MINUTOS da hora escolhida. O que existe
+         (gravado) e o que NÃO existe (buraco) ficam separados, e o "agora" aparece marcado. Clicar num
+         minuto gravado puxa aquele bloco do computador de captura e abre o player. -->
+    <div class="linha-do-dia oculto" id="hd-linha-do-dia" data-testid="linha-do-dia">
+      <div class="ldd-cabecalho">
+        <span class="ldd-titulo">Linha do tempo <b id="ldd-dia">—</b></span>
+        <span class="ldd-legenda">
+          <span class="ldd-amostra gravado"></span>gravado
+          <span class="ldd-amostra buraco"></span>sem gravação
+          <span class="ldd-agora-amostra"></span>agora
+        </span>
+        <span class="ldd-conta" id="ldd-conta"></span>
+      </div>
+      <div class="ldd-horas" id="ldd-horas"></div>
+      <div class="ldd-minutos" id="ldd-minutos"></div>
+    </div>
+
     <!-- O PLAY DO TRECHO (dono, 27/11/2026: "não aparece nada para dar play na gravação, eu deveria poder dar
          play e ver em tempo real com barra de linha do tempo"). Vive FORA da tabela: a barra de linha do tempo
          (o que existe, os buracos e o "agora") e o player que puxa o trecho do bordo ENQUANTO ele chega. -->

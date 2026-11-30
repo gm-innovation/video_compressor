@@ -558,6 +558,8 @@ def _executar_saida(item: dict) -> None:
     if item["tipo"] == "sair":
         sair_da_tela(email, item.get("embarcacao") or "", item.get("ip") or "")
         return
+    ip = item.get("ip") or ""
+    quem = {"id": None, "email": email}
     for tid in item["ids"]:
         with conexao() as c:
             linha = c.execute("SELECT * FROM transmissoes WHERE id=?", (tid,)).fetchone()
@@ -567,8 +569,19 @@ def _executar_saida(item: dict) -> None:
         if fechar_transmissao(tid, "encerrada", "a tela do cliente foi fechada"):
             parar_se_ninguem_vendo(t["embarcacao_id"], t["camera_id"], t["fluxo_id"],
                                    "nao havia mais ninguem vendo")
-            auditar({"id": None, "email": email}, "transmissao_encerrada",
-                    f"{t['camera_id']} (a tela nao voltou depois da recarga)", item.get("ip") or "")
+            auditar(quem, "transmissao_encerrada",
+                    f"{t['camera_id']} (a tela nao voltou depois da recarga)", ip)
+    # A TELA NAO VOLTOU: ALÉM de fechar a transmissão, o que ele gravou e' APAGADO (a regra do dono,
+    # J5: "quando ele desligar o sistema ou sair da tela os arquivos serao apagados"). Este ramo
+    # fechava so' a transmissao: o arquivo gravado em terra ficava para tras quando o pedido de saida
+    # que sobreviveu na carencia era o do "encerrar" (o `SAIDAS_PENDENTES` guarda UM por e-mail — a
+    # tela manda os dois no `pagehide`, e valia o ultimo que chegasse). O caminho do "sair" ja' fazia
+    # o servico inteiro; agora os dois fazem.
+    feito = apagar_gravacoes_do_cliente(quem, "a tela do cliente nao voltou depois de fechar", ip,
+                                        item.get("embarcacao") or "")
+    auditar(quem, "cliente_saiu_da_tela",
+            f"a tela nao voltou depois de fechar: {len(item['ids'])} transmissao(oes) encerrada(s), "
+            f"{len(feito['apagadas'])} gravacao(oes) apagada(s), {feito['bytes']} B", ip)
 
 
 SEGUNDOS_SEM_RESPOSTA = 30         # a maquina de captura nao respondeu a ordem (nunca foi entregue)

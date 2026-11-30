@@ -51,6 +51,19 @@ PROVAS = (
     #      trecho cortado / sem SPS/PPS em vez de marcar "pronto em terra".
     "tests/test-bloco-do-bordo-toca.py",
     "tests/test-trecho-cortado-nao-vira-historico.py",
+    # RODADA 0.33.0 — A TELA DE GRAVACOES COMO UM DVR/NVR E A REGRA J5 (dono, 30/11/2026: "essa tela de
+    # gravacoes nao e' o que buscamos ... o que precisamos e' de algo como um app de dvr ou nvr", "a
+    # visao de dvr/nvr e' apenas para o radar de oleo/flir, nao para cameras comuns").
+    #  (1) `tests/e2e-dvr-linha-do-tempo.py` — a PROVA DE TELA: a linha do tempo com o DIA (24 horas
+    #      mostrando o que EXISTE x o buraco, com a hora de agora marcada) e os MINUTOS da hora escolhida
+    #      (o minuto GRAVADO clicavel puxa aquele bloco do computador de captura e abre o player; o minuto
+    #      sem gravacao e' buraco). Antes, o "play" nao existia na tela.
+    #  (2) `tests/test-j5-saida-da-tela-apaga-o-gravado.py` — A REGRA DO DONO ("quando ele desligar o
+    #      sistema ou sair da tela os arquivos serao apagados"): a tela manda DUAS saidas no `pagehide` e o
+    #      lado terra guarda UMA por e-mail; quando a que sobreviveu era a do "encerrar", o ramo fechava a
+    #      transmissao e NAO apagava o arquivo gravado em terra nem auditava `cliente_saiu_da_tela`.
+    "tests/e2e-dvr-linha-do-tempo.py",
+    "tests/test-j5-saida-da-tela-apaga-o-gravado.py",
     # RODADA 0.30.0 — UM PID SOZINHO NAO E' IDENTIDADE: o gravador do HD voltava a morrer por `signal 15`
     # (dono, 27/11/2026: *"4 blocos no hd e o gravador nao esta' de pe'"*, com o `gravador.log` mostrando
     # 4x `Exiting normally, received signal 15`). MEDIDO nesta bancada: `os.kill(pid, 0)` no **Windows
