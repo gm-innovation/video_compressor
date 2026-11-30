@@ -72,28 +72,17 @@
       </div>
     </header>
 
+    <!-- O DIA DO DVR — UM CAMINHO SÓ (dono, 30/11/2026: "isso está muito confuso"). A tela tinha TRÊS
+         navegações para a mesma coisa (o filtro `de…até` + os 4 atalhos + a tabela "Gravado a bordo") e a
+         lista duplicada. O que fica é o DIA: a HORA e o MINUTO se escolhem na própria linha do tempo (o
+         nível de baixo). `#hd-resumo` só fala quando o catálogo não chegou — é o motivo, não a contagem. -->
     <div class="faixa-hd oculto" id="hd-filtro">
-      <span class="rotulo-hd">Procurar nos trechos gravados a bordo — escolha o dia e a hora (nada de digitar):</span>
       <span class="grupo-hd">
-        <span class="rotulo-hd">de</span>
-        <input type="date" id="hd-de-data" title="Dia inicial">
-        <select id="hd-de-hora" title="Hora inicial"></select>
-        <select id="hd-de-min" title="Minuto inicial"></select>
+        <button class="pil passo-dia" id="hd-dia-antes" type="button" title="dia anterior">‹</button>
+        <input type="date" id="hd-de-data" title="Dia da gravação">
+        <button class="pil passo-dia" id="hd-dia-depois" type="button" title="dia seguinte">›</button>
       </span>
-      <span class="grupo-hd">
-        <span class="rotulo-hd">até</span>
-        <input type="date" id="hd-ate-data" title="Dia final">
-        <select id="hd-ate-hora" title="Hora final"></select>
-        <select id="hd-ate-min" title="Minuto final"></select>
-      </span>
-      <button class="pil" id="hd-filtrar">filtrar</button>
-      <button class="pil" id="hd-tudo">ver tudo</button>
-      <span class="grupo-hd" id="hd-atalhos">
-        <button class="pil" data-atalho="30min" type="button">últimos 30 min</button>
-        <button class="pil" data-atalho="2h" type="button">últimas 2 h</button>
-        <button class="pil" data-atalho="hoje" type="button">hoje</button>
-        <button class="pil" data-atalho="ontem" type="button">ontem</button>
-      </span>
+      <button class="pil" id="hd-hoje" type="button">hoje</button>
       <span class="rotulo-hd" id="hd-resumo"></span>
     </div>
 

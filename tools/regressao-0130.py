@@ -20,6 +20,29 @@ RAIZ = pathlib.Path(__file__).resolve().parent.parent
 # `ambiente.json` que esta' no repositorio, e passaria a falar com a producao em vez de responder em casa.
 os.environ["LECSOR_SEM_AMBIENTE"] = "1"
 PROVAS = (
+    # RODADA 0.34.0 — A TELA DE GRAVACOES VIRA UM CAMINHO SO' (dono, 30/11/2026, com a tela aberta:
+    # *"isso esta' muito confuso, nao precisa tambem dessa lista no bloco abaixo 'Gravado a bordo...', e o
+    # player continua nao funcionando"*). O dono mandou tirar os TRES caminhos redundantes para a mesma
+    # coisa: (a) a barra de filtro `de…ate'` + os 4 atalhos; (b) a lista "Gravado a bordo" (a tabela do HD
+    # do bordo). O que fica e' UM caminho: o DIA (passo + campo + "hoje") e a LINHA DO TEMPO (o DVR), mais
+    # a lista do que o CLIENTE gravou ("Suas gravacoes"). Decisoes do dono: D1 = "sai a barra de/ate'
+    # inteira"; D2 = esta tela mostra "apenas gravacoes feitas pelo cliente"; D4 = o bordo avisa sozinho
+    # quando grava bloco que nao abre. As tres provas foram REESCRITAS para a especificacao nova:
+    #  (1) `tests/e2e-pagina-unica-de-gravacoes.py` — a pagina abre com o DIA e SEM o filtro `de…ate'`,
+    #      desenha UMA tabela (a do cliente, "Suas gravacoes") e o aviso de bloco ilegivel do bordo;
+    #  (2) `tests/e2e-tela-do-radar-hd-do-cliente.py` — o cliente acha o trecho do radar na linha do tempo,
+    #      toca no player, BAIXA o trecho inteiro e o pedido novo vira pedido de verdade no lado terra;
+    #  (3) `tests/e2e-play-do-trecho-e-seletor-sem-digitar.py` — o DIA sem digitar (passo + calendario), e
+    #      o play: player aberto, 200 + arquivo inteiro, `Range`, o `<video>` que nao reinicia e o trecho
+    #      que ainda ESTA' CHEGANDO (D4).
+    "tests/e2e-pagina-unica-de-gravacoes.py",
+    "tests/e2e-tela-do-radar-hd-do-cliente.py",
+    "tests/e2e-play-do-trecho-e-seletor-sem-digitar.py",
+    #  (4) `tests/e2e-observador-do-radar.py` — a pagina "Gravacoes" do OBSERVADOR (Petrobras/IBAMA)
+    #      tambem e a linha do tempo: o nome da EMBARCACAO mora no cabecalho do DIA e o minuto
+    #      gravado de cada empresa aparece na hora certa (antes, a lista "Gravado a bordo" dizia de
+    #      qual embarcacao era e essa lista saiu).
+    "tests/e2e-observador-do-radar.py",
     # RODADA 0.31.0 — O BORDO QUE NAO LIGA A CAMERA E A FILA DE ORDENS ORFA (dono, 30/11/2026, depois de
     # 2 dias de bordo ligado: *"aparentemente esta' gravando e tem 3868 blocos no hd, porem, tento
     # religar as cameras no painel do cliente e a resposta que tenho e' a seguinte: 'a maquina de captura
@@ -95,7 +118,8 @@ PROVAS = (
     # captura mediu; o cliente escolhe o período clicando (calendário + hora + minuto + atalhos) e toca o
     # trecho com linha do tempo — o bloco sai MP4 FRAGMENTADO, então o play toca o que já chegou (D4).
     "tests/test-escolha-do-disco-e-cota-do-hd.py",
-    "tests/e2e-play-do-trecho-e-seletor-sem-digitar.py",
+    # (o `e2e-play-do-trecho-e-seletor-sem-digitar.py` da 0.28.0 foi REESCRITO na 0.34.0 e esta' na lista
+    #  no topo, com as outras duas provas daquela rodada — sem filtro `de…ate'`, so' o DIA)
     "tests/e2e-saude-do-bordo-no-admin.py",
     # RODADA 0.27.1 — O GRAVADOR DO HD VOLTA A LER O CADASTRO NO PYTHON EMBUTIDO (dono, 27/11/2026:
     # "no sistema do admin: 'o hd de bordo continua nao gravando as imagens do radar de oleo'" e "no app
@@ -210,12 +234,13 @@ PROVAS = (
     # cadastro do bordo nao se perde (Fase 3)
     "tests/test-fluxo-no-lado-terra.py",
     # observador / Petrobras (Fase 4)
-    "tests/e2e-observador-do-radar.py",
+    # (as duas provas do observador foram REESCRITAS na 0.34.0 — a lista "Gravado a bordo" saiu e a
+    #  pagina virou a linha do tempo que nomeia a embarcacao — e estao' na lista no topo)
     # RODADA 0.24.0 — "as telas 'Gravacoes' e 'Radar de oleo (HD)' podem ser uma pagina apenas
     # 'Gravacoes'" (dono, 26/11/2026): a pagina unica (bloco do bordo + bloco de terra), o filtro por
     # data e hora valendo nos dois, e o pedido/baixar do bordo seguindo na mesma tela.
-    "tests/e2e-pagina-unica-de-gravacoes.py",
-    "tests/e2e-tela-do-radar-hd-do-cliente.py",
+    # (as duas provas da 0.24.0 foram REESCRITAS na 0.34.0 — o filtro `de…ate' e a lista "Gravado a bordo"
+    #  sairam — e estao' na lista no topo, junto do `e2e-play-do-trecho-e-seletor-sem-digitar.py`)
     # RODADA 0.24.0 — os QUATRO TIPOS DE CLIENTE: o tipo e' DERIVADO dos vinculos (`escopo_do_cliente`)
     # e a prova mede, contra o servidor, o que cada um dos 4 usuarios enxerga (1 embarcacao / algumas /
     # todas da empresa / todas as empresas) — inclusive o HD do bordo e o historico de terra.

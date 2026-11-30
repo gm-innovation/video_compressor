@@ -1,24 +1,28 @@
 #!/usr/bin/env python3
-"""Prova de TELA do PLAY DO TRECHO e do SElETOR DE PERÍODO SEM DIGITAR (0.28.0).
+# -*- coding: utf-8 -*-
+"""Prova de TELA do PLAY DO TRECHO e do DIA ESCOLHIDO SEM DIGITAR (0.34.0).
 
-Palavras do dono (27/11/2026):
-  "preciso poder selecionar data e hora, não ter que digitar";
-  "não aparece nada para dar play na gravação, eu deveria poder dar play e ver em tempo real com barra de
-   linha do tempo".
-Decisões dele: D4 = "do bordo em tempo real" · D5 = "contínua" · D6 = "completo".
+Palavras do dono (27/11/2026): "preciso poder selecionar data e hora, nao ter que digitar";
+"nao aparece nada para dar play na gravacao, eu deveria poder dar play e ver em tempo real com barra de
+linha do tempo". Decisoes dele: D4 = "do bordo em tempo real" · D5 = "continua" · D6 = "completo".
+Palavras dele (30/11/2026): "isso esta' muito confuso" — o filtro `de…ate'` e os 4 atalhos SAIRAM.
+
+REESCRITA na 0.34.0 (a especificacao mudou com a ordem do dono): o periodo deixou de ter `de…ate'` e
+listas de hora/minuto; agora ha' UM caminho so' — o DIA (passo + campo de data + "hoje"). O que se MEDE,
+olhando a tela:
+  1) o DIA se escolhe SEM DIGITAR: nenhum campo de texto e nenhum `datetime-local` (o dia e' calendario e
+     passo); nada de LISTAS de hora/minuto (isso mora na linha do tempo);
+  2) o passo `‹` anda para tras e o "hoje" volta ao dia corrente;
+  3) a LINHA DO TEMPO mostra o dia: 24 horas; a hora de agora tem os minutos GRAVADOS clicaveis e o
+     minuto sem gravacao e' BURACO (nao clica);
+  4) clicar num minuto gravado abre o PLAYER com o video apontando para o trecho do bordo (ped-0001);
+  5) tocar um trecho que ja' chegou entrega 200 + o arquivo inteiro, e aceita `Range` (o player puxa
+     pedacos);
+  6) o `<video>` NAO e' recriado enquanto o trecho nao muda (o play nao reinicia a cada atualizacao);
+  7) tocar um trecho que ainda ESTA' CHEGANDO (ped-0002) abre o player e a tela diz quanto ja' chegou (D4);
+  8) a tela abre sem erro de javascript.
 
     python tests/e2e-play-do-trecho-e-seletor-sem-digitar.py
-
-Sobe a API de verdade (banco próprio) e abre o Chrome do Playwright. O que se MEDE, olhando a tela:
-  1) a faixa de período NÃO tem campo de texto nem `datetime-local` — dia é calendário (`input[type=date]`)
-     e hora/minuto são LISTAS: nada de digitar;
-  2) um CLIQUE no atalho de período ("ontem") preenche as duas pontas;
-  3) a LINHA DO TEMPO mostra um segmento por bloco (e o "agora" fecha a linha);
-  4) o botão "ver" existe em toda linha e abre o PLAYER com o vídeo apontando para o trecho do bordo;
-  5) tocar um trecho que já chegou entrega 200 + o arquivo inteiro, e aceita `Range` (o player puxa pedaços);
-  6) tocar um trecho que ainda ESTÁ CHEGANDO abre o player e a tela diz quanto já chegou (D4);
-  7) o `<video>` NÃO é recriado enquanto o trecho cresce (o play não reinicia a cada atualização);
-  8) a tela abre sem erro de javascript.
 """
 from __future__ import annotations
 
@@ -84,7 +88,7 @@ def mp4_fragmentado(destino: pathlib.Path) -> bool:
 
 
 def main() -> int:  # noqa: C901  (a prova e' longa de proposito: mede a jornada inteira)
-    tmp = pathlib.Path(tempfile.mkdtemp(prefix="lecsor-play-028-"))
+    tmp = pathlib.Path(tempfile.mkdtemp(prefix="lecsor-play-034-"))
     banco = tmp / "pipeline.db"
     env = dict(os.environ)
     env.update({"LECSOR_BANCO": str(banco), "LECSOR_SENHA_DEMO": SENHA,
@@ -114,39 +118,39 @@ def main() -> int:  # noqa: C901  (a prova e' longa de proposito: mede a jornada
     hd = tmp / "gravacoes" / "hd"
     hd.mkdir(parents=True, exist_ok=True)
     try:
-        # --- o que o PC de captura publicou: 3 blocos, 60 s um do outro -----------------------------
+        # --- o que o PC de captura publicou: 3 blocos, todos na HORA DE AGORA (a linha do tempo abre nela) ---
         agora = time.time()
-        ini = [(agora - k * 60) for k in (0, 1, 2)]  # ini[0] = mais NOVO, ini[2] = mais antigo
+        agora_min = time.localtime(agora).tm_min
+        minuto = max(2, min(agora_min, 57))
+        base_t = agora - (agora_min - minuto) * 60
         # o bloco mais antigo nasce de VERDADE (mp4 fragmentado do mesmo jeito que o gravador escreve)
         real = mp4_fragmentado(hd)
         if real:
             gerados = sorted(hd.glob("bloco-*.mp4"), key=lambda p: p.stat().st_size)
             escolhido = gerados[-1]
-            alvo = hd / (time.strftime("bloco-%Y%m%d-%H%M%S", time.localtime(ini[2])) + ".mp4")
+            alvo = hd / (time.strftime("bloco-%Y%m%d-%H%M%S", time.localtime(base_t - 120)) + ".mp4")
             if escolhido != alvo:
                 escolhido.replace(alvo)
             for resto in (hd.glob("bloco-*.mp4")):
                 if resto.name != alvo.name:
                     resto.unlink()
         blocos = []
-        for k, t in enumerate(ini):
+        for k, t in enumerate([base_t, base_t - 60, base_t - 120]):
             if real and k == 2:
                 continue
             nome = time.strftime("bloco-%Y%m%d-%H%M%S", time.localtime(t)) + ".mp4"
             (hd / nome).write_bytes(b"\x00\x00\x00\x18ftypmp42" + b"radar" * (200000 + k))
-        for k, t in enumerate(ini):
+        for t in [base_t, base_t - 60, base_t - 120]:
             nome = time.strftime("bloco-%Y%m%d-%H%M%S", time.localtime(t)) + ".mp4"
             caminho = hd / nome
             if caminho.exists():
                 blocos.append({"arquivo": nome, "inicio": time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(t)),
                                "bytes": caminho.stat().st_size, "fim": ""})
-        blocos.sort(key=lambda b: b["inicio"])   # ASC; a tela mostra do mais NOVO para o mais antigo
+        blocos.sort(key=lambda b: b["inicio"])   # ASC
         novo, meio = blocos[-1], blocos[-2]
         print("     blocos publicados:", ", ".join(b["arquivo"] for b in blocos),
               "· mp4 de verdade:", real)
 
-        # A TELA ORDENA DO MAIS NOVO PARA O MAIS ANTIGO: linha 0 = o mais novo (completo), linha 1 = o do
-        # meio (ainda chegando) e linha 2 = o mais antigo (sem pedido nenhum).
         con = sqlite3.connect(str(banco))
         con.row_factory = sqlite3.Row
         dono = con.execute("SELECT cliente_id FROM usuarios WHERE email='cliente@lecsor.test'").fetchone()
@@ -161,10 +165,9 @@ def main() -> int:  # noqa: C901  (a prova e' longa de proposito: mede a jornada
                        VALUES (?, 'radar-01', ?, ?, ?)""",
                     (emb_id, json.dumps(resumo), json.dumps(blocos),
                      time.strftime("%Y-%m-%dT%H:%M:%S")))
-        # Os pedidos nascem em UTC (o terra compara com o relógio dele — em hora local virariam "sem
-        # resposta" na hora).
+        # Os pedidos nascem em UTC (o terra compara com o relogio dele).
         agora_utc = time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime()) + "+00:00"
-        # (A) o mais NOVO já CHEGOU: o trecho inteiro está em terra -> play do arquivo completo
+        # (A) o mais NOVO ja' CHEGOU: o trecho inteiro esta' em terra -> play do arquivo completo
         pronto_nome = f"ped-0001-{novo['arquivo']}"
         (hd / pronto_nome).write_bytes((hd / novo["arquivo"]).read_bytes())
         con.execute("""INSERT OR REPLACE INTO hd_pedidos
@@ -172,7 +175,7 @@ def main() -> int:  # noqa: C901  (a prova e' longa de proposito: mede a jornada
                        VALUES ('ped-0001',?,'radar-01',?,'cliente@lecsor.test','enviado',?,?,?,?,?)""",
                     (emb_id, novo["arquivo"], pronto_nome, (hd / pronto_nome).stat().st_size, "",
                      agora_utc, agora_utc))
-        # (B) o do MEIO ESTÁ CHEGANDO: só 40% do bloco está em terra -> D4 (play enquanto chega)
+        # (B) o do MEIO ESTA' CHEGANDO: so' 40% do bloco esta' em terra -> D4 (play enquanto chega)
         dados = (hd / meio["arquivo"]).read_bytes()
         chegando_nome = f"ped-0002-{meio['arquivo']}"
         (hd / chegando_nome).write_bytes(dados[: max(4096, int(len(dados) * 0.4))])
@@ -191,56 +194,56 @@ def main() -> int:  # noqa: C901  (a prova e' longa de proposito: mede a jornada
             pag.on("pageerror", lambda e: erros.append(str(e)))
             entrar(pag, base, "/app/", "cliente@lecsor.test")
             pag.click('[data-tela="gravacoes"]')
-            pag.wait_for_selector("#hd-filtro:not(.oculto)", timeout=20000)
-            pag.wait_for_selector("section.bloco-gravacao", timeout=20000)
+            pag.wait_for_selector("#hd-linha-do-dia:not(.oculto)", timeout=20000)
             pag.wait_for_timeout(2500)
 
-            # (1) NADA DE DIGITAR: nenhum campo de texto e nenhum `datetime-local` na faixa de período
+            print()
+            print("== 1. NADA DE DIGITAR: o DIA se escolhe no calendario e por passo")
             faixa = pag.locator("#hd-filtro")
             texto = faixa.locator('input[type="text"], input[type="datetime-local"], textarea').count()
             dias = faixa.locator('input[type="date"]').count()
             listas = faixa.locator("select").count()
-            checar("a faixa de período não tem campo de digitação (nada de text/datetime-local)",
-                   texto == 0, f"{texto} campo(s) de digitação")
-            checar("o dia se escolhe no calendário (input type=date) e hora/minuto em listas",
-                   dias == 2 and listas == 4, f"date={dias} select={listas}")
+            checar("o DIA nao tem campo de digitacao (nada de text/datetime-local)",
+                   texto == 0, f"{texto} campo(s) de digitacao")
+            checar("o dia se escolhe no calendario (input type=date) e por passo — nada de LISTAS",
+                   dias == 1 and listas == 0, f"date={dias} select={listas}")
 
-            # (2) UM CLIQUE escolhe o período: o atalho "ontem" preenche as duas pontas (D6)
-            pag.click('#hd-atalhos button[data-atalho="ontem"]')
-            pag.wait_for_timeout(600)
-            d_de = pag.input_value("#hd-de-data")
-            d_ate = pag.input_value("#hd-ate-data")
+            print()
+            print("== 2. o passo de DIA anda de verdade (e o 'hoje' volta)")
             ontem = time.strftime("%Y-%m-%d", time.localtime(time.time() - 86400))
-            checar("o clique no atalho 'ontem' preenche as duas pontas do período",
-                   d_de == ontem and d_ate == ontem, f"de={d_de} ate={d_ate} (esperado {ontem})")
-            pag.click("#hd-tudo")
+            pag.click("#hd-dia-antes")
             pag.wait_for_timeout(600)
-            checar("'ver tudo' limpa o período escolhido",
-                   pag.input_value("#hd-de-data") == "" and pag.input_value("#hd-ate-data") == "",
-                   f"de={pag.input_value('#hd-de-data')!r}")
+            checar("o passo '‹' mostra o dia anterior", pag.input_value("#hd-de-data") == ontem,
+                   f"{pag.input_value('#hd-de-data')!r} (esperado {ontem!r})")
+            pag.click("#hd-hoje")
+            pag.wait_for_timeout(600)
+            checar("o 'hoje' volta ao dia corrente (campo vazio = hoje)",
+                   pag.input_value("#hd-de-data") == "", f"{pag.input_value('#hd-de-data')!r}")
 
-            # (4) o botão "ver" existe em toda linha do HD
-            bloco_bordo = pag.locator("section.bloco-gravacao").nth(0)
-            ver = bloco_bordo.locator('button[data-acao="ver"]')
-            checar("toda linha do HD tem o botão 'ver' (o dono não achava nada para dar play)",
-                   ver.count() == bloco_bordo.locator("tbody tr").count() == 3,
-                   f"ver={ver.count()} linhas={bloco_bordo.locator('tbody tr').count()}")
+            print()
+            print("== 3. a LINHA DO TEMPO: a hora de agora tem os minutos GRAVADOS clicaveis")
+            checar("o dia tem as 24 horas desenhadas", pag.locator("#ldd-horas .ldd-hora").count() == 24,
+                   f"{pag.locator('#ldd-horas .ldd-hora').count()} barra(s)")
+            mm = novo["inicio"][11:16]
+            gravado = pag.locator(f'#ldd-minutos .ldd-minuto.gravado[data-minuto="{mm}"]')
+            checar(f"os {len(blocos)} minutos gravados da hora de agora estao' clicaveis",
+                   pag.locator("#ldd-minutos .ldd-minuto.gravado").count() == len(blocos),
+                   f"{pag.locator('#ldd-minutos .ldd-minuto.gravado').count()} clicavel(is)")
+            checar("o minuto sem gravacao e' BURACO (existe, mas nao clica)",
+                   pag.locator("#ldd-minutos .ldd-minuto.buraco").count() == 60 - len(blocos)
+                   and pag.locator("#ldd-minutos .ldd-minuto.buraco").first.is_disabled())
 
-            # (3) o play: clicar em "ver" abre a LINHA DO TEMPO + o player
-            bloco_bordo.locator('button[data-acao="ver"]').first.click()
+            print()
+            print("== 4. o play: clicar no minuto gravado abre o PLAYER (o 'dar play' que faltava)")
+            gravado.first.click()
             pag.wait_for_selector("#hd-trecho:not(.oculto)", timeout=15000)
             pag.wait_for_selector(".video-trecho", timeout=15000)
-            segs = pag.locator("#hd-trecho .seg-blocos").count()
-            checar("a linha do tempo mostra um segmento por bloco gravado (D5: contínua)",
-                   segs == 3, f"{segs} segmento(s)")
-            checar("a linha do tempo diz em que ponto é o 'agora'",
-                   "agora" in pag.locator("#hd-trecho .agora-blocos").inner_text(),
-                   pag.locator("#hd-trecho .agora-blocos").inner_text())
             src = pag.get_attribute(".video-trecho", "src") or ""
             checar("o player aponta para o trecho puxado do computador de captura",
                    "/api/hd/tocar?id=ped-0001" in src, src)
 
-            # (5) o trecho que já chegou: 200 + o arquivo INTEIRO, e aceita Range (o player puxa pedaços)
+            print()
+            print("== 5. o trecho que ja' chegou: 200 + o arquivo INTEIRO, e aceita Range")
             inteiro = (hd / novo["arquivo"]).stat().st_size
             med = pag.evaluate("""async () => {
                 const r = await fetch('/api/hd/tocar?id=ped-0001', {cache: 'no-store'});
@@ -252,30 +255,32 @@ def main() -> int:  # noqa: C901  (a prova e' longa de proposito: mede a jornada
             checar("o trecho completo sai do bordo e chega inteiro (200 + tamanho exato)",
                    med["status"] == 200 and med["bytes"] == inteiro,
                    f"{med['status']} · {med['bytes']} B (esperado {inteiro} B)")
-            checar("a rota do trecho aceita Range (o player puxa pedaços, não o arquivo todo de uma vez)",
+            checar("a rota do trecho aceita Range (o player puxa pedacos, nao o arquivo todo de uma vez)",
                    med["range"] == 206 and med["rangeBytes"] == 100,
                    f"{med['range']} · {med['rangeBytes']} B")
 
-            # (7) o <video> NÃO é recriado enquanto o trecho cresce (o play não reinicia a cada atualização)
+            print()
+            print("== 6. o <video> NAO e' recriado enquanto o trecho nao muda (o play nao reinicia)")
             handle = pag.query_selector(".video-trecho")
             pag.wait_for_timeout(6000)
             ligado = pag.evaluate("(e) => !!(e && e.isConnected)", handle)
-            checar("o <video> do play continua o MESMO durante a atualização da tela (não reinicia)",
-                   ligado)
+            checar("o <video> do play continua o MESMO durante a atualizacao da tela (nao reinicia)", ligado)
 
-            # (6) o trecho que AINDA ESTÁ CHEGANDO: o player abre e a tela diz quanto já chegou (D4)
-            bloco_bordo.locator('button[data-acao="ver"]').nth(1).click()
+            print()
+            print("== 7. o trecho que AINDA ESTA' CHEGANDO: o player abre e a tela diz quanto ja' chegou (D4)")
+            mm2 = meio["inicio"][11:16]
+            pag.locator(f'#ldd-minutos .ldd-minuto.gravado[data-minuto="{mm2}"]').click()
             pag.wait_for_selector(".video-trecho", timeout=15000)
             pag.wait_for_timeout(1500)
             estado = pag.locator("#hd-trecho .estado-trecho").inner_text()
             src2 = pag.get_attribute(".video-trecho", "src") or ""
-            checar("tocar o trecho que está chegando abre o player do lado do bordo (D4)",
+            checar("tocar o trecho que esta' chegando abre o player do lado do bordo (D4)",
                    "/api/hd/tocar?id=ped-0002" in src2, src2)
-            checar("a tela diz quanto do trecho já chegou, sem prometer mais do que tem",
+            checar("a tela diz quanto do trecho ja' chegou, sem prometer mais do que tem",
                    "chegando do bordo" in estado and f"{parcial_esperado / 1048576:.1f} MB" in estado, estado)
             print(f"     parcial medido: {parcial_esperado} B — a tela escreveu: {estado}")
 
-            checar("a página 'Gravações' com o play abriu sem erro de javascript", not erros,
+            checar("a pagina 'Gravações' com o play abriu sem erro de javascript", not erros,
                    "; ".join(erros)[:200])
             nav.close()
     finally:
@@ -285,7 +290,7 @@ def main() -> int:  # noqa: C901  (a prova e' longa de proposito: mede a jornada
     if falhas:
         print(f"FALHOU — {len(falhas)} prova(s): " + "; ".join(falhas[:4]))
         return 1
-    print("OK — o cliente escolhe o período clicando e toca o trecho do HD com linha do tempo (0.28.0)")
+    print("OK — o cliente escolhe o DIA sem digitar e toca o trecho do HD com a linha do tempo (DVR)")
     return 0
 
 

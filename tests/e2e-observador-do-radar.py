@@ -248,23 +248,33 @@ def main() -> int:
                    "Radar de oleo (B)" in pag.inner_text("#palco"),
                    pag.inner_text("#palco")[:160].replace("\n", " | "))
 
-            # ---- a pagina "Gravacoes" do observador: SO' o bloco do bordo, com os trechos das DUAS empresas
+            # ---- a pagina "Gravacoes" do observador: a LINHA DO TEMPO (o NVR), com os trechos do radar
+            # das DUAS empresas. O nome da embarcacao mora no cabecalho do DIA (a lista "Gravado a bordo"
+            # saiu na 0.34.0 — o dono: "nao precisa tambem dessa lista no bloco abaixo").
             pag.click(".lateral .item[data-tela=gravacoes]")
+            pag.wait_for_selector("#hd-linha-do-dia:not(.oculto)", timeout=ESPERA)
+            # o dia do teste (19/11/2026): o campo de data escolhe o dia SEM digitar
+            pag.fill("#hd-de-data", "2026-11-19")
+            pag.dispatch_event("#hd-de-data", "change")
             pag.wait_for_function(
-                "() => /Embarcacao A/.test(document.querySelector('#palco').innerText) && "
-                "/Embarcacao B/.test(document.querySelector('#palco').innerText)",
+                "() => /Embarcacao A/.test(document.querySelector('#ldd-conta').innerText) && "
+                "/Embarcacao B/.test(document.querySelector('#ldd-conta').innerText)",
                 timeout=ESPERA)
-            corpo = pag.inner_text("#palco")
-            checar("a pagina 'Gravacoes' do observador lista os trechos do radar das DUAS empresas",
-                   "Embarcacao A" in corpo and "Embarcacao B" in corpo,
-                   corpo[:200].replace("\n", " | "))
-            checar("o observador ve' SO' o bloco gravado a bordo (o gravado em terra e' do cliente)",
-                   pag.locator("section.bloco-gravacao").count() == 1
-                   and "Gravado a bordo" in corpo and "Gravado em terra" not in corpo,
+            conta = pag.inner_text("#ldd-conta")
+            checar("a linha do tempo do observador nomeia as embarcacoes dos DOIS trechos",
+                   "Embarcacao A" in conta and "Embarcacao B" in conta,
+                   conta[:200].replace("\n", " | "))
+            pag.click("#ldd-horas .ldd-hora[data-hora='08']")
+            n08 = pag.locator("#ldd-minutos .ldd-minuto.gravado").count()
+            checar("a hora 08 mostra o minuto gravado do radar da empresa A", n08 == 1,
+                   "%d minuto(s) gravado(s)" % n08)
+            pag.click("#ldd-horas .ldd-hora[data-hora='09']")
+            n09 = pag.locator("#ldd-minutos .ldd-minuto.gravado").count()
+            checar("a hora 09 mostra o minuto gravado do radar da empresa B", n09 == 1,
+                   "%d minuto(s) gravado(s)" % n09)
+            checar("o observador NAO tem tabela (a de 'Suas gravacoes' e' do cliente)",
+                   pag.locator("section.bloco-gravacao").count() == 0,
                    "%d bloco(s)" % pag.locator("section.bloco-gravacao").count())
-            cabecalho = pag.locator("section.bloco-gravacao").nth(0).locator("thead").inner_text()
-            checar("a tabela do HD diz de qual embarcacao e' cada trecho (coluna propria)",
-                   "Embarca" in cabecalho, cabecalho[:120].replace("\n", " | "))
 
             checar("sem erro de javascript na tela do observador", not erros, "; ".join(erros[:3]))
             navegador.close()

@@ -819,68 +819,31 @@ function textoDeEspera(seg) {
   return ' há ' + Math.floor(s / 3600) + ' h ' + (Math.floor(s / 60) % 60) + ' min';
 }
 
-/* --------------------------------------------------------------------------------- ESCOLHER O PERÍODO
-   (dono, 27/11/2026: "preciso poder selecionar data e hora, não ter que digitar" · D6 = completo).
-   Três controles clicáveis por ponta — dia (calendário nativo), hora e minuto (listas) — e ATALHOS
-   ("últimos 30 min", "hoje", "ontem"). Nada de campo de texto: a prova de tela mede que NÃO houve
-   digitação. O período sai daqui em `AAAA-MM-DDTHH:MM` (o mesmo formato do nome do bloco). */
-function encherSeletoresDoPeriodo() {
-  const horas = [], minutos = [];
-  for (let h = 0; h < 24; h++) horas.push(String(h).padStart(2, '0'));
-  for (let m = 0; m < 60; m++) minutos.push(String(m).padStart(2, '0'));
-  for (const id of ['hd-de-hora', 'hd-ate-hora']) {
-    const el = $(id); if (!el || el.dataset.pronto) continue;
-    for (const h of horas) { const o = document.createElement('option'); o.value = h; o.textContent = h + ' h'; el.appendChild(o); }
-    el.dataset.pronto = '1';
-  }
-  for (const id of ['hd-de-min', 'hd-ate-min']) {
-    const el = $(id); if (!el || el.dataset.pronto) continue;
-    for (const m of minutos) { const o = document.createElement('option'); o.value = m; o.textContent = m + ' min'; el.appendChild(o); }
-    el.dataset.pronto = '1';
-  }
-}
-
+/* --------------------------------------------------------------------------- O DIA (um caminho só)
+   (dono, 30/11/2026: "isso está muito confuso"). O filtro `de…até` com os 4 atalhos SAIU: o único
+   controle é o DIA, e a HORA e o MINUTO se escolhem na própria linha do tempo. Nada de campo de texto. */
 function partesLocais(quando) {
   const p = (n) => String(n).padStart(2, '0');
   return { data: `${quando.getFullYear()}-${p(quando.getMonth() + 1)}-${p(quando.getDate())}`,
            hora: p(quando.getHours()), min: p(quando.getMinutes()) };
 }
 
-function porNoPeriodo(ponta, quando) {
-  const x = partesLocais(quando);
-  const d = $('hd-' + ponta + '-data'), h = $('hd-' + ponta + '-hora'), m = $('hd-' + ponta + '-min');
-  if (d) d.value = x.data;
-  if (h) h.value = x.hora;
-  if (m) m.value = x.min;
+/* O dia que a linha do tempo está mostrando: o que está no campo ou hoje. */
+function diaEscolhido() {
+  return (($('hd-de-data') || {}).value || '').slice(0, 10) || partesLocais(new Date()).data;
 }
 
-/* O período escolhido agora, em `AAAA-MM-DDTHH:MM` — vazio quando a ponta não foi escolhida. */
-function lerPeriodo() {
-  const uma = (ponta) => {
-    const d = ($('hd-' + ponta + '-data') || {}).value || '';
-    if (!d) return '';
-    const h = ($('hd-' + ponta + '-hora') || {}).value || '00';
-    const m = ($('hd-' + ponta + '-min') || {}).value || '00';
-    return d + 'T' + h + ':' + m;
-  };
-  return { de: uma('de'), ate: uma('ate') };
-}
-
-function aplicarAtalho(qual) {
-  const agora = new Date();
-  const de = new Date(agora.getTime());
-  if (qual === '30min') de.setMinutes(de.getMinutes() - 30);
-  else if (qual === '2h') de.setHours(de.getHours() - 2);
-  else if (qual === 'hoje') { de.setHours(0, 0, 0, 0); }
-  else if (qual === 'ontem') {
-    de.setDate(de.getDate() - 1); de.setHours(0, 0, 0, 0);
-    porNoPeriodo('de', de);
-    const fim = new Date(de.getTime()); fim.setHours(23, 59, 0, 0);
-    porNoPeriodo('ate', fim);
-    desenharTela(); return;
-  }
-  porNoPeriodo('de', de); porNoPeriodo('ate', agora);
-  desenharTela();
+/* Anda o dia para trás/à frente e devolve o dia a mostrar. Não deixa pular para o futuro (não há
+   gravação que ainda não existe) nem para antes de ontem — o acervo do bordo gira em anel. */
+function andarDia(passo) {
+  const d = new Date(diaEscolhido() + 'T12:00:00');
+  d.setDate(d.getDate() + passo);
+  const alvo = partesLocais(d).data;
+  if (alvo > partesLocais(new Date()).data) return diaEscolhido();
+  const campo = $('hd-de-data');
+  if (campo) campo.value = alvo;
+  S.horaEscolhida = '';
+  return alvo;
 }
 
 /* ----------------------------------------------------------------------------- LINHA DO TEMPO E PLAY
@@ -905,34 +868,15 @@ function pedidoDoTrecho(camera_id, arquivo) {
   return (((S.hd || {}).pedidos) || []).find((p) => p.camera_id === camera_id && p.arquivo === arquivo) || null;
 }
 
-function montarBarraDoTempo(meu) {
-  const trechos = trechosDoCatalogo();
-  const cx = document.createElement('div'); cx.className = 'barra-tempo';
-  const faixa = document.createElement('div'); faixa.className = 'faixa-blocos';
-  if (!trechos.length) {
-    faixa.appendChild(notaPil('nenhum trecho no HD do bordo ainda — a barra aparece conforme o radar grava'));
-    cx.appendChild(faixa); return cx;
+/* O BORDO AVISA QUE ESTÁ GRAVANDO BLOCO QUE NÃO ABRE (dono, 30/11/2026 · D4 = sim). O próprio bordo mede
+   o `avcC` do bloco que ACABOU de fechar e publica a MEDIDA no resumo do catálogo (`bloco_ilegivel`).
+   Assim o cliente (e o admin) sabem ANTES de tentar tocar — e o motivo é medido, não suposto. */
+function blocoIlegivelDoCatalogo() {
+  for (const c of (((S.hd || {}).catalogos) || [])) {
+    const b = (c.resumo || {}).bloco_ilegivel;
+    if (b) return b;
   }
-  const t0 = new Date(trechos[0].inicio.replace(' ', 'T')).getTime();
-  const t1 = Math.max(new Date(trechos[trechos.length - 1].inicio.replace(' ', 'T')).getTime() + 60000,
-                      Date.now());
-  const vao = Math.max(60000, t1 - t0);
-  /* os BURACOS fazem parte: o que não foi gravado fica visível (nada de barra que parece contínua) */
-  for (const b of trechos) {
-    const ini = new Date(b.inicio.replace(' ', 'T')).getTime();
-    const seg = document.createElement('button');
-    seg.type = 'button';
-    seg.className = 'seg-blocos' + (meu && meu.arquivo === b.arquivo ? ' atual' : '');
-    seg.style.width = Math.max(2, 100 * 60000 / vao) + '%';
-    seg.title = b.inicio.replace('T', ' ').slice(0, 19) + ' · ' + emMB(b.bytes) + ' — clique para ver';
-    seg.textContent = String(b.inicio).slice(11, 16);
-    seg.addEventListener('click', () => tocarTrecho(b.camera_id, b.arquivo));
-    faixa.appendChild(seg);
-  }
-  const agora = document.createElement('span'); agora.className = 'agora-blocos';
-  agora.textContent = 'agora ' + new Date().toTimeString().slice(0, 5);
-  cx.appendChild(faixa); cx.appendChild(agora);
-  return cx;
+  return null;
 }
 
 function notaPil(texto) { const p = document.createElement('p'); p.className = 'nota'; p.textContent = texto; return p; }
@@ -973,12 +917,35 @@ function desenharLinhaDoDia() {
 
   const rotuloDia = $('ldd-dia');
   if (rotuloDia) rotuloDia.textContent = dia.split('-').reverse().join('/');
+  const ilegivel = blocoIlegivelDoCatalogo();
+  /* O OBSERVADOR VE EMBARCACOES DEMAIS (dono: "petrobras ou ibama pode acessar todas as embarcacoes de
+     todas as empresas"). A linha do tempo junta os trechos de TODAS elas, entao o nome de cada uma
+     precisa estar A VISTA — no cabecalho do dia e no `title` de cada minuto. */
+  const embarcacoes = [...new Set(blocos.map((b) => b.embarcacao).filter(Boolean))];
   const conta = $('ldd-conta');
   if (conta) {
-    conta.textContent = blocos.length
+    conta.textContent = (blocos.length
       ? (blocos.length + ' minuto(s) gravado(s) neste dia'
+         + (embarcacoes.length > 1 ? ' · ' + embarcacoes.length + ' embarcações: ' + embarcacoes.join(', ') : '')
          + (dia === hoje && porMinuto[new Date().toTimeString().slice(0, 5)] ? ' · gravando agora' : ''))
-      : 'nenhum minuto gravado neste dia';
+      : 'nenhum minuto gravado neste dia')
+      + (ilegivel ? ' · o bordo está gravando blocos que não abrem' : '');
+    conta.classList.toggle('aviso', !!ilegivel);
+  }
+  /* O QUE A TELA DIZ QUANDO NÃO TEM NADA PARA MOSTRAR (nem catálogo, nem bloco): o motivo REAL, medido
+     pelo bordo. Sem isto o cliente vê uma faixa vazia e acha que o produto está quebrado. */
+  const resumo = $('hd-resumo');
+  if (resumo) {
+    const cat = (S.hd || {}).catalogos || [];
+    const doBordo = cat.find((c) => (c.resumo || {}).ligada) || cat[0] || {};
+    const gr = doBordo.resumo || {};
+    resumo.textContent = !cat.length
+      ? 'o computador de captura ainda não publicou o catálogo'
+      : (ilegivel ? (ilegivel.motivo || 'o bordo está gravando blocos que não abrem')
+        : (blocos.length ? '' : (gr.motivo && !gr.dispositivo
+            ? 'gravação ligada a bordo, mas o computador de captura não achou o dispositivo do radar: ' + gr.motivo
+            : 'o computador de captura publicou o catálogo, mas ainda não há trecho gravado')));
+    resumo.classList.toggle('aviso', !!resumo.textContent);
   }
 
   /* ---- NÍVEL 1: o DIA ---- */
@@ -1023,8 +990,9 @@ function desenharLinhaDoDia() {
     b.dataset.minuto = chave;
     b.className = 'ldd-minuto ' + (bloco ? 'gravado' : 'buraco')
       + (dia === hoje && chave === agoraMin ? ' agora' : '');
-    b.title = chave + (bloco ? ' · gravado (' + emMB(bloco.bytes) + ') — clique para ver'
-                             : ' · sem gravação');
+    b.title = chave + (bloco
+      ? ' · ' + (bloco.embarcacao ? bloco.embarcacao + ' · ' : '') + 'gravado (' + emMB(bloco.bytes) + ') — clique para ver'
+      : ' · sem gravação');
     if (bloco) {
       b.addEventListener('click', () => tocarTrecho(bloco.camera_id, bloco.arquivo));
     } else {
@@ -1059,11 +1027,20 @@ function desenharTrecho() {
   fechar.addEventListener('click', () => { S.tocando = null; desenharTrecho(); });
   chapeu.append(h, fechar);
   cx.appendChild(chapeu);
-  cx.appendChild(montarBarraDoTempo(t));
+  /* A BARRA DE BLOCO SAIU DAQUI (dono, 30/11/2026: "isso está muito confuso"): ela repetia a linha do
+     tempo que está logo acima. O player é o player. */
   if (!p) {
     cx.appendChild(notaPil('pedindo o trecho ao computador de captura…'));
   } else if (p.estado === 'erro') {
-    cx.appendChild(notaPil('o bordo não conseguiu enviar este trecho: ' + (p.motivo || 'motivo não informado')));
+    /* BLOCO SEM SPS/PPS (6/2026): pedir de novo NÃO resolve — o arquivo já está assim no disco do bordo.
+       A tela diz o que aconteceu e o que fazer, em vez de deixar o cliente em loop. */
+    const velho = /SPS\/PPS/i.test(p.motivo || '');
+    const nota = notaPil(velho
+      ? 'este trecho é anterior à correção do gravador (o bloco saiu sem SPS/PPS) e não abre em nenhum '
+        + 'player — os blocos gravados a partir da atualização do PC de captura já tocam.'
+      : 'o bordo não conseguiu enviar este trecho: ' + (p.motivo || 'motivo não informado'));
+    nota.classList.add('aviso');
+    cx.appendChild(nota);
   } else if (p.estado === 'sem_resposta') {
     cx.appendChild(notaPil('o bordo não respondeu ainda — as imagens continuam no HD da embarcação.'));
   } else {
@@ -1092,7 +1069,10 @@ function desenharTrecho() {
     b.href = '/api/hd/baixar?id=' + encodeURIComponent(p.id);
     acoes.appendChild(b);
   }
-  if (p && (p.estado === 'sem_resposta' || p.estado === 'erro')) {
+  /* "pedir de novo" SÓ quando repetir pode dar outro resultado. Bloco sem SPS/PPS está perdido: insistir
+     é mentir para o cliente (dono, 30/11/2026). */
+  const perdido = p && p.estado === 'erro' && /SPS\/PPS/i.test(p.motivo || '');
+  if (p && (p.estado === 'sem_resposta' || (p.estado === 'erro' && !perdido))) {
     const r = document.createElement('button'); r.className = 'pil'; r.textContent = 'pedir de novo';
     r.addEventListener('click', () => pedirTrechoDoHd(t.camera_id, t.arquivo, null));
     acoes.appendChild(r);
@@ -1109,115 +1089,15 @@ function tocarTrecho(camera_id, arquivo) {
 }
 
 
-function blocoDoHd() {
-  const cat = S.hd || { catalogos: [], pedidos: [] };
-  const trechos = [];
-  for (const c of (cat.catalogos || [])) {
-    for (const b of (c.blocos || [])) {
-      trechos.push({ camera_id: c.camera_id, arquivo: b.arquivo, inicio: String(b.inicio || ''),
-                     bytes: b.bytes || 0, embarcacao: c.embarcacao_nome || c.embarcacao_id || '' });
-    }
-  }
-  trechos.sort((a, b) => String(b.inicio).localeCompare(String(a.inicio)));
-  const periodo = lerPeriodo();
-  const de = periodo.de;
-  const ate = periodo.ate;
-  const mostrados = trechos.filter((b) => (!de || b.inicio >= de) && (!ate || b.inicio <= ate + ':59'));
-  const resumo = $('hd-resumo');
-  /* O CATALOGO VAZIO TEM MOTIVO (dono, 26/11/2026): "não entendi esse bloco" — a tela tem de dizer se o
-     bordo nunca publicou catalogo nenhum ou se publicou e ainda nao gravou trecho nenhum. */
-  const temCatalogo = (cat.catalogos || []).length > 0;
-  /* O QUE O BORDO MEDIU (dono, 26/11/2026): o bordo manda no catálogo qual dispositivo ele achou para o HD
-     e, quando não achou, o MOTIVO. A tela do cliente diz o motivo em vez de só "nenhum trecho". */
-  const doBordo = (cat.catalogos || []).find((c) => (c.resumo || {}).ligada) || (cat.catalogos || [])[0] || {};
-  const grBordo = doBordo.resumo || {};
-  if (resumo) {
-    const total = trechos.reduce((s, b) => s + (b.bytes || 0), 0);
-    resumo.textContent = trechos.length
-      ? `${trechos.length} trecho(s) · ${emMB(total)} · de ${trechos[trechos.length - 1].inicio.replace('T', ' ').slice(0, 16)} até ${trechos[0].inicio.replace('T', ' ').slice(0, 16)}`
-      : (temCatalogo
-        ? (grBordo.motivo && !grBordo.dispositivo
-          ? 'gravação full-time ligada a bordo, mas o computador de captura não achou o dispositivo do '
-            + 'radar: ' + grBordo.motivo
-          : 'o computador de captura publicou o catálogo, mas ainda não há nenhum trecho gravado — os '
-            + 'trechos aparecem aqui conforme o HD do bordo grava')
-        : 'o computador de captura ainda não publicou nenhum catálogo: a gravação contínua nasce desligada '
-          + 'a bordo e quem liga é o próprio PC de captura (o lado terra nunca abre conexão para o bordo)');
-  }
-  const jaPedido = {};
-  for (const p of (cat.pedidos || [])) jaPedido[p.camera_id + '|' + p.arquivo] = p;
-  const colunas = [];
-  /* o observador salta entre embarcações de empresas diferentes: a coluna diz onde ele está */
-  if (S.papel === 'observador') colunas.push({ rotulo: 'Embarcação', campo: 'embarcacao' });
-  colunas.push({ rotulo: 'Quando (início do trecho)', campo: 'quando' },
-               { rotulo: 'Tamanho', campo: 'tamanho' },
-               { rotulo: 'Situação', campo: 'situacao' },
-               { rotulo: 'Trecho', valor: (l) => l.acao });
-  const temRadar = (S.cameras || []).some((c) => c.tipo === 'radar');
-  return {
-    titulo: temRadar ? 'Gravado a bordo · Radar de óleo (HD)' : 'Gravado a bordo · imagens do computador de captura',
-    sub: 'As imagens ficam gravadas o tempo todo no computador de captura da embarcação. '
-         + 'Procure por data e hora e peça o trecho que quiser ver.',
-    colunas,
-    linhas: mostrados.slice(0, 300).map((b) => {
-      const p = jaPedido[b.camera_id + '|' + b.arquivo];
-      /* VER (dono, 27/11/2026: "não aparece nada para dar play na gravação"): o botão existe SEMPRE e abre
-         a linha do tempo com o player — o trecho é puxado do bordo e toca ENQUANTO chega (D4). */
-      const celula = document.createElement('span');
-      celula.className = 'acoes-trecho';
-      const ver = document.createElement('button'); ver.className = 'pil'; ver.textContent = 'ver';
-      ver.title = 'abre a linha do tempo e toca o trecho (puxado do computador de captura)';
-      ver.dataset.acao = 'ver';
-      ver.addEventListener('click', () => tocarTrecho(b.camera_id, b.arquivo));
-      celula.appendChild(ver);
-      let situacao = 'no HD do barco';
-      if (p && p.estado === 'enviado') {
-        const baixar = document.createElement('a');
-        baixar.href = '/api/hd/baixar?id=' + encodeURIComponent(p.id);
-        baixar.textContent = 'baixar';
-        celula.appendChild(baixar);
-        situacao = 'pronto em terra';
-      } else if (p && p.estado === 'pedido') {
-        const espera = document.createElement('span'); espera.className = 'nota';
-        espera.textContent = 'chegando ' + emMB(p.parcial_bytes || 0) + textoDeEspera(p.ha_segundos);
-        celula.appendChild(espera);
-        situacao = 'pedido enviado ao barco' + textoDeEspera(p.ha_segundos);
-      } else if (p && p.estado === 'sem_resposta') {
-        /* O BORDO NAO RESPONTEU (dono, 26/11/2026: o "chegando…" travado): o pedido venceu, mas o trecho
-           continua no HD do barco — a tela volta a oferecer "pedir" em vez de mentir que esta' chegando. */
-        const pedir = document.createElement('button'); pedir.className = 'pil'; pedir.textContent = 'pedir';
-        pedir.title = p.motivo || '';
-        pedir.addEventListener('click', () => pedirTrechoDoHd(b.camera_id, b.arquivo, pedir));
-        celula.appendChild(pedir);
-        situacao = 'o bordo não respondeu' + textoDeEspera(p.ha_segundos) + ' (as imagens continuam no HD do barco)';
-      } else if (p && p.estado === 'erro') {
-        const ind = document.createElement('span'); ind.className = 'nota';
-        ind.textContent = 'indisponível';
-        celula.appendChild(ind);
-        situacao = 'saiu do HD (' + (p.motivo || 'erro') + ')';
-      } else {
-        const pedir = document.createElement('button'); pedir.className = 'pil'; pedir.textContent = 'pedir';
-        pedir.addEventListener('click', () => pedirTrechoDoHd(b.camera_id, b.arquivo, pedir));
-        celula.appendChild(pedir);
-      }
-      return { embarcacao: b.embarcacao, quando: b.inicio.replace('T', ' ').slice(0, 19),
-               tamanho: emMB(b.bytes), situacao, acao: celula };
-    }),
-    vazio: S.hd
-      ? 'Nenhum trecho neste horário — tente um intervalo maior (as imagens ficam guardadas no computador de captura e o mais antigo gira quando o disco enche).'
-      : 'Carregando as imagens do radar…',
-  };
-}
-
 /* BLOCO 2 — o que já chegou EM TERRA nas transmissões (o vídeo que passou pela rede). Nada é apagado
    do histórico; o cliente baixa o arquivo que sobrou de cada sessão. */
 function blocoDeTerra() {
   const feitas = (((S.transmissao || {}).historico) || []).filter((x) => x.gravacao && x.gravacao.tem);
   const eu = (S.usuario || {}).email;
   return {
-    titulo: 'Gravado em terra · trechos das transmissões',
-    sub: 'A gravação fica no lado terra. Aqui você vê o que ficou gravado nas transmissões da sua '
-         + 'embarcação e baixa — nada é apagado do histórico.',
+    titulo: 'Suas gravações · o que você gravou no ao vivo',
+    sub: 'As gravações que VOCÊ pediu pelo quadro da câmera, na tela ao vivo. Elas saem do lado terra '
+         + 'quando você deixa a tela (é a regra) — aqui é onde elas ficam enquanto isso e onde se baixa.',
     colunas: [
       { rotulo: 'Quando', campo: 'quando' },
       { rotulo: 'Câmera', campo: 'camera' },
@@ -1285,7 +1165,7 @@ const TELAS = {
   /* PÁGINA ÚNICA (dono, 26/11/2026: "as telas 'Gravações' e 'Radar de óleo (HD)' podem ser uma
      página apenas 'Gravações'"): o HD do computador de captura a bordo e o que já chegou em terra
      ficam na MESMA página, em dois blocos. */
-  gravacoes: ['Gravações', 'O gravado a bordo (HD do computador de captura) e o que já chegou em terra.'],
+  gravacoes: ['Gravações', 'O radar de óleo e a FLIR no computador de captura — escolha o dia e o minuto.'],
   cameras: ['Câmeras', 'Câmeras liberadas para a sua empresa e o estado de cada uma.'],
   /* Saíram do cliente (plano único, 25/11/2026): `relatorios` (lia `analytics_*`, que ninguém
      escreve), `transmissao` (repetia o controle da GRADE) e `configuracao` (o teto é do admin). */
@@ -1328,12 +1208,13 @@ function desenharTela() {
   } else if (t === 'gravacoes') {
     /* Duas origens na mesma página: o HD do bordo e o que já chegou em terra. O observador
        (Petrobras/IBAMA) não é dono das sessões de transmissão: para ele só existe o de bordo. */
-    const bs = [blocoDoHd()];
-    if (S.papel !== 'observador') bs.push(blocoDeTerra());
-    blocosEmPalco(bs);
+    /* UM BLOCO SÓ (dono, 30/11/2026: "não precisa também dessa lista no bloco abaixo 'Gravado a
+       bordo...'"): a lista do HD do bordo SAIU — ela era a mesma informação da linha do tempo. O
+       que fica no palco é o que o CLIENTE gravou (a transmissão dele), e o observador
+       (Petrobras/IBAMA) não tem gravacão de transmissão nenhuma: ele so' ve a faixa. */
+    blocosEmPalco(S.papel === 'observador' ? [] : [blocoDeTerra()]);
     /* O PLAY (dono, 27/11/2026): a linha do tempo + o player ficam colados na tabela do HD e se atualizam
        sozinhos enquanto o trecho chega do bordo (o `parcial_bytes` cresce e a impressão muda). */
-    encherSeletoresDoPeriodo();
     desenharLinhaDoDia();
     desenharTrecho();
   } else if (t === 'cameras') {
@@ -1867,19 +1748,19 @@ const bRelat = $('ir-relatorios');
 if (bRelat) bRelat.addEventListener('click', () => trocarTela('relatorios'));
 /* o ano da linha de direitos vem do relogio da maquina (nunca fica velho na tela) */
 const elAno = $('ano'); if (elAno) elAno.textContent = String(new Date().getFullYear());
-$('hd-filtrar').addEventListener('click', () => desenharTela());
-/* "ver tudo" limpa as DUAS pontas do período (dia/hora/minuto) — nada de digitar. */
-$('hd-tudo').addEventListener('click', () => {
-  for (const id of ['hd-de-data', 'hd-ate-data']) { const el = $(id); if (el) el.value = ''; }
-  desenharTela();
+/* O DIA DA GRAVAÇÃO (dono, 30/11/2026: "isso está muito confuso"). Um clique por passo — nada de
+   digitar. O campo `date` fica para quem quer pular longe; "hoje" volta ao dia corrente. */
+const campoDia = $('hd-de-data');
+if (campoDia) campoDia.addEventListener('change', () => { S.horaEscolhida = ''; desenharTela(); });
+const botaoDiaAntes = $('hd-dia-antes');
+if (botaoDiaAntes) botaoDiaAntes.addEventListener('click', () => { andarDia(-1); desenharTela(); });
+const botaoDiaDepois = $('hd-dia-depois');
+if (botaoDiaDepois) botaoDiaDepois.addEventListener('click', () => { andarDia(1); desenharTela(); });
+const botaoHoje = $('hd-hoje');
+if (botaoHoje) botaoHoje.addEventListener('click', () => {
+  const campo = $('hd-de-data'); if (campo) campo.value = '';
+  S.horaEscolhida = ''; desenharTela();
 });
-/* Os atalhos de período (dono, 27/11/2026): um clique escolhe "de…até" — sem digitar nada. */
-const elAtalhos = $('hd-atalhos');
-if (elAtalhos) {
-  for (const b of elAtalhos.querySelectorAll('button[data-atalho]')) {
-    b.addEventListener('click', () => aplicarAtalho(b.dataset.atalho));
-  }
-}
 
 /* HD do radar: o cliente ve o catalogo, pede o trecho e baixa (o bordo e' quem envia). */
 async function carregarHd() {

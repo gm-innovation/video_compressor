@@ -719,6 +719,45 @@ def _segundos_desde(iso: str) -> float:
         return -1.0
 
 
+def _avcc_do_bloco(caminho: pathlib.Path) -> int:
+    """O tamanho da caixa `avcC` do mp4 (8 = VAZIO: sem SPS/PPS, nenhum player abre).
+
+    Le o que ESTA' no arquivo (o `avcC` mora dentro do `moov`, que num mp4 fragmentado fica no comeco) —
+    nunca supoe pela versao do app: a MEDIDA e' o que vale.
+    """
+    try:
+        with caminho.open("rb") as f:
+            bruto = f.read(1_000_000)
+    except OSError:
+        return 0
+    i = bruto.find(b"avcC")
+    return int.from_bytes(bruto[i - 4:i], "big") if i >= 4 else 0
+
+
+def bloco_ilegivel() -> dict | None:
+    """O bloco que ACABOU de fechar saiu sem SPS/PPS? Devolve a MEDIDA com o motivo, ou None.
+
+    E' o aviso que o dono pediu em 30/11/2026 ("Sim, entra nesta rodada"): sem ele, o defeito do app de
+    captura so' aparece na tela do CLIENTE, quando o cliente tenta tocar e nao abre. Com ele, o bordo
+    conta de si mesmo no catalogo e o admin (e a propria tela) sabem antes.
+
+    O bloco da hora ainda esta' ABERTO (o ffmpeg esta' escrevendo): so' um bloco FECHADO pode ser medido.
+    """
+    bs = blocos()
+    if len(bs) < 2:
+        return None
+    ultimo = bs[-1]
+    if not bloco_fechado(ultimo["arquivo"]):
+        return None
+    avcC = _avcc_do_bloco(diretorio() / ultimo["arquivo"])
+    if avcC > 8:
+        return None
+    return {"arquivo": ultimo["arquivo"], "avcC": avcC, "em": ultimo["inicio"],
+            "motivo": ("o computador de captura esta' gravando blocos que NAO ABREM (o `avcC` do mp4 saiu "
+                       "vazio, sem SPS/PPS): este app de captura precisa do instalador 0.34.0 — o que ja' "
+                       "esta' gravado nao tem conserto")}
+
+
 def resumo() -> dict:
     """Estado do HD do radar: quantos blocos, o primeiro, o ultimo, quanto ocupa, quanto ha' livre."""
     bs = blocos()
@@ -763,7 +802,12 @@ def resumo() -> dict:
             "motivo_de_nao_subir": ("desligada" if not ligada()
                                     else ("" if _laco_vivo() else "o laco do gravador nao esta' de pe'")),
             "proximo_bloco_em": (max(0.0, bloco_segundos() - (time.time() % bloco_segundos()))
-                                 if ligada() else 0.0)}
+                                 if ligada() else 0.0),
+            # O BORDO AVISA SOZINHO (dono, 30/11/2026 · D4 = sim): mede o `avcC` do ultimo bloco que
+            # FECHOU e, se ele saiu vazio, diz no catalogo que o que ele grava nao abre. Vai para o
+            # catalogo de terra e para as duas telas — o defeito aparece ANTES de virar "o player nao
+            # funciona" na tela do cliente.
+            "bloco_ilegivel": bloco_ilegivel()}
 
 
 def _mais_antigo():

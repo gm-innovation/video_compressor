@@ -1,20 +1,24 @@
 #!/usr/bin/env python3
-"""Prova de TELA: a pagina unica "Gravacoes" do app do cliente (0.24.0).
+# -*- coding: utf-8 -*-
+"""Prova de TELA: a página única "Gravações" do app do cliente — DEPOIS do enxugamento (0.34.0).
 
-Palavras do dono (26/11/2026): "as telas 'Gravacoes' e 'Radar de oleo (HD)' podem ser uma pagina
-apenas 'Gravacoes'".
+Palavras do dono (26/11/2026): "as telas 'Gravações' e 'Radar de óleo (HD)' podem ser uma página
+apenas 'Gravações'" — e (30/11/2026): "isso está muito confuso, não precisa também dessa lista no
+bloco abaixo 'Gravado a bordo...'".
 
-Sobe a API de verdade (banco proprio) e abre o Chromium do Playwright. O que se prova, olhando a tela:
-  1) o menu do cliente tem UM item so' de gravacoes — nao existe mais o item "Radar de oleo (HD)" /
-     "Imagens gravadas a bordo";
-  2) a pagina "Gravacoes" abre com a faixa de filtro (data e hora) e com DOIS blocos: o gravado a
-     bordo (HD do PC de captura) em cima e o gravado em terra embaixo;
-  3) o bloco de bordo lista os trechos do HD (pedir/baixar) e o resumo diz quantos e de quando a quando;
-  4) o bloco de terra lista a gravacao que chegou nas transmissoes, com o link de baixar;
-  5) a tela NAO pisca: recarregar o desenho (o ciclo de 5 s) nao apaga o palco;
-  6) o PEDIR continua chegando de verdade no lado terra (fila do bordo) e o BAIXAR entrega o arquivo;
-  7) as outras telas de tabela (Cameras) continuam funcionando depois da troca do montador de tabela;
-  8) nenhum erro de javascript.
+REESCRITA na 0.34.0 (a especificação mudou com a ordem do dono): a página deixou de ter DOIS blocos e o
+filtro `de…até`. O que se prova agora, olhando a tela:
+  1) o menu do cliente tem UM item só de gravações;
+  2) a página abre com o DIA (passo anterior/seguinte + campo de data + hoje) — e SEM o filtro `de…até`,
+     sem as listas de hora/minuto e sem os 4 atalhos;
+  3) a LINHA DO TEMPO (o DVR) está na página — é ela que escolhe a hora e o minuto;
+  4) a página desenha UM bloco de tabela: as gravações DO CLIENTE. A lista "Gravado a bordo" SAIU (era a
+     mesma informação da linha do tempo);
+  5) o passo de dia anda de verdade (e o "hoje" volta);
+  6) a tela NAO pisca: recarregar o desenho (o ciclo de 5 s) nao apaga o palco;
+  7) as outras telas de tabela (Câmeras) continuam funcionando;
+  8) o catálogo vazio diz O MOTIVO que o bordo mediu — e o aviso de BLOCO ILEGÍVEL aparece;
+  9) nenhum erro de javascript.
 
     python tests/e2e-pagina-unica-de-gravacoes.py
 """
@@ -73,8 +77,6 @@ def main() -> int:
     env.update({"LECSOR_BANCO": str(banco), "LECSOR_SENHA_DEMO": SENHA,
                 "LECSOR_TOKEN_INGESTAO": TOKEN_INGESTAO,
                 "LECSOR_GRAVACOES_DIR": str(tmp / "gravacoes"), "PYTHONIOENCODING": "utf-8",
-                # o prazo de resposta do bordo reduzido a 1 min: e' o que prova, na TELA, o pedido
-                # vencido ("o bordo não respondeu") sem esperar 10 minutos (dono, 26/11/2026)
                 "LECSOR_MINUTOS_SEM_RESPOSTA_HD": "1"})
     for k in ("LECSOR_SUPABASE_URL", "LECSOR_SUPABASE_ANON_KEY", "LECSOR_SUPABASE_SERVICE_KEY",
               "LECSOR_LADO_TERRA_API", "LECSOR_DESTINO_SRT", "LECSOR_EMBARCACAO"):
@@ -113,7 +115,8 @@ def main() -> int:
         emb_id = emb["id"]
         agora = time.time()
 
-        # ---- 1) o HD do bordo: uma camera de RADAR com 3 trechos publicados
+        # ---- 1) o acervo do bordo: uma camera de RADAR com 3 trechos (2 no dia de hoje: um na hora de
+        #         agora e um 3 h antes, para a linha do dia ter hora cheia E buraco).
         con.execute("""INSERT OR REPLACE INTO cameras
                        (id,embarcacao_id,rotulo,fluxo_id,local,ativo,ip,porta,protocolo,canal,alvo,tipo,
                         tipo_definido_pelo_admin)
@@ -121,35 +124,18 @@ def main() -> int:
                                '300k','radar',1)""", (emb_id,))
         blocos = []
         for k in (0, 1, 2):
-            nome = time.strftime("bloco-%Y%m%d-%H%M%S", time.localtime(agora - k * 60)) + ".mp4"
+            quando = agora if k == 0 else agora - 3 * 3600 - (k - 1) * 60
+            nome = time.strftime("bloco-%Y%m%d-%H%M%S", time.localtime(quando)) + ".mp4"
             (hd / nome).write_bytes(b"\x00\x00\x00\x18ftypmp42" + b"radar" * (2000 + k))
             blocos.append({"arquivo": nome,
-                           "inicio": time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(agora - k * 60)),
+                           "inicio": time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(quando)),
                            "bytes": (hd / nome).stat().st_size})
         con.execute("""INSERT OR REPLACE INTO hd_catalogo (embarcacao_id,camera_id,resumo,blocos,atualizado_em)
                        VALUES (?, 'radar-01', ?, ?, ?)""",
                     (emb_id, json.dumps({"blocos": len(blocos)}), json.dumps(blocos),
                      time.strftime("%Y-%m-%dT%H:%M:%S")))
-        # o mais novo ja' foi pedido e chegou em terra: a tela mostra "pronto em terra" e BAIXAR
-        pronto_nome = "ped-0001-" + blocos[0]["arquivo"]
-        (hd / pronto_nome).write_bytes((hd / blocos[0]["arquivo"]).read_bytes())
-        con.execute("""INSERT OR REPLACE INTO hd_pedidos
-                       (id,embarcacao_id,camera_id,arquivo,usuario_email,estado,trecho,bytes,motivo,
-                        criado_em,pronto_em)
-                       VALUES ('ped-0001',?,'radar-01',?,'cliente@lecsor.test','enviado',?,?,'',?,?)""",
-                    (emb_id, blocos[0]["arquivo"], pronto_nome, (hd / pronto_nome).stat().st_size,
-                     time.strftime("%Y-%m-%dT%H:%M:%S"), time.strftime("%Y-%m-%dT%H:%M:%S")))
-        # um pedido VENCIDO (3 min atras, com o prazo em 1 min): o dono viu isso na tela como um
-        # "chegando…" travado — aqui ele tem de aparecer como "o bordo não respondeu", com botão de
-        # pedir de novo (dono, 26/11/2026).
-        con.execute("""INSERT OR REPLACE INTO hd_pedidos
-                       (id,embarcacao_id,camera_id,arquivo,usuario_email,estado,trecho,bytes,motivo,
-                        criado_em,pronto_em)
-                       VALUES ('ped-0002',?,'radar-01',?,'cliente@lecsor.test','pedido','',0,'',?,'')""",
-                    (emb_id, blocos[1]["arquivo"],
-                     time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(agora - 180))))
 
-        # ---- 2) o gravado EM TERRA: uma transmissao encerrada com gravacao (linha + arquivo)
+        # ---- 2) o gravado EM TERRA do CLIENTE: uma transmissao encerrada com gravacao
         fim = time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(agora))
         ini = time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(agora - 180))
         con.execute("""INSERT OR REPLACE INTO transmissoes (id,seq,embarcacao_id,camera_id,fluxo_id,
@@ -182,63 +168,61 @@ def main() -> int:
                    menu[:200])
 
             print()
-            print("== 2. a página única, com dois blocos")
+            print("== 2. UM caminho só: o DIA (o filtro 'de…até' e os atalhos saíram)")
             pag.click('.lateral .item[data-tela="gravacoes"]')
             pag.wait_for_selector("#hd-filtro:not(.oculto)", timeout=25000)
-            pag.wait_for_selector("section.bloco-gravacao", timeout=25000)
-            pag.wait_for_timeout(2500)
-            blocos_tela = pag.locator("section.bloco-gravacao")
-            checar("a página desenha DOIS blocos (bordo + terra)", blocos_tela.count() == 2,
-                   f"{blocos_tela.count()} bloco(s)")
-            primeiro = blocos_tela.nth(0).inner_text()
-            segundo = blocos_tela.nth(1).inner_text()
-            checar("o 1º bloco é o gravado a bordo (radar de óleo / HD do PC de captura)",
-                   "Gravado a bordo" in primeiro and "Radar de óleo" in primeiro,
-                   primeiro[:160].replace("\n", " | "))
-            checar("o 2º bloco é o gravado em terra (transmissões)",
-                   "Gravado em terra" in segundo, segundo[:160].replace("\n", " | "))
-            checar("a faixa de filtro por período está na página (dia + hora + minuto, sem digitar)",
-                   pag.locator("#hd-de-data").count() == 1 and pag.locator("#hd-de-hora").count() == 1
-                   and pag.locator("#hd-de-min").count() == 1 and pag.locator("#hd-ate-data").count() == 1
+            pag.wait_for_selector("#hd-linha-do-dia:not(.oculto)", timeout=25000)
+            checar("o DIA se escolhe sem digitar: passo anterior, campo de data, passo seguinte e 'hoje'",
+                   pag.locator("#hd-dia-antes").count() == 1 and pag.locator("#hd-de-data").count() == 1
+                   and pag.locator("#hd-dia-depois").count() == 1 and pag.locator("#hd-hoje").count() == 1)
+            checar("a tela NAO tem mais o filtro 'de…até' (nem listas de hora/minuto, nem atalhos)",
+                   pag.locator("#hd-de-hora").count() == 0 and pag.locator("#hd-de-min").count() == 0
+                   and pag.locator("#hd-ate-data").count() == 0 and pag.locator("#hd-filtrar").count() == 0
+                   and pag.locator("#hd-tudo").count() == 0 and pag.locator("#hd-atalhos").count() == 0
                    and pag.locator('#hd-filtro input[type="datetime-local"]').count() == 0)
+            checar("a LINHA DO TEMPO (o DVR) esta' na pagina — e' ela que escolhe hora e minuto",
+                   pag.locator("#hd-linha-do-dia").is_visible()
+                   and pag.locator("#ldd-horas .ldd-hora").count() == 24
+                   and pag.locator("#ldd-minutos .ldd-minuto").count() == 60)
 
             print()
-            print("== 3. o bloco de bordo (o que era a tela 'Radar de óleo (HD)')")
-            linhas_hd = blocos_tela.nth(0).locator("tbody tr")
-            checar("o bloco de bordo lista os 3 trechos do HD", linhas_hd.count() == 3,
-                   f"{linhas_hd.count()} linha(s)")
-            resumo = pag.locator("#hd-resumo").inner_text()
-            checar("o resumo conta os trechos e o intervalo", "3 trecho(s)" in resumo and " até " in resumo,
-                   resumo)
-            checar("o trecho que já chegou em terra mostra BAIXAR",
-                   blocos_tela.nth(0).locator('a[href*="/api/hd/baixar?id="]').count() == 1)
-            checar("os trechos ainda no HD do barco mostram PEDIR",
-                   blocos_tela.nth(0).locator("button", has_text="pedir").count() == 2,
-                   f"{blocos_tela.nth(0).locator('button', has_text='pedir').count()} botão(ões)")
+            print("== 3. UM bloco só, e é o do CLIENTE (a lista 'Gravado a bordo' saiu)")
+            pag.wait_for_selector("section.bloco-gravacao", timeout=25000)
+            pag.wait_for_timeout(1200)
+            blocos_tela = pag.locator("section.bloco-gravacao")
+            checar("a pagina desenha UM bloco de tabela", blocos_tela.count() == 1,
+                   f"{blocos_tela.count()} bloco(s)")
+            if blocos_tela.count() >= 1:
+                corpo = blocos_tela.nth(0).inner_text()
+                checar("o bloco e' o das gravacoes do CLIENTE ('Suas gravações')",
+                       "Suas gravações" in corpo, corpo[:160].replace("\n", " | "))
+                checar("a lista 'Gravado a bordo' NAO existe mais na tela",
+                       "Gravado a bordo" not in pag.inner_text("#palco"))
+                linhas = blocos_tela.nth(0).locator("tbody tr")
+                checar("o bloco lista a gravacao das transmissoes", linhas.count() == 1,
+                       f"{linhas.count()} linha(s)")
+                baixar = blocos_tela.nth(0).locator('a[href*="/api/gravacoes/"]')
+                checar("a gravacao do cliente tem o link de baixar",
+                       baixar.count() == 1 and "baixar" in baixar.first.inner_text().lower())
 
             print()
-            print("== 3b. o pedido que o bordo NAO respondeu (dono, 26/11/2026: \"parece que está travado\")")
-            vencida = blocos_tela.nth(0).locator("tbody tr", has_text="o bordo não respondeu")
-            checar("o pedido vencido aparece como 'o bordo não respondeu' (e não um 'chegando…' eterno)",
-                   vencida.count() == 1, blocos_tela.nth(0).inner_text()[:300].replace("\n", " | "))
-            if vencida.count() == 1:
-                texto_vencida = vencida.first.inner_text()
-                checar("a linha do pedido vencido mostra a IDADE (há quanto tempo ele esperou)",
-                       "há " in texto_vencida, texto_vencida)
-                checar("a linha do pedido vencido oferece PEDIR de novo",
-                       vencida.first.locator("button", has_text="pedir").count() == 1)
-            checar("nenhuma linha do bloco de bordo diz 'chegando…' sem pedido vivo",
-                   blocos_tela.nth(0).locator("tbody tr", has_text="chegando").count() == 0,
-                   blocos_tela.nth(0).inner_text()[:300].replace("\n", " | "))
-
-            print()
-            print("== 4. o bloco de terra (o que era a tela 'Gravações')")
-            linhas_terra = blocos_tela.nth(1).locator("tbody tr")
-            checar("o bloco de terra lista a gravação das transmissões", linhas_terra.count() == 1,
-                   f"{linhas_terra.count()} linha(s)")
-            baixar_terra = blocos_tela.nth(1).locator('a[href*="/api/gravacoes/"]')
-            checar("a gravação de terra tem o link de baixar",
-                   baixar_terra.count() == 1 and "baixar" in baixar_terra.first.inner_text().lower())
+            print("== 4. o passo de dia anda de verdade (e o 'hoje' volta)")
+            de_hoje = pag.input_value("#hd-de-data")
+            pag.click("#hd-dia-antes")
+            pag.wait_for_timeout(600)
+            ontem = pag.input_value("#hd-de-data")
+            checar("o passo '‹' levou para o dia anterior (o campo comeca vazio = hoje)",
+                   ontem == time.strftime("%Y-%m-%d", time.localtime(time.time() - 86400)),
+                   f"{de_hoje!r} -> {ontem!r}")
+            checar("a linha do tempo passou a mostrar o dia anterior",
+                   pag.locator("#ldd-dia").inner_text()
+                   == time.strftime("%d/%m/%Y", time.localtime(time.time() - 86400)),
+                   pag.locator("#ldd-dia").inner_text())
+            pag.click("#hd-hoje")
+            pag.wait_for_timeout(600)
+            checar("o 'hoje' volta para o dia corrente",
+                   pag.input_value("#hd-de-data") == ""
+                   and pag.locator("#ldd-dia").inner_text() == time.strftime("%d/%m/%Y"))
 
             print()
             print("== 5. a tela não pisca (o ciclo de 5 s não remonta o palco)")
@@ -246,28 +230,11 @@ def main() -> int:
             pag.wait_for_timeout(6500)
             checar("o palco sobrevive ao ciclo de atualização (não foi remontado à toa)",
                    pag.evaluate("() => document.querySelector('#palco').dataset.marca") == "x")
-            checar("e os dois blocos continuam lá", pag.locator("section.bloco-gravacao").count() == 2,
+            checar("e o bloco do cliente continua lá", pag.locator("section.bloco-gravacao").count() == 1,
                    f"{pag.locator('section.bloco-gravacao').count()}")
 
             print()
-            print("== 6. pedir e baixar continuam funcionando na página única")
-            with pag.expect_response(lambda r: "/api/hd/pedir" in r.url) as resp:
-                blocos_tela.nth(0).locator("button", has_text="pedir").first.click()
-            print("     POST /api/hd/pedir -> %s %s" % (resp.value.status, resp.value.text()[:120]))
-            time.sleep(1.5)
-            con = sqlite3.connect(str(banco))
-            novos = con.execute("SELECT COUNT(*) FROM hd_pedidos WHERE estado='pedido'").fetchone()[0]
-            con.close()
-            checar("o clique em PEDIR criou o pedido no lado terra (fila do bordo)", novos >= 1, f"{novos}")
-            with pag.expect_download() as dl:
-                blocos_tela.nth(0).locator('a[href*="/api/hd/baixar?id="]').first.click()
-            tamanho = pathlib.Path(dl.value.path()).stat().st_size
-            checar("o BAIXAR do bloco de bordo entrega o arquivo inteiro",
-                   tamanho == (hd / blocos[0]["arquivo"]).stat().st_size,
-                   f"{tamanho} B x {(hd / blocos[0]['arquivo']).stat().st_size} B")
-
-            print()
-            print("== 7. as outras telas de tabela continuam funcionando")
+            print("== 6. as outras telas de tabela continuam funcionando")
             pag.click('.lateral .item[data-tela="cameras"]')
             pag.wait_for_selector("#palco table", timeout=25000)
             checar("a tela 'Câmeras' desenha a tabela depois da troca do montador de tabela",
@@ -275,15 +242,12 @@ def main() -> int:
                    f"{pag.locator('#palco table tbody tr').count()}")
             pag.click('.lateral .item[data-tela="gravacoes"]')
             pag.wait_for_selector("section.bloco-gravacao", timeout=25000)
-            checar("voltar para 'Gravações' volta com os dois blocos",
-                   pag.locator("section.bloco-gravacao").count() == 2)
+            checar("voltar para 'Gravações' volta com o bloco do cliente",
+                   pag.locator("section.bloco-gravacao").count() == 1)
             checar("a página única não tem erro de javascript", not erros, "; ".join(erros)[:200])
 
             print()
-            print("== 8. catalogo vazio DIZ o motivo que o bordo mediu (dono, 26/11/2026)")
-            # O bordo publica o catalogo com o MOTIVO quando NAO achou o dispositivo do radar (o tipo que
-            # o admin escolheu nao casou com nada nesta maquina). O cliente tem de ler esse motivo aqui —
-            # nao um "nenhum trecho" que nao explica nada.
+            print("== 7. catalogo vazio DIZ o motivo que o bordo mediu (dono, 26/11/2026)")
             MOTIVO = ("a camera 'Radar de oleo' (tipo radar) nao casou com nenhum dispositivo desta "
                       "maquina; vi: ACER HD User Facing")
 
@@ -292,7 +256,7 @@ def main() -> int:
                 volta do bordo (e ela nunca inventa: enquanto nao chega, fica o texto de 'sem catalogo')."""
                 pag.reload(wait_until="networkidle")
                 pag.click('.lateral .item[data-tela="gravacoes"]')
-                pag.wait_for_selector("section.bloco-gravacao", timeout=25000)
+                pag.wait_for_selector("#hd-linha-do-dia:not(.oculto)", timeout=25000)
                 try:
                     pag.wait_for_function(
                         "() => { const e = document.querySelector('#hd-resumo');"
@@ -309,7 +273,7 @@ def main() -> int:
             c8.commit()
             c8.close()
             texto = reabrir_gravacoes("não achou o dispositivo")
-            checar("sem trecho nenhum, a tela de terra diz o MOTIVO medido a bordo (nao so 'nenhum trecho')",
+            checar("sem trecho nenhum, a tela diz o MOTIVO medido a bordo (nao so 'nenhum trecho')",
                    "não achou o dispositivo do radar" in texto and "nao casou" in texto, texto[:170])
             # e com o dispositivo achado (sem motivo) volta ao texto antigo — o motivo so' aparece medido
             c8 = sqlite3.connect(str(banco))
@@ -322,6 +286,25 @@ def main() -> int:
             texto = reabrir_gravacoes("publicou o catálogo")
             checar("com o dispositivo achado a tela NAO inventa problema (volta ao texto do catalogo vazio)",
                    "não achou o dispositivo" not in texto and "publicou o catálogo" in texto, texto[:170])
+
+            print()
+            print("== 8. O BORDO AVISA QUE ESTA' GRAVANDO BLOCO QUE NAO ABRE (dono, 30/11/2026 · D4)")
+            # o proprio bordo mede o `avcC` do ultimo bloco que fechou e publica a MEDIDA no resumo.
+            c8 = sqlite3.connect(str(banco))
+            c8.execute("UPDATE hd_catalogo SET resumo=?, blocos=?, atualizado_em=? WHERE camera_id='radar-01'",
+                       (json.dumps({"blocos": len(blocos), "bloco_ilegivel": {
+                           "arquivo": blocos[0]["arquivo"], "avcC": 8, "em": blocos[0]["inicio"],
+                           "motivo": ("o computador de captura esta' gravando blocos que NAO ABREM (o `avcC` "
+                                      "do mp4 saiu vazio, sem SPS/PPS): este app de captura precisa do "
+                                      "instalador 0.34.0 — o que ja' esta' gravado nao tem conserto")}}),
+                        json.dumps(blocos), time.strftime("%Y-%m-%dT%H:%M:%S")))
+            c8.commit()
+            c8.close()
+            texto = reabrir_gravacoes("NAO ABREM")
+            checar("a tela avisa que o bordo esta' gravando bloco que nao abre (com o motivo MEDIDO)",
+                   "NAO ABREM" in texto, texto[:170])
+            conta = pag.locator("#ldd-conta").inner_text()
+            checar("o cabecalho da linha do tempo tambem carrega o aviso", "não abrem" in conta, conta[:170])
             c8 = sqlite3.connect(str(banco))            # devolve o banco como estava (3 trechos)
             c8.execute("UPDATE hd_catalogo SET resumo=?, blocos=? WHERE camera_id='radar-01'",
                        (json.dumps({"blocos": len(blocos)}), json.dumps(blocos)))
@@ -335,7 +318,8 @@ def main() -> int:
     if falhas:
         print(f"FALHOU — {len(falhas)} prova(s): " + "; ".join(falhas[:4]))
         return 1
-    print("OK — 'Gravações' é uma página só, com o gravado a bordo e o gravado em terra")
+    print("OK — 'Gravações' é UMA página e UM caminho: o dia, a linha do tempo (DVR) e as gravações do "
+          "cliente embaixo")
     return 0
 
 
