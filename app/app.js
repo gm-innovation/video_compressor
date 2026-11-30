@@ -1044,6 +1044,81 @@ function desenharLinhaDoDia() {
     }
     casaDosMin.appendChild(b);
   }
+
+  /* ---- NÍVEL 3: o INTERVALO CONTÍNUO (dono, 30/11/2026: "não quero por blocos, preciso que seja
+     contínuo"). O cliente escolhe quantos minutos e o TERRA junta os blocos do período num arquivo
+     só — ele baixa UM arquivo, não sessenta. Sem bloco na hora escolhida, a faixa não aparece. */
+  const casaInt = $('ldd-intervalo');
+  if (casaInt) {
+    limpar(casaInt);
+    const blocoDaHora = blocos.find((b) => String(b.inicio).slice(11, 13) === hh);
+    if (!blocoDaHora) {
+      casaInt.classList.add('oculto');
+    } else {
+      /* O intervalo COMECA no primeiro minuto GRAVADO da hora (nao no minuto zero): e' o que a fita
+         mostra. `de` e' o `inicio` do bloco (ISO com fuso) — o mesmo instante que o bordo gravou. */
+      const de = String(blocoDaHora.inicio);
+      const it = S.intervalo;
+      const vivo = it && it.camera_id === blocoDaHora.camera_id && it.de === de;
+      const deMin = (vivo && Number(it.minutos)) || 10;
+      casaInt.classList.remove('oculto');
+      const rot = document.createElement('span');
+      rot.className = 'ldd-int-rotulo';
+      rot.textContent = 'Baixar o intervalo contínuo a partir de ' + de.slice(11, 16) + ':';
+      const escolha = document.createElement('select');
+      escolha.className = 'ldd-int-min';
+      for (const n of [5, 10, 15, 30, 60]) {
+        const o = document.createElement('option');
+        o.value = String(n); o.textContent = n + ' minutos';
+        if (n === deMin) o.selected = true;
+        escolha.appendChild(o);
+      }
+      const botao = document.createElement('button');
+      botao.type = 'button'; botao.className = 'pil'; botao.textContent = 'baixar o intervalo';
+      botao.addEventListener('click', () => pedirIntervalo(blocoDaHora.camera_id, de, Number(escolha.value)));
+      const estado = document.createElement('span');
+      estado.className = 'ldd-int-estado';
+      if (vivo) {
+        const erro = it.erro || it.erro_de_juncao;
+        if (erro) {
+          estado.textContent = erro;
+          estado.classList.add('aviso');
+        } else if (it.pronto) {
+          estado.textContent = it.total + ' minuto(s) em UM arquivo (' + emMB(it.bytes || 0) + ') — ';
+          const a = document.createElement('a');
+          a.className = 'pil'; a.textContent = 'baixar o arquivo'; a.href = it.url;
+          estado.appendChild(a);
+          if (it.erros && it.erros.length) {
+            estado.append(' · ' + it.erros.length + ' trecho(s) não vieram: ' + it.erros[0].motivo);
+            estado.classList.add('aviso');
+          }
+        } else {
+          estado.textContent = 'juntando: ' + it.prontos + ' de ' + it.total
+            + ' minuto(s) já chegaram do barco — a página se atualiza sozinha';
+        }
+      }
+      casaInt.append(rot, escolha, botao, estado);
+    }
+  }
+}
+
+/* O cliente pediu o INTERVALO: o terra pede os blocos ao bordo, junta e devolve UM arquivo. */
+async function pedirIntervalo(cameraId, de, minutos) {
+  const r = await api('/api/hd/intervalo', {
+    method: 'POST', body: JSON.stringify({ camera_id: cameraId, de: de, minutos: minutos }) });
+  if (!r.ok) { alert((r.corpo && r.corpo.erro) || 'não consegui pedir o intervalo'); return; }
+  S.intervalo = Object.assign({ de: de, camera_id: cameraId, minutos: minutos }, r.corpo || {});
+  if (S.tela === 'gravacoes') desenharLinhaDoDia();
+}
+/* Acompanha o intervalo em voo: "3 de 10 minutos chegaram" ate' o terra juntar o arquivo. */
+async function atualizarIntervalo() {
+  const it = S.intervalo;
+  if (!it || it.pronto || it.erro) return;
+  const r = await api('/api/hd/intervalo', {
+    method: 'POST', body: JSON.stringify({ camera_id: it.camera_id, de: it.de, minutos: it.minutos }) });
+  if (!r.ok) return;
+  S.intervalo = Object.assign({ de: it.de, camera_id: it.camera_id, minutos: it.minutos }, r.corpo || {});
+  if (S.tela === 'gravacoes') desenharLinhaDoDia();
 }
 
 /* O player: abre quando o cliente clica em "ver" (ou num segmento da barra). Puxa o trecho do bordo e toca
@@ -1828,9 +1903,12 @@ setInterval(baterPonto, 10000);
 setInterval(async () => {
   if (S.tela !== 'gravacoes') return;
   const vivos = (((S.hd || {}).pedidos) || []).some((p) => p.estado === 'pedido');
-  if (!vivos) return;
-  await carregarHd();
-  if (S.tela === 'gravacoes') desenharTela();
+  if (vivos) {
+    await carregarHd();
+    if (S.tela === 'gravacoes') desenharTela();
+  }
+  /* O INTERVALO em voo ("3 de 10 minutos chegaram") tambem se atualiza sozinho ate' o terra juntar. */
+  if (S.intervalo && !S.intervalo.pronto && !S.intervalo.erro) await atualizarIntervalo();
 }, 15000);
 /* fechou a aba/navegador: avisa na hora; desligar o computador fica por conta do batimento */
 window.addEventListener('pagehide', () => {

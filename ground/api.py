@@ -2194,6 +2194,140 @@ def guardar_trecho_do_hd(pid: str, caminho: Path, bytes_recebidos: int, motivo: 
     return {"ok": True, "id": pid, "estado": "enviado" if not motivo else "erro"}
 
 
+# --------------------------------------------------- O INTERVALO CONTINUO (dono, 30/11/2026)
+# "no cliente, gravacoes, nao quero por blocos, preciso que seja continuo". O bordo entrega UM bloco por
+# pedido; aqui o terra pede TODOS os blocos do intervalo e os junta em UM arquivo (ffmpeg concat), para o
+# cliente baixar o periodo de uma vez, sem vinte cliques. Se algum bloco nao voltar, o intervalo DIZ
+# (o que faltou nao vira um arquivo silenciosamente furado).
+INTERVALO_MAX_MINUTOS = 120
+
+
+def _hora_do_bloco(v) -> "dt.datetime | None":
+    """Le' o `inicio` do bloco (ISO com fuso) sem estourar em dado velho/estranho."""
+    try:
+        t = dt.datetime.fromisoformat(str(v or "").replace("Z", "+00:00"))
+        return t if t.tzinfo else t.replace(tzinfo=dt.datetime.now().astimezone().tzinfo)
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _intervalo_chave(camera_id: str, de: str, minutos: int) -> str:
+    return hashlib.sha1(f"{camera_id}|{de}|{int(minutos)}".encode()).hexdigest()[:16]
+
+
+def _blocos_do_intervalo(camera_id: str, de: str, minutos) -> dict:
+    """Os blocos do CATALOGO que caem em [de, de+minutos). Devolve a camera e a lista ordenada."""
+    ini = _hora_do_bloco(de)
+    if ini is None:
+        return {"erro": "intervalo invalido: informe a data/hora de inicio"}
+    try:
+        minutos = int(minutos)
+    except Exception:  # noqa: BLE001
+        return {"erro": "intervalo invalido: informe os minutos"}
+    if minutos < 1 or minutos > INTERVALO_MAX_MINUTOS:
+        return {"erro": f"o intervalo tem de ter de 1 a {INTERVALO_MAX_MINUTOS} minutos"}
+    fim = ini + dt.timedelta(minutes=minutos)
+    with conexao() as c:
+        cam = c.execute("SELECT id, embarcacao_id FROM cameras WHERE id=?", (camera_id,)).fetchone()
+        if not cam:
+            return {"erro": "camera nao encontrada"}
+        row = c.execute("SELECT blocos FROM hd_catalogo WHERE embarcacao_id=? AND camera_id=?",
+                        (cam["embarcacao_id"], camera_id)).fetchone()
+    try:
+        blocos = json.loads((row["blocos"] if row else "") or "[]")
+    except Exception:  # noqa: BLE001
+        blocos = []
+    dentro = []
+    for b in blocos:
+        if not isinstance(b, dict):
+            continue
+        t = _hora_do_bloco(b.get("inicio"))
+        if t and ini <= t < fim:
+            dentro.append({"arquivo": Path(str(b.get("arquivo") or "")).name, "inicio": b.get("inicio")})
+    dentro.sort(key=lambda b: str(b["inicio"]))
+    return {"cam": cam, "de": ini, "ate": fim, "blocos": dentro}
+
+
+def _juntar_intervalo(chave: str, trechos: list) -> dict:
+    """Junta os trechos do intervalo num MP4 so' (`ffmpeg -f concat -c copy`). Fica em cache por `chave`."""
+    pasta = hd_dir() / "intervalos"
+    try:
+        pasta.mkdir(parents=True, exist_ok=True)
+    except OSError as e:
+        return {"erro": f"nao consegui criar a pasta do intervalo ({e})"}
+    destino = pasta / f"{chave}.mp4"
+    if destino.exists() and destino.stat().st_size > 0:
+        return {"arquivo": destino.name, "bytes": destino.stat().st_size}
+    lista = pasta / f"{chave}.txt"
+    linhas = []
+    for t in trechos:
+        p = hd_dir() / t
+        linhas.append("file '" + p.as_posix().replace("'", "'\\''") + "'\n")
+    try:
+        lista.write_text("".join(linhas), encoding="utf-8")
+    except OSError as e:
+        return {"erro": f"nao consegui escrever a lista do intervalo ({e})"}
+    ff = (os.environ.get("LECSOR_FFMPEG") or "ffmpeg").strip()
+    cmd = [ff, "-hide_banner", "-nostdin", "-loglevel", "error", "-f", "concat", "-safe", "0",
+           "-i", str(lista), "-c", "copy", "-movflags", "+faststart", "-y", str(destino)]
+    try:
+        p = subprocess.run(cmd, capture_output=True, text=True, timeout=900)
+    except Exception as e:  # noqa: BLE001
+        return {"erro": f"nao consegui juntar o intervalo ({type(e).__name__}: {e})"}
+    if p.returncode != 0 or not destino.exists() or destino.stat().st_size == 0:
+        try:
+            destino.unlink()
+        except OSError:
+            pass
+        return {"erro": f"o ffmpeg nao juntou o intervalo: {(p.stderr or '').strip()[-200:]}"}
+    return {"arquivo": destino.name, "bytes": destino.stat().st_size}
+
+
+def intervalo_do_hd(usuario, camera_id: str, de: str, minutos) -> dict:
+    """Pede os blocos do intervalo e, quando todos chegam, JUNTA num arquivo so' (o cliente baixa).
+
+    Idempotente: repetir a chamada so' reusa os pedidos vivos (`pedir_trecho_do_hd`) e reavalia o que
+    ja' chegou — e' assim que a tela do cliente acompanha ("3 de 10 minutos chegaram").
+    """
+    r = _blocos_do_intervalo(camera_id, de, minutos)
+    if "erro" in r:
+        return r
+    blocos = r["blocos"]
+    minutos = int(minutos)
+    if not blocos:
+        return {"erro": "o HD do barco nao tem bloco neste intervalo (o acervo pode ter comecado depois)"}
+    chave = _intervalo_chave(camera_id, de, minutos)
+    prontos, faltando, erros = [], [], []
+    for b in blocos:
+        nome = b["arquivo"]
+        rr = pedir_trecho_do_hd(usuario, camera_id, nome)
+        pid = str(rr.get("id") or "")
+        if not pid:
+            erros.append({"arquivo": nome, "motivo": str(rr.get("erro") or "nao consegui pedir")})
+            continue
+        with conexao() as c:
+            p = c.execute("SELECT estado, trecho, motivo FROM hd_pedidos WHERE id=?", (pid,)).fetchone()
+        if p and p["estado"] == "enviado" and p["trecho"] and (hd_dir() / p["trecho"]).is_file():
+            prontos.append(p["trecho"])
+        elif p and p["estado"] == "erro":
+            erros.append({"arquivo": nome, "motivo": p["motivo"] or "o bordo nao conseguiu enviar"})
+        else:
+            faltando.append(nome)
+    saida = {"ok": True, "chave": chave, "camera_id": camera_id, "de": blocos[0]["inicio"],
+             "minutos": minutos, "total": len(blocos), "prontos": len(prontos),
+             "faltando": len(faltando), "erros": erros,
+             "pronto": bool(prontos) and not faltando}
+    if saida["pronto"]:
+        j = _juntar_intervalo(chave, prontos)
+        if "erro" in j:
+            saida["erro_de_juncao"] = j["erro"]
+        else:
+            saida["arquivo"] = j["arquivo"]
+            saida["bytes"] = j["bytes"]
+            saida["url"] = f"/api/hd/intervalo?chave={chave}&camera_id={camera_id}"
+    return saida
+
+
 def ler_desejo_e_estado(embarcacao_id: str) -> list[dict]:
     """Desejo (terra) x estado real (bordo) por camera — e' o que a tela do operador mostra lado a lado."""
     desejos = _desejo_das_cameras(embarcacao_id)
@@ -6164,6 +6298,36 @@ class Handler(SimpleHTTPRequestHandler):
             if "erro" in r:
                 return self._json(422, r)
             return self._json(201, r, {"Cache-Control": "no-store"})
+        if rota == "/api/hd/intervalo":
+            # O INTERVALO CONTINUO (dono, 30/11/2026: "nao quero por blocos, preciso que seja continuo").
+            # POST: pede/acompanha o periodo (devolve "3 de 10 minutos chegaram"); GET: entrega o arquivo
+            # juntado. O terra e' quem junta — o cliente baixa UM arquivo, nao dez.
+            if not u:
+                return self._json(401, {"erro": "entre no sistema"})
+            qq = parse_qs(urlparse(self.path).query)
+            if self.command == "GET":
+                chave = (qq.get("chave", [""])[0] or "").strip()
+                cam_id = (qq.get("camera_id", [""])[0] or "").strip()
+                with conexao() as c:
+                    cam = c.execute("SELECT * FROM cameras WHERE id=?", (cam_id,)).fetchone()
+                if not pode_ver_camera(u, cam):
+                    return self._json(403, {"erro": "esta camera nao e' da sua empresa"})
+                if not re.match(r"^[0-9a-f]{16}$", chave):
+                    return self._json(422, {"erro": "intervalo invalido"})
+                alvo = hd_dir() / "intervalos" / f"{chave}.mp4"
+                if not alvo.is_file():
+                    return self._json(409, {"erro": "o intervalo ainda nao esta' pronto em terra"})
+                return self._enviar_arquivo(alvo, baixar=True)
+            d = self._corpo()
+            cam_id = str(d.get("camera_id") or "").strip()
+            with conexao() as c:
+                cam = c.execute("SELECT * FROM cameras WHERE id=?", (cam_id,)).fetchone()
+            if not pode_ver_camera(u, cam):
+                return self._json(403, {"erro": "esta camera nao e' da sua empresa"})
+            r = intervalo_do_hd(u, cam_id, str(d.get("de") or ""), d.get("minutos") or 10)
+            if "erro" in r:
+                return self._json(422, r)
+            return self._json(200, r, {"Cache-Control": "no-store"})
         if rota == "/api/decisoes":
             if not (u and u["papel"] in PAPEL_ADMIN):
                 return self._json(401, {"erro": "so operador/admin registra decisao"})

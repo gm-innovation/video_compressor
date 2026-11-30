@@ -20,6 +20,11 @@ RAIZ = pathlib.Path(__file__).resolve().parent.parent
 # `ambiente.json` que esta' no repositorio, e passaria a falar com a producao em vez de responder em casa.
 os.environ["LECSOR_SEM_AMBIENTE"] = "1"
 PROVAS = (
+    # RODADA 0.36.0 — O INTERVALO CONTINUO (dono, 30/11/2026: *"no cliente, gravacoes, nao quero por
+    # blocos, preciso que seja continuo"*). O terra pede ao bordo TODOS os blocos do periodo e os junta
+    # num MP4 so' (`ffmpeg -f concat`), para o cliente baixar o intervalo de uma vez — e DIZ o que
+    # faltou, quando faltar. Reusa o canal do bordo (`hd_pedidos`): nenhuma porta nova em campo.
+    "tests/test-intervalo-continuo.py",
     # RODADA 0.35.0 — O ACERVO NAO PODE MORAR DENTRO DO APLICATIVO (dono, 30/11/2026: *"no cliente,
     # gravacoes, nao quero por blocos, preciso que seja continuo, e onde estao as gravacoes anteriores?
     # ficou o final de semana inteiro gravando e nao posso ver nada"*). MEDIDO no banco real

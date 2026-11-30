@@ -310,6 +310,37 @@ def main() -> int:
                        (json.dumps({"blocos": len(blocos)}), json.dumps(blocos)))
             c8.commit()
             c8.close()
+
+            print()
+            print("== 9. O INTERVALO CONTÍNUO: o cliente pede o período e baixa UM arquivo (dono, 30/11/2026)")
+            # O dono: "no cliente, gravações, não quero por blocos, preciso que seja contínuo". A faixa
+            # só aparece na HORA que tem bloco; o botão manda o pedido ao bordo e a tela conta quantos
+            # minutos chegaram. (A junção dos blocos num MP4 é provada em tests/test-intervalo-continuo.py.)
+            pag.click('.lateral .item[data-tela="gravacoes"]')
+            try:
+                pag.wait_for_selector("#ldd-intervalo:not(.oculto)", timeout=25000)
+            except Exception:  # noqa: BLE001  (a checagem abaixo mostra o que veio)
+                pass
+            checar("a faixa do intervalo contínuo aparece na hora que tem bloco",
+                   pag.locator("#ldd-intervalo .ldd-int-min").count() == 1
+                   and pag.locator("#ldd-intervalo button.pil").count() == 1,
+                   pag.locator("#ldd-intervalo").inner_text()[:120])
+            checar("o período se escolhe (5, 10, 15, 30, 60 minutos)",
+                   pag.locator("#ldd-intervalo .ldd-int-min option").count() == 5)
+            pag.click("#ldd-intervalo button.pil")
+            pag.wait_for_timeout(2500)
+            estado = pag.locator("#ldd-intervalo .ldd-int-estado").inner_text()
+            checar("o pedido do intervalo vai ao BORDO e a tela diz quantos minutos chegaram",
+                   ("juntando" in estado or "pronto" in estado) and "minuto" in estado, estado)
+            c9 = sqlite3.connect(str(banco))
+            c9.row_factory = sqlite3.Row
+            p9 = c9.execute("SELECT arquivo,estado FROM hd_pedidos WHERE camera_id='radar-01'").fetchall()
+            c9.close()
+            checar("o pedido do intervalo entrou no canal do bordo (hd_pedidos)",
+                   len(p9) >= 1 and all(x["arquivo"].startswith("bloco-") for x in p9),
+                   f"{len(p9)} pedido(s)")
+            checar("e não há erro de javascript na página do intervalo", not erros, "; ".join(erros)[:200])
+
             nav.close()
     finally:
         api.terminate()

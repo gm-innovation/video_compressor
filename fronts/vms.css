@@ -328,6 +328,13 @@ table.historico tr:last-child td{border-bottom:0}
 .ldd-minuto.gravado:hover{background:#2563eb}
 .ldd-minuto.buraco{opacity:.55}
 .ldd-minuto.agora{border-color:#f59e0b;box-shadow:0 0 0 1px #f59e0b}
+.ldd-intervalo{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:9px;padding-top:8px;
+  border-top:1px dashed #26364d;font-size:11px;color:var(--fraco,#94a3b8)}
+.ldd-int-rotulo{color:#cbd5e1}
+.ldd-int-min{background:#0b1220;color:#e6eefb;border:1px solid #26364d;border-radius:4px;
+  font-size:11px;padding:2px 4px}
+.ldd-int-estado{color:#93c5fd}
+.ldd-int-estado.aviso{color:var(--aviso,#f59e0b)}
 @media (max-width:720px){
   .linha-do-dia{margin:10px 10px 0;padding:10px}
   .ldd-horas{grid-template-columns:repeat(12,1fr);height:auto}
