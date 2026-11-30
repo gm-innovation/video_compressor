@@ -4,7 +4,7 @@
 `VERSION` da raiz (a versao que o lado terra le' para comparar com a do bordo).
 
 A NOTA e' escrita com UMA camada de escape (nova linha de verdade): o `json.dumps` do arquivo de
-publicacao cuida de escapar para o Python — a licao da 0.34.0 (as notas 0.22.0..0.33.0 sairam com `\\n`
+publicacao cuida de escapar para o Python — a licao da 0.34.0 (as notas 0.22.0..0.33.0 sairam com `\n`
 como TEXTO e ficaram por corrigir).
 
     python tools/_tmp_0360_bump.py              # aplica
@@ -23,33 +23,33 @@ DEPOIS = "0.36.0"
 
 # ------------------------------------------------------------------------------- a nota (dono, 30/11/2026)
 NOTA = (
-    "**No cliente, em Gravacoes: o intervalo continuo — o cliente pede o periodo e baixa UM arquivo.**\\n\\n"
+    "**No cliente, em Gravacoes: o intervalo continuo — o cliente pede o periodo e baixa UM arquivo.**\n\n"
     "Palavras do dono (30/11/2026, com a tela de gravacoes do cliente aberta): *\\\"no cliente, gravacoes, "
-    "nao quero por blocos, preciso que seja continuo\\\"*.\\n\\n"
+    "nao quero por blocos, preciso que seja continuo\\\"*.\n\n"
     "**O problema (medido no codigo).** O acervo do bordo e' feito de blocos de 60 s. Na tela do cliente, "
     "cada minuto da fita era UM pedido ao bordo (`POST /api/hd/pedir`) e cada trecho era UM MP4 de ~60 s: "
     "para ver 10 minutos, o cliente fazia 10 pedidos e recebia 10 arquivos. Nao existia nada que pedisse um "
-    "periodo nem que juntasse trechos.\\n\\n"
+    "periodo nem que juntasse trechos.\n\n"
     "**O que muda (o bordo NAO muda).** O bordo continua entregando um bloco por pedido. O que passa a "
-    "existir e' o lado do terra:\\n\\n"
+    "existir e' o lado do terra:\n\n"
     "- a tela de Gravacoes ganha a faixa **\\\"Baixar o intervalo continuo a partir de HH:MM\\\"** dentro da "
-    "hora escolhida na fita, com o seletor de **5/10/15/30/60 minutos**;\\n"
+    "hora escolhida na fita, com o seletor de **5/10/15/30/60 minutos**;\n"
     "- o terra le' o catalogo (que ja' tem todos os blocos do dia), acha os blocos do periodo pedido e os "
-    "**pede pelo canal que ja' existe** (`hd_pedidos`) — nenhuma porta nova em campo;\\n"
+    "**pede pelo canal que ja' existe** (`hd_pedidos`) — nenhuma porta nova em campo;\n"
     "- quando os trechos chegam, o terra os **junta num MP4 so'** "
-    "(`ffmpeg -f concat -c copy`, sem recodificar) e o cliente **baixa um arquivo**;\\n"
+    "(`ffmpeg -f concat -c copy`, sem recodificar) e o cliente **baixa um arquivo**;\n"
     "- enquanto nao chegam, a propria tela acompanha: **\\\"juntando: 3 de 10 minutos ja' chegaram do "
     "barco\\\"** — e, quando falta algum trecho, o intervalo **DIZ** o que faltou, em vez de entregar um "
-    "arquivo silenciosamente furado;\\n"
-    "- o intervalo tem teto de **120 minutos** (o limite e' dito quando se pede mais).\\n\\n"
+    "arquivo silenciosamente furado;\n"
+    "- o intervalo tem teto de **120 minutos** (o limite e' dito quando se pede mais).\n\n"
     "**Provas:** `tests/test-intervalo-continuo.py` (a fronteira do intervalo nao entra, o terra junta 3 "
     "blocos num MP4 que ABRE — o ffprobe le' 6,0 s dos 3 blocos de 2 s —, faltando trecho o intervalo diz, "
     "e o teto e' recusado com o limite) e `tests/e2e-pagina-unica-de-gravacoes.py` na secao 9 (a faixa "
     "aparece na hora com bloco, o seletor tem as 5 opcoes, o clique leva o pedido ao bordo e a tela conta "
-    "os minutos, sem erro de javascript).\\n\\n"
+    "os minutos, sem erro de javascript).\n\n"
     "**Sobre o *\\\"continuo\\\"*:** o bloco de 60 s continua sendo a unidade de ARQUIVO do bordo — o "
     "\\\"continuo\\\" desta rodada e' a **leitura** (o cliente ve o periodo sem fatiar, num arquivo). "
-    "Gravar num arquivo unico a bordo continua fora de escopo, declarado.\\n\\n"
+    "Gravar num arquivo unico a bordo continua fora de escopo, declarado.\n\n"
     "**Fonte:** feature Reversa `003-intervalo-continuo` "
     "(`_reversa_forward/003-intervalo-continuo/`, estagios `requirements` -> `roadmap` -> `actions` -> "
     "`coding` -> `audit`)."
