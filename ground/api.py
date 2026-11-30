@@ -911,6 +911,26 @@ def _bytes_do_trecho_parcial(p: dict) -> int:
         return 0
 
 
+def marcar_ordens_entregues_pela_flag(embarcacao_id: str, carimbo: str = "") -> int:
+    """A LEITURA DA FLAG E' A ENTREGA (dono, 30/11/2026 — medido no banco real da VPS).
+
+    O bordo nao recebe conexao: ele OLHA para terra (`/api/estado-desejado`) e age na diferenca. A fila
+    de ordens (`/api/ordens`) e' o canal antigo — o bordo novo nunca a pergunta, e o resultado medido foi:
+    **12 ordens de `iniciar` paradas em `estado='pedido'`** (a ultima atendida em 27/11 16:21:32Z) e o
+    vigia do lado terra fechando a sessao do cliente com *"a maquina de captura nao concluiu o pedido
+    (sem resposta)"* 30 s depois do clique, com o computador de bordo VIVO e gravando.
+
+    Aqui a ordem pendente passa a `entregue` no instante em que o bordo le' a flag: a fila para de
+    acumular orfa, o vigia ganha dado verdadeiro (a entrega vale como "o bordo recebeu") e a auditoria
+    continua inteira — nada e' apagado, a ordem so' muda de estado, com hora.
+    """
+    carimbo = carimbo or em_iso()
+    with conexao() as c:
+        cur = c.execute("""UPDATE ordens_do_bordo SET estado='entregue', entregue_em=?
+                           WHERE embarcacao_id=? AND estado='pedido'""", (carimbo, embarcacao_id))
+        return cur.rowcount or 0
+
+
 def pedidos_de_hd(embarcacao_id: str) -> list:
     """Os trechos que o cliente pediu e o bordo ainda nao enviou (vai no corpo da flag)."""
     with conexao() as c:
@@ -2436,6 +2456,12 @@ def _gravador_em_loop(intervalo: float = 20.0) -> None:
 # --------------------------------------------------------------------------- banco / inicializacao
 def inicializar(semear_demo: bool = False) -> None:
     BANCO.parent.mkdir(parents=True, exist_ok=True)
+    # A MIGRACAO DO BANCO NO BOOT (30/11/2026). O defeito de campo do PC de bordo foi exatamente isto:
+    # a 0.30.0 passou a ler a coluna `pid_criado_em`, o banco do bordo era de uma versao anterior e a
+    # migracao nao rodava no caminho que o bordo usa — o primeiro pedido do cliente morria com
+    # "no such column: pid_criado_em" e a API fechava a conexao sem responder. Aqui ela roda uma vez,
+    # antes de qualquer rota; e se FALHAR, o boot falha alto (melhor nao subir do que servir schema velho).
+    ingestao_modulo.garantir_schema()
     # Tabelas que o codigo criava sob demanda (compressoes, telemetria_minuto, latencia_medicoes):
     # numa instalacao limpa o historico de producao reclamava "no such table: compressoes" a cada
     # minuto e a tela de compressoes vinha vazia. Criar aqui deixa o banco novo igual ao da bancada.
@@ -2875,6 +2901,16 @@ class Handler(SimpleHTTPRequestHandler):
     def log_message(self, *a):
         pass
 
+    def _erro_interno(self, e: Exception) -> None:
+        """Responde 500 com o motivo — e nunca tenta responder duas vezes no mesmo pedido."""
+        self.close_connection = True
+        if getattr(self, "_resposta_escrita", False):
+            return
+        try:
+            self._json(500, {"erro": f"{type(e).__name__}: {e}"})
+        except Exception:  # noqa: BLE001 — soquete ja' fechado: nao ha' para quem responder
+            pass
+
     # ---- utilidades
     def _corpo(self) -> dict:
         n = int(self.headers.get("Content-Length") or 0)
@@ -3056,6 +3092,7 @@ class Handler(SimpleHTTPRequestHandler):
             return      # o cliente fechou o player: nada a consertar aqui
 
     def _json(self, codigo: int, corpo, cabecalhos: dict | None = None) -> None:
+        self._resposta_escrita = True      # `_erro_interno` nao responde duas vezes no mesmo pedido
         b = json.dumps(corpo, ensure_ascii=False).encode()
         self.send_response(codigo)
         self.send_header("Content-Type", "application/json; charset=utf-8")
@@ -3328,11 +3365,22 @@ class Handler(SimpleHTTPRequestHandler):
 
     # ---- GET
     def handle_one_request(self) -> None:
-        # navegador fechando a aba no meio de um HLS/WHEP aborta a conexao: nao e erro do servidor
+        """Ultima linha de defesa: NENHUM pedido pode terminar sem resposta (medido no PC de bordo).
+
+        * navegador fechando a aba no meio de um HLS/WHEP aborta a conexao: nao e' erro do servidor;
+        * qualquer OUTRA excecao de rota subia e o servidor fechava a conexao SEM responder — era o que
+          o agente do bordo via: `RemoteDisconnected: Remote end closed connection without response`
+          (30/11/2026; o traceback do banco encheu 42.958 linhas do `api-erro.log` do PC real). Agora
+          vira um 500 com o motivo escrito no corpo e no log.
+        """
         try:
             return super().handle_one_request()
         except (BrokenPipeError, ConnectionAbortedError, ConnectionResetError):
             self.close_connection = True
+        except Exception as e:  # noqa: BLE001 — nenhuma rota pode deixar o chamador sem resposta
+            print(f"[api] erro no pedido {getattr(self, 'command', '?')} {getattr(self, 'path', '?')}: "
+                  f"{type(e).__name__}: {e}", flush=True)
+            self._erro_interno(e)
 
     # ---- encaminhador para o lado terra (dono, 18/11/2026 — opcao A)
     # A tela do app passa a ser servida por ESTA maquina: mesma origem das rotas de captura, porque o
@@ -3912,8 +3960,18 @@ class Handler(SimpleHTTPRequestHandler):
                 pedidos = pedidos_de_hd(emb)
             except Exception as e:  # noqa: BLE001
                 return self._json(500, {"erro": f"nao consegui calcular o desejo ({type(e).__name__}: {e})"})
+            # A LEITURA DA FLAG E' A ENTREGA (dono, 30/11/2026): a fila de ordens nao pode ficar orfa so'
+            # porque o bordo usa o canal novo — e o vigia do "sem resposta" nao pode julgar por uma ordem
+            # que o bordo nunca foi perguntar. Ver `marcar_ordens_entregues_pela_flag`.
+            try:
+                entregues = marcar_ordens_entregues_pela_flag(emb)
+            except Exception as e:  # noqa: BLE001 — a flag nao pode parar por causa da fila
+                entregues = 0
+                print(f"[api] aviso: nao marquei as ordens entregues pela flag ({type(e).__name__}: {e})",
+                      flush=True)
             return self._json(200, {"embarcacao_id": emb, "agora": em_iso(), "cameras": cams,
-                                    "pedidos": pedidos}, {"Cache-Control": "no-store"})
+                                    "pedidos": pedidos, "ordens_entregues": entregues},
+                              {"Cache-Control": "no-store"})
         if rota == "/api/config-desejada":
             # A CONFIGURACAO que terra publicou (0.8.0): o bordo olha aqui, aplica SO' a diferenca e
             # confirma em /api/config-aplicada. Mesmo desenho da flag — o bordo nao recebe conexao.

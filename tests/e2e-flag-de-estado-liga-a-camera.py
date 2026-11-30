@@ -24,7 +24,9 @@ O que este teste mede (com camera REAL e o agente de verdade):
   6) o cliente SAI da tela (`POST /api/transmissao/sair`): o desejo vira `parar`, o bordo desliga a
      camera (nenhum ffmpeg) e ela volta a `parado` no estado real.
 
-Sem dispositivo de video nesta maquina a parte ao vivo e' declarada NAO MEDIDA (o resto roda).
+Sem dispositivo de video nesta maquina a parte ao vivo e' declarada NAO MEDIDA — e a prova FALHA por
+isso (dono, 30/11/2026: *"precisa fazer os testes de ponta a ponta quando ha' uma nova versao"*). Uma
+jornada que nao pode ser medida nao pode ser declarada OK.
 """
 from __future__ import annotations
 
@@ -252,7 +254,15 @@ def main() -> int:
                "a trilha registrou a mudanca do desejo de cam-01 para LIGAR (desejo_camera_mudou)")
         exigir(not ffmpeg_do_fluxo(FLUXO), "o lado terra nao abriu camera nenhuma so' por ter o desejo")
 
-        if not dispositivo or not (tomadas or MEDIAMTX.exists()):
+        # SEM MEDIDA NAO E' OK (regra do dono, 30/11/2026: *"precisa fazer os testes de ponta a ponta
+        # quando ha' uma nova versao, exatamente pra ver se nada falta ou quebra"*). Antes este trecho so'
+        # imprimia "NAO MEDIDO" e a prova PASSAVA sem medir nada — foi assim que o defeito de campo do
+        # bordo que nao liga a camera (42.958x `no such column: pid_criado_em`) atravessou a suite.
+        pode_medir = bool(dispositivo) and bool(tomadas or MEDIAMTX.exists())
+        exigir(pode_medir,
+               f"a parte ao vivo e' MEDIDA (dispositivo={dispositivo!r}, mediamtx={MEDIAMTX.exists()}) — "
+               f"sem medida a jornada nao pode ser declarada OK")
+        if not pode_medir:
             nota("NAO MEDIDO: sem dispositivo de video ou sem mediamtx — a parte ao vivo fica de fora")
         else:
             # --- 3) o agente do bordo OLHA a flag e obedece

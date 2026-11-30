@@ -20,6 +20,24 @@ RAIZ = pathlib.Path(__file__).resolve().parent.parent
 # `ambiente.json` que esta' no repositorio, e passaria a falar com a producao em vez de responder em casa.
 os.environ["LECSOR_SEM_AMBIENTE"] = "1"
 PROVAS = (
+    # RODADA 0.31.0 — O BORDO QUE NAO LIGA A CAMERA E A FILA DE ORDENS ORFA (dono, 30/11/2026, depois de
+    # 2 dias de bordo ligado: *"aparentemente esta' gravando e tem 3868 blocos no hd, porem, tento
+    # religar as cameras no painel do cliente e a resposta que tenho e' a seguinte: 'a maquina de captura
+    # nao concluiu o pedido (sem resposta)'"*). Duas provas:
+    #  (1) `tests/test-bordo-que-nao-liga-a-camera.py` — a PROVA VERMELHA do defeito de campo: um banco no
+    #      schema ANTIGO (sem a coluna `pid_criado_em`), a PRIMEIRA leitura do caminho vivo
+    #      (`ligar_camera -> ao_vivo -> _camera_em_uso`) morria com `no such column: pid_criado_em`
+    #      (42.958x em `D:\logs\api-erro.log`) e a API FECHAVA a conexao sem responder
+    #      (`RemoteDisconnected`). A migracao (`garantir_schema`) so' era chamada em `iniciar()` e
+    #      `listar()` — nunca no caminho que o bordo usa. Agora ela roda no caminho vivo e no boot, e
+    #      NENHUM pedido termina sem resposta (500 com o motivo escrito).
+    #  (2) `tests/test-fila-de-ordens-e-reaper.py` — a ORDEM QUE NUNCA E' ATENDIDA: 12 ordens `iniciar`
+    #      paradas em `estado='pedido'` (a ultima de 27/11 16:21:32Z) porque o bordo le' a FLAG
+    #      (`/api/estado-desejado`) e nunca mais pergunta a fila antiga (`/api/ordens`). O vigia do terra
+    #      (`SEGUNDOS_SEM_RESPOSTA = 30`) fechava a sessao do CLIENTE por causa dela, com o bordo VIVO e
+    #      gravando. A LEITURA DA FLAG passa a valer como ENTREGA da ordem (com hora, auditoria inteira).
+    "tests/test-bordo-que-nao-liga-a-camera.py",
+    "tests/test-fila-de-ordens-e-reaper.py",
     # RODADA 0.30.0 — UM PID SOZINHO NAO E' IDENTIDADE: o gravador do HD voltava a morrer por `signal 15`
     # (dono, 27/11/2026: *"4 blocos no hd e o gravador nao esta' de pe'"*, com o `gravador.log` mostrando
     # 4x `Exiting normally, received signal 15`). MEDIDO nesta bancada: `os.kill(pid, 0)` no **Windows

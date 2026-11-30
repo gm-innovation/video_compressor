@@ -36,19 +36,51 @@ def conexao():
     return c
 
 def garantir_schema():
+    """Aplica o schema de `ingestoes` e as colunas novas (idempotente).
+
+    A coluna que faltar e' acrescentada aqui — e se o `ALTER` falhar por outro motivo (banco travado,
+    sem permissao, arquivo somente-leitura) a falha e' DECLARADA, nunca engolida: engolir deixava o
+    banco no schema velho e o defeito aparecia longe daqui (medido no PC de bordo em 30/11/2026).
+    """
     sql = (RAIZ / "db" / "schema-ingestao.sql").read_text(encoding="utf-8")
     with conexao() as c:
         c.executescript(sql)
         # colunas novas em banco que ja existia (CREATE TABLE IF NOT EXISTS nao altera tabela pronta)
+        colunas = {r["name"] for r in c.execute("PRAGMA table_info(ingestoes)")}
         for coluna, tipo in (("srt_host", "TEXT"), ("declarado_em", "TEXT"),
                              ("declarado_por", "TEXT"), ("recebido_em", "TEXT"),
                              # hora de criacao do processo (epoch): e' o que permite provar, antes de
                              # matar, que o pid da linha ainda e' o ffmpeg DESTA ingestao (dono, 27/11/2026)
                              ("pid_criado_em", "REAL")):
+            if coluna in colunas:
+                continue          # ja' existe: nao e' erro, e' o caso normal
             try:
                 c.execute(f"ALTER TABLE ingestoes ADD COLUMN {coluna} {tipo}")
-            except sqlite3.OperationalError:
-                pass
+            except sqlite3.OperationalError as e:
+                raise RuntimeError(f"nao consegui migrar a coluna {coluna} de ingestoes: {e}") from e
+
+
+_schema_ok = False
+
+def _migrar_uma_vez():
+    """A migracao do banco tem de rodar em TODO caminho que usa a tabela — nao em dois deles.
+
+    DEFEITO DE CAMPO (medido no PC de captura do dono, 30/11/2026, depois de 2 dias gravando): a 0.30.0
+    passou a ler a coluna `pid_criado_em`, mas `garantir_schema()` era chamado apenas em `iniciar()` e
+    `listar()` — nunca no caminho `ligar_camera -> ao_vivo`, que e' o UNICO que o computador de bordo
+    usa. Num banco criado por uma versao anterior o primeiro pedido do cliente estourava com
+    `sqlite3.OperationalError: no such column: pid_criado_em` (42.958x no `api-erro.log` do PC real) e o
+    handler da API morria sem responder — a tela do agente recebia `RemoteDisconnected` e a camera nunca
+    subia ("a maquina de captura nao concluiu o pedido (sem resposta)").
+
+    Aqui a migracao roda uma vez por processo, no primeiro uso — e os dois pontos antigos continuam
+    valendo (a funcao e' idempotente).
+    """
+    global _schema_ok
+    if _schema_ok:
+        return
+    garantir_schema()
+    _schema_ok = True
 
 def hw() -> str:
     gpu = "sem nvidia-smi"
@@ -256,7 +288,7 @@ def iniciar(fonte: str, *, rotulo: str, fluxo_id: str | None = None, bitrate: st
     `camera_id` existe para a camera de REDE: e' o id do CADASTRO (o nome do arquivo do segredo local),
     que nao e' sempre igual ao `fluxo_id`.
     """
-    garantir_schema()
+    _migrar_uma_vez()
     ENVIOS.mkdir(parents=True, exist_ok=True); LOG_DIR.mkdir(parents=True, exist_ok=True)
     if tipo is None:
         tipo = "arquivo" if re.match(r"^[a-zA-Z]:[\\/]|^/|^\.{1,2}[\\/]", fonte) or Path(fonte).exists() else "url"
@@ -623,6 +655,7 @@ def desligar_camera(camera_id: str) -> dict:
 
     Ninguem precisa desconectar nada fisicamente — e' o mesmo efeito de "desligar a camera".
     """
+    _migrar_uma_vez()      # idem `ligar_camera`: o desligar tambem le' a tabela das ingestoes
     with conexao() as c:
         cam = c.execute("SELECT * FROM cameras WHERE id=?", (camera_id,)).fetchone()
         if not cam:
@@ -681,6 +714,7 @@ def ligar_camera(camera_id: str) -> dict:
 
     A camera volta sozinha: antes de abrir, solta quem estiver segurando o dispositivo.
     """
+    _migrar_uma_vez()      # o banco TEM de estar no schema de hoje antes de qualquer leitura (30/11/2026)
     bloqueio = licenca_bloqueia_captura()
     if bloqueio:
         return {"erro": f"captura bloqueada pela licenca: {bloqueio}"}
@@ -729,7 +763,7 @@ def ligar_camera(camera_id: str) -> dict:
                    embarcacao_id=cam["embarcacao_id"])
 
 def listar(limite: int = 40) -> list[dict]:
-    garantir_schema()
+    _migrar_uma_vez()
     with conexao() as c:
         linhas = [dict(x) for x in c.execute("SELECT * FROM ingestoes ORDER BY id DESC LIMIT ?", (limite,)).fetchall()]
     vivos = _pids_vivos()
@@ -1095,6 +1129,7 @@ def ao_vivo(*, tipo: str = "camera", dispositivo: str | None = None, resolucao: 
     ou 30 fps) e empurra no ffmpeg. Dai para a frente e' a MESMA cadeia da camera: o radar aparece como
     mais uma camera, com alvo de bitrate escolhido na tela.
     """
+    _migrar_uma_vez()      # todo envio ao vivo passa por aqui: a migracao nao pode depender do chamador
     if tipo not in ("camera", "sintetica", "radar", "rede"):
         return {"erro": ("fonte ao vivo invalida: use 'camera' (webcam), 'rede' (camera IP), "
                          "'sintetica' ou 'radar' (.drq)")}
@@ -1286,6 +1321,7 @@ def _rele_do_gravador(camera_id: str | None) -> str:
 
 def _camera_em_uso(dispositivo: str | None, validade_s: int = 12) -> dict | None:
     """Diz se algum envio VIVO ainda esta segurando a mesma webcam (dshow nao compartilha o dispositivo)."""
+    _migrar_uma_vez()      # a leitura da coluna `pid_criado_em` e' o que derrubava: migra antes de ler
     alvo = f"dshow:{_normalizar_dispositivo(dispositivo or DISPOSITIVO_PADRAO)}"
     with conexao() as c:
         for r in c.execute("""SELECT id, fluxo_id, rotulo, estado, atualizado_em, fonte, pid, pid_criado_em
