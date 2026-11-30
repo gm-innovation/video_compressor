@@ -2093,6 +2093,46 @@ def saude_de(embarcacao_id: str, pontos: int = 60) -> dict:
             "serie": serie, "cortes": cortes}
 
 
+def _trecho_inteiro(caminho: Path) -> tuple[bool, str]:
+    """O trecho que o bordo mandou FECHA? (medido 30/11/2026)
+
+    O bordo enviava o bloco lido no instante do pedido — inclusive o bloco da hora, ainda aberto — e o
+    que chegava era um mp4 CORTADO (2.621.468 B de um bloco de 11.136.572 B): o player abria preto. Aqui
+    anda-se pelas caixas do mp4: se uma caixa passa do fim do arquivo, o trecho veio pela metade. E, sem
+    SPS/PPS no `avcC` (bloco gravado antes da correcao 0.32.0), nao ha' decodificador que abra.
+    """
+    try:
+        tam = caminho.stat().st_size
+        with caminho.open("rb") as f:
+            pos, avcC = 0, 0
+            while pos < tam:
+                f.seek(pos)
+                cab = f.read(8)
+                if len(cab) < 8:
+                    return False, f"o trecho chegou cortado (faltam {tam - pos} bytes)"
+                sz = int.from_bytes(cab[:4], "big")
+                typ = cab[4:8]
+                if sz == 1:
+                    sz = int.from_bytes(f.read(8), "big")
+                elif sz == 0:
+                    sz = tam - pos
+                if sz < 8 or pos + sz > tam:
+                    return False, "o trecho chegou cortado (o bloco ainda estava sendo gravado)"
+                if typ == b"moov":
+                    # o `avcC` mora DENTRO do `moov`: e' ele que carrega o SPS/PPS (sem isso o mp4 nao abre)
+                    f.seek(pos)
+                    bruto = f.read(min(sz, 1_000_000))
+                    i = bruto.find(b"avcC")
+                    if i >= 4:
+                        avcC = int.from_bytes(bruto[i - 4:i], "big")
+                pos += sz
+        if avcC <= 8:
+            return False, "o bloco foi gravado sem SPS/PPS (versao anterior a 0.32.0): o player nao abre"
+        return True, ""
+    except OSError as e:
+        return False, f"nao consegui ler o trecho recebido ({e})"
+
+
 def guardar_trecho_do_hd(pid: str, caminho: Path, bytes_recebidos: int, motivo: str = "") -> dict:
     """O bordo enviou o trecho: marca o pedido como pronto (o cliente baixa) ou registra o erro."""
     with conexao() as c:
@@ -6040,6 +6080,19 @@ class Handler(SimpleHTTPRequestHandler):
                 n = self._corpo_bruto(destino, limite=200_000_000)
             except ValueError as e:
                 return self._json(422, {"erro": str(e)})
+            inteiro, motivo_trecho = _trecho_inteiro(destino)
+            if not inteiro:
+                # Trecho cortado NAO vira historico: o pedido fica em erro (com o motivo na tela) e o
+                # arquivo ruim nao fica no disco mentindo que e' um trecho pronto (medido 30/11/2026).
+                try:
+                    destino.unlink()
+                except OSError:
+                    pass
+                r = guardar_trecho_do_hd(pid, Path(""), n, motivo=motivo_trecho)
+                auditar(None, "trecho_do_hd_recusado", f"{pid}: {motivo_trecho}"[:200],
+                        self.client_address[0])
+                return self._json(200, {**r, "bytes": n, "motivo": motivo_trecho},
+                                  {"Cache-Control": "no-store"})
             r = guardar_trecho_do_hd(pid, destino, n)
             auditar(None, "trecho_do_hd_recebido", f"{pid} {destino.name} ({n} B)", self.client_address[0])
             return self._json(200, {**r, "bytes": n}, {"Cache-Control": "no-store"})

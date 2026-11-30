@@ -466,6 +466,17 @@ def atender_pedidos(base: str, token: str, emb: str, pedidos: list) -> int:
             _http("POST", f"{base}/api/hd/trecho?id={pid}&motivo=bloco+ja+saiu+do+HD+%28anel+de+disco%29",
                   {}, token=token)
             continue
+        # O BLOCO ABERTO NAO E' ACERVO (30/11/2026): o bloco da hora ainda esta' sendo escrito e o que
+        # sai dele e' um mp4 CORTADO — foi o que chegou ao cliente (2.621.468 B de 11.136.572 B) e virou
+        # o "player preto". Fechado = existe bloco mais novo; o da hora espera o minuto virar.
+        try:
+            if not g.bloco_fechado(arquivo):
+                _log(f"pedido {pid}: o bloco {arquivo} ainda esta' gravando — nao envio pedaco")
+                _http("POST", f"{base}/api/hd/trecho?id={pid}&motivo=bloco+ainda+em+gravacao",
+                      {}, token=token)
+                continue
+        except Exception as e:  # noqa: BLE001 — nao travar a fila por causa da checagem
+            _log(f"pedido {pid}: nao consegui checar se o bloco fechou ({type(e).__name__}: {e})")
         try:
             dados = caminho.read_bytes()
         except OSError as e:

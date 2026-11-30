@@ -1,0 +1,10 @@
+{
+  "schema-version": 1,
+  "feature-dir": "_reversa_forward/001-dvr-do-radar-e-flir",
+  "feature-id": "001",
+  "short-name": "dvr-do-radar-e-flir",
+  "started-at": "2026-11-30T14:10:00-03:00",
+  "current-stage": "plan",
+  "stages-completed": ["requirements"],
+  "paused-features": []
+}

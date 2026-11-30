@@ -687,6 +687,20 @@ def blocos() -> list[dict]:
     return saida
 
 
+def bloco_fechado(nome: str) -> bool:
+    """O bloco JA' FECHOU? O bloco da hora ainda esta' ABERTO — o ffmpeg esta' escrevendo nele.
+
+    Enviar o bloco aberto e' o que entregava ao cliente um mp4 CORTADO (medido em 30/11/2026: chegaram
+    2.621.468 B de um bloco que o bordo dizia ter 11.136.572 B) e o player abria preto. Bloco fechado =
+    existe um bloco mais NOVO que ele (o `-segment_atclocktime` fecha no minuto cheio).
+    """
+    alvo = pathlib.Path(nome).name
+    bs = blocos()
+    if not bs:
+        return False
+    return pathlib.Path(str(bs[-1].get("arquivo") or "")).name != alvo
+
+
 def blocos_no_intervalo(de: str, ate: str) -> list[dict]:
     """O que existe entre dois horarios (ISO). E' o que a LINHA DO TEMPO do cliente pergunta."""
     try:
@@ -831,6 +845,10 @@ def comando_do_gravador() -> list:
                 "-c:v", "libx264", "-preset", "veryfast", "-tune", "zerolatency",
                 "-b:v", p["bitrate"], "-maxrate", p["bitrate"], "-bufsize", "2M",
                 "-g", p["fps"],
+                # CABECALHO GLOBAL (30/11/2026): o muxer `tee` NAO pede `global_header` ao encoder, entao
+                # o SPS/PPS ficava FORA do `avcC` do mp4 e o bloco saia ILEGIVEL (navegador preto, ffprobe
+                # "could not find codec parameters"). Medido na bancada com o ffmpeg do proprio produto.
+                "-flags", "+global_header",
                 "-f", "tee", "-map", "0:v",
                 especificacao_do_tee(d / "bloco-%Y%m%d-%H%M%S.mp4")]
     return ["ffmpeg", "-hide_banner", "-nostdin",
@@ -841,6 +859,8 @@ def comando_do_gravador() -> list:
             "-c:v", "libx264", "-preset", "veryfast", "-tune", "zerolatency",
             "-b:v", p["bitrate"], "-maxrate", p["bitrate"], "-bufsize", "2M",
             "-g", p["fps"],
+            # CABECALHO GLOBAL (30/11/2026): sem isto o SPS/PPS fica FORA do `avcC` e o bloco nao abre.
+            "-flags", "+global_header",
             # MP4 FRAGMENTADO (dono, 27/11/2026, D4: "dar play e ver em tempo real"): o bloco tem de ser
             # decodificavel ANTES de estar inteiro — e' o que deixa o cliente tocar o trecho ENQUANTO ele
             # chega do bordo (`/api/hd/tocar` serve o arquivo que CRESCE). MEDIDO: com o `-movflags` antes

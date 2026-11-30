@@ -38,6 +38,19 @@ PROVAS = (
     #      gravando. A LEITURA DA FLAG passa a valer como ENTREGA da ordem (com hora, auditoria inteira).
     "tests/test-bordo-que-nao-liga-a-camera.py",
     "tests/test-fila-de-ordens-e-reaper.py",
+    # RODADA 0.32.0 — O PLAYER QUE NAO ABRIA (dono, 30/11/2026: "essa tela de gravacoes nao e' o que
+    # buscamos, e o player nem funciona"): o gravador usa o muxer `tee` (para tambem alimentar o rele' do
+    # ao vivo) e o `tee` NAO pede o cabecalho global ao encoder — o bloco saia com o `avcC` VAZIO (sem
+    # SPS/PPS) e NENHUM decodificador abria (medido: `avcC` de 8 bytes no bloco real da VPS, `ffprobe`
+    # "could not find codec parameters"). O `-flags +global_header` entra no comando do gravador.
+    #  (1) `tests/test-bloco-do-bordo-toca.py` — a PROVA VERMELHA: o comando do app, rodado com o ffmpeg
+    #      do proprio produto, tem de gerar bloco com SPS/PPS no `avcC` e decodificar; o CONTROLE sem a
+    #      flag reproduz o defeito e prova que a prova pega a regressao.
+    #  (2) `tests/test-trecho-cortado-nao-vira-historico.py` — bloco ABERTO nao e' acervo: o bordo nao
+    #      manda pedaco (o cliente recebeu 2.621.468 B de um bloco de 11.136.572 B) e o lado terra recusa
+    #      trecho cortado / sem SPS/PPS em vez de marcar "pronto em terra".
+    "tests/test-bloco-do-bordo-toca.py",
+    "tests/test-trecho-cortado-nao-vira-historico.py",
     # RODADA 0.30.0 — UM PID SOZINHO NAO E' IDENTIDADE: o gravador do HD voltava a morrer por `signal 15`
     # (dono, 27/11/2026: *"4 blocos no hd e o gravador nao esta' de pe'"*, com o `gravador.log` mostrando
     # 4x `Exiting normally, received signal 15`). MEDIDO nesta bancada: `os.kill(pid, 0)` no **Windows
