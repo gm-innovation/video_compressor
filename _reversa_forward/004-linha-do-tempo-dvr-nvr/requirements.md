@@ -49,18 +49,23 @@ tempo não tem escala contínua — é exatamente o que o dono rejeitou.
 | RF-06 | Marca do **"agora"** e um atalho "ir para agora" |
 | RF-07 | A régua é **por dia** (o seletor de dia continua) e diz o total gravado no dia |
 | RF-08 | O que não existe no catálogo **nunca** aparece como gravado (nada inventado) |
+| **RF-09** | **A faixa é CONTÍNUA: os blocos de 60 s não aparecem como emendas.** O bordo grava em blocos, mas a régua desenha o trecho como uma faixa só — um vão só aparece quando a gravação **realmente parou**, não a cada bloco |
 
-## 5. Dúvidas que precisam da sua resposta (o plano itera até fechar)
+## 5. Decisões (o dono respondeu em 30/11/2026)
 
-| ID | Dúvida | Opções |
-|----|--------|--------|
-| **D-01** | **Qual modelo é o alvo?** | **(a)** o **híbrido** (recomendo: régua de 24 h + zoom do DVR + trilha contínua com trecho marcável); (b) igual ao modelo 1 (trilha simples); (c) igual ao DVR de 4 câmeras (com faixas por tipo); (d) igual ao SIM Play (com lista de arquivos) |
-| **D-02** | **Faixas por tipo** (gravado / alarme / movimento) ou **uma faixa só** (gravado)? | hoje só existe "gravado" no catálogo — as outras duas exigiriam o bordo medir evento |
-| **D-03** | **Zoom**: fixo num período (ex.: 24 h) ou com os 4 níveis (24h/2h/1h/30m)? | |
-| **D-04** | Clicar na trilha = **assistir** ou **marcar trecho**? E o arraste marca sempre? | |
-| **D-05** | A **lista de arquivos** (painel do SIM Play) volta? | ela já foi removida em 0.34.0 a pedido ("não precisa dessa lista") |
-| **D-06** | O escopo continua **radar de óleo + FLIR** (a visão DVR/NVR), ou vale para toda câmera? | a regra atual do produto é só radar/FLIR |
-| **D-07** | A grade de horas/minutos de hoje **sai por completo** ou fica escondida como recurso? | trocar sem volta muda o treino do cliente |
+| ID | Dúvida | Fechado |
+|----|--------|---------|
+| **D-01** | Qual modelo? | **O 3 — o híbrido** (palavras do dono: *"modelo 3"*): régua de 24 h + zoom + **trilha contínua com o trecho marcável** |
+| **D-02** | Faixas por tipo ou uma faixa só? | **Uma faixa só (gravado)** — e, por RF-09, contínua. Faixas de alarme/movimento ficam fora (o bordo não mede evento) |
+| **D-03** | Zoom | **Os 4 níveis (24h/2h/1h/30m)**, como no DVR de referência; 24 h é o padrão |
+| **D-04** | Clicar na trilha | **Clique = levar o cursor** (e assistir dali); **arrastar = marcar o trecho** (assistir e/ou baixar) |
+| **D-05** | A lista de arquivos volta? | **Não** — o dono já mandou tirar na 0.34.0 e não voltou atrás |
+| **D-06** | Escopo | **Radar de óleo + FLIR** (a visão DVR/NVR) — a regra do produto não muda |
+| **D-07** | A grade de horas/minutos | **Sai de vez** (é exatamente o que o dono rejeitou) |
+| **D-08** | Vão de bloco por falha curta | A faixa **não** abre um vão quando um bloco isolado falha (senão a "divisão dos blocos" reaparece): só abre vão com falha real e prolongada — o valor fica em `FAIXA_TOLERANCIA_SEGUNDOS`, provado em teste |
+
+> **Palavras do dono (30/11/2026):** *"modelo 3, mas a gravação deve ser contínua, mesmo que seja gravado
+> em blocos, na linha do tempo não deve ter a divisão dos blocos"*.
 
 ## 6. Fora de escopo (provisório, até as dúvidas fecharem)
 

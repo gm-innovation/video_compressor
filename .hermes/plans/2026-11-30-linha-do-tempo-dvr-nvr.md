@@ -40,11 +40,17 @@ Traduzido: é uma **grade de botões**. O dono viu — e disse que não é isso.
 
 ## 4. As fases (com a prioridade marcada dentro de cada uma)
 
+**Modelo escolhido pelo dono (30/11/2026): o 3 (híbrido).** E a regra nova dele: *"a gravação deve ser
+contínua, mesmo que seja gravado em blocos, na linha do tempo não deve ter a divisão dos blocos"*.
+
 ### Fase 1 — a barra contínua (P0)
 - **P0 —** A linha do tempo vira **uma barra** com **régua de horas** e o **trecho gravado como faixa**
   (o desenho vem do catálogo do bordo; onde não há gravação, a faixa fica **vazia** — nada de quadradinho).
+- **P0 —** **A faixa não tem emenda de bloco:** os blocos de 60 s **não** aparecem como divisão (é o pedido
+  do dono), e um bloco perdido **não** abre um vão no meio do trecho — só uma parada **de verdade** abre.
 - **P0 —** **Cursor** com o horário escrito, movido por **clique** em qualquer ponto da barra.
-- **P0 —** **Prova de tela**: com um catálogo com buraco (dois trechos), a faixa **não** pinta o vazio.
+- **P0 —** **Prova de tela**: com um catálogo com buraco (dois trechos), a faixa **não** pinta o vazio; e,
+  dentro de um trecho, 120 blocos seguidos viram **uma** faixa (sem emenda).
 - **P1 —** Marca do **"agora"** na barra.
 - **P2 —** A contagem do dia ("10 h 20 min gravados") no cabeçalho.
 
@@ -67,18 +73,20 @@ Traduzido: é uma **grade de botões**. O dono viu — e disse que não é isso.
 - **P2 —** **Lista de arquivos** ao lado (como no SIM Play).
 - **P2 —** Escopo: manter só **radar de óleo + FLIR** ou valer para toda câmera.
 
-## 5. O que eu preciso que você responda (senão eu chuto — e chutar aqui é caro)
+## 5. Decisões — fechadas (30/11/2026)
 
-Estão no `requirements.md` como **D-01..D-07**; as que mudam o desenho:
+**O dono respondeu:** *"modelo 3, mas a gravação deve ser contínua, mesmo que seja gravado em blocos, na
+linha do tempo não deve ter a divisão dos blocos"*. As demais ficaram nas recomendações (D-01..D-08 do
+`requirements.md`):
 
-1. **Qual modelo?** (recomendo o **híbrido**: régua de 24 h + zoom, trilha contínua e trecho marcável —
-   é o **modelo 3** da maquete.)
-2. **Uma faixa (gravado) ou faixas por tipo** (alarme/movimento)?
-3. **Zoom fixo** (24 h) **ou os 4 níveis** (24h/2h/1h/30m)?
-4. Clicar na barra = **assistir** ou **marcar trecho**?
-5. A **lista de arquivos** volta? (você pediu para tirar na 0.34.0)
-6. Continua **só radar + FLIR**?
-7. A **grade de horas/minutos de hoje sai de vez** ou fica escondida?
+1. **Modelo 3 — o híbrido** (régua de 24 h + zoom + trilha contínua com trecho marcável). ✅ decidido pelo dono
+2. **Fita contínua, sem a divisão dos blocos** — e um bloco perdido não abre vão no meio do trecho. ✅ decidido pelo dono
+3. Uma faixa só (gravado) — alarme/movimento **fora** (o bordo não mede evento).
+4. **Zoom nos 4 níveis** (24h/2h/1h/30m), com 24 h de padrão.
+5. **Clique** = levar o cursor e assistir dali; **arrastar** = marcar o trecho (assistir e/ou baixar).
+6. A **lista de arquivos não volta** (você mandou tirar na 0.34.0).
+7. Continua **só radar de óleo + FLIR**.
+8. A **grade de horas/minutos sai de vez**.
 
 ## 6. O que este plano NÃO faz
 
