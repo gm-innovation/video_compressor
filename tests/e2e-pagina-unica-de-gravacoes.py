@@ -180,10 +180,12 @@ def main() -> int:
                    and pag.locator("#hd-ate-data").count() == 0 and pag.locator("#hd-filtrar").count() == 0
                    and pag.locator("#hd-tudo").count() == 0 and pag.locator("#hd-atalhos").count() == 0
                    and pag.locator('#hd-filtro input[type="datetime-local"]').count() == 0)
-            checar("a LINHA DO TEMPO (o DVR) esta' na pagina — e' ela que escolhe hora e minuto",
+            pag.wait_for_selector("#ldd-fita .ldd-faixa", timeout=25000)
+            checar("a LINHA DO TEMPO (o DVR) esta' na pagina — a FITA CONTINUA e' ela que escolhe o trecho",
                    pag.locator("#hd-linha-do-dia").is_visible()
-                   and pag.locator("#ldd-horas .ldd-hora").count() == 24
-                   and pag.locator("#ldd-minutos .ldd-minuto").count() == 60)
+                   and pag.locator("#ldd-trilha").count() == 1
+                   and pag.locator("#ldd-fita .ldd-faixa").count() >= 1
+                   and pag.locator("#ldd-zoom .pil").count() == 4)
 
             print()
             print("== 3. UM bloco só, e é o do CLIENTE (a lista 'Gravado a bordo' saiu)")
@@ -312,25 +314,38 @@ def main() -> int:
             c8.close()
 
             print()
-            print("== 9. O INTERVALO CONTÍNUO: o cliente pede o período e baixa UM arquivo (dono, 30/11/2026)")
-            # O dono: "no cliente, gravações, não quero por blocos, preciso que seja contínuo". A faixa
-            # só aparece na HORA que tem bloco; o botão manda o pedido ao bordo e a tela conta quantos
-            # minutos chegaram. (A junção dos blocos num MP4 é provada em tests/test-intervalo-continuo.py.)
+            print("== 9. O TRECHO CONTÍNUO: o cliente ARRASTA na fita e baixa UM arquivo (dono, 30/11/2026)")
+            # O dono: "no cliente, gravações, não quero por blocos, preciso que seja contínuo". A escolha
+            # de minutos SAIU: o cliente ARRASTA na fita contínua e marca o trecho; o botão manda o pedido
+            # ao bordo e a tela conta quantos minutos chegaram. (A junção dos blocos num MP4 é provada em
+            # tests/test-intervalo-continuo.py.)
             pag.click('.lateral .item[data-tela="gravacoes"]')
+            pag.wait_for_selector("#ldd-fita .ldd-faixa", timeout=25000)
+            campo = pag.locator("#ldd-campo")
+            campo.scroll_into_view_if_needed()
+            caixa = campo.bounding_box()
+            agora_min = time.localtime(agora).tm_hour * 60 + time.localtime(agora).tm_min
+            ym = caixa["y"] + caixa["height"] / 2
+            x1 = caixa["x"] + caixa["width"] * max(0.0, (agora_min - 2) / 1440.0)
+            x2 = caixa["x"] + caixa["width"] * min(1.0, (agora_min + 2) / 1440.0)
+            pag.mouse.move(x1, ym)
+            pag.mouse.down()
+            pag.mouse.move(x2, ym, steps=8)
+            pag.mouse.up()
             try:
                 pag.wait_for_selector("#ldd-intervalo:not(.oculto)", timeout=25000)
             except Exception:  # noqa: BLE001  (a checagem abaixo mostra o que veio)
                 pass
-            checar("a faixa do intervalo contínuo aparece na hora que tem bloco",
-                   pag.locator("#ldd-intervalo .ldd-int-min").count() == 1
-                   and pag.locator("#ldd-intervalo button.pil").count() == 1,
-                   pag.locator("#ldd-intervalo").inner_text()[:120])
-            checar("o período se escolhe (5, 10, 15, 30, 60 minutos)",
-                   pag.locator("#ldd-intervalo .ldd-int-min option").count() == 5)
-            pag.click("#ldd-intervalo button.pil")
+            texto_int = pag.locator("#ldd-intervalo").inner_text()
+            checar("o trecho marcado na fita aparece com o 'de → até' e os minutos",
+                   "Trecho marcado" in texto_int and "min" in texto_int, texto_int[:120])
+            botao = pag.locator("#ldd-intervalo button", has_text="baixar")
+            checar("o botão é UM só: baixar o trecho (não N blocos)",
+                   botao.count() == 1 and botao.first.is_enabled(), texto_int[:120])
+            botao.first.click()
             pag.wait_for_timeout(2500)
             estado = pag.locator("#ldd-intervalo .ldd-int-estado").inner_text()
-            checar("o pedido do intervalo vai ao BORDO e a tela diz quantos minutos chegaram",
+            checar("o pedido do trecho vai ao BORDO e a tela diz quantos minutos chegaram",
                    ("juntando" in estado or "pronto" in estado) and "minuto" in estado, estado)
             c9 = sqlite3.connect(str(banco))
             c9.row_factory = sqlite3.Row

@@ -13,9 +13,10 @@ olhando a tela:
   1) o DIA se escolhe SEM DIGITAR: nenhum campo de texto e nenhum `datetime-local` (o dia e' calendario e
      passo); nada de LISTAS de hora/minuto (isso mora na linha do tempo);
   2) o passo `‹` anda para tras e o "hoje" volta ao dia corrente;
-  3) a LINHA DO TEMPO mostra o dia: 24 horas; a hora de agora tem os minutos GRAVADOS clicaveis e o
-     minuto sem gravacao e' BURACO (nao clica);
-  4) clicar num minuto gravado abre o PLAYER com o video apontando para o trecho do bordo (ped-0001);
+  3) a LINHA DO TEMPO e' a FITA CONTINUA (0.37.0): os blocos GRAVADOS viram UMA faixa (sem emenda de
+     bloco) e o que nao existe fica vazio — nada de grade de quadradinhos;
+  4) clicar na fita (no minuto gravado) abre o PLAYER com o video apontando para o trecho do bordo
+     (ped-0001);
   5) tocar um trecho que ja' chegou entrega 200 + o arquivo inteiro, e aceita `Range` (o player puxa
      pedacos);
   6) o `<video>` NAO e' recriado enquanto o trecho nao muda (o play nao reinicia a cada atualizacao);
@@ -70,6 +71,17 @@ def entrar(pag, base: str, raiz: str, email: str) -> None:
     pag.fill("#senha", SENHA)
     pag.click("form#form-entrar button[type=submit]")
     pag.wait_for_selector("#sistema:not(.oculto)", timeout=20000)
+
+
+def clicar_no_minuto(pag, inicio_iso: str) -> None:
+    """Clica na FITA (a linha do tempo da 0.37.0) na altura do minuto do bloco. A fita abre em 24h, entao
+    a posicao e' a fracao do dia (o mesmo desenho do cursor: minuto / 1440)."""
+    minuto_do_dia = int(inicio_iso[11:13]) * 60 + int(inicio_iso[14:16])
+    campo = pag.locator("#ldd-campo")
+    campo.scroll_into_view_if_needed()
+    caixa = campo.bounding_box()
+    x = caixa["x"] + max(2, min(caixa["width"] - 3, caixa["width"] * (minuto_do_dia / 1440.0)))
+    pag.mouse.click(x, caixa["y"] + caixa["height"] / 2)
 
 
 def mp4_fragmentado(destino: pathlib.Path) -> bool:
@@ -221,21 +233,26 @@ def main() -> int:  # noqa: C901  (a prova e' longa de proposito: mede a jornada
                    pag.input_value("#hd-de-data") == "", f"{pag.input_value('#hd-de-data')!r}")
 
             print()
-            print("== 3. a LINHA DO TEMPO: a hora de agora tem os minutos GRAVADOS clicaveis")
-            checar("o dia tem as 24 horas desenhadas", pag.locator("#ldd-horas .ldd-hora").count() == 24,
-                   f"{pag.locator('#ldd-horas .ldd-hora').count()} barra(s)")
-            mm = novo["inicio"][11:16]
-            gravado = pag.locator(f'#ldd-minutos .ldd-minuto.gravado[data-minuto="{mm}"]')
-            checar(f"os {len(blocos)} minutos gravados da hora de agora estao' clicaveis",
-                   pag.locator("#ldd-minutos .ldd-minuto.gravado").count() == len(blocos),
-                   f"{pag.locator('#ldd-minutos .ldd-minuto.gravado').count()} clicavel(is)")
-            checar("o minuto sem gravacao e' BURACO (existe, mas nao clica)",
-                   pag.locator("#ldd-minutos .ldd-minuto.buraco").count() == 60 - len(blocos)
-                   and pag.locator("#ldd-minutos .ldd-minuto.buraco").first.is_disabled())
+            print("== 3. a LINHA DO TEMPO e' a FITA CONTINUA (os blocos viram UMA faixa, sem emenda)")
+            pag.wait_for_selector("#ldd-fita .ldd-faixa", timeout=20000)
+            faixas = pag.locator("#ldd-fita .ldd-faixa")
+            checar(f"os {len(blocos)} blocos de 60 s viram UMA faixa continua (nao {len(blocos)} emendas)",
+                   faixas.count() == 1, f"{faixas.count()} faixa(s)")
+            ini_min = int(blocos[0]["inicio"][11:13]) * 60 + int(blocos[0]["inicio"][14:16])
+            fim_min = int(blocos[-1]["inicio"][11:13]) * 60 + int(blocos[-1]["inicio"][14:16]) + 1
+            hhmm = lambda m: f"{m // 60:02d}:{m % 60:02d}"  # noqa: E731
+            checar("a faixa cobre o trecho inteiro (do primeiro bloco ao fim do ultimo)",
+                   faixas.first.get_attribute("data-ini") == hhmm(ini_min)
+                   and faixas.first.get_attribute("data-fim") == hhmm(fim_min),
+                   f"{faixas.first.get_attribute('data-ini')} → {faixas.first.get_attribute('data-fim')}"
+                   f" (esperado {hhmm(ini_min)} → {hhmm(fim_min)})")
+            checar("o que NAO existe nao e' pintado (a grade de quadradinhos saiu)",
+                   pag.locator("#ldd-horas, #ldd-minutos").count() == 0
+                   and pag.locator("#ldd-trilha").count() == 1)
 
             print()
-            print("== 4. o play: clicar no minuto gravado abre o PLAYER (o 'dar play' que faltava)")
-            gravado.first.click()
+            print("== 4. o play: clicar na FITA (no minuto gravado) abre o PLAYER (o 'dar play' que faltava)")
+            clicar_no_minuto(pag, novo["inicio"])
             pag.wait_for_selector("#hd-trecho:not(.oculto)", timeout=15000)
             pag.wait_for_selector(".video-trecho", timeout=15000)
             src = pag.get_attribute(".video-trecho", "src") or ""
@@ -268,8 +285,7 @@ def main() -> int:  # noqa: C901  (a prova e' longa de proposito: mede a jornada
 
             print()
             print("== 7. o trecho que AINDA ESTA' CHEGANDO: o player abre e a tela diz quanto ja' chegou (D4)")
-            mm2 = meio["inicio"][11:16]
-            pag.locator(f'#ldd-minutos .ldd-minuto.gravado[data-minuto="{mm2}"]').click()
+            clicar_no_minuto(pag, meio["inicio"])
             pag.wait_for_selector(".video-trecho", timeout=15000)
             pag.wait_for_timeout(1500)
             estado = pag.locator("#hd-trecho .estado-trecho").inner_text()

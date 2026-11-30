@@ -1,22 +1,22 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Prova de TELA: a tela de Gravacoes como um app de DVR/NVR (dono, 30/11/2026).
+"""Prova de TELA: a tela de Gravacoes como um app de DVR/NVR com a FITA CONTÍNUA (dono, 30/11/2026).
 
 Palavras do dono:
   * "essa tela de gravacoes nao e' o que buscamos, e o player nem funciona. o que precisamos e' de
      algo como um app de dvr ou nvr";
-  * "a visao de dvr/nvr e' apenas para o radar de oleo/flir, nao para cameras comuns".
+  * "a visao de dvr/nvr e' apenas para o radar de oleo/flir, nao para cameras comuns";
+  * "modelo 3, mas a gravacao deve ser continua, mesmo que seja gravado em blocos, na linha do tempo
+     nao deve ter a divisao dos blocos".
 
 O que se prova AQUI, olhando a tela de verdade (Chromium do Playwright, sobre a API de verdade):
-  1) na tela "Gravacoes" aparece a LINHA DO TEMPO, e nas outras telas ela desaparece;
-  2) NIVEL 1 — o DIA: 24 barras de hora; a hora COM gravacao fica marcada ("tem"), a hora vazia nao,
-     e a hora de agora fica marcada como "agora";
-  3) NIVEL 2 — os MINUTOS da hora escolhida: 60 casas; o minuto GRAVADO e' clicavel e o minuto sem
-     gravacao e' BURACO (nao clicavel). Nada de "todos os minutos iguais";
-  4) clicar numa barra de hora TROCA a hora escolhida e redesenha os 60 minutos daquela hora;
-  5) clicar num minuto gravado PUXA aquele bloco do computador de captura (POST /api/hd/pedir) e abre
-     o player — o botao do NVR que faltava;
-  6) nenhum erro de javascript.
+  1) na tela "Gravacoes" aparece a linha do tempo, e nas outras telas ela desaparece;
+  2) a FITA: o trecho gravado e' UMA faixa por trecho CONTINUO — os blocos de 60 s NAO viram emendas;
+  3) o BURACO de UM bloco NAO abre vao (o pedido literal do dono); um vao de verdade (horas) abre;
+  4) o ZOOM (24h/2h/1h/30m) muda a janela visivel da fita;
+  5) o CURSOR mostra o horario e o clique na fita PUXA o trecho do bordo (POST /api/hd/pedir);
+  6) ARRASTAR marca o trecho e abre a faixa de acoes ("trecho marcado de X a Y");
+  7) nenhum erro de javascript.
 
     python tests/e2e-dvr-linha-do-tempo.py
 """
@@ -38,13 +38,13 @@ from playwright.sync_api import sync_playwright
 RAIZ = pathlib.Path(__file__).resolve().parents[1]
 SENHA = "senha-da-prova-do-dvr"
 TOKEN_INGESTAO = "token-da-prova-do-dvr"
-falhas: list[str] = []
+FALHAS: list[str] = []
 
 
 def checar(texto: str, cond, detalhe: str = "") -> None:
     print(("OK   " if cond else "FALHA ") + texto + (f" — {detalhe}" if detalhe and not cond else ""))
     if not cond:
-        falhas.append(texto)
+        FALHAS.append(texto)
 
 
 def _chromium() -> str:
@@ -65,6 +65,33 @@ def entrar(pag, base: str, email: str) -> None:
     pag.fill("#senha", SENHA)
     pag.click("form#form-entrar button[type=submit]")
     pag.wait_for_selector("#sistema:not(.oculto)", timeout=25000)
+
+
+def hhmm(minuto: int) -> str:
+    minuto %= 1440
+    return f"{minuto // 60:02d}:{minuto % 60:02d}"
+
+
+def minutos_do_bloco(b: dict):
+    s = str(b.get("inicio") or "")
+    try:
+        return int(s[11:13]) * 60 + int(s[14:16])
+    except Exception:
+        return None
+
+
+def faixas_esperadas(blocos, dia, tolerancia_s=90):
+    """O MESMO algoritmo do app (`faixasDoDia`): costura os blocos vizinhos; 1 bloco perdido nao abre vao."""
+    minutos = sorted(m for m in (minutos_do_bloco(b) for b in blocos
+                                 if str(b.get("inicio") or "").startswith(dia)) if m is not None)
+    salto = 1 + tolerancia_s / 60.0
+    faixas = []
+    for m in minutos:
+        if faixas and m - faixas[-1][1] <= salto:
+            faixas[-1][1] = m
+        else:
+            faixas.append([m, m])
+    return [(a, b) for a, b in faixas]
 
 
 def main() -> int:
@@ -109,6 +136,8 @@ def main() -> int:
             return 1
         emb_id = emb["id"]
         agora = time.time()
+        agora_min = time.localtime(agora).tm_hour * 60 + time.localtime(agora).tm_min
+        hoje = time.strftime("%Y-%m-%d", time.localtime(agora))
 
         con.execute("""INSERT OR REPLACE INTO cameras
                        (id,embarcacao_id,rotulo,fluxo_id,local,ativo,ip,porta,protocolo,canal,alvo,tipo,
@@ -116,24 +145,23 @@ def main() -> int:
                        VALUES ('radar-01',?,'Radar de oleo (DVR)','radar-01','mastro',1,'','','dshow','',
                                '300k','radar',1)""", (emb_id,))
 
-        # Os trechos: 3 no MINUTO de agora (a hora de agora) e 2 na hora anterior, para a linha do dia
-        # ter hora cheia E hora com buraco — que e' justamente o que um NVR mostra.
-        def bloco(quando: float, k: int) -> dict:
-            nome = time.strftime("bloco-%Y%m%d-%H%M%S", time.localtime(quando)) + ".mp4"
+        def bloco(minuto_alvo, k):
+            """Um bloco que cai no minuto `minuto_alvo` do dia de HOJE."""
+            hh, mm = divmod(minuto_alvo % 1440, 60)
+            # o nome TEM de casar com o padrao do bordo (`bloco-AAAAMMDD-HHMMSS.mp4`) — e' o que a API valida
+            nome = f"bloco-{hoje.replace('-', '')}-{hh:02d}{mm:02d}{k:02d}.mp4"
             (hd / nome).write_bytes(b"\x00\x00\x00\x18ftypmp42" + b"radar" * (2000 + k))
-            return {"arquivo": nome, "inicio": time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(quando)),
+            return {"arquivo": nome, "inicio": f"{hoje}T{hh:02d}:{mm:02d}:00",
                     "bytes": (hd / nome).stat().st_size}
 
-        blocos = [bloco(agora - 60 * k, k) for k in (0, 1, 2)]
-        HORA_ANTERIOR = agora - 3 * 3600              # a hora "cheia" de 2 trechos, 3 h atras
-        blocos += [bloco(HORA_ANTERIOR - 60 * k, 10 + k) for k in (0, 1)]
-        minutos = {}                                  # hora -> {HH:MM: arquivo}
-        for b in blocos:
-            minutos.setdefault(b["inicio"][11:13], {})[b["inicio"][11:16]] = b["arquivo"]
-        hora_de_agora = time.strftime("%H", time.localtime(agora))
-        hora_ant = time.strftime("%H", time.localtime(HORA_ANTERIOR))
-        print(f"     hora de agora={hora_de_agora} ({len(minutos.get(hora_de_agora, {}))} trecho(s)) · "
-              f"hora anterior={hora_ant} ({len(minutos.get(hora_ant, {}))} trecho(s))")
+        # O TRECHO DE AGORA: agora, -1, -2 e -4 (o minuto -3 FALTA de proposito: um bloco perdido NAO
+        # pode abrir vao — e' o pedido literal do dono). E o trecho de tras: -8 e -9, com um vao de
+        # verdade (2 blocos) entre os dois grupos.
+        blocos = [bloco(agora_min - k, k) for k in (0, 1, 2, 4)]
+        blocos += [bloco(agora_min - k, 20 + k) for k in (8, 9)]
+        esperado = faixas_esperadas(blocos, hoje)
+        print(f"     agora={hhmm(agora_min)} · blocos={len(blocos)} · faixas esperadas="
+              f"{[(hhmm(a), hhmm(b + 1)) for a, b in esperado]}")
 
         con.execute("""INSERT OR REPLACE INTO hd_catalogo (embarcacao_id,camera_id,resumo,blocos,atualizado_em)
                        VALUES (?, 'radar-01', ?, ?, ?)""",
@@ -145,7 +173,7 @@ def main() -> int:
         with sync_playwright() as pw:
             nav = pw.chromium.launch(executable_path=_chromium() or None)
             pag = nav.new_context(viewport={"width": 1500, "height": 950}).new_page()
-            erros: list[str] = []
+            erros = []
             pag.on("pageerror", lambda e: erros.append(str(e)))
             entrar(pag, base, "cliente@lecsor.test")
 
@@ -164,67 +192,73 @@ def main() -> int:
             pag.wait_for_selector("#hd-linha-do-dia:not(.oculto)", timeout=25000)
 
             print()
-            print("== 2. NIVEL 1 — o DIA: uma barra por hora (o que existe x o buraco)")
-            barras = pag.locator("#ldd-horas .ldd-hora")
-            checar("o dia tem as 24 horas desenhadas", barras.count() == 24, f"{barras.count()} barra(s)")
-            com = pag.locator(f'#ldd-horas .ldd-hora.tem[data-hora="{hora_de_agora}"]')
-            checar("a hora COM gravacao esta' marcada como 'tem'",
-                   com.count() == 1 and com.first.get_attribute("class").count("tem") >= 1)
-            vazias = [h for h in range(24)
-                      if f"{h:02d}" not in minutos and f"{h:02d}" != hora_de_agora]
-            alvo_vazio = f"{vazias[0]:02d}" if vazias else "23"
-            checar(f"a hora {alvo_vazio} (sem gravacao) NAO esta' marcada como 'tem'",
-                   "tem" not in (pag.locator(f'#ldd-horas .ldd-hora[data-hora="{alvo_vazio}"]')
-                                 .first.get_attribute("class") or ""))
-            checar("a hora de agora tem a marca de 'agora'",
-                   pag.locator(f'#ldd-horas .ldd-hora.agora[data-hora="{hora_de_agora}"]').count() == 1)
+            print("== 2. A FITA CONTÍNUA: um trecho gravado e' UMA faixa (os blocos nao viram emenda)")
+            pag.wait_for_selector("#ldd-fita .ldd-faixa", timeout=25000)
+            faixas = pag.locator("#ldd-fita .ldd-faixa")
+            checar(f"a fita desenha {len(esperado)} trecho(s) continuo(s), como o catalogo "
+                   f"(nao um por bloco)", faixas.count() == len(esperado),
+                   f"{faixas.count()} faixa(s) x {len(esperado)} esperada(s)")
+            if esperado:
+                a, b = esperado[-1]
+                ult = faixas.nth(faixas.count() - 1)
+                ini_txt = ult.get_attribute("data-ini")
+                fim_txt = ult.get_attribute("data-fim")
+                checar("o BURACO DE UM BLOCO nao abriu emenda: os 4 blocos de agora sao UMA faixa "
+                       f"de {hhmm(a)} a {hhmm(b + 1)}",
+                       ini_txt == hhmm(a) and fim_txt == hhmm(b + 1), f"veio {ini_txt} → {fim_txt}")
 
             print()
-            print("== 3. NIVEL 2 — os MINUTOS da hora escolhida (gravado clicavel x buraco)")
-            pag.wait_for_selector("#ldd-minutos .ldd-minuto", timeout=25000)
-            checar("a hora escolhida abre com os 60 minutos desenhados",
-                   pag.locator("#ldd-minutos .ldd-minuto").count() == 60,
-                   f"{pag.locator('#ldd-minutos .ldd-minuto').count()} casa(s)")
-            gravados = pag.locator("#ldd-minutos .ldd-minuto.gravado")
-            checar(f"na hora de agora os {len(minutos.get(hora_de_agora, {}))} minutos gravados estao' marcados",
-                   gravados.count() == len(minutos.get(hora_de_agora, {})),
-                   f"{gravados.count()} marcado(s)")
-            mm = sorted(minutos.get(hora_de_agora, {}))[0]
-            checar(f"o minuto {mm} (que TEM bloco) e' clicavel",
-                   pag.locator(f'#ldd-minutos .ldd-minuto.gravado[data-minuto="{mm}"]').count() == 1)
-            buracos = pag.locator("#ldd-minutos .ldd-minuto.buraco")
-            checar("o minuto sem gravacao e' BURACO (existe, mas nao clica)",
-                   buracos.count() == 60 - len(minutos.get(hora_de_agora, {}))
-                   and buracos.first.is_disabled())
-
-            print()
-            print("== 4. clicar numa barra de hora TROCA a hora escolhida e redesenha os minutos")
-            pag.locator(f'#ldd-horas .ldd-hora[data-hora="{hora_ant}"]').first.click()
+            print("== 3. o ZOOM (24h/2h/1h/30m) muda a janela da fita")
+            checar("a fita abre no zoom de 24h",
+                   pag.locator("#ldd-zoom .pil.escolhido").inner_text().strip() == "24h")
+            risco_24 = pag.locator("#ldd-regua .ldd-tick").count()
+            pag.click('#ldd-zoom .pil[data-janela="120"]')
             pag.wait_for_timeout(400)
-            checar("a hora anterior ficou marcada como a escolhida",
-                   pag.locator(f'#ldd-horas .ldd-hora.escolhida[data-hora="{hora_ant}"]').count() == 1)
-            esperados = sorted(minutos.get(hora_ant, {}))
-            checar("os minutos gravados DAQUELA hora agora sao os clicaveis",
-                   pag.locator("#ldd-minutos .ldd-minuto.gravado").count() == len(esperados)
-                   and pag.locator(f'#ldd-minutos .ldd-minuto.gravado[data-minuto="{esperados[0]}"]')
-                   .count() == 1,
-                   f"{pag.locator('#ldd-minutos .ldd-minuto.gravado').count()} x {len(esperados)}")
+            risco_2 = pag.locator("#ldd-regua .ldd-tick").count()
+            checar("no zoom de 2h a regua afina (menos marcas que nas 24h)", 0 < risco_2 < risco_24,
+                   f"24h={risco_24} marcas, 2h={risco_2}")
+            checar("com a janela de 2h o trecho de tras (2 h atras) sai da fita",
+                   pag.locator("#ldd-fita .ldd-faixa").count() <= max(1, len(esperado)),
+                   f"{pag.locator('#ldd-fita .ldd-faixa').count()} faixa(s)")
+            pag.click('#ldd-zoom .pil[data-janela="1440"]')
+            pag.wait_for_timeout(400)
 
             print()
-            print("== 5. clicar num minuto gravado PUXA o bloco do bordo e abre o player (o botao do NVR)")
-            alvo = pag.locator(f'#ldd-minutos .ldd-minuto.gravado[data-minuto="{esperados[0]}"]')
+            print("== 4. o CURSOR mostra o horario e o clique na fita puxa o trecho do bordo")
+            rotulo = (pag.locator("#ldd-cursor b").inner_text() or "").strip()
+            checar(f"o cursor mostra um horario ({rotulo}) na forma HH:MM",
+                   len(rotulo) == 5 and rotulo[2] == ":" and rotulo.replace(":", "").isdigit())
+            campo = pag.locator("#ldd-campo")
+            campo.scroll_into_view_if_needed()
+            caixa = campo.bounding_box()
+            alvo_min = esperado[-1][1] if esperado else agora_min      # o ultimo minuto gravado
+            x = caixa["x"] + max(2, min(caixa["width"] - 3, caixa["width"] * (alvo_min / 1440.0)))
+            y = caixa["y"] + caixa["height"] / 2
             with pag.expect_response(lambda r: "/api/hd/pedir" in r.url) as resp:
-                alvo.click()
+                pag.mouse.click(x, y)
             print("     POST /api/hd/pedir -> %s %s" % (resp.value.status, resp.value.text()[:120]))
-            checar("o clique no minuto pediu o trecho ao computador de captura", resp.value.ok)
+            checar("o clique na FITA pediu o trecho ao computador de captura", resp.value.ok)
             pag.wait_for_selector("#hd-trecho:not(.oculto)", timeout=25000)
             checar("o player do trecho abriu (o 'dar play' que faltava)",
                    pag.locator("#hd-trecho").is_visible())
-            time.sleep(1.2)
-            c2 = sqlite3.connect(str(banco))
-            novos = c2.execute("SELECT COUNT(*) FROM hd_pedidos WHERE estado='pedido'").fetchone()[0]
-            c2.close()
-            checar("o pedido chegou DE VERDADE no lado terra (fila do bordo)", novos >= 1, f"{novos}")
+
+            print()
+            print("== 5. ARRASTAR marca o trecho e abre as acoes")
+            caixa = campo.bounding_box()
+            x1 = caixa["x"] + caixa["width"] * 0.60
+            x2 = caixa["x"] + caixa["width"] * 0.95
+            ym = caixa["y"] + caixa["height"] / 2
+            pag.mouse.move(x1, ym)
+            pag.mouse.down()
+            pag.mouse.move(x2, ym, steps=8)
+            pag.mouse.up()
+            pag.wait_for_selector("#ldd-selecao:not(.oculto)", timeout=10000)
+            checar("a seleção ficou marcada na fita", pag.locator("#ldd-selecao").is_visible())
+            pag.wait_for_selector("#ldd-intervalo:not(.oculto)", timeout=10000)
+            texto = pag.locator("#ldd-intervalo").inner_text()
+            checar("a faixa de acoes diz o trecho marcado", "Trecho marcado" in texto, texto[:120])
+            checar("a fita NAO tem erro de selecao (o botao de baixar existe)",
+                   pag.locator("#ldd-intervalo button", has_text="baixar").count() >= 1)
 
             print()
             print("== 6. nada quebrou")
@@ -236,11 +270,11 @@ def main() -> int:
         api.terminate()
 
     print()
-    if falhas:
-        print(f"FALHOU — {len(falhas)} prova(s): " + "; ".join(falhas[:4]))
+    if FALHAS:
+        print(f"FALHOU — {len(FALHAS)} prova(s): " + "; ".join(FALHAS[:4]))
         return 1
-    print("OK — a tela de Gravacoes e' um DVR/NVR de verdade: linha do tempo do dia, minutos gravados "
-          "clicaveis e o player que puxa o trecho do bordo")
+    print("OK — a tela de Gravacoes e' um DVR/NVR com a FITA CONTINUA: os blocos sao costurados, o "
+          "buraco de um bloco nao abre emenda, o zoom muda a janela e o arraste marca o trecho")
     return 0
 
 

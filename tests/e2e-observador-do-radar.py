@@ -264,14 +264,15 @@ def main() -> int:
             checar("a linha do tempo do observador nomeia as embarcacoes dos DOIS trechos",
                    "Embarcacao A" in conta and "Embarcacao B" in conta,
                    conta[:200].replace("\n", " | "))
-            pag.click("#ldd-horas .ldd-hora[data-hora='08']")
-            n08 = pag.locator("#ldd-minutos .ldd-minuto.gravado").count()
-            checar("a hora 08 mostra o minuto gravado do radar da empresa A", n08 == 1,
-                   "%d minuto(s) gravado(s)" % n08)
-            pag.click("#ldd-horas .ldd-hora[data-hora='09']")
-            n09 = pag.locator("#ldd-minutos .ldd-minuto.gravado").count()
-            checar("a hora 09 mostra o minuto gravado do radar da empresa B", n09 == 1,
-                   "%d minuto(s) gravado(s)" % n09)
+            # A FITA CONTÍNUA (0.37.0): cada radar e' UM trecho no dia (o bloco das 08:00 e o das 09:30)
+            # e o vao entre eles e' um vao de verdade — o observador ve os DOIS, lado a lado.
+            pag.wait_for_selector("#ldd-fita .ldd-faixa", timeout=ESPERA)
+            faixas = pag.locator("#ldd-fita .ldd-faixa")
+            checar("a fita do observador mostra os DOIS trechos (um de cada empresa)",
+                   faixas.count() == 2, "%d faixa(s)" % faixas.count())
+            inicios = [faixas.nth(i).get_attribute("data-ini") for i in range(faixas.count())]
+            checar("o trecho das 08:00 (empresa A) e o das 09:30 (empresa B) estao' na fita",
+                   "08:00" in inicios and "09:30" in inicios, str(inicios))
             checar("o observador NAO tem tabela (a de 'Suas gravacoes' e' do cliente)",
                    pag.locator("section.bloco-gravacao").count() == 0,
                    "%d bloco(s)" % pag.locator("section.bloco-gravacao").count())

@@ -20,6 +20,19 @@ RAIZ = pathlib.Path(__file__).resolve().parent.parent
 # `ambiente.json` que esta' no repositorio, e passaria a falar com a producao em vez de responder em casa.
 os.environ["LECSOR_SEM_AMBIENTE"] = "1"
 PROVAS = (
+    # RODADA 0.37.0 — A LINHA DO TEMPO VIRA UM DVR/NVR DE VERDADE, COM A FITA CONTINUA (dono,
+    # 30/11/2026: *"te enviei alguns modelos de linha do tempo, a que temos hoje nao e' o que quero"* e,
+    # depois de escolher o modelo 3, *"a gravacao deve ser continua, mesmo que seja gravado em blocos, na
+    # linha do tempo nao deve ter a divisao dos blocos"*). A GRADE DE BOTOES (24 horas + 60 minutinhos)
+    # SAIU: a linha do tempo passa a ser UMA FITA, com a regua de horas, o trecho gravado como faixa
+    # costurada, o cursor, a selecao por arraste e o zoom 24h/2h/1h/30m. Duas provas novas:
+    #  (1) `tests/test-fita-continua.py` — recorta as funcoes REAIS da fita de `app/app.js` e roda no
+    #      Node: 120 blocos seguidos viram UMA faixa e o buraco de UM bloco NAO abre emenda (e' o pedido
+    #      literal do dono); um vao de verdade abre duas;
+    #  (2) `tests/e2e-dvr-linha-do-tempo.py` (reescrito) — a prova de TELA da fita: as faixas costuradas,
+    #      o buraco de um bloco que nao vira emenda, o zoom que muda a janela, o clique que puxa o trecho
+    #      e o arraste que marca o trecho para baixar.
+    "tests/test-fita-continua.py",
     # RODADA 0.36.0 — O INTERVALO CONTINUO (dono, 30/11/2026: *"no cliente, gravacoes, nao quero por
     # blocos, preciso que seja continuo"*). O terra pede ao bordo TODOS os blocos do periodo e os junta
     # num MP4 so' (`ffmpeg -f concat`), para o cliente baixar o intervalo de uma vez — e DIZ o que
@@ -102,10 +115,9 @@ PROVAS = (
     # RODADA 0.33.0 — A TELA DE GRAVACOES COMO UM DVR/NVR E A REGRA J5 (dono, 30/11/2026: "essa tela de
     # gravacoes nao e' o que buscamos ... o que precisamos e' de algo como um app de dvr ou nvr", "a
     # visao de dvr/nvr e' apenas para o radar de oleo/flir, nao para cameras comuns").
-    #  (1) `tests/e2e-dvr-linha-do-tempo.py` — a PROVA DE TELA: a linha do tempo com o DIA (24 horas
-    #      mostrando o que EXISTE x o buraco, com a hora de agora marcada) e os MINUTOS da hora escolhida
-    #      (o minuto GRAVADO clicavel puxa aquele bloco do computador de captura e abre o player; o minuto
-    #      sem gravacao e' buraco). Antes, o "play" nao existia na tela.
+    #  (1) `tests/e2e-dvr-linha-do-tempo.py` — a PROVA DE TELA (reescrita na 0.37.0 para a FITA CONTÍNUA):
+    #      o trecho GRAVADO clicavel puxa aquele bloco do computador de captura e abre o player — o "play"
+    #      que antes nao existia na tela. (A grade de horas/minutos da 0.33.0 saiu na 0.37.0.)
     #  (2) `tests/test-j5-saida-da-tela-apaga-o-gravado.py` — A REGRA DO DONO ("quando ele desligar o
     #      sistema ou sair da tela os arquivos serao apagados"): a tela manda DUAS saidas no `pagehide` e o
     #      lado terra guarda UMA por e-mail; quando a que sobreviveu era a do "encerrar", o ramo fechava a

@@ -12,9 +12,9 @@ LINHA DO TEMPO (o DVR). O que se prova agora, olhando a tela:
 
   1) a pagina unica "Gravacoes" abre com o DIA (um caminho so': passo + campo + "hoje") — SEM o filtro
      `de…ate'`, sem listas de hora/minuto e SEM a lista "Gravado a bordo";
-  2) a LINHA DO TEMPO mostra os minutos gravados (o trecho do HD do radar) do dia;
+  2) a LINHA DO TEMPO e' a FITA CONTINUA do radar (0.37.0): os blocos viram UMA faixa, sem emenda;
   3) o trecho que JA' chegou em terra toca no player e BAIXA o arquivo inteiro;
-  4) o trecho que ainda nao foi pedido: o clique no minuto vira pedido DE VERDADE no lado terra;
+  4) o trecho que ainda nao foi pedido: o clique na fita vira pedido DE VERDADE no lado terra;
   5) a tela nao tem erro de javascript.
 
     python tests/e2e-tela-do-radar-hd-do-cliente.py
@@ -64,6 +64,17 @@ def entrar(pag, base: str, raiz: str, email: str) -> None:
     pag.fill("#senha", SENHA)
     pag.click("form#form-entrar button[type=submit]")
     pag.wait_for_selector("#sistema:not(.oculto)", timeout=20000)
+
+
+def clicar_no_minuto(pag, inicio_iso: str) -> None:
+    """Clica na FITA (a linha do tempo da 0.37.0) na altura do minuto do bloco. A fita abre em 24h, entao
+    a posicao e' a fracao do dia (o mesmo desenho do cursor: minuto / 1440)."""
+    minuto_do_dia = int(inicio_iso[11:13]) * 60 + int(inicio_iso[14:16])
+    campo = pag.locator("#ldd-campo")
+    campo.scroll_into_view_if_needed()
+    caixa = campo.bounding_box()
+    x = caixa["x"] + max(2, min(caixa["width"] - 3, caixa["width"] * (minuto_do_dia / 1440.0)))
+    pag.mouse.click(x, caixa["y"] + caixa["height"] / 2)
 
 
 def main() -> int:
@@ -165,15 +176,22 @@ def main() -> int:
                    "Gravado a bordo" not in pag.locator("#palco").inner_text())
 
             print()
-            print("== 2. a LINHA DO TEMPO mostra os minutos gravados do radar no dia")
-            gravados = pag.locator("#ldd-minutos .ldd-minuto.gravado")
-            checar("a linha do tempo mostra os 3 minutos gravados do radar", gravados.count() == 3,
-                   f"{gravados.count()} minuto(s) na hora de agora")
+            print("== 2. a LINHA DO TEMPO e' a FITA CONTINUA do radar (os 3 blocos = UMA faixa)")
+            pag.wait_for_selector("#ldd-fita .ldd-faixa", timeout=20000)
+            faixas = pag.locator("#ldd-fita .ldd-faixa")
+            checar("os 3 minutos gravados do radar sao UMA faixa continua (nao 3 emendas)",
+                   faixas.count() == 1, f"{faixas.count()} faixa(s)")
+            ini = min(b["inicio"] for b in blocos)
+            fim = max(b["inicio"] for b in blocos)
+            fim_min = int(fim[11:13]) * 60 + int(fim[14:16]) + 1
+            checar("a faixa cobre o trecho do radar do primeiro ao ultimo bloco",
+                   faixas.first.get_attribute("data-ini") == ini[11:16]
+                   and faixas.first.get_attribute("data-fim") == f"{fim_min // 60:02d}:{fim_min % 60:02d}",
+                   f"{faixas.first.get_attribute('data-ini')} → {faixas.first.get_attribute('data-fim')}")
 
             print()
             print("== 3. o trecho que JA' chegou em terra toca no player e BAIXA")
-            mm = blocos[0]["inicio"][11:16]
-            pag.locator(f'#ldd-minutos .ldd-minuto.gravado[data-minuto="{mm}"]').click()
+            clicar_no_minuto(pag, blocos[0]["inicio"])
             pag.wait_for_selector("#hd-trecho:not(.oculto)", timeout=15000)
             pag.wait_for_selector(".video-trecho", timeout=15000)
             src = pag.get_attribute(".video-trecho", "src") or ""
@@ -189,10 +207,9 @@ def main() -> int:
                    f"{tamanho} B x {esperado} B")
 
             print()
-            print("== 4. o trecho que ainda nao foi pedido: o clique no minuto vira pedido no lado terra")
-            mm2 = blocos[1]["inicio"][11:16]
+            print("== 4. o trecho que ainda nao foi pedido: o clique na FITA vira pedido no lado terra")
             with pag.expect_response(lambda r: "/api/hd/pedir" in r.url) as resp:
-                pag.locator(f'#ldd-minutos .ldd-minuto.gravado[data-minuto="{mm2}"]').click()
+                clicar_no_minuto(pag, blocos[1]["inicio"])
             print("     POST /api/hd/pedir -> " + f"{resp.value.status} {resp.value.text()[:140]}")
             time.sleep(2.0)
             con = sqlite3.connect(str(banco))
