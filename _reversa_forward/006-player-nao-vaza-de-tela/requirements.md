@@ -30,6 +30,13 @@ já resolvem — o `#hd-trecho` simplesmente ficou de fora do `desenharTela()`.
 | RF-02 | Ao **sair** de Gravações, o player some e os `<video>` **pausam** (não continua tocando escondido). |
 | RF-03 | Ao **voltar** para Gravações, o trecho que estava aberto **volta a tocar** de onde parou. |
 | RF-04 | Nada mais vaza: a grade de Visualizar, a fita e o filtro continuam certos em cada tela. |
+| RF-05 | A **agulha** (`#ldd-cursor`) **acompanha o andamento do vídeo**: o minuto dela = início do bloco que toca + `currentTime`. |
+| RF-06 | Com **zoom** (2h/1h/30m), quando a agulha sai da janela a fita **recentraliza** (senão ela sairia da tela). |
+
+> **RF-05 — verbatim do dono (30/11/2026, com a tela aberta):** *"a agulha precisa movimentar para acompanhar
+> o andamento do vídeo"*. O defeito medido: ninguém ligava o `currentTime` do `<video>` ao cursor da fita —
+> a agulha ficava parada no minuto do clique. Correção: um `timeupdate` no `<video>` ativo leva o cursor
+> para `início do bloco + currentTime/60` (move só o cursor; é leve).
 
 ## 4. Requisitos não-funcionais
 

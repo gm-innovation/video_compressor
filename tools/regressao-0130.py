@@ -20,6 +20,14 @@ RAIZ = pathlib.Path(__file__).resolve().parent.parent
 # `ambiente.json` que esta' no repositorio, e passaria a falar com a producao em vez de responder em casa.
 os.environ["LECSOR_SEM_AMBIENTE"] = "1"
 PROVAS = (
+    # RODADA 0.39.0 — O PLAYER NAO VAZA DA TELA DE GRAVACOES + A AGULHA ACOMPANHA O VIDEO (feature Reversa
+    # 006). Dono, 30/11/2026: *"quando retorno da pagina 'Gravacoes' e vou para 'Visualizar', as paginas sao
+    # 'misturadas'"* e *"a agulha precisa movimentar para acompanhar o andamento do video"*. O `#hd-trecho`
+    # (o player) e IRMAO do `#palco` — fica FORA dos conteineres de tela —, e o `desenharTela()` escondia o
+    # `#hd-filtro`/`#hd-linha-do-dia` fora de `gravacoes` mas NAO o player (so' o `desenharTrecho()`, no ramo
+    # de gravacoes, o ligava). Agora o `desenharTela()` esconde o player fora de gravacoes, PAUSA o <video>
+    # ao sair e RETOMA ao voltar; e o `timeupdate` do <video> leva a agulha (`#ldd-cursor`) junto. Prova:
+    "tests/e2e-o-player-nao-vaza-de-tela.py",
     # RODADA 0.38.0 — A REPRODUCAO CONTINUA SEM TRAVAR (feature Reversa 005). Dono, 30/11/2026: *"quando
     # passa para o outro bloco a imagem para pra carregar, o buffer tem que acontecer enquanto o bloco
     # anterior esta' sendo transmitido"*. A causa era NOSSA, no player: `desenharTrecho()` recriava o

@@ -16,7 +16,10 @@ const S = {
   /* A LINHA DO TEMPO CONTÍNUA (dono, 30/11/2026: "modelo 3 ... sem a divisão dos blocos"): a janela do
      zoom (minutos visíveis), o cursor (minuto do dia), a seleção marcada por arraste e o arraste em si. */
   janela: 1440, cursor: null, selecao: null, arrastando: null, janelaIni: null,
-  blocosDoDia: [], intervalo: null
+  blocosDoDia: [], intervalo: null,
+  /* a JANELA VIGENTE da fita (o que o `desenharLinhaDoDia()` desenhou de fato): a AGULHA usa para mover
+     o cursor sem redesenhar o dia inteiro a cada `timeupdate` do <video> */
+  fitaIni: 0, fitaJanela: 1440
   };
 const $ = (id) => document.getElementById(id);
 const limpar = (el) => { while (el.firstChild) el.removeChild(el.firstChild); };
@@ -1077,6 +1080,9 @@ function desenharLinhaDoDia() {
   const janela = Number(S.janela) || 1440;
   const ini = janelaDaFita();
   const pos = (m) => ((m - ini) / janela) * 100;
+  /* A JANELA VIGENTE fica guardada: a AGULHA (o `timeupdate` do <video>) precisa saber ONDE a fita esta'
+     desenhada para mover o cursor sem redesenhar o dia inteiro a cada quadro (ver `agulhaDoVideo`). */
+  S.fitaIni = ini; S.fitaJanela = janela;
 
   /* ---- A RÉGUA (o zoom decide o passo) ---- */
   const regua = $('ldd-regua');
@@ -1377,6 +1383,11 @@ function montarPlayer(cx) {
   PLAYER = { cx: cx, h: h, caixa: caixa, vids: [v0, v1], ativo: 0, arq: null, estado: estado, acoes: acoes };
   v0.addEventListener('ended', () => aoTerminarSlot(0));
   v1.addEventListener('ended', () => aoTerminarSlot(1));
+  /* A AGULHA ACOMPANHA O VIDEO (dono, 30/11/2026: "a agulha precisa movimentar para acompanhar o andamento
+     do video"): o `timeupdate` do <video> que esta' na tela leva o cursor da fita para o minuto que esta'
+     tocando. O outro <video> (o oculto, pre-carregando) nao mexe na agulha. */
+  v0.addEventListener('timeupdate', () => agulhaDoVideo(0));
+  v1.addEventListener('timeupdate', () => agulhaDoVideo(1));
   return PLAYER;
 }
 
@@ -1420,8 +1431,34 @@ function aoTerminarSlot(slot) {
     desenharTrecho();                         // ainda não chegou: o caminho normal decide
   }
   const depois = proximoBlocoDe(proximo.arquivo);
-  if (depois) preBuscar(depois);              // a pré-busca continua avançando
+  if (depois) preBuscar(depois);              // a pre-busca continua avancando
   pintaEstadoDoTrecho();
+}
+
+/* A AGULHA (o cursor da fita) SEGUE O VIDEO (dono, 30/11/2026: "a agulha precisa movimentar para
+   acompanhar o andamento do video"). O minuto da agulha = o inicio do BLOCO que esta' tocando + o
+   `currentTime` do <video>. Move so' o cursor (leve); quando ele sai da janela do zoom, redesenha a fita
+   para recentralizar. Nao mexe no `S.tocando` nem pede nada ao bordo. */
+function agulhaDoVideo(slot) {
+  if (!PLAYER || slot !== PLAYER.ativo || !S.tocando) return;
+  if (S.tela !== 'gravacoes') return;
+  const v = PLAYER.vids[slot];
+  const bloco = (S.blocosDoDia || []).find((b) => b.arquivo === S.tocando.arquivo);
+  const iniMin = bloco ? minutosDoISO(bloco.inicio) : NaN;
+  if (!Number.isFinite(iniMin) || !v || !Number.isFinite(v.currentTime)) return;
+  const minuto = iniMin + v.currentTime / 60;
+  S.cursor = minuto;
+  const janela = Number(S.fitaJanela) || 1440;
+  const ini = Number.isFinite(S.fitaIni) ? S.fitaIni : 0;
+  const p = ((minuto - ini) / janela) * 100;
+  const cur = $('ldd-cursor');
+  if (cur && p >= -1 && p <= 101) {
+    cur.style.left = p + '%';
+    const rotulo = cur.querySelector('b');
+    if (rotulo) rotulo.textContent = hhmm(minuto);
+  } else {
+    desenharLinhaDoDia();                     // saiu da janela: o redesenho recentraliza
+  }
 }
 
 /* O estado (chegando/pronto/erro) e as ações (baixar/pedir de novo) do trecho atual. */
@@ -1486,6 +1523,11 @@ function desenharTrecho() {
     const oculto = 1 - P.ativo;
     if (P.vids[oculto].dataset.arquivo === t.arquivo) usarSlot(oculto, t, true);
     else usarSlot(P.ativo, t, true);
+  } else if (jogavel && P.pausadoPelaTela) {
+    /* VOLTOU PARA A TELA: retoma o trecho que estava aberto (a pausa foi da troca de tela, nao do cliente). */
+    P.pausadoPelaTela = false;
+    const v = P.vids[P.ativo];
+    if (v) { const pr = v.play(); if (pr && pr.catch) pr.catch(() => { /* autoplay pode esperar o gesto */ }); }
   }
   /* A PRÉ-BUSCA do próximo: baixa o bloco inteiro e o deixa pronto no <video> oculto. */
   if (proximo) {
@@ -1613,6 +1655,22 @@ function desenharTela() {
   // A LINHA DO TEMPO do DVR e' da tela de Gravacoes: fora dela, some (nao e' enfeite fixo). O
   // `desenharLinhaDoDia()` do ramo de gravacoes volta a mostrar logo abaixo.
   $('hd-linha-do-dia').classList.toggle('oculto', S.tela !== 'gravacoes');
+  /* O PLAYER TAMBEM PERTENCE A UMA TELA SO' (dono, 30/11/2026: "quando retorno da pagina Gravacoes e vou
+     para Visualizar, as paginas sao misturadas"). O `#hd-trecho` e IRMAO do `#palco` — fica FORA dos
+     conteineres de tela —, entao quem o esconde tem de ser AQUI, junto do `#hd-filtro`/`#hd-linha-do-dia`
+     (quem so' o ligava era o `desenharTrecho()`, que so' roda no ramo de gravacoes). Ao SAIR da tela o
+     video PAUSA (nada de continuar tocando escondido); ao VOLTAR, o `desenharTrecho()` retoma. */
+  const foraDaGravacao = S.tela !== 'gravacoes';
+  const cxTrecho = $('hd-trecho');
+  if (cxTrecho) {
+    cxTrecho.classList.toggle('oculto', foraDaGravacao || !S.tocando);
+    if (foraDaGravacao && PLAYER) {
+      /* `||` de proposito: o `desenharTela()` roda a cada ciclo; sem o `||` a 2a passada (ja' pausado)
+         zeraria o sinal e o trecho NAO voltaria a tocar ao voltar para a tela. */
+      PLAYER.pausadoPelaTela = PLAYER.pausadoPelaTela || PLAYER.vids.some((v) => !v.paused);
+      PLAYER.vids.forEach((v) => { try { v.pause(); } catch (e) { /* o <video> pode nem ter carregado */ } });
+    }
+  }
   $('paginacao').classList.add('oculto');
   const t = S.tela;
   if (t === 'alertas') {
