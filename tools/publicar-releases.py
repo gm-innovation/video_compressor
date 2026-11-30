@@ -768,7 +768,32 @@ def subir_asset(release_id: int, caminho: pathlib.Path) -> str:
             return f"ERRO {e.code} {e.read().decode()[:200]}"
 
 
+def nota_esta_legivel(versao: str) -> str:
+    """O corpo da NOTA nao pode levar escape de escape: `\\n` LITERAL aparece como texto no GitHub.
+
+    Medido em 30/11/2026 (0.36.0) e antes na 0.34.0: quando o literal na NOTA e' escrito com DOIS
+    backslashes + n, o Python devolve a barra+n como TEXTO e a release sai numa linha so'. A causa raiz
+    e' sempre a mesma (uma camada a mais de escape), entao o PORTao fica AQUI: se a nota estiver ilegivel,
+    a publicacao PARA — em vez de publicar e so' descobrir no `curl` depois.
+    """
+    nota = NOTAS.get(versao, "")
+    literais = nota.count(chr(92) + "n")
+    if literais or nota.count(chr(10)) < 1:
+        return (f"a nota {versao} esta' ILEGIVEL: {literais} escape(s) literal(is) "
+                f"(barra+n) e {nota.count(chr(10))} quebra(s) de linha real(is). A NOTA tem de ser escrita "
+                "com UMA camada de escape (no fonte do bump: barra-simples + n = quebra de verdade). "
+                "Nada foi publicado.")
+    return ""
+
+
 def main() -> int:
+    # PORTao da nota: publicar uma nota ilegivel e' o defeito que ja' voltou duas vezes (0.34.0 e 0.36.0).
+    # So' a versao NOVA (a primeira da lista) e' barrada: as antigas ja' estao no ar e sao consertadas
+    # por PATCH, um por release.
+    problema = nota_esta_legivel(VERSOES_PUBLICADAS[0])
+    if problema:
+        print("ABORTA: " + problema)
+        return 2
     for versao in VERSOES_PUBLICADAS:
         s, j = pedir(f"{API}/releases/tags/v{versao}")
         if s == 200:

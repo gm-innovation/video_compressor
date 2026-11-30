@@ -25,6 +25,11 @@ PROVAS = (
     # num MP4 so' (`ffmpeg -f concat`), para o cliente baixar o intervalo de uma vez — e DIZ o que
     # faltou, quando faltar. Reusa o canal do bordo (`hd_pedidos`): nenhuma porta nova em campo.
     "tests/test-intervalo-continuo.py",
+    # O PORTAO DA NOTA DE RELEASE. O defeito ja' voltou DUAS vezes (0.34.0 e 0.36.0): a nota saiu com
+    # `\n` a vista porque o literal foi escrito com uma camada a mais de escape. A correcao nao e' um
+    # lembrete — `tools/publicar-releases.py` passou a RECUSAR publicar a versao nova com a nota ilegivel
+    # (`nota_esta_legivel`), e este teste prende o portao (e prova que ele PARA sem falar com o GitHub).
+    "tests/test-nota-de-release-nao-sai-com-escape.py",
     # RODADA 0.35.0 — O ACERVO NAO PODE MORAR DENTRO DO APLICATIVO (dono, 30/11/2026: *"no cliente,
     # gravacoes, nao quero por blocos, preciso que seja continuo, e onde estao as gravacoes anteriores?
     # ficou o final de semana inteiro gravando e nao posso ver nada"*). MEDIDO no banco real
