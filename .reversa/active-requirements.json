@@ -1,33 +1,28 @@
 {
   "schema-version": 1,
-  "feature-dir": "_reversa_forward/003-intervalo-continuo",
-  "feature-id": "003",
-  "short-name": "intervalo-continuo",
-  "started-at": "2026-11-30T13:29:38-03:00",
-  "updated-at": "2026-11-30T14:16:33-03:00",
-  "current-stage": "coding",
+  "feature-dir": "_reversa_forward/004-linha-do-tempo-dvr-nvr",
+  "feature-id": "004",
+  "short-name": "linha-do-tempo-dvr-nvr",
+  "started-at": "2026-11-30T15:56:17-03:00",
+  "updated-at": "2026-11-30T15:56:17-03:00",
+  "current-stage": "requirements",
   "stages-completed": [
-    "requirements",
-    "clarify",
-    "plan",
-    "to-do",
-    "coding"
+    "requirements"
   ],
   "artifacts": {
-    "requirements": "_reversa_forward/003-intervalo-continuo/requirements.md",
-    "roadmap": "_reversa_forward/003-intervalo-continuo/roadmap.md",
-    "actions": "_reversa_forward/003-intervalo-continuo/actions.md",
-    "audit": "_reversa_forward/003-intervalo-continuo/audit.md"
+    "requirements": "_reversa_forward/004-linha-do-tempo-dvr-nvr/requirements.md",
+    "mockup": "_reversa_forward/004-linha-do-tempo-dvr-nvr/mockup-linha-do-tempo.html"
   },
-  "hermes-plan": ".hermes/plans/2026-11-30-intervalo-continuo-em-um-arquivo.md",
+  "hermes-plan": ".hermes/plans/2026-11-30-linha-do-tempo-dvr-nvr.md",
   "feature-anterior": {
-    "feature-dir": "_reversa_forward/002-acervo-do-radar-fora-do-app",
-    "short-name": "acervo-do-radar-fora-do-app",
+    "feature-dir": "_reversa_forward/003-intervalo-continuo",
+    "short-name": "intervalo-continuo",
     "estagio-fisico": "done",
-    "round": "0.35.0",
-    "audit": "_reversa_forward/002-acervo-do-radar-fora-do-app/audit.md"
+    "round": "0.36.0",
+    "audit": "_reversa_forward/003-intervalo-continuo/audit.md",
+    "release": "v0.36.0 (id 463708245)"
   },
-  "round": "0.36.0",
-  "note": "003: o dono pediu, com a tela do cliente aberta (30/11/2026), *\"no cliente, gravacoes, nao quero por blocos, preciso que seja continuo\"*. O bordo NAO muda (continua entregando um bloco de 60 s por pedido): o TERRA le' o catalogo, acha os blocos de [de, de+minutos) e os junta com `ffmpeg -f concat -c copy` num MP4 so', para o cliente baixar o periodo de uma vez — e DIZ o que faltou, quando faltar (nada de arquivo silenciosamente furado). Teto de 120 min. Provas: tests/test-intervalo-continuo.py (15/15) e tests/e2e-pagina-unica-de-gravacoes.py §9 (5/5). Proximo estagio = /reversa-audit (o audit.md ja' esta' escrito) e o portao da publicacao (A-14).",
+  "round": "0.37.0",
+  "note": "004: o dono mandou 3 modelos de linha do tempo e disse que a de hoje NAO e' o que quer. MEDIDO: a tela atual e' uma GRADE DE BOTOES (24 horas + 60 minutos, `#ldd-horas`/`#ldd-minutos`); os modelos sao BARRA CONTINUA com regua, faixa do trecho gravado, cursor e zoom (24h/2h/1h/30m). Ha maquete com os 3 modelos em `_reversa_forward/004-linha-do-tempo-dvr-nvr/mockup-linha-do-tempo.html` e 7 [DUVIDA] abertas (D-01..D-07) — nada e' implementado antes do 'aprovado' do dono (plano-primeiro).",
   "paused-features": []
 }

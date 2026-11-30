@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Linha do tempo — 3 modelos para escolher (LECSOR)</title>
+<style>
+  :root{ --fundo:#0b1220; --card:#111a2b; --borda:#26364d; --texto:#e6eefb; --fraco:#93a4bd;
+         --azul:#3b82f6; --verde:#22c55e; --verde2:#16a34a; --vermelho:#ef4444; --amarelo:#eab308;
+         --rosa:#f472b6; --roxo:#8b5cf6; --cinza:#1f2b3e; }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--fundo);color:var(--texto);
+       font:14px/1.45 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;padding:18px 18px 40px}
+  h1{font-size:17px;margin:0 0 2px}
+  .sub{color:var(--fraco);font-size:12.5px;margin:0 0 16px}
+  .modelo{background:var(--card);border:1px solid var(--borda);border-radius:12px;padding:14px 16px 16px;margin:0 0 16px}
+  .modelo h2{font-size:14.5px;margin:0 0 2px;display:flex;align-items:center;gap:8px}
+  .etiqueta{font-size:10.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;
+            padding:2px 7px;border-radius:999px;border:1px solid var(--borda);color:var(--fraco)}
+  .etiqueta.rec{border-color:var(--verde);color:#86efac;background:rgba(34,197,94,.10)}
+  .nota{color:var(--fraco);font-size:12px;margin:0 0 12px}
+  .topo{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:0 0 10px}
+  .topo .cam{font-weight:600;font-size:13px}
+  .topo .cam span{color:var(--fraco);font-weight:400}
+  .zoom{display:flex;gap:0;border:1px solid var(--borda);border-radius:8px;overflow:hidden}
+  .zoom button{background:transparent;color:var(--fraco);border:0;border-right:1px solid var(--borda);
+               padding:5px 10px;font-size:11.5px;cursor:pointer}
+  .zoom button:last-child{border-right:0}
+  .zoom button.on{background:var(--azul);color:#fff}
+
+  /* ---- A) NUVEM (modelo 2) ---- */
+  .trilha{position:relative;height:34px;background:var(--cinza);border-radius:8px;margin:6px 0 0;cursor:pointer}
+  .faixaAzul{position:absolute;top:7px;height:20px;background:var(--azul);border-radius:6px;
+             box-shadow:0 0 0 1px rgba(255,255,255,.06) inset}
+  .playhead{position:absolute;top:-6px;height:46px;width:2px;background:var(--rosa);border-radius:2px}
+  .playhead::before{content:"";position:absolute;top:-3px;left:-4px;width:10px;height:10px;border-radius:50%;
+                    background:var(--rosa)}
+  .regua{position:relative;height:20px;margin-top:4px;color:var(--fraco);font-size:11px}
+  .regua span{position:absolute;transform:translateX(-50%)}
+
+  /* ---- B) DVR/NVR (modelo 1) ---- */
+  .dvr{position:relative;border:1px solid var(--borda);border-radius:8px;overflow:hidden}
+  .dvrRegua{position:relative;height:20px;background:#0f1728;border-bottom:1px solid var(--borda)}
+  .dvrRegua b{position:absolute;top:3px;font-weight:400;color:var(--fraco);font-size:10.5px;transform:translateX(-50%)}
+  .dvrRegua i{position:absolute;bottom:0;width:1px;height:5px;background:#3b4a63}
+  .lane{position:relative;height:26px;border-bottom:1px solid #1b273b}
+  .lane:last-child{border-bottom:0}
+  .lane .nome{position:absolute;left:6px;top:4px;font-size:10.5px;color:var(--fraco);z-index:2}
+  .seg{position:absolute;top:6px;height:14px;border-radius:3px}
+  .seg.gravado{background:var(--verde2)}
+  .seg.alarme{background:var(--vermelho)}
+  .seg.movimento{background:var(--amarelo)}
+  .segSel{position:absolute;top:2px;height:22px;border:1px solid #fff;border-radius:3px;
+          background:rgba(255,255,255,.10)}
+  .agora{position:absolute;top:0;height:100%;width:2px;background:var(--rosa);z-index:3}
+
+  /* ---- C) HIBRIDO ---- */
+  .sel{position:absolute;top:0;height:34px;background:rgba(139,92,246,.45);
+       border-left:1px solid var(--roxo);border-right:1px solid var(--roxo)}
+  .selB{position:absolute;top:-20px;background:var(--roxo);color:#fff;font-size:10.5px;padding:1px 6px;
+        border-radius:4px;white-space:nowrap;transform:translateX(-50%)}
+  .acoes{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px}
+  .bt{border:0;border-radius:8px;padding:8px 13px;font-size:12.5px;font-weight:600;cursor:pointer}
+  .bt.prim{background:var(--azul);color:#fff}
+  .bt.sec{background:transparent;color:var(--texto);border:1px solid var(--borda)}
+  .bt[disabled]{opacity:.45;cursor:not-allowed}
+  .conta{color:var(--fraco);font-size:12px;margin-left:auto}
+  .legenda{display:flex;gap:14px;flex-wrap:wrap;color:var(--fraco);font-size:11.5px;margin-top:10px}
+  .legenda i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+  .rodape{margin-top:22px;color:var(--fraco);font-size:11.5px;border-top:1px solid var(--borda);padding-top:10px}
+</style>
+</head>
+<body>
+<h1>Linha do tempo do cliente — 3 modelos (escolher ou misturar)</h1>
+<p class="sub">Mesma fita nos três: dia 30/11/2026, radar de óleo. Trechos gravados <b>08:00–11:30</b>,
+<b>13:00–15:10</b> e <b>16:00–17:40</b>; <b>agora</b> = 17:42. Dados de exemplo — o desenho real vem do
+catálogo que o bordo publica (a fita mostra só o que existe: onde não há gravação, a faixa fica vazia).</p>
+
+<!-- =========================== A =========================== -->
+<div class="modelo">
+  <h2>Modelo 1 — trilha contínua <span class="etiqueta">como o modelo azul que você mandou</span></h2>
+  <p class="nota">Uma trilha só, com o trecho gravado desenhado em azul e o cursor. Escala de horas embaixo.
+     Clicar/arrastar em qualquer ponto da trilha leva o cursor para ali.</p>
+  <div class="topo">
+    <div class="cam">Câmera 14 · Radar de óleo <span>· 30/11/2026</span></div>
+    <div class="zoom"><button class="on">24h</button><button>2h</button><button>1h</button><button>30m</button></div>
+  </div>
+  <div class="trilha" id="tA">
+    <div class="faixaAzul" style="left:33.3%;width:14.6%"></div>
+    <div class="faixaAzul" style="left:54.2%;width:9.0%"></div>
+    <div class="faixaAzul" style="left:66.7%;width:6.9%"></div>
+    <div class="playhead" style="left:73.75%"></div>
+  </div>
+  <div class="regua">
+    <span style="left:0%">00:00</span><span style="left:25%">06:00</span><span style="left:50%">12:00</span>
+    <span style="left:75%">18:00</span><span style="left:100%">24:00</span>
+  </div>
+  <div class="acoes">
+    <button class="bt prim">▶ assistir deste ponto</button>
+    <button class="bt sec">baixar trecho</button>
+    <span class="conta">cursor em 17:42 · 10 h 20 min gravados no dia</span>
+  </div>
+</div>
+
+<!-- =========================== B =========================== -->
+<div class="modelo">
+  <h2>Modelo 2 — DVR/NVR com faixas <span class="etiqueta">como o DVR de 4 câmeras</span></h2>
+  <p class="nota">Régua de 0 a 24 h e <b>faixas por tipo</b>: gravado, alarme, movimento. Zoom
+     (24h / 2h / 1h / 30m) no canto, como no rodapé do DVR.</p>
+  <div class="topo">
+    <div class="cam">Radar de óleo <span>· 30/11/2026</span></div>
+    <div class="zoom"><button class="on">24h</button><button>2h</button><button>1h</button><button>30m</button></div>
+  </div>
+  <div class="dvr" id="tB">
+    <div class="dvrRegua">
+      <b style="left:0%">00</b><b style="left:8.33%">02</b><b style="left:16.7%">04</b><b style="left:25%">06</b>
+      <b style="left:33.3%">08</b><b style="left:41.7%">10</b><b style="left:50%">12</b><b style="left:58.3%">14</b>
+      <b style="left:66.7%">16</b><b style="left:75%">18</b><b style="left:83.3%">20</b><b style="left:91.7%">22</b>
+      <b style="left:100%">24</b>
+    </div>
+    <div class="lane">
+      <span class="nome">Gravado</span>
+      <div class="seg gravado" style="left:33.3%;width:14.6%"></div>
+      <div class="seg gravado" style="left:54.2%;width:9.0%"></div>
+      <div class="seg gravado" style="left:66.7%;width:6.9%"></div>
+    </div>
+    <div class="lane">
+      <span class="nome">Alarme</span>
+      <div class="seg alarme" style="left:37.9%;width:0.5%"></div>
+      <div class="seg alarme" style="left:56.3%;width:0.5%"></div>
+      <div class="seg alarme" style="left:70.1%;width:0.5%"></div>
+    </div>
+    <div class="lane">
+      <span class="nome">Movimento</span>
+      <div class="seg movimento" style="left:35.4%;width:3.1%"></div>
+      <div class="seg movimento" style="left:59.4%;width:2.1%"></div>
+      <div class="seg movimento" style="left:68.8%;width:1.5%"></div>
+    </div>
+    <div class="agora" style="left:73.75%"></div>
+  </div>
+  <div class="legenda">
+    <span><i style="background:var(--verde2)"></i>gravado</span>
+    <span><i style="background:var(--vermelho)"></i>alarme</span>
+    <span><i style="background:var(--amarelo)"></i>movimento</span>
+    <span><i style="background:var(--rosa)"></i>agora</span>
+  </div>
+</div>
+
+<!-- =========================== C =========================== -->
+<div class="modelo">
+  <h2>Modelo 3 — híbrido <span class="etiqueta rec">recomendado</span></h2>
+  <p class="nota">A régua de 24 h e o zoom do modelo 2 com a trilha contínua do modelo 1 — e, arrastando,
+     <b>marca-se o trecho</b> (aí entra o "baixar o intervalo" que já juntamos num arquivo).</p>
+  <div class="topo">
+    <div class="cam">Radar de óleo <span>· 30/11/2026</span></div>
+    <div class="zoom"><button class="on">24h</button><button>2h</button><button>1h</button><button>30m</button></div>
+  </div>
+  <div class="trilha" id="tC" style="margin-top:22px">
+    <div class="faixaAzul" style="left:33.3%;width:14.6%"></div>
+    <div class="faixaAzul" style="left:54.2%;width:9.0%"></div>
+    <div class="faixaAzul" style="left:66.7%;width:6.9%"></div>
+    <div class="sel" id="selC" style="left:54.2%;width:7.0%"><span class="selB">55 min</span></div>
+    <div class="playhead" id="phC" style="left:54.2%"></div>
+  </div>
+  <div class="regua">
+    <span style="left:0%">00:00</span><span style="left:25%">06:00</span><span style="left:50%">12:00</span>
+    <span style="left:75%">18:00</span><span style="left:100%">24:00</span>
+  </div>
+  <div class="acoes">
+    <button class="bt prim">▶ assistir de 13:00</button>
+    <button class="bt prim">⬇ baixar 55 min (13:00→13:55)</button>
+    <button class="bt sec">ir para agora</button>
+    <span class="conta">trecho selecionado: 13:00 → 13:55 · 55 min</span>
+  </div>
+  <div class="legenda">
+    <span><i style="background:var(--azul)"></i>gravado</span>
+    <span><i style="background:var(--roxo)"></i>trecho marcado (baixar/assistir)</span>
+    <span><i style="background:var(--rosa)"></i>cursor</span>
+  </div>
+</div>
+
+<p class="rodape">Clique numa trilha para mover o cursor (aqui é só a maquete). O que muda de verdade na tela é
+o desenho: hoje é uma <b>grade de botões</b> (24 quadrados de hora + 60 quadradinhos de minuto); os três
+modelos acima são uma <b>barra contínua com régua</b>.</p>
+
+<script>
+  // cursor: clique move; na trilha C, o "trecho marcado" segue o clique (largura fixa de 55 min)
+  document.querySelectorAll('.trilha').forEach(function (t) {
+    t.addEventListener('click', function (ev) {
+      var r = t.getBoundingClientRect();
+      var pct = Math.max(0, Math.min(100, (ev.clientX - r.left) / r.width * 100));
+      var ph = t.querySelector('.playhead');
+      if (ph) ph.style.left = pct + '%';
+      var sel = t.querySelector('.sel');
+      if (sel) sel.style.left = pct + '%';
+    });
+  });
+  // o zoom é só visual na maquete
+  document.querySelectorAll('.zoom').forEach(function (z) {
+    z.addEventListener('click', function (ev) {
+      if (ev.target.tagName !== 'BUTTON') return;
+      z.querySelectorAll('button').forEach(function (b) { b.classList.remove('on'); });
+      ev.target.classList.add('on');
+    });
+  });
+</script>
+</body>
+</html>
