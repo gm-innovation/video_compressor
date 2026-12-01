@@ -181,6 +181,23 @@ def main() -> int:
     exigir(isinstance(r, list), "manter_anel() com o acervo respondeu sem estourar")
     exigir(arq.exists() and arq.stat().st_size <= antes, "o arquivo do acervo segue tocavel depois do anel")
 
+    print("\n=== E) com o bloco fora do disco, o trecho vem do ACERVO ===")
+    # o que o cliente pede tem de continuar atendido mesmo depois que o bloco saiu do disco
+    orig = (hd / b1.name).read_bytes()
+    for p in todos:
+        p.unlink()
+    exigir(not list(hd.glob("bloco-*.ts")), "nenhum bloco no disco")
+    bs = gc.blocos()
+    nomes = {b["arquivo"] for b in bs}
+    exigir(b1.name in nomes and b2.name in nomes,
+           "o catalogo continua vendo os trechos pelo indice do acervo (%d)" % len(bs))
+    exigir(gc.bloco_fechado(b1.name), "o trecho que entrou no acervo esta' FECHADO")
+    pedaco = gc.pedaco_do_acervo(b1.name)
+    exigir(pedaco == orig,
+           "o pedaco do acervo e' BYTE A BYTE o bloco que entrou nele (%s B)" % (len(pedaco) if pedaco else 0))
+    exigir(gc.pedaco_do_acervo("bloco-20261201-999999.ts") is None,
+           "nome que nao esta' no indice nao vira pedaco")
+
     print("\n=== D) desligado, o produto da 0.42.0 nao mudou ===")
     os.environ.pop("LECSOR_ACERVO", None)
     exigir(gc.anexar_fechados() == [], "com o acervo desligado, o appender nao faz nada")

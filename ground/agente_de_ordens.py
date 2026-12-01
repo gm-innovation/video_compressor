@@ -468,11 +468,18 @@ def atender_pedidos(base: str, token: str, emb: str, pedidos: list) -> int:
         if not pid or not arquivo:
             continue
         caminho = g.diretorio() / Path(arquivo).name
+        dados = None
         if not caminho.exists() or not caminho.is_file():
-            _log(f"pedido {pid}: o bloco {arquivo} ja' saiu do HD (anel de disco)")
-            _http("POST", f"{base}/api/hd/trecho?id={pid}&motivo=bloco+ja+saiu+do+HD+%28anel+de+disco%29",
-                  {}, token=token)
-            continue
+            # O ARQUIVO UNICO (010): o bloco pode ja' ter saido do disco e o trecho continuar no acervo
+            # — os bytes sao os MESMOS (o bloco foi copiado para la' quando fechou), entao o cliente
+            # recebe o trecho do arquivo unico e o lado terra nao precisa saber de nada.
+            dados = g.pedaco_do_acervo(arquivo)
+            if dados is None:
+                _log(f"pedido {pid}: o bloco {arquivo} ja' saiu do HD (anel de disco)")
+                _http("POST", f"{base}/api/hd/trecho?id={pid}&motivo=bloco+ja+saiu+do+HD+%28anel+de+disco%29",
+                      {}, token=token)
+                continue
+            _log(f"pedido {pid}: o bloco {arquivo} saiu do disco — envio o trecho do acervo ({len(dados)} B)")
         # O BLOCO ABERTO NAO E' ACERVO (30/11/2026): o bloco da hora ainda esta' sendo escrito e o que
         # sai dele e' um mp4 CORTADO — foi o que chegou ao cliente (2.621.468 B de 11.136.572 B) e virou
         # o "player preto". Fechado = existe bloco mais novo; o da hora espera o minuto virar.
@@ -484,11 +491,12 @@ def atender_pedidos(base: str, token: str, emb: str, pedidos: list) -> int:
                 continue
         except Exception as e:  # noqa: BLE001 — nao travar a fila por causa da checagem
             _log(f"pedido {pid}: nao consegui checar se o bloco fechou ({type(e).__name__}: {e})")
-        try:
-            dados = caminho.read_bytes()
-        except OSError as e:
-            _log(f"pedido {pid}: nao consegui ler {arquivo} ({e})")
-            continue
+        if dados is None:
+            try:
+                dados = caminho.read_bytes()
+            except OSError as e:
+                _log(f"pedido {pid}: nao consegui ler {arquivo} ({e})")
+                continue
         s, r = _http_bytes(f"{base}/api/hd/trecho?id={pid}&arquivo={arquivo}", dados, token)
         if s == 200 and not r.get("erro"):
             enviados += 1

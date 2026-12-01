@@ -780,6 +780,60 @@ def _quando(nome: str):
         return None
 
 
+def trechos_do_acervo() -> list[dict]:
+    """Os trechos do ARQUIVO UNICO como blocos (mesmo nome, mesmo inicio) — o acervo continuo (010).
+
+    E' o que o catalogo e a fita leem quando o bloco ja' nao esta' no disco: com o acervo ligado o
+    arquivo de verdade e' o `acervo.ts` e o bloco e' so' a unidade de compressao que entrou nele. O
+    nome do trecho e' o nome do bloco, entao o lado terra nao precisa saber de nada disso.
+    """
+    if not acervo_ligado():
+        return []
+    try:
+        itens = _acervo().ler_indice(diretorio(), camera())
+    except Exception as e:  # noqa: BLE001 — o catalogo nao pode cair por causa do acervo
+        _log(f"aviso: nao consegui ler o indice do acervo ({type(e).__name__}: {e})")
+        return []
+    saida = []
+    for it in itens:
+        nome = pathlib.Path(str(it.get("bloco") or "")).name
+        if not nome:
+            continue
+        inicio = str(it.get("inicio") or "")
+        try:
+            fim = (dt.datetime.fromisoformat(inicio)
+                   + dt.timedelta(seconds=float(it.get("segundos") or 0))).isoformat(timespec="seconds")
+        except Exception:  # noqa: BLE001
+            fim = inicio
+        saida.append({"arquivo": nome, "inicio": inicio, "bytes": int(it.get("bytes") or 0),
+                      "fim": fim, "acervo": True})
+    return saida
+
+
+def pedaco_do_acervo(nome: str) -> bytes | None:
+    """Os BYTES de um trecho do arquivo unico — os MESMOS que o bloco tinha (o bloco foi copiado para la').
+
+    `None` quando o acervo esta' desligado ou o trecho nao esta' no indice: o chamador cai no arquivo
+    do bloco, como hoje. E' o que deixa o bordo atender um pedido depois que o bloco saiu do disco.
+    """
+    if not acervo_ligado():
+        return None
+    alvo = pathlib.Path(nome).name
+    try:
+        ac = _acervo()
+        cam = camera()
+        it = next((i for i in ac.ler_indice(diretorio(), cam)
+                   if pathlib.Path(str(i.get("bloco") or "")).name == alvo), None)
+        if not it:
+            return None
+        with ac.caminho(diretorio(), cam).open("rb") as f:
+            f.seek(int(it["offset"]))
+            return f.read(int(it["bytes"]))
+    except Exception as e:  # noqa: BLE001
+        _log(f"aviso: nao consegui ler o trecho {nome} do acervo ({type(e).__name__}: {e})")
+        return None
+
+
 def blocos() -> list[dict]:
     """Os blocos que existem AGORA, do mais antigo para o mais novo (com tamanho e quando fecharam)."""
     d = diretorio()
@@ -797,6 +851,14 @@ def blocos() -> list[dict]:
             continue
         saida.append({"arquivo": p.name, "inicio": quando.isoformat(timespec="seconds"),
                       "bytes": st.st_size, "fim": dt.datetime.fromtimestamp(st.st_mtime).isoformat(timespec="seconds")})
+    # O ARQUIVO UNICO (010): o trecho que ja' entrou no acervo continua sendo visto pelo catalogo e
+    # pela fita mesmo depois que o bloco saiu do disco (a sombra apaga o bloco depois de anexar).
+    vistos = {b["arquivo"] for b in saida}
+    for t in trechos_do_acervo():
+        if t["arquivo"] not in vistos:
+            saida.append(t)
+            vistos.add(t["arquivo"])
+    saida.sort(key=lambda b: (str(b.get("inicio") or ""), str(b.get("arquivo") or "")))
     return saida
 
 
@@ -805,9 +867,16 @@ def bloco_fechado(nome: str) -> bool:
 
     Enviar o bloco aberto e' o que entregava ao cliente um mp4 CORTADO (medido em 30/11/2026: chegaram
     2.621.468 B de um bloco que o bordo dizia ter 11.136.572 B) e o player abria preto. Bloco fechado =
-    existe um bloco mais NOVO que ele (o `-segment_atclocktime` fecha no minuto cheio).
+    existe um bloco mais NOVO que ele (o `-segment_atclocktime` fecha no minuto cheio) — e, com o
+    acervo ligado, o trecho que JA' ENTROU no arquivo unico tambem esta' fechado por definicao.
     """
     alvo = pathlib.Path(nome).name
+    if acervo_ligado():
+        try:
+            if _acervo().ja_entrou(diretorio(), camera(), alvo):
+                return True
+        except Exception as e:  # noqa: BLE001
+            _log(f"aviso: nao consegui checar o acervo p/ o bloco {alvo} ({type(e).__name__}: {e})")
     bs = blocos()
     if not bs:
         return False
