@@ -650,14 +650,14 @@ def migrar_acervo_antigo() -> dict:
     return {"ok": True, "moveram": moveram, "de": str(antigo), "para": str(alvo)}
 
 
-def indice() -> list[dict]:
+def indice(nome: str = "") -> list[dict]:
     """O ACERVO por DIA — o que o HD tem de verdade, do mais antigo ao mais novo.
 
     E' o que responde "onde estao as gravacoes anteriores?" (dono, 30/11/2026) sem carregar a lista
     inteira de blocos: uma linha por dia, pequena mesmo com o acervo de meses.
     """
     por_dia: dict[str, dict] = {}
-    for b in blocos():
+    for b in blocos(nome):
         dia = str(b["inicio"])[:10]
         it = por_dia.setdefault(dia, {"dia": dia, "blocos": 0, "bytes": 0, "primeiro": "", "ultimo": ""})
         it["blocos"] += 1
@@ -807,7 +807,7 @@ def _sufixo_do_estado() -> str:
     return "" if c == CAMERA_PADRAO else "-" + _slug_da_camera(c)
 
 
-def pasta_dos_blocos() -> pathlib.Path:
+def pasta_dos_blocos(nome: str = "") -> pathlib.Path:
     """Onde os BLOCOS desta camera nascem (feature 010, F4).
 
     O NOME do bloco e' o relogio: duas cameras no MESMO diretorio escreveriam o mesmo nome e uma
@@ -815,7 +815,7 @@ def pasta_dos_blocos() -> pathlib.Path:
     hoje — o acervo instalado e a linha do tempo do cliente nao mudam (D-04); as cameras novas vao para
     `blocos/<camera>/`.
     """
-    c = camera()
+    c = nome or camera()
     return diretorio() if c == CAMERA_PADRAO else diretorio() / "blocos" / _slug_da_camera(c)
 
 
@@ -903,7 +903,7 @@ def _quando(nome: str):
         return None
 
 
-def trechos_do_acervo() -> list[dict]:
+def trechos_do_acervo(nome: str = "") -> list[dict]:
     """Os trechos do ARQUIVO UNICO como blocos (mesmo nome, mesmo inicio) — o acervo continuo (010).
 
     E' o que o catalogo e a fita leem quando o bloco ja' nao esta' no disco: com o acervo ligado o
@@ -913,7 +913,7 @@ def trechos_do_acervo() -> list[dict]:
     if not acervo_ligado():
         return []
     try:
-        itens = _acervo().ler_indice(diretorio(), camera())
+        itens = _acervo().ler_indice(diretorio(), nome or camera())
     except Exception as e:  # noqa: BLE001 — o catalogo nao pode cair por causa do acervo
         _log(f"aviso: nao consegui ler o indice do acervo ({type(e).__name__}: {e})")
         return []
@@ -957,9 +957,9 @@ def pedaco_do_acervo(nome: str) -> bytes | None:
         return None
 
 
-def blocos() -> list[dict]:
+def blocos(nome: str = "") -> list[dict]:
     """Os blocos que existem AGORA, do mais antigo para o mais novo (com tamanho e quando fecharam)."""
-    d = pasta_dos_blocos()
+    d = pasta_dos_blocos(nome)
     if not d.exists():
         return []
     saida = []
@@ -977,7 +977,7 @@ def blocos() -> list[dict]:
     # O ARQUIVO UNICO (010): o trecho que ja' entrou no acervo continua sendo visto pelo catalogo e
     # pela fita mesmo depois que o bloco saiu do disco (a sombra apaga o bloco depois de anexar).
     vistos = {b["arquivo"] for b in saida}
-    for t in trechos_do_acervo():
+    for t in trechos_do_acervo(nome):
         if t["arquivo"] not in vistos:
             saida.append(t)
             vistos.add(t["arquivo"])

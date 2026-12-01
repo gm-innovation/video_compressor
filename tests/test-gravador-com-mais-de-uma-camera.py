@@ -158,6 +158,23 @@ def _corpo(g, hd, os, processos) -> None:  # noqa: C901
     exigir(r3.get("pid") == os.getpid() and r3.get("gravando") is False,
            "o pid e o `gravando` seguem la' (a tela do admin le esses dois)")
 
+    print("F) OS LEITORES POR CAMERA — o catalogo de uma camera nova e' feito da pasta/acervo DELA")
+    os.environ["LECSOR_HD_CAMERA"] = "radar"
+    (hd / "blocos" / "flir").mkdir(parents=True, exist_ok=True)
+    (hd / "bloco-20261201-000000.ts").write_bytes(b"radar" * 10)
+    (hd / "blocos" / "flir" / "bloco-20261201-000100.ts").write_bytes(b"flir" * 20)
+    exigir([b["arquivo"] for b in g.blocos()] == ["bloco-20261201-000000.ts"],
+           "sem nome, os blocos sao os da camera DESTE processo (o radar — o comportamento de sempre)")
+    exigir([b["arquivo"] for b in g.blocos("flir")] == ["bloco-20261201-000100.ts"],
+           "com o nome da camera nova, o catalogo e' o DELA — o mesmo leitor, outra pasta")
+    exigir(g.pasta_dos_blocos("flir") == g.diretorio() / "blocos" / "flir"
+           and g.pasta_dos_blocos() == g.diretorio(),
+           "a pasta continua sendo a da camera (plana no radar, `blocos/<camera>` nas novas)")
+    exigir([i["dia"] for i in g.indice("flir")] == ["2026-12-01"],
+           "o indice por dia tambem e' o da camera pedida")
+    exigir(g.trechos_do_acervo("flir") == [] and g.trechos_do_acervo() == [],
+           "com o acervo desligado nao ha' trecho de ninguem (o acervo continua opt-in)")
+
 
 if __name__ == "__main__":
     raise SystemExit(main())
