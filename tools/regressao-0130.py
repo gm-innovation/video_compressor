@@ -417,6 +417,14 @@ PROVAS = (
     "tests/e2e-admin-configura-e-bordo-obedece.py",
     "tests/e2e-saude-do-bordo-no-admin.py",
     "tests/e2e-flag-de-estado-liga-a-camera.py",
+    # O PC DE CAPTURA SEM LOGIN, COM O PAINEL PROPRIO E PUBLICANDO SOZINHO (dono, 23/11/2026: *"inseri a
+    # chave de acesso no app no computador de captura, depois me pede email e senha ... após o reconhecimento
+    # da licença não deveria precisar fazer mais nada"*). Ele ficou FORA desta lista desde então e apodreceu
+    # em silêncio: em 01/12/2026 estava com 3 provas vermelhas desde ANTES da 0.42.0 (o painel mede o
+    # "gravando" pelo bloco mais novo — dono, 27/11/2026 —, e o texto do `abrirComWindows` mudou no P3 de
+    # 26/11/2026). As expectativas foram alinhadas ao contrato vigente e o teste ENTRA aqui para não voltar a
+    # apodrecer: a lista é escrita à mão e prova fora dela não é prova.
+    "tests/test-bordo-sem-login-e-autonomo.py",
 )
 
 

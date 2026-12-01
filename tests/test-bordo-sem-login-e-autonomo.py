@@ -240,11 +240,20 @@ def principal() -> int:
         pasta2b = pasta / "autonoma"
         pasta2b.mkdir()
         env2b = ambiente_do_caso(pasta2b, licenca=dict(LICENCA), declarada=True)
-        # (1) a gravacao full-time do radar esta ligada, com 2 blocos no HD local
+        # (1) a gravacao full-time do radar esta LIGADA e GRAVANDO: o painel mede o "gravando" pelo
+        #     BLOCO MAIS NOVO (nao pelo desejo — dono, 27/11/2026), entao os blocos sao de AGORA, e o
+        #     gravador esta` de pe`: `gravador.pid` com um pid VIVO + a hora de criacao, a mesma
+        #     checagem que o supervisor faz (`gravacao_continua._laco_vivo` -> `mesmo_processo`).
         hd = pasta2b / "hd"
         hd.mkdir()
-        for nome, tam in (("bloco-20261123-140000.mp4", 2048), ("bloco-20261123-140100.mp4", 4096)):
-            (hd / nome).write_bytes(b"x" * tam)
+        agora = time.time()
+        for i, tam in enumerate((2048, 4096)):
+            quando = time.strftime("%Y%m%d-%H%M%S", time.localtime(agora - (60 - i)))
+            (hd / f"bloco-{quando}.mp4").write_bytes(b"x" * tam)
+        sys.path.insert(0, str(RAIZ / "ground"))
+        import processos  # noqa: PLC0415  (o mesmo modulo que o supervisor usa)
+        (hd / "gravador.pid").write_text(f"{os.getpid()}\n{processos.criado_em(os.getpid())}",
+                                        encoding="utf-8")
         env2b["LECSOR_GRAVACAO_CONTINUA"] = "1"
         env2b["LECSOR_HD_DIR"] = str(hd)
         env2b["LECSOR_HD_CAMERA"] = "radar"
@@ -350,8 +359,13 @@ def principal() -> int:
            "main.js: na maquina de captura a ENTRADA e' o painel do bordo (nunca o login)")
     checar("precisaDeLicenca" in main and "replace(/\\/$/, '') + '/licenca'" in main,
            "main.js: sem chave, a entrada continua sendo a TELA DA CHAVE (nada de login)")
-    checar("abrirComWindows" in conf and "if (!escolheu && config.abrirComWindows !== true) config.abrirComWindows = true;"
-           in conf,
+    # P3 (dono, 26/11/2026: *"o app precisa sempre ligar automaticamente junto com o computador"*): o
+    # papel de captura REAFIRMA o `abrirComWindows` a cada abertura e a config torta de instalacao antiga
+    # tambem e` conserto. O texto antigo (com `escolheu`) saiu quando isso virou regra fixa — a prova
+    # agora cobra o CONTRATO vigente: a reafirmacao mora dentro do bloco da captura, nao no menu.
+    i_captura = conf.find("if (papel.capturaLocal === true) {")
+    i_flag = conf.find("if (config.abrirComWindows !== true) { config.abrirComWindows = true; corrigido = true; }")
+    checar(i_captura != -1 and i_flag != -1 and i_captura < i_flag,
            "configuracao.js: o pacote de captura sobe junto com o Windows (maquina autonoma)")
     checar("saida.LECSOR_CAPTURA_LOCAL = '1'" in serv,
            "servidor.js: o app DECLARA a maquina de captura ao servidor local (e' o que autoriza a "
