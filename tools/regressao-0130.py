@@ -46,6 +46,11 @@ PROVAS = (
     # de pe' (a troca vale a partir de agora — D-02), com o gravador parado a ordem so' fica gravada, a
     # borda recusa alvo fora da lista e resolucao/fps seguem a lei do produto. 15 provas.
     "tests/test-alvo-do-admin-na-gravacao.py",
+    # A EMENDA DE QUALIDADE NA FITA (feature Reversa 010/F3, o item 2 do plano): as funcoes REAIS do
+    # `app/app.js` (`kbpsDoBloco`/`emendasDaFaixa`/`bandaDaFaixa`) rodadas no Node — a troca de banda
+    # do admin NAO abre faixa nova (a fita continua UMA), mas a emenda APARECE (1 marca em 11:00, de
+    # 1500 para 800 kbps) e a faixa passa a DIZER as duas bandas. 8 provas.
+    "tests/test-qualidade-na-fita.py",
     # RODADA 0.42.0 — A TELA DE GRAVACOES CABE NA JANELA (feature Reversa 009). Dono, 01/12/2026, com o
     # player aberto: *"precisa ajustar ao tamanho da tela, com o player tocando, nao tenho acesso ao
     # controle, nem consigo ver a linha do tempo, o scroll nao funciona, mas o ideal e' que nem precisasse

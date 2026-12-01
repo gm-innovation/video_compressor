@@ -986,6 +986,38 @@ function faixasDoDia(blocos) {
   return faixas;
 }
 
+/* A QUALIDADE DE CADA BLOCO — A EMENDA QUE A FITA NÃO PODE ESCONDER (feature 010, F3, item 2).
+   O bordo grava em blocos de 60 s e o `bytes` de cada bloco vem no catálogo: a banda MEDIDA sai do
+   tamanho dividido pela duração. Com o acervo contínuo, a ORDEM DE QUALIDADE DO ADMIN pode mudar no
+   meio do dia — então a MESMA faixa pode ter blocos de bandas diferentes, e o cliente tem de ver ONDE
+   a emenda está (é justamente o que o "costurados sem emenda" esconderia). Nada é estimado pelo alvo:
+   a conta é sobre o que o arquivo tem. */
+function kbpsDoBloco(b) {
+  const seg = Number(b && b.segundos) || BLOCO_SEGUNDOS;
+  const bytes = Number(b && b.bytes) || 0;
+  return (bytes > 0 && seg > 0) ? Math.round((bytes * 8) / seg / 1000) : 0;
+}
+/* Onde a banda MEDIDA mudou entre blocos vizinhos. 35 % de diferença é o limiar: abaixo disso é o
+   próprio encoder variando o tamanho do quadro, não uma troca de ordem do admin. */
+function emendasDaFaixa(f) {
+  const marcas = [];
+  let anterior = 0;
+  for (const it of (f.itens || [])) {
+    const k = kbpsDoBloco(it.b);
+    if (!k) continue;
+    if (anterior && Math.abs(k - anterior) > 0.35 * Math.max(k, anterior)) {
+      marcas.push({ min: it.min, kbps: k, de: anterior });
+    }
+    anterior = k;
+  }
+  return marcas;
+}
+/* A faixa de banda da faixa inteira ([menor, maior]) — vazia quando o catálogo não trouxe o tamanho. */
+function bandaDaFaixa(f) {
+  const k = (f.itens || []).map((x) => kbpsDoBloco(x.b)).filter(Boolean);
+  return k.length ? [Math.min.apply(null, k), Math.max.apply(null, k)] : [];
+}
+
 /* A janela visível da fita (o zoom). 24h mostra o dia inteiro; os outros níveis ficam centrados no cursor
    — e CONGELAM durante um arraste (senão a seleção fugiria debaixo do dedo). */
 function janelaDaFita() {
@@ -1133,9 +1165,28 @@ function desenharLinhaDoDia() {
       e.style.width = Math.max(0.15, pos(f.fimMin + 1) - pos(f.iniMin)) + '%';
       e.dataset.ini = hhmm(f.iniMin);
       e.dataset.fim = hhmm(f.fimMin + 1);
+      const marcas = emendasDaFaixa(f);
+      const banda = bandaDaFaixa(f);
+      const rotulo = !banda.length ? ''
+        : (banda[0] === banda[1] ? ' · ' + banda[0] + ' kbps'
+          : ' · ' + banda[0] + '–' + banda[1] + ' kbps');
+      e.dataset.emendas = String(marcas.length);
+      e.dataset.banda = banda.join('-');
       e.title = hhmm(f.iniMin) + ' → ' + hhmm(f.fimMin + 1) + ' · ' + f.itens.length
-        + ' bloco(s) de 1 min, costurados sem emenda';
+        + ' bloco(s) de 1 min' + rotulo
+        + (marcas.length
+          ? ' · a qualidade MUDOU em ' + marcas.map((m) => hhmm(m.min) + ' (' + m.de + ' → ' + m.kbps + ' kbps)').join(', ')
+          : ' · costurados sem emenda');
       fita.appendChild(e);
+      /* A MARCA DA EMENDA: a faixa e' UMA so', mas a banda MEDIDA mudou no meio dela (a ordem do admin
+         vale a partir daquele momento — D-02). Sem esta marca a fita diria "sem emenda" e mentiria. */
+      for (const m of marcas) {
+        const t = document.createElement('i');
+        t.className = 'ldd-emenda';
+        t.style.left = pos(m.min) + '%';
+        t.title = 'mudança de qualidade em ' + hhmm(m.min) + ': ' + m.de + ' → ' + m.kbps + ' kbps';
+        fita.appendChild(t);
+      }
     }
   }
 
