@@ -80,5 +80,18 @@ o `_do_cadastro()` do gravador passa a câmera da instância. Prova:
 `tests/test-dispositivo-por-camera.py` (11 provas, com o `api.py` de verdade e um banco com o radar e a
 FLIR).
 
-**O que ainda falta da F4:** a tela do cliente (item 4, P2) — a lista de gravações ainda mostra a câmera
-"radar".
+**O catálogo sobe por câmera (feito).** O agente publicava um catálogo só (o do resumo do processo). Agora
+ele percorre `cameras_de_gravacao()` e publica o de **cada** câmera — o resumo, os blocos e o índice são
+os DELA e o `camera_id` vem do cadastro (`_resolucao_da_camera`). Prova:
+`tests/test-catalogo-por-camera.py` (10 provas, com o agente de verdade e o bordo dobrado).
+
+**A tela do cliente mostra uma câmera por vez (feito).** A tela de Gravações ganhou o seletor
+(`#hd-camera`, dentro do `#hd-filtro`) e a fita, o acervo do dia e o player usam o **catálogo da vez**
+(`cameraDoHd`/`catalogosDaCamera`/`catalogosDoHd`). O seletor só aparece com **mais de uma** câmera; sem
+escolha (ou com escolha que não existe mais) a tela cai na **primeira publicada** — o radar, que é a
+primeira da ordem da instalação —, e com uma câmera só a tela é exatamente a de sempre. Com duas câmeras
+a fita **não mistura** os blocos (media 2 blocos somados antes; agora mede os 1 de cada). Prova:
+`tests/test-camera-na-fita.py` (9 provas, recortando as funções reais e rodando no Node).
+
+**F4 FECHADO** (itens 1–4: o gravador, o dispositivo, os leitores/estado/resumo, o catálogo e a tela).
+O que falta da feature 010 é só a **F5** (release + deploy + vault).

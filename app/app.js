@@ -183,7 +183,7 @@ async function atualizar() {
 let marcaTela = '';
 function assinaturaTelas() {
   try {
-    return JSON.stringify([S.tela, S.cameras, S.eventos, S.contagens, S.relatorios, S.analises, S.transmissao, S.hd],
+    return JSON.stringify([S.tela, S.cameras, S.eventos, S.contagens, S.relatorios, S.analises, S.transmissao, S.hd, S.cameraDoHd],
       (k, v) => ((k === 'gerado_em' || k === 'caixas_idade' || k === 'agora' || k === 'atualizado_em') ? undefined : v));
   } catch (e) { return 'erro:' + Math.random(); }
 }
@@ -862,10 +862,55 @@ function andarDia(passo) {
    bloco é um segmento, os buracos aparecem como buracos e o fim da linha é o "agora". O trecho é puxado do
    PC de captura pelo caminho que já existe (o cliente pede, o bordo envia) e o player toca o que já chegou
    (`/api/hd/tocar` serve o arquivo que CRESCE — o bloco é mp4 fragmentado, então o prefixo é decodificável). */
+/* DE QUAL CÂMERA A FITA ESTÁ FALANDO (feature Reversa 010, F4 — item 4). O bordo publica um catálogo por
+   câmera (o radar de óleo e as que o admin marcar) e a tela do cliente mostra UMA por vez: o seletor
+   nasce no radar (o primeiro publicado — a ordem é a da instalação) e só aparece quando há mais de
+   uma. Sem escolha (ou com a escolha fora da lista, p.ex. depois de o bordo mudar o cadastro) a resposta
+   é a de sempre: com uma câmera só, nada muda. */
+function cameraDoHd(catalogos, escolhida) {
+  const ids = (catalogos || []).map((c) => String((c && c.camera_id) || '')).filter(Boolean);
+  if (escolhida && ids.includes(String(escolhida))) return String(escolhida);
+  return ids[0] || '';
+}
+
+/* A lista de catálogos QUE A FITA MOSTRA: só a da câmera escolhida. Sem catálogo nenhum devolve [] — e a
+   tela segue dizendo o motivo (o `#hd-resumo`), como sempre. */
+function catalogosDaCamera(catalogos, escolhida) {
+  const lista = (catalogos || []).filter((c) => c && c.camera_id);
+  if (!lista.length) return [];
+  const id = cameraDoHd(lista, escolhida);
+  return lista.filter((c) => String(c.camera_id) === id);
+}
+
+/* O CATÁLOGO DA VEZ: o que a fita, o acervo do dia e o resumo usam. */
+function catalogosDoHd() {
+  return catalogosDaCamera((S.hd || {}).catalogos, S.cameraDoHd);
+}
+
+/* O SELETOR DE CÂMERA: só existe quando o bordo publica mais de uma (com uma só, a tela é a de sempre). */
+function preencherSeletorDeCamera() {
+  const caixa = $('hd-camera-caixa'), sel = $('hd-camera');
+  if (!caixa || !sel) return;
+  const cat = (S.hd || {}).catalogos || [];
+  const ids = [];
+  for (const c of cat) { const id = String((c && c.camera_id) || ''); if (id && !ids.includes(id)) ids.push(id); }
+  S.cameraDoHd = cameraDoHd(cat, S.cameraDoHd);
+  caixa.hidden = ids.length < 2;
+  sel.innerHTML = '';
+  for (const id of ids) {
+    const c = cat.find((x) => String(x.camera_id) === id) || {};
+    const o = document.createElement('option');
+    o.value = id;
+    o.textContent = String((c.resumo && (c.resumo.rotulo || c.resumo.camera)) || id);
+    if (id === S.cameraDoHd) o.selected = true;
+    sel.appendChild(o);
+  }
+}
+
 function trechosDoCatalogo() {
-  const cat = S.hd || { catalogos: [] };
+  const cat = catalogosDoHd();
   const saida = [];
-  for (const c of (cat.catalogos || [])) {
+  for (const c of cat) {
     for (const b of (c.blocos || [])) {
       saida.push({ camera_id: c.camera_id, arquivo: b.arquivo, inicio: String(b.inicio || ''),
                    bytes: b.bytes || 0, embarcacao: c.embarcacao_nome || c.embarcacao_id || '' });
@@ -883,7 +928,7 @@ function pedidoDoTrecho(camera_id, arquivo) {
    o `avcC` do bloco que ACABOU de fechar e publica a MEDIDA no resumo do catálogo (`bloco_ilegivel`).
    Assim o cliente (e o admin) sabem ANTES de tentar tocar — e o motivo é medido, não suposto. */
 function blocoIlegivelDoCatalogo() {
-  for (const c of (((S.hd || {}).catalogos) || [])) {
+  for (const c of catalogosDoHd()) {
     const b = (c.resumo || {}).bloco_ilegivel;
     if (b) return b;
   }
@@ -897,7 +942,7 @@ function blocoIlegivelDoCatalogo() {
    aplicativo (`acervo_fora_do_app`), então a atualização do app no PC de captura não apaga mais nada. */
 function acervoDoCatalogo() {
   const dias = {};
-  for (const c of (((S.hd || {}).catalogos) || [])) {
+  for (const c of catalogosDoHd()) {
     for (const d of (c.indice || [])) {
       const dia = String(d.dia || '').slice(0, 10);
       if (!dia) continue;
@@ -1107,7 +1152,7 @@ function desenharLinhaDoDia() {
      pelo bordo. Sem isto o cliente vê uma faixa vazia e acha que o produto está quebrado. */
   const resumo = $('hd-resumo');
   if (resumo) {
-    const cat = (S.hd || {}).catalogos || [];
+    const cat = catalogosDoHd();
     const doBordo = cat.find((c) => (c.resumo || {}).ligada) || cat[0] || {};
     const gr = doBordo.resumo || {};
     resumo.textContent = !cat.length
@@ -1772,6 +1817,8 @@ function desenharTela() {
   $('sub-tela').textContent = sub + (emb ? ' · ' + emb : '');
   $('controles').classList.toggle('oculto', S.tela !== 'visualizar');
   $('hd-filtro').classList.toggle('oculto', S.tela !== 'gravacoes');
+  /* O SELETOR DE CAMERA e' da tela de Gravacoes e desenha ANTES da fita (a fita usa a camera da vez). */
+  if (S.tela === 'gravacoes') preencherSeletorDeCamera();
   // A LINHA DO TEMPO do DVR e' da tela de Gravacoes: fora dela, some (nao e' enfeite fixo). O
   // `desenharLinhaDoDia()` do ramo de gravacoes volta a mostrar logo abaixo.
   $('hd-linha-do-dia').classList.toggle('oculto', S.tela !== 'gravacoes');
@@ -2361,6 +2408,11 @@ const botaoHoje = $('hd-hoje');
 if (botaoHoje) botaoHoje.addEventListener('click', () => {
   const campo = $('hd-de-data'); if (campo) campo.value = '';
   S.cursor = null; S.selecao = null; desenharTela();
+});
+/* A CÂMERA DA VEZ (feature 010, F4): trocar de câmera é trocar a fita, o acervo e o player dela. */
+const seletorCamera = $('hd-camera');
+if (seletorCamera) seletorCamera.addEventListener('change', () => {
+  S.cameraDoHd = seletorCamera.value; S.cursor = null; S.selecao = null; desenharTela();
 });
 
 /* HD do radar: o cliente ve o catalogo, pede o trecho e baixa (o bordo e' quem envia). */

@@ -280,6 +280,9 @@ table.historico tr:last-child td{border-bottom:0}
 /* o que a faixa diz quando NÃO há o que mostrar (motivo medido pelo bordo) e o aviso de bloco ilegível:
    em âmbar, porque é uma informação do estado do bordo — não é enfeite. */
 .faixa-hd .rotulo-hd.aviso{color:var(--aviso,#f59e0b)}
+/* O seletor de câmera só aparece quando o bordo publica mais de uma câmera (o `.grupo-hd` é
+   `inline-flex`, que vence o `[hidden]` do navegador — por isso a regra explícita). */
+#hd-camera-caixa[hidden]{display:none}
 .ldd-conta.aviso{color:var(--aviso,#f59e0b)}
 .nota.aviso{color:#ffd479;border-left:3px solid var(--aviso,#f59e0b);padding-left:9px}
 .palco-do-trecho{margin:12px 18px 0;padding:12px 14px;border:1px solid #1e293b;border-radius:10px;
