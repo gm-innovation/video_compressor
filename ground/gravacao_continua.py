@@ -69,7 +69,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import processos  # noqa: E402  (identidade de processo: um pid sozinho NAO e' identidade)
 
 RAIZ = pathlib.Path(__file__).resolve().parent.parent
-NOME_BLOCO = re.compile(r"^bloco-(\d{8})-(\d{6})\.mp4$")
+NOME_BLOCO = re.compile(r"^bloco-(\d{8})-(\d{6})\.(?:mp4|ts)$")
 LOG_DIR = RAIZ / "ground" / "hd"
 
 # ------------------------------------------------------------------ O RELE' (dono, 27/11/2026)
@@ -82,6 +82,30 @@ LOG_DIR = RAIZ / "ground" / "hd"
 PREFIXO_DO_RELAY = "gravador-"
 MEDIAMTX_RTSP = "127.0.0.1:8554"     # `rtspAddress` do ground/mediamtx.yml
 MEDIAMTX_SRT = "127.0.0.1:8890"      # `srtAddress` do ground/mediamtx.yml
+
+
+def acervo_ligado() -> bool:
+    """O ACERVO CONTINUO nasce DESLIGADO (feature 010, F2).
+
+    Ligado (`LECSOR_ACERVO=1`), o gravador escreve blocos TS com o relogio CONTINUANDO entre blocos e
+    cada bloco fechado e' ANEXADO a um arquivo unico (`ground/acervo_continuo.py`) — a decisao D-01 do
+    dono (01/12/2026): *"D-01 tem que manter o mesmo arquivo"*. Desligado, tudo fica como na 0.42.0
+    (blocos mp4 fragmentados), que e' o que o produto publica ate' esta feature fechar.
+    """
+    return (os.environ.get("LECSOR_ACERVO") or "").strip().lower() in ("1", "on", "true", "sim", "ligado")
+
+
+def _acervo():
+    """O modulo do acervo continuo — importado SO' quando o acervo esta' ligado (import tardio).
+
+    Assim o produto da 0.42.0 (acervo desligado) nem carrega o modulo, e um erro la' dentro nao derruba
+    o gravador de quem nao usa a feature.
+    """
+    aqui = str(pathlib.Path(__file__).resolve().parent)
+    if aqui not in sys.path:
+        sys.path.insert(0, aqui)
+    import acervo_continuo  # noqa: PLC0415
+    return acervo_continuo
 
 
 def relay_ligado() -> bool:
@@ -762,7 +786,8 @@ def blocos() -> list[dict]:
     if not d.exists():
         return []
     saida = []
-    for p in sorted(d.glob("bloco-*.mp4")):
+    # os dois conteineres: o `.mp4` (fragmentado, a 0.42.0) e o `.ts` (o acervo continuo da feature 010)
+    for p in sorted(list(d.glob("bloco-*.mp4")) + list(d.glob("bloco-*.ts"))):
         quando = _quando(p.name)
         if not quando:
             continue
@@ -910,11 +935,59 @@ def _mais_antigo():
     return (diretorio() / bs[0]["arquivo"]) if bs else None
 
 
+def anexar_fechados() -> list[dict]:
+    """ANEXA ao acervo continuo os blocos que JA' FECHARAM (feature 010 — a D-01 do dono).
+
+    O bloco que o ffmpeg esta' escrevendo AGORA fica de fora (e' o mais novo da lista). O bloco NAO e'
+    apagado: enquanto o produto da 0.42.0 le' os blocos, o acervo e' construido em paralelo — e' ele que
+    prova, no bordo, que os blocos de compressao viram UM arquivo que toca inteiro. Quando o produto
+    passar a ler o acervo, este `apagar` vira True e os blocos somem (a D-01 pede um arquivo so').
+    """
+    if not acervo_ligado():
+        return []
+    ac = _acervo()
+    d = diretorio()
+    bs = blocos()
+    if len(bs) < 2:
+        return []
+    anexados: list[dict] = []
+    for b in bs[:-1]:
+        if ac.ja_entrou(d, camera(), b["arquivo"]):
+            continue
+        caminho = d / b["arquivo"]
+        if not caminho.exists():
+            continue
+        try:
+            it = ac.anexar(d, camera(), caminho, b["inicio"], apagar=False)
+            anexados.append(it)
+            _log("acervo: %s anexado (offset %d, %d B)" % (b["arquivo"], it["offset"], it["bytes"]))
+        except Exception as e:  # noqa: BLE001
+            _log("aviso: nao consegui anexar %s ao acervo (%s: %s)" % (b["arquivo"], type(e).__name__, e))
+    return anexados
+
+
 def manter_anel(quantos: int = 1) -> list[str]:
     """Espaco acabou? Apaga o bloco MAIS ANTIGO e segue gravando (anel). Devolve o que saiu."""
     d = diretorio()
     fora = []
     if not d.exists():
+        return fora
+    if acervo_ligado():
+        # O ACERVO CONTINUO (010): o anel e' pela FRENTE do arquivo (`recortar`), nao "um bloco" — e'
+        # o que o dono pediu. O limite e' a cota do admin quando ha' uma; senao, o espaco livre menos
+        # a reserva do sistema (as mesmas duas travas do anel de blocos).
+        try:
+            uso = shutil.disk_usage(d)
+        except OSError:
+            return fora
+        limite = cota_bytes() or max(0, uso.free - reserva_bytes())
+        if limite:
+            try:
+                r = _acervo().recortar(d, camera(), int(limite))
+                if r.get("soltos"):
+                    fora.append("acervo: %d trecho(s) pela frente" % r["soltos"])
+            except Exception as e:  # noqa: BLE001
+                _log("aviso: falhei no anel do acervo (%s: %s)" % (type(e).__name__, e))
         return fora
     for _ in range(max(1, quantos)):
         try:
@@ -960,9 +1033,17 @@ def especificacao_do_tee(blocos: pathlib.Path, relay: bool | None = None) -> str
     if relay is None:
         relay = relay_ligado()
     segundos = bloco_segundos()
-    spec = ("[f=segment:segment_time=" + str(segundos) + ":segment_atclocktime=1:reset_timestamps=1:"
-            "strftime=1:segment_format_options=movflags=+frag_keyframe+empty_moov+default_base_moof]"
-            + _escapar_no_tee(blocos))
+    if acervo_ligado():
+        # O ACERVO CONTINUO (F2): o bloco e' TS e o relogio NAO reinicia — e' o que faz um bloco
+        # anexado ao outro virar UM arquivo que toca inteiro (medido na F1: com o reset, 20 s de
+        # duracao e o tempo volta no meio; sem ele, 40 s e monotono).
+        spec = ("[f=segment:segment_time=" + str(segundos) + ":segment_atclocktime=1:reset_timestamps=0:"
+                "strftime=1:segment_format=mpegts]"
+                + _escapar_no_tee(blocos))
+    else:
+        spec = ("[f=segment:segment_time=" + str(segundos) + ":segment_atclocktime=1:reset_timestamps=1:"
+                "strftime=1:segment_format_options=movflags=+frag_keyframe+empty_moov+default_base_moof]"
+                + _escapar_no_tee(blocos))
     if relay:
         # SRT no mediamtx DESTA maquina (mesma forma que o envio do vivo usa). Os `:` do URL entram
         # escapados porque dentro do tee eles separam opcao.
@@ -973,51 +1054,51 @@ def especificacao_do_tee(blocos: pathlib.Path, relay: bool | None = None) -> str
 def comando_do_gravador() -> list:
     p = perfil()
     d = diretorio()
+    acervo = acervo_ligado()
+    # O ACERVO CONTINUO (F2) troca o CONTEINER do bloco: TS em vez de mp4 fragmentado (o mp4 nao aceita
+    # a resolucao trocar no meio do MESMO arquivo — medido na F1) e o relogio NAO reinicia a cada bloco,
+    # que e' o que faz dois blocos anexados virarem um arquivo que toca inteiro.
+    nome_bloco = "bloco-%Y%m%d-%H%M%S.ts" if acervo else "bloco-%Y%m%d-%H%M%S.mp4"
+    comuns = ["ffmpeg", "-hide_banner", "-nostdin",
+              "-rtbufsize", "512M",
+              "-f", "dshow", "-framerate", p["fps"], "-video_size", p["resolucao"],
+              "-i", f"video={dispositivo()}",
+              "-an",
+              "-c:v", "libx264", "-preset", "veryfast", "-tune", "zerolatency",
+              "-b:v", p["bitrate"], "-maxrate", p["bitrate"], "-bufsize", "2M",
+              "-g", p["fps"],
+              # PIXEL FORMAT (01/12/2026 — 007, medido na bancada com o bloco real): o `dshow` entrega
+              # 4:2:2 (`yuvj422p`) e o libx264 mantinha o perfil `High 4:4:2`, que Firefox e Safari NAO
+              # decodificam (o Chrome tolera, mas errava a duracao: 2,2 s de 60 s no arquivo servido cru).
+              # Forcar `yuv420p` aqui NAO re-encoda de novo: e' o proprio encoder que converte.
+              "-pix_fmt", "yuv420p"]
+    if acervo:
+        # o relogio do ARQUIVO continua de onde parou (o processo anterior pode ter morrido no meio):
+        # e' o `-output_ts_offset` que a F1 mediu — 40 s monotonos em vez de 20 s com o tempo voltando.
+        comuns += ["-output_ts_offset", _acervo().offset_ts(d, camera())]
+    else:
+        # CABECALHO GLOBAL (30/11/2026): sem isto o SPS/PPS fica FORA do `avcC` e o bloco nao abre. So'
+        # vale para o mp4: no TS (o acervo continuo) o SPS/PPS vai no proprio fluxo, entao o flag SAI.
+        comuns += ["-flags", "+global_header"]
     if relay_ligado():
-        # COM O RELE': o mesmo comando de sempre, mas o muxer vira `tee` e o bloco vira o PRIMEIRO
-        # destino (o nome e os parametros do segmento moram dentro do spec — ver `especificacao_do_tee`).
-        return ["ffmpeg", "-hide_banner", "-nostdin",
-                "-rtbufsize", "512M",
-                "-f", "dshow", "-framerate", p["fps"], "-video_size", p["resolucao"],
-                "-i", f"video={dispositivo()}",
-                "-an",
-                "-c:v", "libx264", "-preset", "veryfast", "-tune", "zerolatency",
-                "-b:v", p["bitrate"], "-maxrate", p["bitrate"], "-bufsize", "2M",
-                "-g", p["fps"],
-                # PIXEL FORMAT (01/12/2026 — 007, medido na bancada com o bloco real): o `dshow` entrega
-                # 4:2:2 (`yuvj422p`) e o libx264 mantinha o perfil `High 4:2:2`, que Firefox e Safari NAO
-                # decodificam (o Chrome tolera, mas errava a duracao: 2,2 s de 60 s no arquivo servido cru).
-                # Forcar `yuv420p` aqui NAO re-encoda de novo: e' o proprio encoder que converte.
-                "-pix_fmt", "yuv420p",
-                # CABECALHO GLOBAL (30/11/2026): o muxer `tee` NAO pede `global_header` ao encoder, entao
-                # o SPS/PPS ficava FORA do `avcC` do mp4 e o bloco saia ILEGIVEL (navegador preto, ffprobe
-                # "could not find codec parameters"). Medido na bancada com o ffmpeg do proprio produto.
-                "-flags", "+global_header",
-                "-f", "tee", "-map", "0:v",
-                especificacao_do_tee(d / "bloco-%Y%m%d-%H%M%S.mp4")]
-    return ["ffmpeg", "-hide_banner", "-nostdin",
-            "-rtbufsize", "512M",
-            "-f", "dshow", "-framerate", p["fps"], "-video_size", p["resolucao"],
-            "-i", f"video={dispositivo()}",
-            "-an",
-            "-c:v", "libx264", "-preset", "veryfast", "-tune", "zerolatency",
-            "-b:v", p["bitrate"], "-maxrate", p["bitrate"], "-bufsize", "2M",
-            "-g", p["fps"],
-            # PIXEL FORMAT (01/12/2026 — 007): 4:2:0, para o bloco abrir em QUALQUER navegador (ver o
-            # comentario gêmeo no ramo com rele', acima).
-            "-pix_fmt", "yuv420p",
-            # CABECALHO GLOBAL (30/11/2026): sem isto o SPS/PPS fica FORA do `avcC` e o bloco nao abre.
-            "-flags", "+global_header",
-            # MP4 FRAGMENTADO (dono, 27/11/2026, D4: "dar play e ver em tempo real"): o bloco tem de ser
-            # decodificavel ANTES de estar inteiro — e' o que deixa o cliente tocar o trecho ENQUANTO ele
-            # chega do bordo (`/api/hd/tocar` serve o arquivo que CRESCE). MEDIDO: com o `-movflags` antes
-            # do `-f segment` o arquivo sai com o indice NO FIM (ftyp,free,mdat,moov) e o prefixo e'
-            # ilegivel; a forma que vale e' `-segment_format_options movflags=...` — o arquivo sai
-            # ftyp,moov,moof,mdat e o ffprobe LE quadros do arquivo cortado em 60%.
-            "-segment_format_options", "movflags=+frag_keyframe+empty_moov+default_base_moof",
-            "-f", "segment", "-segment_time", str(bloco_segundos()),
-            "-segment_atclocktime", "1", "-reset_timestamps", "1",
-            "-strftime", "1", str(d / "bloco-%Y%m%d-%H%M%S.mp4")]
+        # COM O RELE': o muxer vira `tee` e o bloco vira o PRIMEIRO destino (o nome e os parametros do
+        # segmento moram dentro do spec — ver `especificacao_do_tee`).
+        return comuns + ["-f", "tee", "-map", "0:v", especificacao_do_tee(d / nome_bloco)]
+    if acervo:
+        return comuns + ["-f", "segment", "-segment_time", str(bloco_segundos()),
+                         "-segment_atclocktime", "1", "-reset_timestamps", "0",
+                         "-segment_format", "mpegts",
+                         "-strftime", "1", str(d / nome_bloco)]
+    # MP4 FRAGMENTADO (dono, 27/11/2026, D4: "dar play e ver em tempo real"): o bloco tem de ser
+    # decodificavel ANTES de estar inteiro — e' o que deixa o cliente tocar o trecho ENQUANTO ele
+    # chega do bordo (`/api/hd/tocar` serve o arquivo que CRESCE). MEDIDO: com o `-movflags` antes
+    # do `-f segment` o arquivo sai com o indice NO FIM (ftyp,free,mdat,moov) e o prefixo e'
+    # ilegivel; a forma que vale e' `-segment_format_options movflags=...` — o arquivo sai
+    # ftyp,moov,moof,mdat e o ffprobe LE quadros do arquivo cortado em 60%.
+    return comuns + ["-segment_format_options", "movflags=+frag_keyframe+empty_moov+default_base_moof",
+                     "-f", "segment", "-segment_time", str(bloco_segundos()),
+                     "-segment_atclocktime", "1", "-reset_timestamps", "1",
+                     "-strftime", "1", str(d / nome_bloco)]
 
 
 def gravar(ficheiro_log=None):
@@ -1074,6 +1155,11 @@ def rodar(uma_vez: bool = False) -> int:
                 _log(f"anel: saiu {len(saida)} bloco(s) antigo(s)")
             proc = gravar()
             _log(f"gravador no ar (pid {proc.pid})")
+        # O ACERVO CONTINUO (feature 010, D-01): todo bloco que JA' FECHOU e' anexado ao arquivo unico.
+        if acervo_ligado():
+            anexados = anexar_fechados()
+            if anexados:
+                _log(f"acervo: {len(anexados)} trecho(s) anexado(s) ao arquivo unico")
         if uma_vez:
             time.sleep(0.5)
             return 0

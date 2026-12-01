@@ -72,11 +72,35 @@ def offset_ts(acervo, camera: str) -> str:
     return ("%.3f" % max(0.0, v))
 
 
-def marcar_offset(acervo, camera: str, segundos: float) -> None:
-    """Guarda onde o relogio do arquivo parou (o proximo processo continua daqui)."""
+def marcar_offset(acervo, camera: str, segundos: float, ultimo_bloco: str = "") -> None:
+    """Guarda onde o relogio do arquivo parou (o proximo processo continua daqui) e qual bloco ja' entrou."""
     p = caminho_estado(acervo, camera)
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(json.dumps({"offset_ts": float(segundos)}, ensure_ascii=False), encoding="utf-8")
+    atual = {}
+    try:
+        atual = json.loads(p.read_text(encoding="utf-8"))
+    except Exception:
+        atual = {}
+    atual["offset_ts"] = float(segundos)
+    if ultimo_bloco:
+        atual["ultimo_bloco"] = ultimo_bloco
+    p.write_text(json.dumps(atual, ensure_ascii=False), encoding="utf-8")
+
+
+def ultimo_bloco(acervo, camera: str) -> str:
+    """O nome do ultimo bloco que entrou no acervo (para nao anexar o mesmo duas vezes)."""
+    try:
+        return str(json.loads(caminho_estado(acervo, camera).read_text(encoding="utf-8")).get("ultimo_bloco") or "")
+    except Exception:
+        return ""
+
+
+def ja_entrou(acervo, camera: str, nome: str) -> bool:
+    """O bloco `nome` ja' esta' dentro do acervo? (o appender nao pode anexar duas vezes)."""
+    nome = pathlib.Path(nome).name
+    if ultimo_bloco(acervo, camera) == nome:
+        return True
+    return any(pathlib.Path(str(it.get("bloco") or "")).name == nome for it in ler_indice(acervo, camera))
 
 
 # --------------------------------------------------------------------------- o indice
@@ -92,7 +116,7 @@ def ler_indice(acervo, camera: str) -> list[dict]:
             continue
         try:
             itens.append({"inicio": c[0], "offset": int(c[1]), "bytes": int(c[2]),
-                          "segundos": float(c[3])})
+                          "segundos": float(c[3]), "bloco": (c[4] if len(c) > 4 else "")})
         except ValueError:
             continue
     return itens
@@ -104,7 +128,8 @@ def _gravar_indice(acervo, camera: str, itens: list[dict]) -> None:
     tmp = p.with_suffix(".idx.novo")
     with tmp.open("w", encoding="utf-8") as f:
         for it in itens:
-            f.write("%s\t%d\t%d\t%.3f\n" % (it["inicio"], it["offset"], it["bytes"], it["segundos"]))
+            f.write("%s\t%d\t%d\t%.3f\t%s\n"
+                    % (it["inicio"], it["offset"], it["bytes"], it["segundos"], it.get("bloco") or ""))
     os.replace(tmp, p)
 
 
@@ -121,11 +146,14 @@ def duracao_segundos(caminho_bloco) -> float:
         return 0.0
 
 
-def anexar(acervo, camera: str, bloco, inicio: str, segundos: float | None = None) -> dict:
-    """ANEXA um bloco fechado ao arquivo unico e apaga o bloco. Devolve o trecho gravado.
+def anexar(acervo, camera: str, bloco, inicio: str, segundos: float | None = None,
+           apagar: bool = True) -> dict:
+    """ANEXA um bloco fechado ao arquivo unico. Devolve o trecho gravado.
 
     `inicio` e' o instante do bloco (ISO). `segundos` sai do ffprobe quando nao vem —
-    e' o que o proximo `-output_ts_offset` avanca.
+    e' o que o proximo `-output_ts_offset` avanca. `apagar=True` (o padrao da D-01: o bloco vira o
+    arquivo) remove o bloco depois de anexar; `apagar=False` deixa o bloco no disco (a prova em
+    bancada e a sombra, em que o produto da 0.42.0 continua lendo os blocos).
     """
     bloco = pathlib.Path(bloco)
     if segundos is None:
@@ -148,14 +176,16 @@ def anexar(acervo, camera: str, bloco, inicio: str, segundos: float | None = Non
     with destino.open("ab") as f, bloco.open("rb") as g:
         shutil.copyfileobj(g, f, 1 << 20)
     escrito = destino.stat().st_size - offset
-    item = {"inicio": inicio, "offset": offset, "bytes": escrito, "segundos": float(segundos or 0.0)}
+    item = {"inicio": inicio, "offset": offset, "bytes": escrito, "segundos": float(segundos or 0.0),
+            "bloco": bloco.name}
     itens.append(item)
     _gravar_indice(acervo, camera, itens)
-    marcar_offset(acervo, camera, _ultimo_ts(itens))
-    try:
-        bloco.unlink()
-    except OSError:
-        pass
+    marcar_offset(acervo, camera, _ultimo_ts(itens), ultimo_bloco=bloco.name)
+    if apagar:
+        try:
+            bloco.unlink()
+        except OSError:
+            pass
     return item
 
 

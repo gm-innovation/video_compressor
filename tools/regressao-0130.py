@@ -33,6 +33,13 @@ PROVAS = (
     # offset, o bloco apagado, o `achar()` do instante, o `offset_ts()` do proximo processo, o ANEL
     # (`recortar` compacta e rebaseia) e a guarda contra gravar em cima de um acervo fora de sincronia.
     "tests/test-acervo-continuo-anexa.py",
+    # O BORDO LIGADO (feature Reversa 010/F2): o mesmo teste do lado de DENTRO do gravador — o
+    # `comando_do_gravador` desligado (mp4 + `-reset_timestamps 1`, a 0.42.0) contra ligado (TS +
+    # `-reset_timestamps 0` + `-output_ts_offset` + `-segment_format mpegts`), e depois TRES processos
+    # de ffmpeg de verdade viram UM arquivo (o relogio continua entre eles, a resolucao troca 1280x720
+    # -> 640x360 dentro do MESMO arquivo, o mais novo nao entra, os blocos NAO sao apagados — a sombra)
+    # e, desligado, o appender nao faz nada. 20 provas.
+    "tests/test-acervo-continuo-no-bordo.py",
     # RODADA 0.42.0 — A TELA DE GRAVACOES CABE NA JANELA (feature Reversa 009). Dono, 01/12/2026, com o
     # player aberto: *"precisa ajustar ao tamanho da tela, com o player tocando, nao tenho acesso ao
     # controle, nem consigo ver a linha do tempo, o scroll nao funciona, mas o ideal e' que nem precisasse
