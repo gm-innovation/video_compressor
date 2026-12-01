@@ -1710,6 +1710,11 @@ function nomeDaEmbarcacao() {
 }
 
 function desenharTela() {
+  /* A TELA ATUAL NO <body> (dono, 01/12/2026: "precisa ajustar ao tamanho da tela, com o player
+     tocando"). O CSS do "cabe na janela" (vms.css) precisa saber em que tela está para dar a altura
+     certa ao player e à fita SEM tocar nas outras telas — a grade do "Visualizar" usa o mesmo
+     `#palco`. É só um espelho de `S.tela` para o seletor `body[data-tela=...]`. */
+  document.body.dataset.tela = S.tela;
   const [titulo, sub] = TELAS[S.tela] || TELAS.visualizar;
   const emb = nomeDaEmbarcacao();
   $('titulo-tela').textContent = titulo;

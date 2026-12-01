@@ -289,10 +289,17 @@ table.historico tr:last-child td{border-bottom:0}
 /* O PLAYER CONTÍNUO: DOIS <video> empilhados na MESMA célula. O que tem a classe `na-tela` é o visível;
    o outro fica oculto (visibility:hidden — não recebe clique e continua podendo pré-carregar). A troca de
    bloco é só a classe mudar de um para o outro — NUNCA se recria o <video>. */
-.duplo-video{display:grid;width:100%;background:#000;border-radius:8px;overflow:hidden}
-/* O PLAYER MAIOR (dono, 01/12/2026: "o player deve ter um pouco mais de zoom"): com a linha do tempo
-   ABAIXO dele, o vídeo pode usar mais altura — 60 vh eram pequenos demais para enxergar o radar de óleo. */
-.duplo-video .video-trecho{grid-area:1 / 1;width:100%;max-height:70vh;background:#000;border-radius:8px}
+/* A LINHA do grid é limitada a `1fr` de propósito: sem isso a linha é `auto` e cresce até a altura
+   intrínseca do vídeo (medido em 01/12/2026: 813 px de vídeo numa caixa de 417), estourando a caixa.
+   Com `minmax(0,1fr)` o `<video>` ESTICA na altura da caixa e o `object-fit:contain` guarda a
+   proporção sem cortar. (A 0.41.0 tinha aqui um teto fixo de `max-height:70vh`; ver o bloco
+   "A TELA DE GRAVAÇÕES CABE NA JANELA", no fim deste arquivo.) */
+.duplo-video{display:grid;grid-template-rows:minmax(0,1fr);width:100%;background:#000;border-radius:8px;overflow:hidden}
+/* O PLAYER ENCHE A CAIXA (dono, 01/12/2026: "o player deve ter um pouco mais de zoom" na 008 e, na
+   009, "precisa ajustar ao tamanho da tela, com o player tocando"): o vídeo é ESTICADO até a altura da
+   caixa e o `object-fit:contain` decide a imagem. Um teto fixo de `70vh` (o da 0.41.0) empurrava a fita
+   para fora da janela num notebook — medido: topo da fita em 811 px numa janela de 768. */
+.duplo-video .video-trecho{grid-area:1 / 1;width:100%;height:100%;max-height:none;object-fit:contain;background:#000;border-radius:8px}
 .duplo-video .video-trecho:not(.na-tela){visibility:hidden}
 .estado-trecho{font-size:12px;color:var(--fraco,#94a3b8)}
 .acoes-trecho{display:inline-flex;align-items:center;gap:6px}
@@ -356,4 +363,45 @@ table.historico tr:last-child td{border-bottom:0}
   .linha-do-dia{margin:10px 10px 0;padding:10px}
   .ldd-campo{height:30px}
   .ldd-zoom .pil{padding:2px 6px}
+}
+
+/* ================================================================================================
+   A TELA DE GRAVAÇÕES CABE NA JANELA (dono, 01/12/2026: "precisa ajustar ao tamanho da tela, com o
+   player tocando, não tenho acesso ao controle, nem consigo ver a linha do tempo, o scroll não
+   funciona, mas o ideal é que nem precisasse rolar a página").
+
+   MEDIDO em produção (probe0195, 01/12/2026) — com o player ABERTO e o trecho tocando:
+     · 1600x950: documento 1110 px (160 px de transbordo), player 801 px, topo da fita em 938 px;
+     · 1366x768: documento 1011 px (243 px de transbordo), topo da fita em 811 px — a fita inteira
+       caía 43 px ABAIXO da janela, invisível.
+   A causa NÃO era a ordem (a fita já vinha abaixo do player, desde a 008): era NINGUÉM ceder altura.
+   O player tinha teto de 70 vh (665 px de vídeo + 136 px de caixa), a fita vinha depois no fluxo e a
+   tabela no fim — o documento passava da janela e o `html` rolava.
+
+   Agora a coluna da tela NÃO rola: o player cede o espaço que sobra (flex:1 + min-height:0, teto de
+   altura medido pela CAIXA e não por `vh`), a fita fica sempre inteira na janela e a tabela "Suas
+   gravações" ganha rolagem própria. O marcador `body[data-tela]` é escrito pelo `desenharTela()`
+   (a grade do "Visualizar" usa o mesmo `#palco` e não pode ser afetada).
+   ================================================================================================ */
+body[data-tela="gravacoes"] .principal{overflow:hidden}
+body[data-tela="gravacoes"] .cabecalho,
+body[data-tela="gravacoes"] #hd-filtro,
+body[data-tela="gravacoes"] .rodape{flex:0 0 auto}
+/* O PLAYER cede a altura — não a empurra. `min-height` garante que ele nunca desapareça por completo. */
+body[data-tela="gravacoes"] #hd-trecho:not(.oculto){flex:1 1 auto;min-height:150px;margin:10px 18px 0}
+body[data-tela="gravacoes"] #hd-trecho .chapeu-trecho,
+body[data-tela="gravacoes"] #hd-trecho .estado-trecho,
+body[data-tela="gravacoes"] #hd-trecho .acoes-trecho{flex:0 0 auto}
+body[data-tela="gravacoes"] #hd-trecho .duplo-video{flex:1 1 auto;min-height:0;height:auto}
+/* O vídeo obedece à CAIXA (não a um teto de vh): `contain` guarda a proporção e não corta a imagem. */
+body[data-tela="gravacoes"] .duplo-video .video-trecho{max-height:none;height:100%;object-fit:contain}
+/* A FITA fica inteira na janela (não encolhe e não some). */
+body[data-tela="gravacoes"] #hd-linha-do-dia{flex:0 0 auto;margin-bottom:0}
+/* A TABELA: faixa com rolagem PRÓPRIA — sai do caminho da fita. */
+body[data-tela="gravacoes"] #palco{flex:0 1 auto;min-height:0;max-height:30vh;overflow:auto}
+/* Janela baixa (notebook 768): aperta o que é acessório e devolve a altura ao player. */
+@media (max-height:760px){
+  body[data-tela="gravacoes"] .cabecalho{padding:10px 18px 6px}
+  body[data-tela="gravacoes"] .linha-do-dia{padding:8px 12px}
+  body[data-tela="gravacoes"] .ldd-campo{height:28px}
 }

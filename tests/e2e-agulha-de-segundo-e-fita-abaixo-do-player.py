@@ -209,21 +209,38 @@ def main() -> int:  # noqa: C901
                    f"fita={geo and round(geo['largFita'])} player={geo and round(geo['largPlayer'])}")
 
             print()
-            print("== 2. o ZOOM PADRAO e' 20m (nao mais 24h) e o PLAYER ficou maior")
+            print("== 2. o ZOOM PADRAO e' 20m (nao mais 24h) e o player ocupa o espaco que sobra")
             checar("a fita abre em 20m — 1 px ~ 0,9 s",
                    pag.locator("#ldd-zoom .pil.escolhido").inner_text().strip() == "20m",
                    pag.locator("#ldd-zoom .pil.escolhido").inner_text().strip())
             checar("a fita oferece os 6 degraus (24h/2h/1h/30m/20m/5m)",
                    pag.locator("#ldd-zoom .pil").count() == 6,
                    f"{pag.locator('#ldd-zoom .pil').count()} degrau(is)")
+            # A 0.41.0 dava ao player um teto FIXO de 70 vh e isso empurrava a fita para fora da janela
+            # num notebook (medido: topo da fita em 811 px numa janela de 768). A 0.42.0 tirou o teto em
+            # vh: quem manda na altura do video e' a CAIXA (flex:1 + min-height:0) e a fita fica sempre
+            # inteira na janela. Aqui se cobra o que a 008 queria (video grande, fita visivel) do jeito
+            # NOVO — o detalhe do "cabe na janela" tem prova propria (e2e-gravacoes-cabe-na-tela.py).
             teto_css = pag.evaluate("() => { const v=document.querySelector('.video-trecho.na-tela');"
                                     " return v ? getComputedStyle(v).maxHeight : ''; }")
-            checar("o player ganhou altura (o teto do video passou a 70 vh)",
-                   teto_css == "70vh" or (teto_css.endswith("px") and geo and float(teto_css[:-2]) > 0.6 * geo["vh"]),
-                   f"max-height={teto_css}")
-            checar("o video desenhado passa de 60 vh (era o teto antigo)",
-                   bool(geo and geo["alturaVideo"] > 0.6 * geo["vh"]),
-                   f"altura={geo and round(geo['alturaVideo'])} (60 vh = {geo and round(0.6 * geo['vh'])})")
+            checar("o video nao tem mais teto fixo em vh (quem manda e' a caixa)",
+                   teto_css in ("none", "100%"), f"max-height={teto_css}")
+            # O PISO: com a fita sempre visivel (a regra da 009), o video nao pode ser espremido a um
+            # selo. Ele enche a caixa do player e ainda guarda uma altura util na janela de 900 px.
+            caixa_video = pag.evaluate("() => { const c=document.querySelector('.duplo-video');"
+                                       " return c ? c.getBoundingClientRect().height : 0; }")
+            checar("o video desenhado enche a caixa e guarda altura util (>= 35 vh numa janela de 900)",
+                   bool(geo and geo["alturaVideo"] > 0.35 * geo["vh"]
+                        and geo["alturaVideo"] >= caixa_video - 2),
+                   f"altura={geo and round(geo['alturaVideo'])} (35 vh = {geo and round(0.35 * geo['vh'])})"
+                   f" · caixa={round(caixa_video)}")
+            checar("e a fita fica INTEIRA dentro da janela (o defeito que o dono reclamou)",
+                   bool(pag.evaluate("() => { const e=document.querySelector('#hd-linha-do-dia');"
+                                     " const r=e.getBoundingClientRect();"
+                                     " return r.top >= 0 && r.bottom <= window.innerHeight + 1; }")))
+            checar("e a pagina nao rola (documento <= janela)",
+                   bool(pag.evaluate("() => document.documentElement.scrollHeight"
+                                     " <= document.documentElement.clientHeight + 1")))
             print(f"     video: {geo and round(geo['alturaVideo'])} px de altura para {geo and geo['vh']} px de janela")
 
             print()

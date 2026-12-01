@@ -20,6 +20,23 @@ RAIZ = pathlib.Path(__file__).resolve().parent.parent
 # `ambiente.json` que esta' no repositorio, e passaria a falar com a producao em vez de responder em casa.
 os.environ["LECSOR_SEM_AMBIENTE"] = "1"
 PROVAS = (
+    # RODADA 0.42.0 — A TELA DE GRAVACOES CABE NA JANELA (feature Reversa 009). Dono, 01/12/2026, com o
+    # player aberto: *"precisa ajustar ao tamanho da tela, com o player tocando, nao tenho acesso ao
+    # controle, nem consigo ver a linha do tempo, o scroll nao funciona, mas o ideal e' que nem precisasse
+    # rolar a pagina"*. CAUSA-RAIZ MEDIDA na producao (Chrome real, sonda `probe0195-layout.py`), com o
+    # player aberto e o trecho TOCANDO: em 1600x950 o documento ia a 1110 px (transbordo de 160), com o
+    # player em 801 px e o topo da fita em 938 px; em 1366x768 (o notebook do dono) o documento ia a
+    # 1011 px e o topo da fita caia em **811 px** — 43 px ABAIXO da janela, a fita inteira invisivel. NAO
+    # era a ordem (a fita ja vinha abaixo do player desde a 008): era NINGUEM ceder altura — o teto fixo
+    # de 70 vh no video (665 px + 136 px de caixa) empurrava a fita para fora. Agora (so' TELA, nada em
+    # `ground/`): o `desenharTela()` grava `document.body.dataset.tela`; o CSS `body[data-tela="gravacoes"]`
+    # deixa a `.principal` sem rolagem; o PLAYER CEDE a altura (`#hd-trecho:not(.oculto){flex:1 1 auto;
+    # min-height:150px}` — o 70 vh sai) e o `<video>` e' ESTICADO na CAIXA (`grid-template-rows:
+    # minmax(0,1fr)` + `object-fit:contain`, sem cortar a imagem); a fita fica sempre INTEIRA logo abaixo
+    # do player e a tabela "Suas gravacoes" ganha rolagem propria (`max-height:30vh`). A prova mede as
+    # DUAS janelas (1366x768 e 1600x950) com o video TOCANDO: a pagina nao rola, a fita inteira dentro da
+    # janela, o controle do <video> a vista e o video dentro da caixa.
+    "tests/e2e-gravacoes-cabe-na-tela.py",
     # RODADA 0.41.0 — A LINHA DO TEMPO ABAIXO DO PLAYER, O PLAYER MAIOR E A AGULHA DE SEGUNDO A SEGUNDO
     # (feature Reversa 008). Dono, 01/12/2026: *"a linha do tempo deve ficar abaixo do player, o player deve
     # ter um pouco mais de zoom para que a agulha se mova por segundos, não por minutos"*. CAUSA-RAIZ MEDIDA
