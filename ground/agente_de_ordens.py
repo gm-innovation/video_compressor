@@ -434,27 +434,42 @@ def _gravando_a_bordo(cam: dict):
 
 
 def publicar_catalogo(base: str, token: str, emb: str) -> None:
-    """Publica o catalogo do HD do radar em terra: o cliente pesquisa por data e hora (nao sobe video)."""
+    """Publica o catalogo do HD de CADA camera em terra: o cliente pesquisa por data e hora (nao sobe video).
+
+    Com mais de uma camera (feature 010, F4) cada uma tem o SEU catalogo — o acervo, o indice e a
+    identidade sao DELA. A lista vem da INSTALACAO (`cameras_de_gravacao`); com uma camera so' (o bordo
+    instalado) o laco da' uma volta e o comportamento e' o de sempre.
+    """
     g = _gravacao_continua()
     if not g or not g.ligada():
         return
+    for cam in g.cameras_de_gravacao():
+        _publicar_catalogo_da_camera(base, token, emb, cam)
+
+
+def _publicar_catalogo_da_camera(base: str, token: str, emb: str, cam: str) -> None:
+    """O catalogo de UMA camera: os blocos, o indice e a identidade DELA (a camera "radar" e' a de sempre)."""
+    g = _gravacao_continua()
+    if not g:
+        return
     try:
-        resumo = g.resumo()
+        resumo = g.resumo(cam)
         # O ACERVO INTEIRO (dono, 30/11/2026: "onde estao as gravacoes anteriores?"): o `indice` leva
         # UMA LINHA POR DIA — resposta a "o que o HD tem" com meses de gravacao sem inflar o catalogo —
         # e a lista de blocos vai junto (o dia inteiro) para a linha do tempo. Antes o bordo mandava so'
         # a cauda `[-500:]` (~8 h) e o fim de semana nunca aparecia. O terra corta por ITEM, nunca no
         # meio do JSON.
-        blocos = g.blocos()[-2000:]
-        indice = g.indice()
-        # A CAMERA do catalogo e' a do radar do cadastro (a que o admin nomeou em terra). Sem cadastro
-        # que case, fica o alvo ("radar") — o resumo ja' leva o MOTIVO medido (dono, 26/11/2026).
+        blocos = g.blocos(cam)[-2000:]
+        indice = g.indice(cam)
+        # A CAMERA do catalogo vem do CADASTRO (o id que o admin nomeou em terra), resolvido pelo resumo
+        # — na camera nova o dispositivo e' o DELA (o recurso e' exclusivo). Sem cadastro que case, cai
+        # no proprio nome da camera da instalacao (e o resumo ja' leva o MOTIVO medido).
         _http("POST", f"{base}/api/hd/catalogo",
-              {"embarcacao_id": emb, "camera_id": g.camera_id(), "resumo": resumo,
+              {"embarcacao_id": emb, "camera_id": resumo.get("camera_id") or cam, "resumo": resumo,
                "blocos": blocos, "indice": indice},
               token=token)
     except Exception as e:
-        _log(f"aviso: nao consegui publicar o catalogo do HD ({type(e).__name__}: {e})")
+        _log(f"aviso: nao consegui publicar o catalogo do HD da camera {cam!r} ({type(e).__name__}: {e})")
 
 
 def atender_pedidos(base: str, token: str, emb: str, pedidos: list) -> int:
