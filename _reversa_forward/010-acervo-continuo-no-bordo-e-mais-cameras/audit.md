@@ -68,7 +68,7 @@ caminho do acervo (verificado no arquivo que a VPS serve) e o estado do gravador
 
 ## 4. Rede de caracterização (o que estava funcionando e continua)
 
-- **A regressão inteira** (`tools/regressao-0130.py`) — **TUDO VERDE (85 provas)**, `EXIT=0` (medido em 01/12/2026, com as 8 provas novas do F1–F4 já dentro da lista).
+- **A regressão inteira** (`tools/regressao-0130.py`) — **TUDO VERDE (86 provas)**, `EXIT=0` (medido em 01/12/2026), com as 8 provas novas do F1–F4 **e** o teste do PC de captura autônomo dentro da lista (85 → 86, ver §4b).
 - **Nenhuma prova das rodadas 0.22.0–0.42.0 regrediu** — as que tocam o caminho mexido (o gravador, o
   relé, o disco, a cota, o dispositivo do radar, a fila de ordens, a fita) foram rodadas **antes e depois**.
 - **O que a regressão pegou (e por que isso é bom):** as duas quebras reais do primeiro corte da tela —
@@ -79,12 +79,32 @@ caminho do acervo (verificado no arquivo que a VPS serve) e o estado do gravador
   catálogo **sem** o tipo (bordo antigo) **não inventa filtro** — a tela fica a de sempre. As três provas
   voltaram **verdes** (medidas, neste turno).
 
+## 4b. O furo de processo que o fecho pegou (e o conserto)
+
+`tests/test-bordo-sem-login-e-autonomo.py` — o teste do **PC de captura sem login** (o pedido de 23/11/2026)
+— estava com **3 provas vermelhas desde antes da 0.42.0** e **fora da lista** do `regressao-0130.py`:
+vermelho que ninguém vê, escondendo contrato velho por várias rodadas.
+
+- **A causa foi provada no lugar certo:** o teste roda **igual na árvore inteira da 0.42.0** (`702d3b7`) —
+  um `git stash` de um arquivo só **não** valia como prova, porque o resto da rodada continua na árvore.
+- **O produto estava certo nas três.** (1 e 2) O painel do bordo mede o "gravando" pelo **bloco mais novo**,
+  não pelo desejo (dono, 27/11/2026: o HD passou dias com 0 blocos e a tela escrevia "radar — gravando"); a
+  bancada do teste é que não tinha gravador de pé nem bloco recente. (3) O texto do `desktop/configuracao.js`
+  mudou no **P3** (dono, 26/11/2026: *"o app precisa sempre ligar automaticamente junto com o computador"*) e
+  a prova cobrava a redação antiga.
+- **O conserto** (`9cf1732`): as expectativas foram alinhadas ao contrato vigente — e a prova do "gravando"
+  ficou **mais forte** (monta o gravador de verdade: bloco de agora + `gravador.pid` com pid **vivo** e hora
+  de criação, a mesma checagem do supervisor) — e o teste **entrou na lista** (85 → 86 provas).
+- **A lição** ficou na skill do projeto (`references/regressao-da-suite-e-bancada.md`): prova fora da lista
+  apodrece em silêncio; "pré-existente" se prova no **release anterior inteiro**, nunca com `git stash` de um
+  arquivo.
+
 ## 5. Fechamento
 
 - **Commits:** o núcleo e as fases no `main` — `9ce465c` (F1/F2) → `8817ace` → `d206be6` → `95a9cb4` (F3)
   → `16a1a17` (F3b) → `d9e2368` (a prova vermelha do F4) → `98c431c` (F4 itens 1–3) → `2a0c5b7`/`c12550d`
   (o dispositivo) → `9353d4b` (os leitores) → `b769a80`/`72f0718` (estado/resumo) → `530b78d` (o catálogo
-  por câmera) → `baa6e6a` (a tela) → `f967ac1` (a chave = o tipo) → `a01ef74` (o bump 0.43.0).
+  por câmera) → `baa6e6a` (a tela) → `f967ac1` (a chave = o tipo) → `a01ef74` (o bump 0.43.0) → `899c542` (esta auditoria) → `9cf1732` (o teste do PC de captura autônomo alinhado e dentro da lista).
 - **Deploy terra:** VPS `187.127.60.250:8085` em **0.43.0** — backup `backup.antes-0430` por arquivo
   (o `ground/acervo_continuo.py` era **novo**), cópia com fim de linha **LF**, `py_compile OK`, `chown
   4096:4096`, `pipeline-api.service` **active**, `VERSION` = **0.43.0**, `/api/saude`, `/api/bordo` e
@@ -96,7 +116,7 @@ caminho do acervo (verificado no arquivo que a VPS serve) e o estado do gravador
   `resources/servidor/` do pacote: `VERSION` = **0.43.0**, `chaveDaCamera` ×4 no `app.js`,
   `cameras_de_gravacao` ×2 no `gravacao_continua.py` e o `acervo_continuo.py` presente (11 315 B).
 - **Release:** `v0.43.0` id **465331528** (*latest*) — `LECSOR-0.43.0-x64.exe` **171 937 907 B**, sha256 `4c8859cdf1330f86d8c5aefa846d0e97685d4133d30aa9f4a14073081952dbe8` — tamanho, digest e "é o latest" conferidos contra o arquivo local (`TAMANHO BATE: True`, `DIGEST BATE: True`, `E' O LATEST: True`).
-- **Vault:** runbook + bullet no `origin/master` — commit **`64a91e9`** (`20-runbooks/2026-12-01-o-acervo-continuo-no-bordo-e-mais-de-uma-camera-0.43.0.md`, **7 702 B** no remoto por `git cat-file -s origin/master:…`) e o bullet no `index.md` (`git grep -c` no remoto = **1**).
+- **Vault:** runbook + bullet no `origin/master` — commits **`64a91e9`** (a nota e o bullet) e **`75023c6`** (o adendo do fecho, com o número final da regressão) (`20-runbooks/2026-12-01-o-acervo-continuo-no-bordo-e-mais-de-uma-camera-0.43.0.md`, **7 702 B** no remoto por `git cat-file -s origin/master:…`) e o bullet no `index.md` (`git grep -c` no remoto = **1**).
 
 ## 6. Escala (o que é 🟢, o que é 🟡 e o que é 🔴)
 
