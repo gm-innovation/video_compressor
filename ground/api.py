@@ -1341,21 +1341,36 @@ def _dispositivo_da_camera_do_radar(cam: dict) -> dict:
                       f"dispositivo desta maquina; vi: {vistos}"}
 
 
-def dispositivo_do_radar() -> dict:
+def dispositivo_do_radar(camera: str = "") -> dict:
     """O dispositivo de vídeo do radar resolvido pelo CADASTRO desta máquina (dono, 26/11/2026).
 
     "ele precisa detectar pelo nome que eu crio em terra ou pelo tipo que e' selecionado do app do
     admin": **o TIPO manda** — a câmera marcada como `radar` no app do admin decide o dispositivo do HD.
     Se nada casar, NÃO há dispositivo e a resposta traz o MOTIVO (nunca um "ligada" que não grava).
+
+    Com o nome da câmera da vez (feature 010, F4) o dispositivo é o DELA: cada instância do gravador
+    recebe a câmera física que lhe cabe — sem isto, a segunda instância tentaria a MESMA câmera (o
+    dispositivo é o recurso exclusivo). Sem o nome, vale o de sempre (o radar do cadastro).
     """
+    alvo = str(camera or "").strip()
     try:
         with conexao() as c:
-            radares = [dict(x) for x in c.execute(
-                "SELECT id,embarcacao_id,rotulo,tipo,tipo_definido_pelo_admin,ativo FROM cameras "
-                "WHERE tipo='radar' ORDER BY tipo_definido_pelo_admin DESC, ativo DESC, id").fetchall()]
-            if not radares:
-                return {"dispositivo": "", "origem": "", "camera": "", "rotulo": "",
-                        "motivo": "nenhuma camera esta marcada como 'radar de óleo' no app do admin"}
+            if alvo:
+                radares = [dict(x) for x in c.execute(
+                    "SELECT id,embarcacao_id,rotulo,tipo,tipo_definido_pelo_admin,ativo FROM cameras "
+                    "WHERE id=? OR tipo=? OR rotulo=? ORDER BY tipo_definido_pelo_admin DESC, ativo DESC, id",
+                    (alvo, alvo, alvo)).fetchall()]
+                if not radares:
+                    return {"dispositivo": "", "origem": "", "camera": "", "rotulo": "",
+                            "motivo": f"nao ha' camera '{alvo}' no cadastro desta maquina (a lista de cameras "
+                                      f"que gravam vem da instalacao — veja `LECSOR_HD_CAMERAS`)"}
+            else:
+                radares = [dict(x) for x in c.execute(
+                    "SELECT id,embarcacao_id,rotulo,tipo,tipo_definido_pelo_admin,ativo FROM cameras "
+                    "WHERE tipo='radar' ORDER BY tipo_definido_pelo_admin DESC, ativo DESC, id").fetchall()]
+                if not radares:
+                    return {"dispositivo": "", "origem": "", "camera": "", "rotulo": "",
+                            "motivo": "nenhuma camera esta marcada como 'radar de óleo' no app do admin"}
             cam = radares[0]
             guardado = c.execute("SELECT valor FROM config_local WHERE camera_id=? AND chave='dispositivo'",
                                  (cam["id"],)).fetchone()

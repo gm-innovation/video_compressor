@@ -724,7 +724,15 @@ def _do_cadastro() -> dict:
     dispositivos). Sem `api` (módulo isolado, teste), devolve vazio COM o motivo.
     """
     try:
-        return dict(_modulo_da_api().dispositivo_do_radar() or {})
+        # A CAMERA DA VEZ (feature 010, F4): cada instancia do gravador recebe o dispositivo DELA. Sem
+        # isto, a segunda instancia pediria o do radar e tentaria a MESMA camera fisica — o dispositivo
+        # de video e' exclusivo. O `TypeError` e' a compatibilidade com um `api` mais antigo (ou com os
+        # dobres dos testes), que so' conhece a forma sem argumento.
+        api = _modulo_da_api()
+        try:
+            return dict(api.dispositivo_do_radar(camera()) or {})
+        except TypeError:
+            return dict(api.dispositivo_do_radar() or {})
     except Exception as e:  # noqa: BLE001
         return {"dispositivo": "", "origem": "",
                 "motivo": f"nao consegui ler o cadastro desta maquina ({type(e).__name__}: {e})"}

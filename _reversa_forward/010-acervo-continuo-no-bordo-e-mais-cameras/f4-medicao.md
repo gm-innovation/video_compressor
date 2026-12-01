@@ -73,6 +73,12 @@ sobrescreve a outra. O **acervo** (o de maior valor) já nasce separado, e o **r
 **Prova permanente:** `tests/test-gravador-com-mais-de-uma-camera.py` (19 provas, no `main`), mais os 7
 testes do gravador que já existiam — todos verdes.
 
-**O que ainda falta da F4:** o **dispositivo por câmera** — `_do_cadastro()` ainda pergunta ao `api` pelo
-dispositivo do radar (`dispositivo_do_radar()`), então a segunda instância tentaria a MESMA câmera
-física; e a tela do cliente (item 4, P2) ainda mostra a câmera "radar".
+**O dispositivo por câmera (feito).** O dispositivo de vídeo é o recurso **exclusivo**: duas instâncias
+com o mesmo dispositivo = o `dshow` não abre na segunda. `api.dispositivo_do_radar(camera)` resolve a
+câmera da vez pelo `id`, pelo `tipo` ou pelo `rótulo` — e **sem nome o radar de sempre** (intacto) —, e
+o `_do_cadastro()` do gravador passa a câmera da instância. Prova:
+`tests/test-dispositivo-por-camera.py` (11 provas, com o `api.py` de verdade e um banco com o radar e a
+FLIR).
+
+**O que ainda falta da F4:** a tela do cliente (item 4, P2) — a lista de gravações ainda mostra a câmera
+"radar".
