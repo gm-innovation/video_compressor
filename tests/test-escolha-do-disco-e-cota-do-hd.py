@@ -192,7 +192,7 @@ def main() -> int:  # noqa: C901
            f"e ele leva a cota escolhida junto ({radar.get('cota_gb')!r} · {radar.get('origem_da_escolha')!r})")
 
     # 9) o resumo publica a escolha e os discos medidos
-    g.desejo = lambda: "1"   # a prova não depende do ligada.txt do repositório
+    g.desejo = lambda nome="": "1"   # a prova não depende do ligada.txt do repositório
     res = g.resumo()
     exigir({"disco", "cota_gb", "origem_da_escolha", "discos", "ligada", "gravando"} <= set(res),
            f"o resumo do gravador publica a escolha e os discos: {sorted(set(res))}")

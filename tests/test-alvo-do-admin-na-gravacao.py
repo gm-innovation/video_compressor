@@ -150,7 +150,7 @@ def principal() -> int:
         # ---- C) a troca pelo caminho de TERRA reinicia o gravador (a troca vale a partir de agora)
         print("\nC) `aplicar_config_local(alvo_kbps)` grava e REINICIA o gravador (D-02)")
         reinicios = []
-        gc.gravando_agora = lambda: True                          # o gravador esta' de pe' (medido)
+        gc.gravando_agora = lambda nome="": True                          # o gravador esta' de pe' (medido)
         gc.reiniciar_gravador = lambda: (reinicios.append(1), True)[1]
         r = api.aplicar_config_local(CAM, "alvo_kbps", "2000")
         checar(bool(r.get("ok")), "a ordem do admin foi ACEITA")
@@ -166,7 +166,7 @@ def principal() -> int:
 
         # ---- D) gravador parado: a ordem fica gravada e o envio pega no proximo inicio
         print("\nD) com o gravador parado, a ordem fica gravada (nao inventa reinicio)")
-        gc.gravando_agora = lambda: False
+        gc.gravando_agora = lambda nome="": False
         r2 = api.aplicar_config_local(CAM, "alvo_kbps", "800")
         checar(bool(r2.get("ok")), "a ordem foi aceita mesmo com o gravador parado")
         checar(r2.get("reiniciou") is False, "nao diz que reiniciou o que nao estava de pe'")
