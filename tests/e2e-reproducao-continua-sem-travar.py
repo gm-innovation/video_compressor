@@ -68,6 +68,10 @@ def entrar(pag, base: str, raiz: str, email: str) -> None:
 def clicar_no_minuto(pag, inicio_iso: str) -> None:
     """Clica na FITA (a linha do tempo da 0.37.0) na altura do minuto do bloco (fracao do dia)."""
     minuto_do_dia = int(inicio_iso[11:13]) * 60 + int(inicio_iso[14:16])
+    # 0.41.0: a fita abre em 20 min (a agulha de segundo a segundo); o clique aqui e' a fracao do DIA
+    # inteiro — volta o zoom para 24h primeiro, senao cairia no minuto errado.
+    pag.click('#ldd-zoom .pil[data-janela="1440"]')
+    pag.wait_for_timeout(250)
     campo = pag.locator("#ldd-campo")
     campo.scroll_into_view_if_needed()
     caixa = campo.bounding_box()
@@ -76,17 +80,21 @@ def clicar_no_minuto(pag, inicio_iso: str) -> None:
 
 
 def mp4_fragmentado(destino: pathlib.Path) -> bool:
-    """Um bloco de VERDADE, com os MESMOS flags do gravador de bordo (mp4 fragmentado)."""
+    """Um bloco de VERDADE, com os MESMOS flags do gravador de bordo (mp4 fragmentado).
+
+    O bloco tem os 60 s de verdade do gravador (era 4 s): com bloco curto ele ACABAVA no meio da prova, o
+    `ended` NATURAL emendava antes do `ended` da prova e o par de `<video>` lido mudava — uma corrida que
+    nao tinha nada a ver com o que a prova mede (a TROCA sem recriar elemento)."""
     ff = shutil.which("ffmpeg")
     if not ff:
         return False
     r = subprocess.run([ff, "-hide_banner", "-nostdin", "-f", "lavfi",
-                        "-i", "testsrc=size=320x240:rate=30", "-t", "4", "-an",
+                        "-i", "testsrc=size=320x240:rate=30", "-t", "60", "-an",
                         "-c:v", "libx264", "-preset", "veryfast", "-b:v", "800k", "-g", "30",
                         "-segment_format_options", "movflags=+frag_keyframe+empty_moov+default_base_moof",
-                        "-f", "segment", "-segment_time", "4", "-reset_timestamps", "1",
+                        "-f", "segment", "-segment_time", "60", "-reset_timestamps", "1",
                         "-strftime", "1", str(destino / "bloco-%Y%m%d-%H%M%S.mp4")],
-                       capture_output=True, text=True, timeout=180)
+                       capture_output=True, text=True, timeout=300)
     return r.returncode == 0 and bool(list(destino.glob("bloco-*.mp4")))
 
 
@@ -209,16 +217,27 @@ def main() -> int:  # noqa: C901
 
             print()
             print("== 3. a emenda (o atual acaba) e' troca de VISIBILIDADE — sem recriar <video> e sem travar")
+            # A prova e' sobre a TROCA, nao sobre o relogio: o bloco da bancada tem 60 s e o `ended` NATURAL
+            # nao chega no meio da prova; ainda assim pausa o <video> para o unico `ended` ser o da prova.
+            # O QUE SE MEDE: o elemento <video> NAO pode ser recriado — o par e' o MESMO, so' muda a
+            # visibilidade (era a recriacao que dava a pausa "para carregar"). Cada elemento recebe uma
+            # MARCA no proprio objeto ANTES da emenda: um <video> recriado nasce sem ela. O `data-arquivo`
+            # do slot OCIOSO MUDA de proposito — a pre-busca do bloco SEGUINTE continua enquanto o atual
+            # toca (e' o pedido do dono) —, entao ele nao serve de comparacao; os elementos, sim.
+            pag.evaluate("() => { const v=document.querySelector('.video-trecho.na-tela'); if (v) v.pause(); }")
+            pag.wait_for_timeout(200)
+            pag.evaluate("() => { for (const v of document.querySelectorAll('.video-trecho')) v.__marca = 'mesmo'; }")
             antes = pag.evaluate("() => [...document.querySelectorAll('.video-trecho')].map(v => v.dataset.arquivo)")
-            # o atual "'acaba" -> o handler `ended` emenda no proximo (o que ja' esta' no oculto)
+            # o atual "acaba" -> o handler `ended` emenda no proximo (o que ja' esta' no oculto)
             pag.evaluate("() => document.querySelector('.video-trecho.na-tela').dispatchEvent(new Event('ended'))")
             pag.wait_for_timeout(600)
             depois = pag.evaluate("() => [...document.querySelectorAll('.video-trecho')].map(v => v.dataset.arquivo)")
+            marcas = pag.evaluate("() => [...document.querySelectorAll('.video-trecho')].map(v => v.__marca || 'NOVO')")
             ativo_agora = pag.evaluate(
                 "() => { const v=document.querySelector('.video-trecho.na-tela');"
                 " return v ? {arq:v.dataset.arquivo, ped:v.dataset.pedido, blob:(v.src||'').startsWith('blob:')} : null; }")
-            checar("a emenda NAO recria nenhum <video> (o MESMO par de elementos)",
-                   antes == depois, f"antes={antes} depois={depois}")
+            checar("a emenda NAO recria nenhum <video> (os MESMOS elementos: so' troca de visibilidade)",
+                   marcas == ["mesmo", "mesmo"], f"antes={antes} depois={depois} marcas={marcas}")
             checar("o bloco emendado passa a tocar na tela, ja' pronto do buffer (blob)",
                    bool(ativo_agora) and ativo_agora["arq"] == meio["arquivo"] and ativo_agora["blob"],
                    str(ativo_agora))

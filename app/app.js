@@ -14,8 +14,12 @@ const S = {
     /* HD do radar de oleo: o catalogo do que existe no PC de captura (nada de video sem pedido) */
     hd: null,
   /* A LINHA DO TEMPO CONTÍNUA (dono, 30/11/2026: "modelo 3 ... sem a divisão dos blocos"): a janela do
-     zoom (minutos visíveis), o cursor (minuto do dia), a seleção marcada por arraste e o arraste em si. */
-  janela: 1440, cursor: null, selecao: null, arrastando: null, janelaIni: null,
+     zoom (minutos visíveis), o cursor (minuto do dia), a seleção marcada por arraste e o arraste em si.
+     O PADRÃO É 20 min (dono, 01/12/2026: "a agulha se mova por segundos, não por minutos"): a fita tem
+     ~1316 px; com 24 h (1440 min) 1 px valia 65,7 s — a agulha só podia andar de minuto em minuto. Com
+     20 min, 1 px ≈ 0,9 s: a agulha anda (e o relógio conta) de segundo em segundo. `agoraMin` é o minuto
+     do relógio quando o dia escolhido é hoje — a fita não abre vazio à direita dele. */
+  janela: 20, cursor: null, selecao: null, arrastando: null, janelaIni: null, agoraMin: null,
   blocosDoDia: [], intervalo: null,
   /* a JANELA VIGENTE da fita (o que o `desenharLinhaDoDia()` desenhou de fato): a AGULHA usa para mover
      o cursor sem redesenhar o dia inteiro a cada `timeupdate` do <video> */
@@ -935,7 +939,7 @@ function notaPil(texto) { const p = document.createElement('p'); p.className = '
    A fonte é a mesma de sempre: o `inicio` de cada bloco que o bordo publica. Nada é inventado. */
 const BLOCO_SEGUNDOS = 60;
 const FAIXA_TOLERANCIA_SEGUNDOS = 90;      /* um bloco perdido NÃO abre vão; 2 ou mais abrem */
-const JANELAS_DA_FITA = [['24h', 1440], ['2h', 120], ['1h', 60], ['30m', 30]];
+const JANELAS_DA_FITA = [['24h', 1440], ['2h', 120], ['1h', 60], ['30m', 30], ['20m', 20], ['5m', 5]];
 
 function blocosDoDia(dia) {
   return trechosDoCatalogo().filter((b) => String(b.inicio).slice(0, 10) === dia);
@@ -953,6 +957,13 @@ function hhmm(min) {
   /* a fita pode TERMINAR na meia-noite (o último bloco do dia): 1440 é "24:00", não "00:00" — senão o
      fim de um trecho que atravessa o fim do dia apareceria antes do começo dele. */
   return m >= 1440 ? '24:00' : (dois(Math.floor(m / 60) % 24) + ':' + dois(m % 60));
+}
+/* O RELÓGIO DA AGULHA, COM O SEGUNDO (dono, 01/12/2026: "deve ser segundo a segundo"): o `hhmm` só tem o
+   minuto, então a agulha "travava" por 60 s na leitura mesmo com a fita ampliada. */
+function hhmmss(min) {
+  const s = Math.max(0, Math.min(86400, Math.round((Number(min) || 0) * 60)));
+  return s >= 86400 ? '24:00:00' : (dois(Math.floor(s / 3600) % 24) + ':' + dois(Math.floor(s / 60) % 60)
+    + ':' + dois(s % 60));
 }
 
 /* AS FAIXAS CONTÍNUAS (o coração do pedido do dono): os blocos vizinhos viram UM trecho só. O buraco de
@@ -982,7 +993,14 @@ function janelaDaFita() {
   if (janela >= 1440) return 0;
   if (S.arrastando && Number.isFinite(Number(S.janelaIni))) return Number(S.janelaIni);
   const c = Number.isFinite(Number(S.cursor)) ? Number(S.cursor) : 720;
-  return Math.max(0, Math.min(1440 - janela, Math.round(c - janela / 2)));
+  /* A AGULHA ANDA NO MEIO E O "AGORA" FECHA A JANELA (dono, 01/12/2026: "a agulha se mova por segundos,
+     não por minutos"): centrada no cursor, a agulha tem o passado e o futuro à vista. Quando o cursor
+     alcança o "agora" (o dia de hoje), a janela TERMINA no agora — senão metade da fita abriria vazia. */
+  let ini = c - janela / 2;
+  if (S.agoraMin !== null && S.agoraMin !== undefined && Number.isFinite(Number(S.agoraMin))) {
+    ini = Math.min(ini, Number(S.agoraMin) - janela * 0.85);
+  }
+  return Math.max(0, Math.min(1440 - janela, Math.round(ini)));
 }
 
 /* O bloco que cobre o minuto do cursor (ou o bloco gravado mais próximo, a menos de 1,5 min). */
@@ -1072,6 +1090,7 @@ function desenharLinhaDoDia() {
   /* ---- o cursor: nasce no "agora" (hoje) ou no fim do último trecho; NÃO se perde a cada ciclo ---- */
   const faixas = faixasDoDia(blocos);
   const agoraMin = dia === hoje ? (new Date().getHours() * 60 + new Date().getMinutes()) : null;
+  S.agoraMin = agoraMin;   /* a fita não abre metade vazia à direita do "agora" (ver `janelaDaFita`) */
   if (S.diaEscolhido !== dia) { S.diaEscolhido = dia; S.cursor = null; S.selecao = null; S.intervalo = null; }
   if (S.intervalo && S.intervalo.dia && S.intervalo.dia !== dia) S.intervalo = null;
   if (S.cursor === null || S.cursor === '' || !Number.isFinite(Number(S.cursor))) {
@@ -1088,7 +1107,9 @@ function desenharLinhaDoDia() {
   const regua = $('ldd-regua');
   if (regua) {
     limpar(regua);
-    const passo = janela >= 1440 ? 60 : (janela >= 120 ? 30 : (janela >= 60 ? 15 : 5));
+    /* o passo da régua acompanha o zoom: 20 m e 5 m ganham marca de MINUTO (senão a régua ficaria só
+       com a hora e o cliente não teria onde se orientar dentro dos 20 min) */
+    const passo = janela >= 1440 ? 60 : (janela >= 120 ? 30 : (janela >= 60 ? 15 : (janela >= 30 ? 5 : 1)));
     for (let m = Math.ceil(ini / passo) * passo; m <= ini + janela; m += passo) {
       const t = document.createElement('i');
       t.className = 'ldd-tick' + (m % 60 === 0 ? ' hora' : '');
@@ -1143,7 +1164,7 @@ function desenharLinhaDoDia() {
     cur.classList.remove('oculto');
     cur.style.left = pos(S.cursor) + '%';
     const b = cur.querySelector('b');
-    if (b) b.textContent = hhmm(S.cursor);
+    if (b) b.textContent = hhmmss(S.cursor);
   }
 
   /* ---- O ZOOM ---- */
@@ -1403,6 +1424,8 @@ function montarPlayer(cx) {
      tocando. O outro <video> (o oculto, pre-carregando) nao mexe na agulha. */
   v0.addEventListener('timeupdate', () => agulhaDoVideo(0));
   v1.addEventListener('timeupdate', () => agulhaDoVideo(1));
+  /* e o rAF, para a agulha não depender do `timeupdate` (que o navegador segura fora de foco) */
+  for (const v of [v0, v1]) { v.addEventListener('play', ligarAgulha); v.addEventListener('playing', ligarAgulha); }
   return PLAYER;
 }
 
@@ -1470,10 +1493,27 @@ function agulhaDoVideo(slot) {
   if (cur && p >= -1 && p <= 101) {
     cur.style.left = p + '%';
     const rotulo = cur.querySelector('b');
-    if (rotulo) rotulo.textContent = hhmm(minuto);
+    if (rotulo) rotulo.textContent = hhmmss(minuto);
   } else {
     desenharLinhaDoDia();                     // saiu da janela: o redesenho recentraliza
   }
+}
+
+/* O PASSO PRÓPRIO DA AGULHA (dono, 01/12/2026: "a agulha se mova por segundos"): o `timeupdate` do
+   <video> chega ~4x/s, mas o navegador o segura quando o vídeo perde o foco. Enquanto o <video> ATIVO
+   toca, um `requestAnimationFrame` mantém a agulha no segundo e o relógio `hh:mm:ss` andando; para
+   sozinho quando o vídeo pausa, termina, ou a tela sai de Gravações. */
+let AGULHA_RAF = 0;
+function animarAgulha() {
+  AGULHA_RAF = 0;
+  if (!PLAYER || !S.tocando || S.tela !== 'gravacoes') return;
+  const v = PLAYER.vids[PLAYER.ativo];
+  if (!v || v.paused || v.ended) return;
+  agulhaDoVideo(PLAYER.ativo);
+  AGULHA_RAF = window.requestAnimationFrame(animarAgulha);
+}
+function ligarAgulha() {
+  if (!AGULHA_RAF) AGULHA_RAF = window.requestAnimationFrame(animarAgulha);
 }
 
 /* O estado (chegando/pronto/erro) e as ações (baixar/pedir de novo) do trecho atual. */

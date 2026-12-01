@@ -142,6 +142,9 @@ def main() -> int:  # noqa: C901
             campo.scroll_into_view_if_needed()
             cx = campo.bounding_box()
             mm = int(inicio[11:13]) * 60 + int(inicio[14:16])
+            # 0.41.0: a fita abre em 20 min; a fracao aqui e' do DIA inteiro — volta o zoom para 24h.
+            pag.click('#ldd-zoom .pil[data-janela="1440"]')
+            pag.wait_for_timeout(250)
             pag.mouse.click(cx["x"] + max(2, min(cx["width"] - 3, cx["width"] * (mm / 1440.0))),
                             cx["y"] + cx["height"] / 2)
 

@@ -185,7 +185,7 @@ def main() -> int:
                    pag.locator("#hd-linha-do-dia").is_visible()
                    and pag.locator("#ldd-trilha").count() == 1
                    and pag.locator("#ldd-fita .ldd-faixa").count() >= 1
-                   and pag.locator("#ldd-zoom .pil").count() == 4)
+                   and pag.locator("#ldd-zoom .pil").count() == 6)
 
             print()
             print("== 3. UM bloco só, e é o do CLIENTE (a lista 'Gravado a bordo' saiu)")
@@ -321,6 +321,9 @@ def main() -> int:
             # tests/test-intervalo-continuo.py.)
             pag.click('.lateral .item[data-tela="gravacoes"]')
             pag.wait_for_selector("#ldd-fita .ldd-faixa", timeout=25000)
+            # 0.41.0: a fita abre em 20 min; o arraste abaixo usa a fracao do DIA inteiro — volta 24h.
+            pag.click('#ldd-zoom .pil[data-janela="1440"]')
+            pag.wait_for_timeout(250)
             campo = pag.locator("#ldd-campo")
             campo.scroll_into_view_if_needed()
             caixa = campo.bounding_box()

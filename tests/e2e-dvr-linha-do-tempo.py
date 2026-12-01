@@ -208,15 +208,18 @@ def main() -> int:
                        ini_txt == hhmm(a) and fim_txt == hhmm(b + 1), f"veio {ini_txt} → {fim_txt}")
 
             print()
-            print("== 3. o ZOOM (24h/2h/1h/30m) muda a janela da fita")
-            checar("a fita abre no zoom de 24h",
-                   pag.locator("#ldd-zoom .pil.escolhido").inner_text().strip() == "24h")
-            risco_24 = pag.locator("#ldd-regua .ldd-tick").count()
+            print("== 3. o ZOOM (24h/2h/1h/30m/20m/5m) muda a janela da fita")
+            checar("a fita abre no zoom de 20m — a agulha anda de segundo a segundo (0.41.0)",
+                   pag.locator("#ldd-zoom .pil.escolhido").inner_text().strip() == "20m")
+            checar("a fita oferece os 6 degraus de zoom (24h/2h/1h/30m/20m/5m)",
+                   pag.locator("#ldd-zoom .pil").count() == 6,
+                   f"{pag.locator('#ldd-zoom .pil').count()} degrau(is)")
+            risco_20m = pag.locator("#ldd-regua .ldd-tick").count()
             pag.click('#ldd-zoom .pil[data-janela="120"]')
             pag.wait_for_timeout(400)
             risco_2 = pag.locator("#ldd-regua .ldd-tick").count()
-            checar("no zoom de 2h a regua afina (menos marcas que nas 24h)", 0 < risco_2 < risco_24,
-                   f"24h={risco_24} marcas, 2h={risco_2}")
+            checar("no zoom de 2h a regua afina (menos marcas que nos 20 min)", 0 < risco_2 < risco_20m,
+                   f"20m={risco_20m} marcas, 2h={risco_2}")
             checar("com a janela de 2h o trecho de tras (2 h atras) sai da fita",
                    pag.locator("#ldd-fita .ldd-faixa").count() <= max(1, len(esperado)),
                    f"{pag.locator('#ldd-fita .ldd-faixa').count()} faixa(s)")
@@ -226,8 +229,9 @@ def main() -> int:
             print()
             print("== 4. o CURSOR mostra o horario e o clique na fita puxa o trecho do bordo")
             rotulo = (pag.locator("#ldd-cursor b").inner_text() or "").strip()
-            checar(f"o cursor mostra um horario ({rotulo}) na forma HH:MM",
-                   len(rotulo) == 5 and rotulo[2] == ":" and rotulo.replace(":", "").isdigit())
+            checar(f"o cursor mostra um horario ({rotulo}) na forma HH:MM:SS (0.41.0)",
+                   len(rotulo) == 8 and rotulo[2] == ":" and rotulo[5] == ":"
+                   and rotulo.replace(":", "").isdigit())
             campo = pag.locator("#ldd-campo")
             campo.scroll_into_view_if_needed()
             caixa = campo.bounding_box()

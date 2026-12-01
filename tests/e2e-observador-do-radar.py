@@ -266,6 +266,10 @@ def main() -> int:
                    conta[:200].replace("\n", " | "))
             # A FITA CONTÍNUA (0.37.0): cada radar e' UM trecho no dia (o bloco das 08:00 e o das 09:30)
             # e o vao entre eles e' um vao de verdade — o observador ve os DOIS, lado a lado.
+            # 0.41.0: a fita abre em 20 min (a agulha de segundo a segundo); os DOIS trechos do observador
+            # (08:00 da Empresa A e 09:30 da Empresa B) so' cabem juntos na fita de 24h.
+            pag.click('#ldd-zoom .pil[data-janela="1440"]')
+            pag.wait_for_timeout(300)
             pag.wait_for_selector("#ldd-fita .ldd-faixa", timeout=ESPERA)
             faixas = pag.locator("#ldd-fita .ldd-faixa")
             checar("a fita do observador mostra os DOIS trechos (um de cada empresa)",

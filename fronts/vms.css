@@ -290,7 +290,9 @@ table.historico tr:last-child td{border-bottom:0}
    o outro fica oculto (visibility:hidden — não recebe clique e continua podendo pré-carregar). A troca de
    bloco é só a classe mudar de um para o outro — NUNCA se recria o <video>. */
 .duplo-video{display:grid;width:100%;background:#000;border-radius:8px;overflow:hidden}
-.duplo-video .video-trecho{grid-area:1 / 1;width:100%;max-height:60vh;background:#000;border-radius:8px}
+/* O PLAYER MAIOR (dono, 01/12/2026: "o player deve ter um pouco mais de zoom"): com a linha do tempo
+   ABAIXO dele, o vídeo pode usar mais altura — 60 vh eram pequenos demais para enxergar o radar de óleo. */
+.duplo-video .video-trecho{grid-area:1 / 1;width:100%;max-height:70vh;background:#000;border-radius:8px}
 .duplo-video .video-trecho:not(.na-tela){visibility:hidden}
 .estado-trecho{font-size:12px;color:var(--fraco,#94a3b8)}
 .acoes-trecho{display:inline-flex;align-items:center;gap:6px}
@@ -301,7 +303,9 @@ table.historico tr:last-child td{border-bottom:0}
    escolhida (o minuto gravado é clicável; o buraco fica visível). Nada aqui é decorativo: a cor diz o
    que existe.
    ------------------------------------------------------------------------------------------------ */
-.linha-do-dia{margin:12px 18px 0;padding:11px 14px;border:1px solid #1e293b;border-radius:10px;
+/* A FITA VEM DEPOIS DO PLAYER no DOM (dono, 01/12/2026: "a linha do tempo deve ficar abaixo do player"):
+   uma margem em cima dela é tudo o que separa as duas caixas. */
+.linha-do-dia{margin:10px 18px 16px;padding:11px 14px;border:1px solid #1e293b;border-radius:10px;
   background:var(--painel,#0f172a)}
 .ldd-cabecalho{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:8px}
 .ldd-titulo{font-size:13px}

@@ -86,11 +86,17 @@
       <span class="rotulo-hd" id="hd-resumo"></span>
     </div>
 
-    <!-- A LINHA DO TEMPO CONTÍNUA, MODELO NVR (dono, 30/11/2026: "modelo 3, mas a gravação deve ser
-         contínua, mesmo que seja gravado em blocos, na linha do tempo não deve ter a divisão dos blocos").
-         UMA FITA só: a régua em cima, o trecho gravado como uma faixa contínua (os blocos de 60 s são
-         costurados e NÃO aparecem como emenda), o cursor com o horário e o zoom 24h/2h/1h/30m. O que não
-         existe no catálogo fica VAZIO. Clicar leva o cursor e assiste dali; ARRASTAR marca o trecho. -->
+    <!-- O PLAY DO TRECHO (dono, 27/11/2026: "não aparece nada para dar play na gravação, eu deveria poder dar
+         play e ver em tempo real com barra de linha do tempo"). Vive FORA da tabela: a barra de linha do tempo
+         (o que existe, os buracos e o "agora") e o player que puxa o trecho do bordo ENQUANTO ele chega. -->
+    <div class="palco-do-trecho oculto" id="hd-trecho"></div>
+
+    <!-- A LINHA DO TEMPO CONTÍNUA, MODELO NVR — EMBAIXO DO PLAYER (dono, 01/12/2026: "a linha do tempo deve
+         ficar abaixo do player, o player deve ter um pouco mais de zoom para que a agulha se mova por
+         segundos, não por minutos"). UMA FITA só: a régua em cima, o trecho gravado como uma faixa contínua
+         (os blocos de 60 s são costurados e NÃO aparecem como emenda), o cursor com o horário AO SEGUNDO e o
+         zoom 24h/2h/1h/30m/20m/5m (o padrão de 20 m dá ~1 px por segundo). O que não existe no catálogo fica
+         VAZIO. Clicar leva o cursor e assiste dali; ARRASTAR marca o trecho. -->
     <div class="linha-do-dia oculto" id="hd-linha-do-dia" data-testid="linha-do-dia">
       <div class="ldd-cabecalho">
         <span class="ldd-titulo">Linha do tempo <b id="ldd-dia">—</b></span>
@@ -109,18 +115,13 @@
           <div class="ldd-fita" id="ldd-fita"></div>
           <div class="ldd-selecao oculto" id="ldd-selecao"></div>
           <div class="ldd-agora oculto" id="ldd-agora"></div>
-          <div class="ldd-cursor" id="ldd-cursor"><i></i><b>--:--</b></div>
+          <div class="ldd-cursor" id="ldd-cursor"><i></i><b>--:--:--</b></div>
         </div>
       </div>
       <!-- O TRECHO MARCADO e o INTERVALO CONTÍNUO (dono, 30/11/2026: "não quero por blocos, preciso que
            seja contínuo"): o cliente marca o trecho e baixa UM arquivo — o terra junta os blocos. -->
       <div class="ldd-intervalo oculto" id="ldd-intervalo"></div>
     </div>
-
-    <!-- O PLAY DO TRECHO (dono, 27/11/2026: "não aparece nada para dar play na gravação, eu deveria poder dar
-         play e ver em tempo real com barra de linha do tempo"). Vive FORA da tabela: a barra de linha do tempo
-         (o que existe, os buracos e o "agora") e o player que puxa o trecho do bordo ENQUANTO ele chega. -->
-    <div class="palco-do-trecho oculto" id="hd-trecho"></div>
 
     <div class="palco" id="palco"></div>
 

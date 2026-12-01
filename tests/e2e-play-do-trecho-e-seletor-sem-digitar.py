@@ -77,6 +77,10 @@ def clicar_no_minuto(pag, inicio_iso: str) -> None:
     """Clica na FITA (a linha do tempo da 0.37.0) na altura do minuto do bloco. A fita abre em 24h, entao
     a posicao e' a fracao do dia (o mesmo desenho do cursor: minuto / 1440)."""
     minuto_do_dia = int(inicio_iso[11:13]) * 60 + int(inicio_iso[14:16])
+    # 0.41.0: a fita abre em 20 min (a agulha de segundo a segundo); o clique aqui e' a fracao do DIA
+    # inteiro — volta o zoom para 24h primeiro, senao cairia no minuto errado.
+    pag.click('#ldd-zoom .pil[data-janela="1440"]')
+    pag.wait_for_timeout(250)
     campo = pag.locator("#ldd-campo")
     campo.scroll_into_view_if_needed()
     caixa = campo.bounding_box()

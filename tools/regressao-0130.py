@@ -20,6 +20,21 @@ RAIZ = pathlib.Path(__file__).resolve().parent.parent
 # `ambiente.json` que esta' no repositorio, e passaria a falar com a producao em vez de responder em casa.
 os.environ["LECSOR_SEM_AMBIENTE"] = "1"
 PROVAS = (
+    # RODADA 0.41.0 — A LINHA DO TEMPO ABAIXO DO PLAYER, O PLAYER MAIOR E A AGULHA DE SEGUNDO A SEGUNDO
+    # (feature Reversa 008). Dono, 01/12/2026: *"a linha do tempo deve ficar abaixo do player, o player deve
+    # ter um pouco mais de zoom para que a agulha se mova por segundos, não por minutos"*. CAUSA-RAIZ MEDIDA
+    # na producao (Chrome real, sonda `probe0192-agulha.py`): a fita do `#ldd-trilha` tem 1316 px para a
+    # janela de 24 h (1440 min) -> **1 px = 65,7 s** (1 s = 0,015 px). O navegador pinta o `#ldd-cursor` em
+    # pixel inteiro, entao a agulha SO' PODIA andar de minuto em minuto — nao era o `timeupdate`, era a
+    # escala da fita. Agora: (a) o `#hd-linha-do-dia` vem DEPOIS do `#hd-trecho` no `app/index.html` (a
+    # fita desenha abaixo do player, na mesma largura); (b) o zoom padrao e' 20 m (1 px ~ 0,9 s), com os
+    # degraus 24h/2h/1h/30m/20m/5m e a regua com marca de MINUTO nos degraus finos; (c) o relogio da agulha
+    # ganhou o SEGUNDO (`hhmmss`, HH:MM:SS — o `hhmm` prendia a leitura por 60 s); (d) enquanto o `<video>`
+    # ativo TOCA, um `requestAnimationFrame` move a agulha no segundo (o `timeupdate` para com o video fora
+    # de foco); (e) a fita nao abre vazia a direita do "agora" (`S.agoraMin` fecha a janela); (f) o teto do
+    # `<video>` subiu de 60 vh para 70 vh. MEDIDO na prova: a agulha anda **0,96 px/s** (na 0.40.0, 0,015).
+    # As 8 provas que clicam na fita voltam o zoom para 24h antes do clique (a fracao do dia inteiro).
+    "tests/e2e-agulha-de-segundo-e-fita-abaixo-do-player.py",
     # RODADA 0.40.0 — O TRECHO QUE CHEGA *DEPOIS* DO CLIQUE TOCA (feature Reversa 007). Dono, 01/12/2026:
     # *"o player nao esta' funcionando"* + print do player em `Reproducao do trecho · 01/12/2026 00:57:00`,
     # `0:00`, sem imagem, com o texto "trecho completo em terra · 10,7 MB". MEDIDO com o bloco REAL da VPS,
