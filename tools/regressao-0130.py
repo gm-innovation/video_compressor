@@ -20,6 +20,24 @@ RAIZ = pathlib.Path(__file__).resolve().parent.parent
 # `ambiente.json` que esta' no repositorio, e passaria a falar com a producao em vez de responder em casa.
 os.environ["LECSOR_SEM_AMBIENTE"] = "1"
 PROVAS = (
+    # RODADA 0.40.0 — O TRECHO QUE CHEGA *DEPOIS* DO CLIQUE TOCA (feature Reversa 007). Dono, 01/12/2026:
+    # *"o player nao esta' funcionando"* + print do player em `Reproducao do trecho · 01/12/2026 00:57:00`,
+    # `0:00`, sem imagem, com o texto "trecho completo em terra · 10,7 MB". MEDIDO com o bloco REAL da VPS,
+    # no Chrome: o cliente clica num bloco que AINDA nao chegou em terra; o `<video>` era montado na hora com
+    # `/api/hd/tocar?id=…&q=0` (0 byte) e o Chrome dava `MEDIA_ELEMENT_ERROR: Format error` — erro PEGAJOSO.
+    # Quando o bloco chegava, o app trocava o TEXTO para "trecho completo em terra", mas o `usarSlot()` era
+    # pulado (`P.arq` ja' era aquele arquivo) e o `<video>` ficava quebrado em 0:00 PARA SEMPRE (o bloco E'
+    # tocavel: 59,99 s, frame renderiza). Correcao no APP: so' monta o `<video>` com BYTES em terra
+    # (`trechoTemBytes`), e o `<video>` quebrado e' RE-MONTADO com cache-buster (`&t=<n>`, teto 3) quando os
+    # bytes chegam; no TERRA, `/api/hd/tocar` de arquivo de 0 byte devolve 409 em vez de 206/416 vazio; e o
+    # GRAVADOR de blocos passa a fixar `-pix_fmt yuv420p` (o `dshow` entrega 4:2:2 e o libx264 gravava
+    # `High 4:2:2` — Firefox/Safari nao decodificam, e o proprio Chrome errava a duracao no arquivo cru).
+    # Provas novas: (1) a jornada de tela do trecho que chega depois; (2) a recuperacao do `<video>` podre;
+    # (3) a rota nunca servir corpo vazio; (4) o gravador em 4:2:0.
+    "tests/e2e-trecho-que-chega-depois.py",
+    "tests/e2e-player-se-recupera-do-erro.py",
+    "tests/test-tocar-sem-bytes.py",
+    "tests/test-bloco-em-4-2-0.py",
     # RODADA 0.39.0 — O PLAYER NAO VAZA DA TELA DE GRAVACOES + A AGULHA ACOMPANHA O VIDEO (feature Reversa
     # 006). Dono, 30/11/2026: *"quando retorno da pagina 'Gravacoes' e vou para 'Visualizar', as paginas sao
     # 'misturadas'"* e *"a agulha precisa movimentar para acompanhar o andamento do video"*. O `#hd-trecho`

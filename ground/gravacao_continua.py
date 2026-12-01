@@ -984,6 +984,11 @@ def comando_do_gravador() -> list:
                 "-c:v", "libx264", "-preset", "veryfast", "-tune", "zerolatency",
                 "-b:v", p["bitrate"], "-maxrate", p["bitrate"], "-bufsize", "2M",
                 "-g", p["fps"],
+                # PIXEL FORMAT (01/12/2026 — 007, medido na bancada com o bloco real): o `dshow` entrega
+                # 4:2:2 (`yuvj422p`) e o libx264 mantinha o perfil `High 4:2:2`, que Firefox e Safari NAO
+                # decodificam (o Chrome tolera, mas errava a duracao: 2,2 s de 60 s no arquivo servido cru).
+                # Forcar `yuv420p` aqui NAO re-encoda de novo: e' o proprio encoder que converte.
+                "-pix_fmt", "yuv420p",
                 # CABECALHO GLOBAL (30/11/2026): o muxer `tee` NAO pede `global_header` ao encoder, entao
                 # o SPS/PPS ficava FORA do `avcC` do mp4 e o bloco saia ILEGIVEL (navegador preto, ffprobe
                 # "could not find codec parameters"). Medido na bancada com o ffmpeg do proprio produto.
@@ -998,6 +1003,9 @@ def comando_do_gravador() -> list:
             "-c:v", "libx264", "-preset", "veryfast", "-tune", "zerolatency",
             "-b:v", p["bitrate"], "-maxrate", p["bitrate"], "-bufsize", "2M",
             "-g", p["fps"],
+            # PIXEL FORMAT (01/12/2026 — 007): 4:2:0, para o bloco abrir em QUALQUER navegador (ver o
+            # comentario gêmeo no ramo com rele', acima).
+            "-pix_fmt", "yuv420p",
             # CABECALHO GLOBAL (30/11/2026): sem isto o SPS/PPS fica FORA do `avcC` e o bloco nao abre.
             "-flags", "+global_header",
             # MP4 FRAGMENTADO (dono, 27/11/2026, D4: "dar play e ver em tempo real"): o bloco tem de ser

@@ -4330,8 +4330,15 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._json(409, {"erro": p["motivo"] or "o bordo nao conseguiu enviar este trecho"})
             nome = p["trecho"] or f"{pid}-{Path(p['arquivo'] or 'trecho.mp4').name}"
             alvo = hd_dir() / nome
-            if not alvo.exists() or not alvo.is_file():
-                return self._json(409, {"erro": "o trecho ainda nao comecou a chegar do bordo"})
+            try:
+                _n = alvo.stat().st_size
+            except OSError:
+                _n = 0
+            # ARQUIVO DE 0 BYTE (007): nao serve 416/206 vazio — o `<video>` do cliente recebe um corpo
+            # invalido e o erro de midia fica PEGAJOSO (0:00 para sempre). Devolve 409 "ainda chegando".
+            if not alvo.is_file() or _n <= 0:
+                return self._json(409, {"erro": "o trecho ainda nao comecou a chegar do bordo",
+                                        "estado": "pedindo"})
             return self._enviar_video_parcial(alvo)
         if rota in ("/api/metricas", "/api/tempo-real", "/api/metricas/tempo-real"):
             if not (self._pode_operar(u) or self._local()):

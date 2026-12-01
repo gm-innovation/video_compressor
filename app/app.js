@@ -1312,6 +1312,11 @@ let PLAYER = null;
 const PRE = {};          // arquivo -> URL do blob (o bloco inteiro já baixado)
 const PRE_VOANDO = {};   // arquivo -> promessa da pré-busca em voo
 const PRE_ORDEM = [];    // a ordem de chegada dos blobs (para não crescer sem fim)
+/* RE-MONTAGEM do <video> (007): o erro de mídia de um <video> e' PEGAJOSO — se ele foi montado com um
+   trecho de 0 byte (ou truncado), fica em 0:00 para sempre. `TENTATIVAS` conta as re-montagens por
+   arquivo e entra na URL como cache-buster; `MAX_TENTATIVAS` impede laco infinito num bloco podre. */
+const TENTATIVAS = {};
+const MAX_TENTATIVAS = 3;
 
 function tituloDoArquivo(arquivo) {
   return String(arquivo).replace('bloco-', '').replace('.mp4', '')
@@ -1328,7 +1333,17 @@ function proximoBlocoDe(arquivo) {
 function urlDoTrecho(bloco) {
   const p = pedidoDoTrecho(bloco.camera_id, bloco.arquivo);
   if (!p) return null;
-  return '/api/hd/tocar?id=' + encodeURIComponent(p.id) + '&q=' + (p.parcial_bytes || 0);
+  const t = TENTATIVAS[bloco.arquivo] || 0;                      // 0 = 1ª montagem; >0 = re-montagem (007)
+  return '/api/hd/tocar?id=' + encodeURIComponent(p.id) + '&q=' + (p.parcial_bytes || 0)
+    + (t ? '&t=' + t : '');
+}
+
+/* O trecho JÁ TEM BYTES em terra? Só assim vale montar o <video> (007): montar com 0 byte dá
+   `MEDIA_ELEMENT_ERROR: Format error` e o erro fica pegajoso. `enviado` = completo; `pedindo` só conta
+   quando já chegaram bytes. */
+function trechoTemBytes(p) {
+  return !!p && p.estado !== 'erro' && p.estado !== 'sem_resposta'
+    && (p.estado === 'enviado' || (p.parcial_bytes || 0) > 0);
 }
 
 /* A PRÉ-BUSCA: baixa o bloco INTEIRO para um blob — é o "buffer enquanto o bloco anterior está sendo
@@ -1469,8 +1484,8 @@ function pintaEstadoDoTrecho() {
   const p = pedidoDoTrecho(t.camera_id, t.arquivo);
   const pronto = p && p.estado === 'enviado';
   const parcial = (p && p.parcial_bytes) || 0;
-  const jogavel = p && p.estado !== 'erro' && p.estado !== 'sem_resposta';
-  P.caixa.classList.toggle('oculto', !jogavel);
+  const temBytes = trechoTemBytes(p);
+  P.caixa.classList.toggle('oculto', !temBytes);      // sem bytes não há o que mostrar (007)
   P.estado.classList.toggle('aviso', !!(p && p.estado === 'erro'));
   if (!p) {
     P.estado.textContent = 'pedindo o trecho ao computador de captura…';
@@ -1485,8 +1500,11 @@ function pintaEstadoDoTrecho() {
   } else {
     P.estado.textContent = pronto
       ? ('trecho completo em terra · ' + emMB(p.bytes || 0) + ' — guardado no lado terra')
-      : ('chegando do bordo em tempo real: já recebi ' + emMB(parcial)
-         + ' — o vídeo toca o que chegou e continua buscando' + textoDeEspera(p.ha_segundos));
+      : (parcial > 0
+         ? ('chegando do bordo em tempo real: já recebi ' + emMB(parcial)
+            + ' — o vídeo toca o que chegou e continua buscando' + textoDeEspera(p.ha_segundos))
+         : ('o bordo está enviando este trecho — o vídeo abre assim que os primeiros bytes chegarem'
+            + textoDeEspera(p.ha_segundos)));
   }
   limpar(P.acoes);
   if (pronto) {
@@ -1517,13 +1535,19 @@ function desenharTrecho() {
   if (!p) pedirSeFalta(t.camera_id, t.arquivo);
   /* A ORDEM do PRÓXIMO bloco vai CEDO (não no fim do atual) — o bordo já começa a mandar. */
   if (proximo) pedirSeFalta(proximo.camera_id, proximo.arquivo);
-  const jogavel = p && p.estado !== 'erro' && p.estado !== 'sem_resposta';
-  if (jogavel && P.arq !== t.arquivo) {
+  const temBytes = trechoTemBytes(p);
+  const alvo = P.vids[P.ativo].dataset.arquivo === t.arquivo ? P.ativo : 1 - P.ativo;
+  /* O <video> QUEBROU (erro de mídia pegajoso): refaz o elemento — só quando o trecho já tem bytes e
+     dentro do limite de tentativas. É a recuperação do caso do dono (007). */
+  const quebrado = P.vids[alvo].dataset.arquivo === t.arquivo && !!P.vids[alvo].error
+    && (TENTATIVAS[t.arquivo] || 0) < MAX_TENTATIVAS;
+  if (temBytes && (P.arq !== t.arquivo || quebrado)) {
+    if (quebrado) TENTATIVAS[t.arquivo] = (TENTATIVAS[t.arquivo] || 0) + 1;
     P.arq = t.arquivo;
     const oculto = 1 - P.ativo;
     if (P.vids[oculto].dataset.arquivo === t.arquivo) usarSlot(oculto, t, true);
     else usarSlot(P.ativo, t, true);
-  } else if (jogavel && P.pausadoPelaTela) {
+  } else if (temBytes && P.pausadoPelaTela) {
     /* VOLTOU PARA A TELA: retoma o trecho que estava aberto (a pausa foi da troca de tela, nao do cliente). */
     P.pausadoPelaTela = false;
     const v = P.vids[P.ativo];
