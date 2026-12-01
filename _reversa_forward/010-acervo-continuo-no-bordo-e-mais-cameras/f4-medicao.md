@@ -56,5 +56,23 @@ sobrescreve a outra. O **acervo** (o de maior valor) já nasce separado, e o **r
    `tests/test-alvo-do-admin-na-gravacao.py` — todos verdes hoje; a F4 tem de **continuar** medindo o
    caso de uma câmera (e é ele que o bordo instalado usa).
 
-**Veredito desta fase:** 🟢 o que já é por câmera está medido; 🔴 o estado único do gravador está
-**medido** (o vermelho acima, com o comando e a saída) — a correção é a F4 propriamente dita.
+**Veredito desta fase:** 🟢 o que já é por câmera está medido; 🔴 o estado único do gravador estava
+**medido** (o vermelho acima, com o comando e a saída) — e o conserto entrou.
+
+## O conserto (feito, no `main`)
+
+| item | o que mudou |
+| --- | --- |
+| estado por câmera | `gravador[-<camera>].pid` e `ligada[-<camera>].txt`; a câmera "radar" fica **sem** sufixo (os nomes da 0.42.0 — a atualização não perde o desejo já dado) |
+| blocos por câmera | `pasta_dos_blocos()`: no radar a pasta **plana** de hoje; nas câmeras novas, `blocos/<camera>/` |
+| a lei | `cameras_de_gravacao()` lê `LECSOR_HD_CAMERAS=radar,flir`; sem a lista, a câmera única de sempre |
+| o supervisor | `garantir()` virou o laço das câmeras (o corpo por câmera é o `_garantir_uma`); com **uma** câmera a resposta é a de sempre, sem chave nova |
+
+**O mesmo probe, depois:** `VERDE — a segunda câmera convive com a primeira` (exit 0), com
+`gravador.pid` ≠ `gravador-flir.pid` e `ligada.txt` ≠ `ligada-flir.txt` nos arquivos reais da bancada.
+**Prova permanente:** `tests/test-gravador-com-mais-de-uma-camera.py` (19 provas, no `main`), mais os 7
+testes do gravador que já existiam — todos verdes.
+
+**O que ainda falta da F4:** o **dispositivo por câmera** — `_do_cadastro()` ainda pergunta ao `api` pelo
+dispositivo do radar (`dispositivo_do_radar()`), então a segunda instância tentaria a MESMA câmera
+física; e a tela do cliente (item 4, P2) ainda mostra a câmera "radar".

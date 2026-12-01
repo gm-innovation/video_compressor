@@ -51,6 +51,10 @@ PROVAS = (
     # do admin NAO abre faixa nova (a fita continua UMA), mas a emenda APARECE (1 marca em 11:00, de
     # 1500 para 800 kbps) e a faixa passa a DIZER as duas bandas. 8 provas.
     "tests/test-qualidade-na-fita.py",
+    # O GRAVADOR COM MAIS DE UMA CAMERA (feature Reversa 010/F4): o estado (pid, desejo, pasta dos
+    # blocos) e' POR CAMERA e a camera de sempre (o radar) ficou indistinguivel do que era — sem a
+    # chave nova e com os mesmos nomes de arquivo. 19 provas.
+    "tests/test-gravador-com-mais-de-uma-camera.py",
     # RODADA 0.42.0 — A TELA DE GRAVACOES CABE NA JANELA (feature Reversa 009). Dono, 01/12/2026, com o
     # player aberto: *"precisa ajustar ao tamanho da tela, com o player tocando, nao tenho acesso ao
     # controle, nem consigo ver a linha do tempo, o scroll nao funciona, mas o ideal e' que nem precisasse

@@ -48,7 +48,9 @@ def retrato(camera: str) -> dict:
         "camera()": g.camera(),
         "pid": g._arquivo_do_pid(),
         "desejo": g._arquivo_do_desejo(),
-        "blocos_em": g.diretorio(),
+        # `pasta_dos_blocos` e' a funcao da F4; antes dela o produto escrevia direto em `diretorio()` —
+        # e' essa a colisao medida (o mesmo nome de bloco para duas cameras).
+        "blocos_em": g.pasta_dos_blocos() if hasattr(g, "pasta_dos_blocos") else g.diretorio(),
         "acervo_em": ac.pasta(acervo, g.camera()),
         "fluxo_do_rele": g.fluxo_do_relay(),
         "rotulo": g.rotulo(),

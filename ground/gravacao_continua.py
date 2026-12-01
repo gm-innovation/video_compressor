@@ -69,6 +69,11 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import processos  # noqa: E402  (identidade de processo: um pid sozinho NAO e' identidade)
 
 RAIZ = pathlib.Path(__file__).resolve().parent.parent
+
+# A CAMERA QUE O PRODUTO SEMPRE TEVE (feature 010, F4). O nome dela NAO muda: os arquivos de estado
+# (`gravador.pid`, `ligada.txt`) e a pasta plana dos blocos continuam sendo os dela — a atualizacao do
+# bordo instalado nao pode perder o desejo que o admin ja' deu nem sumir com o acervo (D-04).
+CAMERA_PADRAO = "radar"
 NOME_BLOCO = re.compile(r"^bloco-(\d{8})-(\d{6})\.(?:mp4|ts)$")
 LOG_DIR = RAIZ / "ground" / "hd"
 
@@ -185,8 +190,8 @@ def dono_da_camera(camera_id_ou_fluxo: str) -> bool:
     return False
 
 
-def garantir() -> dict:
-    """O gravador TEM de estar de pe' enquanto o desejo do admin for LIGADO.
+def _garantir_uma() -> dict:
+    """O gravador DESTA camera TEM de estar de pe' enquanto o desejo do admin for LIGADO.
 
     Medido em 27/11/2026: o laco morreu calado as 13:20:29 (o `gravador.pid` ficou no disco e ninguem
     o reergueu) — o HD ficou sem blocos novos e a tela so' dizia "nao esta' de pe'". Quem chama isto e'
@@ -212,6 +217,34 @@ def garantir() -> dict:
             "gravando": gravando_agora()}
 
 
+def garantir() -> dict:
+    """O supervisor de TODAS as cameras da instalacao (feature 010, F4).
+
+    Com UMA camera (a de sempre) o resultado e' o de sempre — o bordo instalado nao muda em nada. Com
+    mais de uma (a instalacao declara `LECSOR_HD_CAMERAS=radar,flir`), cada uma tem o seu laco, o seu
+    `gravador[-<camera>].pid`, o seu desejo e a sua pasta de blocos: era isto (e so' isto) que o probe
+    0203 mediu como vermelho — a segunda camera encontrava o pid da primeira de pe' e nao subia nada, e
+    um desejo unico fazia "desligar a flir" desligar o radar.
+    """
+    cameras = cameras_de_gravacao()
+    if len(cameras) == 1:
+        return _garantir_uma()
+    anterior = os.environ.get("LECSOR_HD_CAMERA")
+    por_camera: dict = {}
+    try:
+        for cam in cameras:
+            os.environ["LECSOR_HD_CAMERA"] = cam
+            por_camera[cam] = _garantir_uma()
+    finally:
+        if anterior is None:
+            os.environ.pop("LECSOR_HD_CAMERA", None)
+        else:
+            os.environ["LECSOR_HD_CAMERA"] = anterior
+    return {"ok": all(v.get("ok") for v in por_camera.values()),
+            "ligada": any(v.get("ligada") for v in por_camera.values()),
+            "cameras": por_camera}
+
+
 def _arquivo_do_desejo() -> pathlib.Path:
     """O DESEJO do admin (ligar/desligar) mora em ARQUIVO, dentro do HD da gravacao (dono, 26/11/2026).
 
@@ -219,7 +252,7 @@ def _arquivo_do_desejo() -> pathlib.Path:
     laco vivo obedece. Fica junto dos blocos (`LECSOR_HD_DIR`) para nao sujar o pacote e para o teste
     poder apontar para uma pasta temporaria. Sem isso, ligar exigiria mexer em variavel de ambiente e
     reiniciar o servico — e o admin so' tem a tela."""
-    return diretorio() / "ligada.txt"
+    return diretorio() / f"ligada{_sufixo_do_estado()}.txt"
 
 
 def desejo() -> str:
@@ -246,7 +279,7 @@ def ligada() -> bool:
 
 
 def _arquivo_do_pid() -> pathlib.Path:
-    return diretorio() / "gravador.pid"
+    return diretorio() / f"gravador{_sufixo_do_estado()}.pid"
 
 
 def _pid_vivo(pid: int) -> bool:
@@ -738,7 +771,56 @@ def origem() -> str:
 
 
 def camera() -> str:
-    return (os.environ.get("LECSOR_HD_CAMERA") or "radar").strip() or "radar"
+    return (os.environ.get("LECSOR_HD_CAMERA") or CAMERA_PADRAO).strip() or CAMERA_PADRAO
+
+
+def _slug_da_camera(nome: str) -> str:
+    """O nome da camera em forma SEGURA para nome de arquivo/pasta (sem `\\ / : * ? " < > |`)."""
+    limpo = "".join(ch if (ch.isalnum() or ch in "-_") else "-" for ch in str(nome or "").strip())
+    return limpo.strip("-") or CAMERA_PADRAO
+
+
+def _sufixo_do_estado() -> str:
+    """O sufixo do estado DESTA camera (feature 010, F4). A camera "radar" (a de sempre) fica SEM sufixo.
+
+    MEDIDO no probe0203 (o vermelho da F4): com o nome unico, `gravador.pid` e `ligada.txt` sao UM so'
+    para todas as cameras — a segunda encontra o pid da primeira de PE' e nao sobe nada, e desligar uma
+    desliga a outra. O sufixo so' aparece nas cameras que vieram DEPOIS: a atualizacao nao pode perder o
+    desejo que o admin ja' deu no bordo instalado.
+    """
+    c = camera()
+    return "" if c == CAMERA_PADRAO else "-" + _slug_da_camera(c)
+
+
+def pasta_dos_blocos() -> pathlib.Path:
+    """Onde os BLOCOS desta camera nascem (feature 010, F4).
+
+    O NOME do bloco e' o relogio: duas cameras no MESMO diretorio escreveriam o mesmo nome e uma
+    sobrescreveria a outra (a prova vermelha do probe0203). A camera "radar" continua na pasta PLANA de
+    hoje — o acervo instalado e a linha do tempo do cliente nao mudam (D-04); as cameras novas vao para
+    `blocos/<camera>/`.
+    """
+    c = camera()
+    return diretorio() if c == CAMERA_PADRAO else diretorio() / "blocos" / _slug_da_camera(c)
+
+
+def cameras_de_gravacao() -> list[str]:
+    """As cameras que ESTA instalacao grava (feature 010, F4).
+
+    A lista vem da INSTALACAO (`LECSOR_HD_CAMERAS=radar,flir`), sempre com o ADMIN por tras — a D-03 diz
+    que quais cameras gravam e o teto sao do admin, e o produto NAO fixa 2, 4 ou 8. Sem a lista, a
+    camera unica de sempre (`LECSOR_HD_CAMERA`): o bordo instalado nao muda em nada.
+    """
+    v = (os.environ.get("LECSOR_HD_CAMERAS") or "").strip()
+    if v:
+        vistas: list[str] = []
+        for x in v.split(","):
+            c = x.strip()
+            if c and c not in vistas:
+                vistas.append(c)
+        if vistas:
+            return vistas
+    return [camera()]
 
 
 def camera_id() -> str:
@@ -862,7 +944,7 @@ def pedaco_do_acervo(nome: str) -> bytes | None:
 
 def blocos() -> list[dict]:
     """Os blocos que existem AGORA, do mais antigo para o mais novo (com tamanho e quando fecharam)."""
-    d = diretorio()
+    d = pasta_dos_blocos()
     if not d.exists():
         return []
     saida = []
@@ -957,7 +1039,7 @@ def bloco_ilegivel() -> dict | None:
     ultimo = bs[-1]
     if not bloco_fechado(ultimo["arquivo"]):
         return None
-    avcC = _avcc_do_bloco(diretorio() / ultimo["arquivo"])
+    avcC = _avcc_do_bloco(pasta_dos_blocos() / ultimo["arquivo"])
     if avcC > 8:
         return None
     return {"arquivo": ultimo["arquivo"], "avcC": avcC, "em": ultimo["inicio"],
@@ -1027,7 +1109,7 @@ def resumo() -> dict:
 
 def _mais_antigo():
     bs = blocos()
-    return (diretorio() / bs[0]["arquivo"]) if bs else None
+    return (pasta_dos_blocos() / bs[0]["arquivo"]) if bs else None
 
 
 def anexar_fechados() -> list[dict]:
@@ -1049,7 +1131,7 @@ def anexar_fechados() -> list[dict]:
     for b in bs[:-1]:
         if ac.ja_entrou(d, camera(), b["arquivo"]):
             continue
-        caminho = d / b["arquivo"]
+        caminho = pasta_dos_blocos() / b["arquivo"]
         if not caminho.exists():
             continue
         try:
@@ -1148,7 +1230,8 @@ def especificacao_do_tee(blocos: pathlib.Path, relay: bool | None = None) -> str
 
 def comando_do_gravador() -> list:
     p = perfil()
-    d = diretorio()
+    d = diretorio()           # a raiz do ACERVO (o `acervo.ts` de cada camera mora em `d/<camera>/`)
+    db = pasta_dos_blocos()   # onde os BLOCOS desta camera nascem (no radar: a pasta plana de sempre)
     acervo = acervo_ligado()
     # O ACERVO CONTINUO (F2) troca o CONTEINER do bloco: TS em vez de mp4 fragmentado (o mp4 nao aceita
     # a resolucao trocar no meio do MESMO arquivo — medido na F1) e o relogio NAO reinicia a cada bloco,
@@ -1178,12 +1261,12 @@ def comando_do_gravador() -> list:
     if relay_ligado():
         # COM O RELE': o muxer vira `tee` e o bloco vira o PRIMEIRO destino (o nome e os parametros do
         # segmento moram dentro do spec — ver `especificacao_do_tee`).
-        return comuns + ["-f", "tee", "-map", "0:v", especificacao_do_tee(d / nome_bloco)]
+        return comuns + ["-f", "tee", "-map", "0:v", especificacao_do_tee(db / nome_bloco)]
     if acervo:
         return comuns + ["-f", "segment", "-segment_time", str(bloco_segundos()),
                          "-segment_atclocktime", "1", "-reset_timestamps", "0",
                          "-segment_format", "mpegts",
-                         "-strftime", "1", str(d / nome_bloco)]
+                         "-strftime", "1", str(db / nome_bloco)]
     # MP4 FRAGMENTADO (dono, 27/11/2026, D4: "dar play e ver em tempo real"): o bloco tem de ser
     # decodificavel ANTES de estar inteiro — e' o que deixa o cliente tocar o trecho ENQUANTO ele
     # chega do bordo (`/api/hd/tocar` serve o arquivo que CRESCE). MEDIDO: com o `-movflags` antes
@@ -1193,13 +1276,14 @@ def comando_do_gravador() -> list:
     return comuns + ["-segment_format_options", "movflags=+frag_keyframe+empty_moov+default_base_moof",
                      "-f", "segment", "-segment_time", str(bloco_segundos()),
                      "-segment_atclocktime", "1", "-reset_timestamps", "1",
-                     "-strftime", "1", str(d / nome_bloco)]
+                     "-strftime", "1", str(db / nome_bloco)]
 
 
 def gravar(ficheiro_log=None):
     """Sobe o gravador (bloqueante). Quem chama e' o `rodar()` — que garante que ele volte se cair."""
     d = diretorio()
     d.mkdir(parents=True, exist_ok=True)
+    pasta_dos_blocos().mkdir(parents=True, exist_ok=True)   # a pasta DESTA camera (no radar: a de sempre)
     (d / "log").mkdir(parents=True, exist_ok=True)
     log = open(ficheiro_log or (d / "log" / "gravador.log"), "ab")
     return subprocess.Popen(comando_do_gravador(), cwd=str(RAIZ), stdout=log, stderr=subprocess.STDOUT)
