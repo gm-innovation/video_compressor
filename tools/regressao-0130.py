@@ -20,6 +20,19 @@ RAIZ = pathlib.Path(__file__).resolve().parent.parent
 # `ambiente.json` que esta' no repositorio, e passaria a falar com a producao em vez de responder em casa.
 os.environ["LECSOR_SEM_AMBIENTE"] = "1"
 PROVAS = (
+    # FEATURE 010 (F2) — O ACERVO CONTINUO: UM ARQUIVO QUE CRESCE. Dono, 01/12/2026: *"D-01 tem que manter o
+    # mesmo arquivo"* — o bloco do ffmpeg continua sendo a unidade de COMPRESSAO e o armazenamento passa a ser
+    # UM arquivo, com cada bloco fechado ANEXADO e apagado (`ground/acervo_continuo.py`). O relogio entre os
+    # blocos tem de continuar: MEDIDO na F1 (`probe0200-continuo.py`) — os dois blocos com o relogio comecando
+    # em zero dao um arquivo de **20 s** de duracao (metade) e o tempo VOLTA no meio; com o relogio continuo
+    # (`-output_ts_offset`), **40 s** e monotono, as duas resolucoes no MESMO arquivo e o decodificador
+    # inteiro sem erro. MEDIDO tambem (F1): o anexo custa 30,5x menos bytes e 41x menos tempo que reescrever
+    # (0,20 s contra 8,19 s em 1 h de gravacao) e a busca pelo indice e' ~380x mais barata que o nome-do-bloco
+    # de hoje (0,2 us contra 77-79 us). A prova usa o ffmpeg DE VERDADE: dois blocos de resolucoes diferentes
+    # (1280x720 e 640x360) e mede o arquivo unico, o relogio monotono, as duas resolucoes, o indice por
+    # offset, o bloco apagado, o `achar()` do instante, o `offset_ts()` do proximo processo, o ANEL
+    # (`recortar` compacta e rebaseia) e a guarda contra gravar em cima de um acervo fora de sincronia.
+    "tests/test-acervo-continuo-anexa.py",
     # RODADA 0.42.0 — A TELA DE GRAVACOES CABE NA JANELA (feature Reversa 009). Dono, 01/12/2026, com o
     # player aberto: *"precisa ajustar ao tamanho da tela, com o player tocando, nao tenho acesso ao
     # controle, nem consigo ver a linha do tempo, o scroll nao funciona, mas o ideal e' que nem precisasse
