@@ -48,6 +48,9 @@ inteiro). Cada uma passou a **voltar o zoom para 24 h** antes de usar a fração
   o zoom de 24 h antes de clicar; corrigido para usar a janela vigente, `S.fitaIni`/`S.janela`.)
 - **Verde:** a prova nova fecha **12/12**, com a agulha medida em **0,96 px/s** (0,41.0) contra **0,015 px/s**
   (0.40.0).
+- **Verde em PRODUÇÃO (a mesma sonda da §1, depois do deploy da 0.41.0):** com a fita em **20 min** e um bloco
+  real tocando, a agulha anda **1,1542 px/s** (fita 1316 px → **1 px = 0,9 s**) e o relógio conta
+  `02:48:02 → 02:48:03 → 02:48:04…` de **segundo em segundo** — o pedido do dono, medido no ar.
 
 ## 4. Achado desta rodada — o portão da emenda media a coisa errada (corrigido) — 🟢 CONFIRMED
 
@@ -69,7 +72,13 @@ os **mesmos elementos** — que é o que o título da prova sempre disse.
 
 ## 5. Fechamento
 
-- **Bump:** 0.41.0 · **regressão:** fechada neste fechamento · **deploy/build/release/vault:** abaixo.
+- **Bump:** 0.41.0 · **regressão:** **TUDO VERDE (76 provas)** · **deploy/build/release/vault:** abaixo.
+- **Deploy terra:** VPS `187.127.60.250:8085` em **0.41.0** (endpoints 200; `VERSION`, `janela: 20,`,
+  `animarAgulha`, `70vh` e a fita **depois** do player conferidos no que a VPS serve).
+- **Release:** `v0.41.0` id **464794888** (`make_latest`) — `LECSOR-0.41.0-x64.exe` **171 926 071 B**
+  sha256 `008edb2058423453f5bc94ee75253c7714608e9f37b7b4e2b6a012e2507a9fd7` (tamanho e digest conferidos).
+- **Vault:** `20-runbooks/2026-12-01-linha-do-tempo-abaixo-do-player-e-agulha-por-segundo-0.41.0.md` +
+  bullet no `index.md` (commit `d1513af`, `origin/master`).
 - **Limite honesto:** o zoom padrão de 20 min é uma **escolha de produto** (22 min é o teto físico para 1 px ≈
   1 s). Em 5 min a agulha anda 4× mais rápido, mas a fita cobre só 5 min; o degrau está no botão.
 - **Fora de escopo (inalterado):** miniaturas na fita; o arquivo único no bordo (lacuna **L-03**); nada no
