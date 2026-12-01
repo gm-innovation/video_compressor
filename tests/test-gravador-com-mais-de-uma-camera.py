@@ -175,6 +175,23 @@ def _corpo(g, hd, os, processos) -> None:  # noqa: C901
     exigir(g.trechos_do_acervo("flir") == [] and g.trechos_do_acervo() == [],
            "com o acervo desligado nao ha' trecho de ninguem (o acervo continua opt-in)")
 
+    print("G) O ESTADO E O RESUMO POR CAMERA — o catalogo da camera nova nao herda o do radar")
+    (hd / "ligada.txt").write_text("1", encoding="utf-8")          # o desejo do radar: LIGADO
+    (hd / "ligada-flir.txt").write_text("0", encoding="utf-8")     # o da flir: DESLIGADO
+    exigir(g.ligada() is True and g.ligada("flir") is False,
+           "cada camera obedece o SEU desejo (desligar a flir nao desliga o radar)")
+    (hd / "gravador-flir.pid").write_text("4242\n0\n", encoding="utf-8")
+    exigir(g.gravador_pid("flir") == 4242 and g.gravador_pid() == g.gravador_pid("radar"),
+           "o pid do laco e' lido do arquivo DA camera (`gravador-flir.pid`)")
+    (hd / "bloco-20261201-000200.ts").write_bytes(b"radar" * 30)
+    r_flir, r_radar = g.resumo("flir"), g.resumo()
+    exigir(r_flir["camera"] == "flir" and r_radar["camera"] == "radar",
+           "o resumo diz de QUEM ele e' (o radar segue o `radar` de sempre)")
+    exigir(r_flir["blocos"] == 1 and r_radar["blocos"] == 2,
+           "e conta os blocos DA camera (a flir nao soma os do radar)")
+    exigir(r_flir["ligada"] is False and r_radar["ligada"] is True,
+           "o `ligada` do catalogo e' o desejo da camera, nao o do processo")
+
 
 if __name__ == "__main__":
     raise SystemExit(main())

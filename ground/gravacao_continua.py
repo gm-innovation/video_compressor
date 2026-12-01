@@ -245,31 +245,31 @@ def garantir() -> dict:
             "cameras": por_camera}
 
 
-def _arquivo_do_desejo() -> pathlib.Path:
+def _arquivo_do_desejo(nome: str = "") -> pathlib.Path:
     """O DESEJO do admin (ligar/desligar) mora em ARQUIVO, dentro do HD da gravacao (dono, 26/11/2026).
 
     E' o que o botao do admin escreve (config publicada -> o bordo OLHA -> API local -> aqui) e o que o
     laco vivo obedece. Fica junto dos blocos (`LECSOR_HD_DIR`) para nao sujar o pacote e para o teste
     poder apontar para uma pasta temporaria. Sem isso, ligar exigiria mexer em variavel de ambiente e
     reiniciar o servico — e o admin so' tem a tela."""
-    return diretorio() / f"ligada{_sufixo_do_estado()}.txt"
+    return diretorio() / f"ligada{_sufixo_do_estado(nome)}.txt"
 
 
-def desejo() -> str:
+def desejo(nome: str = "") -> str:
     """O que o admin pediu: "" (nunca decidido), "0" (desligar) ou "1" (ligar)."""
     try:
-        v = _arquivo_do_desejo().read_text(encoding="utf-8").strip()
+        v = _arquivo_do_desejo(nome).read_text(encoding="utf-8").strip()
     except Exception:
         return ""
     return v if v in ("0", "1") else ""
 
 
-def ligada() -> bool:
+def ligada(nome: str = "") -> bool:
     """A gravacao continua esta' ligada?
 
     Quem manda e' o DESEJO escrito pela tela (arquivo); sem ele, vale a variavel de ambiente da
     instalacao (LECSOR_GRAVACAO_CONTINUA); ausente = DESLIGADA (nasce desligada)."""
-    d = desejo()
+    d = desejo(nome)
     if d == "1":
         return True
     if d == "0":
@@ -278,8 +278,8 @@ def ligada() -> bool:
     return v in ("1", "sim", "true", "on", "ligada")
 
 
-def _arquivo_do_pid() -> pathlib.Path:
-    return diretorio() / f"gravador{_sufixo_do_estado()}.pid"
+def _arquivo_do_pid(nome: str = "") -> pathlib.Path:
+    return diretorio() / f"gravador{_sufixo_do_estado(nome)}.pid"
 
 
 def _pid_vivo(pid: int) -> bool:
@@ -295,49 +295,49 @@ def _pid_vivo(pid: int) -> bool:
     return processos.vivo(pid)
 
 
-def _linhas_do_pid() -> list[str]:
+def _linhas_do_pid(nome: str = "") -> list[str]:
     try:
-        return [x.strip() for x in _arquivo_do_pid().read_text(encoding="utf-8").splitlines() if x.strip()]
+        return [x.strip() for x in _arquivo_do_pid(nome).read_text(encoding="utf-8").splitlines() if x.strip()]
     except Exception:
         return []
 
 
-def gravador_pid() -> int:
-    linhas = _linhas_do_pid()
+def gravador_pid(nome: str = "") -> int:
+    linhas = _linhas_do_pid(nome)
     try:
         return int(linhas[0]) if linhas else 0
     except ValueError:
         return 0
 
 
-def gravador_criado_em() -> float:
+def gravador_criado_em(nome: str = "") -> float:
     """Quando o laco do gravador nasceu (epoch), gravado na 2a linha do `gravador.pid`.
 
     Arquivo antigo (so' o pid): vale a hora do ARQUIVO como piso — e' o suficiente para provar que um
     pid nao foi reciclado (um pid reciclado nasceu DEPOIS do arquivo). 0.0 = nao sei.
     """
-    linhas = _linhas_do_pid()
+    linhas = _linhas_do_pid(nome)
     if len(linhas) >= 2:
         try:
             return float(linhas[1])
         except ValueError:
             return 0.0
     try:
-        return _arquivo_do_pid().stat().st_mtime
+        return _arquivo_do_pid(nome).stat().st_mtime
     except OSError:
         return 0.0
 
 
-def _laco_vivo() -> bool:
+def _laco_vivo(nome: str = "") -> bool:
     """O laco do gravador esta' de pe' **E e' o NOSSO** (pid + hora de criacao)?
 
     Um pid sozinho nao serve (o Windows recicla numero): sem a hora de criacao, um pid reciclado faz
     o supervisor achar que o gravador esta' no ar quando o dono dele ja' morreu.
     """
-    pid = gravador_pid()
+    pid = gravador_pid(nome)
     if pid <= 0:
         return False
-    return processos.mesmo_processo(pid, gravador_criado_em())
+    return processos.mesmo_processo(pid, gravador_criado_em(nome))
 
 
 def _subir_gravador():
@@ -407,15 +407,15 @@ def desligar() -> str:
     return "gravacao continua desligada" + (" e gravador parado" if parado else "")
 
 
-def gravando_agora() -> bool:
+def gravando_agora(nome: str = "") -> bool:
     """ESTA' GRAVANDO DE VERDADE? Ligada E gravador de pe' E bloco recente.
 
     Nao basta o desejo: sem quadro chegando nao ha' bloco novo, e a tela nao pode dizer "gravando"."""
-    if not ligada():
+    if not ligada(nome):
         return False
-    if not _laco_vivo():
+    if not _laco_vivo(nome):
         return False
-    bs = blocos()
+    bs = blocos(nome)
     if not bs:
         return False
     try:
@@ -795,7 +795,7 @@ def _slug_da_camera(nome: str) -> str:
     return limpo.strip("-") or CAMERA_PADRAO
 
 
-def _sufixo_do_estado() -> str:
+def _sufixo_do_estado(nome: str = "") -> str:
     """O sufixo do estado DESTA camera (feature 010, F4). A camera "radar" (a de sempre) fica SEM sufixo.
 
     MEDIDO no probe0203 (o vermelho da F4): com o nome unico, `gravador.pid` e `ligada.txt` sao UM so'
@@ -803,7 +803,7 @@ def _sufixo_do_estado() -> str:
     desliga a outra. O sufixo so' aparece nas cameras que vieram DEPOIS: a atualizacao nao pode perder o
     desejo que o admin ja' deu no bordo instalado.
     """
-    c = camera()
+    c = nome or camera()
     return "" if c == CAMERA_PADRAO else "-" + _slug_da_camera(c)
 
 
@@ -1063,10 +1063,30 @@ def bloco_ilegivel() -> dict | None:
                        "esta' gravado nao tem conserto")}
 
 
-def resumo() -> dict:
-    """Estado do HD do radar: quantos blocos, o primeiro, o ultimo, quanto ocupa, quanto ha' livre."""
-    bs = blocos()
-    r = resolucao()
+def _resolucao_da_camera(nome: str = "") -> dict:
+    """A identidade/dispositivo da camera pedida (feature 010, F4).
+
+    Vazio (ou o nome DESTE processo) = a resolucao de sempre. As cameras novas resolvem pela API do
+    cadastro: o dispositivo de video e o DELAS (o recurso e exclusivo — cada instancia pega o seu).
+    """
+    if not nome or nome == camera():
+        return resolucao()
+    try:
+        api = _modulo_da_api()
+        r = api.dispositivo_do_radar(nome) or {}
+        return {"dispositivo": str(r.get("dispositivo") or ""), "origem": str(r.get("origem") or ""),
+                "motivo": str(r.get("motivo") or ""), "nome": str(r.get("nome") or ""),
+                "camera": str(r.get("camera") or ""), "rotulo": str(r.get("rotulo") or "")}
+    except Exception as e:  # noqa: BLE001 — o catalogo nao pode cair por causa da identidade
+        _log(f"aviso: nao consegui resolver a camera {nome!r} ({type(e).__name__}: {e})")
+        return {"dispositivo": "", "origem": "", "nome": "", "camera": "", "rotulo": "",
+                "motivo": f"nao consegui resolver a camera {nome!r} ({type(e).__name__})"}
+
+
+def resumo(nome: str = "") -> dict:
+    """Estado do HD desta camera: quantos blocos, o primeiro, o ultimo, quanto ocupa, quanto ha' livre."""
+    bs = blocos(nome)
+    r = _resolucao_da_camera(nome)
     try:
         uso = shutil.disk_usage(diretorio())
         livre, total = uso.free, uso.total
@@ -1078,10 +1098,11 @@ def resumo() -> dict:
     esc = escolha()
     cota = cota_bytes()
     usado = sum(b["bytes"] for b in bs)
-    return {"ligada": ligada(), "gravando": gravando_agora(),
+    return {"ligada": ligada(nome), "gravando": gravando_agora(nome),
             "dispositivo": r["dispositivo"], "dispositivo_origem": r.get("origem") or "",
-            "motivo": r.get("motivo") or "", "camera": camera(), "camera_id": camera_id(),
-            "camera_rotulo": rotulo(), "nome_dispositivo": r.get("nome") or "",
+            "motivo": r.get("motivo") or "", "camera": (nome or r.get("camera") or camera()),
+            "camera_id": (r.get("camera") or camera_id()),
+            "camera_rotulo": (r.get("rotulo") or rotulo()), "nome_dispositivo": r.get("nome") or "",
             "bloco_segundos": bloco_segundos(), "diretorio": str(diretorio()),
             # A ESCOLHA DO ADMIN (dono, 27/11/2026): qual disco, qual pasta e quanto dele. `origem` diz se
             # foi ele quem escolheu ou se é o padrão da instalação — a tela nunca diz "escolhido" sem ser.
@@ -1097,7 +1118,7 @@ def resumo() -> dict:
             # `acervo_comeca_em` diz onde o acervo comeca — a tela mostra o buraco em vez de fingir.
             "acervo_fora_do_app": acervo_fora_do_aplicativo(),
             "acervo_comeca_em": (bs[0]["inicio"] if bs else ""),
-            "indice": indice(),
+            "indice": indice(nome),
             "livre_bytes": livre, "total_bytes": total,
             # O RELE' (dono, 27/11/2026): com ele a camera que o gravador ja' segura tambem alimenta o
             # vivo — a tela mostra que o vivo NAO esta' abrindo o dispositivo. `de_pe` e' a MEDIDA do
@@ -1108,13 +1129,13 @@ def resumo() -> dict:
             # gravador — sem isto, um pid sozinho nao diz se o laco de agora e' o mesmo que subiu. Junto
             # vai o que a tela precisava para nao so' dizer "parado": quando foi o ultimo bloco e o
             # motivo declarado de nao estar de pe'.
-            "laco_pid": gravador_pid(), "laco_criado_em": gravador_criado_em(),
+            "laco_pid": gravador_pid(nome), "laco_criado_em": gravador_criado_em(nome),
             "ultimo_bloco_em": (bs[-1]["fim"] if bs else ""),
             "segundos_sem_bloco": (_segundos_desde(bs[-1]["fim"]) if bs else None),
-            "motivo_de_nao_subir": ("desligada" if not ligada()
-                                    else ("" if _laco_vivo() else "o laco do gravador nao esta' de pe'")),
+            "motivo_de_nao_subir": ("desligada" if not ligada(nome)
+                                    else ("" if _laco_vivo(nome) else "o laco do gravador nao esta' de pe'")),
             "proximo_bloco_em": (max(0.0, bloco_segundos() - (time.time() % bloco_segundos()))
-                                 if ligada() else 0.0),
+                                 if ligada(nome) else 0.0),
             # O BORDO AVISA SOZINHO (dono, 30/11/2026 · D4 = sim): mede o `avcC` do ultimo bloco que
             # FECHOU e, se ele saiu vazio, diz no catalogo que o que ele grava nao abre. Vai para o
             # catalogo de terra e para as duas telas — o defeito aparece ANTES de virar "o player nao
