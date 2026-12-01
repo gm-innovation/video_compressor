@@ -40,6 +40,12 @@ PROVAS = (
     # -> 640x360 dentro do MESMO arquivo, o mais novo nao entra, os blocos NAO sao apagados — a sombra)
     # e, desligado, o appender nao faz nada. 20 provas.
     "tests/test-acervo-continuo-no-bordo.py",
+    # A ORDEM DE QUALIDADE DO ADMIN NA GRAVACAO (feature Reversa 010/F3, o item 3 do plano): com o
+    # `api.py` e o `gravacao_continua.py` de verdade (servidor do bordo + banco novo), o `alvo` do
+    # cadastro vira o `-b:v` do gravador, `aplicar_config_local(alvo_kbps)` grava e REINICIA o gravador
+    # de pe' (a troca vale a partir de agora — D-02), com o gravador parado a ordem so' fica gravada, a
+    # borda recusa alvo fora da lista e resolucao/fps seguem a lei do produto. 15 provas.
+    "tests/test-alvo-do-admin-na-gravacao.py",
     # RODADA 0.42.0 — A TELA DE GRAVACOES CABE NA JANELA (feature Reversa 009). Dono, 01/12/2026, com o
     # player aberto: *"precisa ajustar ao tamanho da tela, com o player tocando, nao tenho acesso ao
     # controle, nem consigo ver a linha do tempo, o scroll nao funciona, mas o ideal e' que nem precisasse

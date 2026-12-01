@@ -1473,7 +1473,22 @@ def aplicar_config_local(camera_id: str, chave: str, valor: str) -> dict:
                          VALUES (?,?,?,0,?)
                          ON CONFLICT(camera_id,chave) DO UPDATE SET valor=excluded.valor,
                            atualizado_em=excluded.atualizado_em""", (cam, chave, valor, em_iso()))
-        return {"ok": True, "motivo": "alvo aplicado (vale no proximo inicio do envio)",
+        # A GRAVACAO SEGUE A MESMA ORDEM (feature 010, F3): o `alvo` do cadastro e' o que o gravador
+        # usa de `-b:v`, entao a ordem do admin vale para o ACERVO e nao so' para o envio. A troca vale
+        # A PARTIR DE AGORA (D-02): o gravador sobe de novo e o novo processo continua o MESMO arquivo
+        # (o `-output_ts_offset` do acervo) — nada e' transcodado e nada e' reescrito para tras.
+        reiniciou = False
+        try:
+            g = _modulo_da_gravacao_continua()
+            if g and g.camera() == cam and g.gravando_agora():
+                reiniciou = bool(g.reiniciar_gravador())
+        except Exception as e:  # noqa: BLE001
+            print(f"aviso: o alvo foi gravado mas o gravador nao reiniciou ({type(e).__name__}: {e})",
+                  file=sys.stderr, flush=True)
+        return {"ok": True, "reiniciou": reiniciou,
+                "motivo": ("alvo aplicado — o gravador reiniciou e a nova banda vale a partir de agora"
+                           if reiniciou else "alvo aplicado (vale na gravacao e no envio; o gravador "
+                           "nao estava de pe')"),
                 "camera_id": cam, "chave": chave, "valor": valor}
     if chave == "teto_s":
         try:

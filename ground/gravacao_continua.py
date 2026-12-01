@@ -751,8 +751,34 @@ def rotulo() -> str:
     return (resolucao().get("rotulo") or "").strip() or camera()
 
 
+def _alvo_do_cadastro() -> str:
+    """O `alvo` (a banda que o ADMIN escolheu) da camera que este gravador segura.
+
+    E' o que faz a ORDEM DE QUALIDADE DO ADMIN valer para a GRAVACAO (feature 010, F3) — ate' aqui ela
+    so' valia para o envio do vivo (`aplicar_config_local` respondia "vale no proximo inicio do envio")
+    e o acervo gravava sempre no `LECSOR_HD_BITRATE`. Sem cadastro (ou sem `api`) devolve vazio e o
+    `perfil()` cai no `LECSOR_HD_BITRATE` — que segue sendo a lei da bancada e o padrao do produto.
+    """
+    cam = camera_id()   # o id do CADASTRO (o `cameras.id`) — o mesmo que o admin publicou de terra
+    if not cam:
+        return ""
+    try:
+        api = _modulo_da_api()
+        with api.conexao() as c:
+            r = c.execute("SELECT alvo FROM cameras WHERE id=?", (cam,)).fetchone()
+        return str((r["alvo"] if r else "") or "").strip()
+    except Exception as e:  # noqa: BLE001
+        _log(f"aviso: nao consegui ler o alvo do cadastro ({type(e).__name__}: {e})")
+        return ""
+
+
 def perfil() -> dict:
-    return {"bitrate": (os.environ.get("LECSOR_HD_BITRATE") or "1500k").strip(),
+    """O perfil de compressao do bloco (e do acervo): `-b:v`, `-video_size` e `-framerate`.
+
+    O bitrate vem do ALVO DO ADMIN quando ha' cadastro (`cameras.alvo`, D-03) e cai no
+    `LECSOR_HD_BITRATE` quando nao ha' — resolucao e fps seguem a lei do produto.
+    """
+    return {"bitrate": _alvo_do_cadastro() or (os.environ.get("LECSOR_HD_BITRATE") or "1500k").strip(),
             "resolucao": (os.environ.get("LECSOR_HD_RESOLUCAO") or "1280x720").strip(),
             "fps": (os.environ.get("LECSOR_HD_FPS") or "30").strip()}
 
