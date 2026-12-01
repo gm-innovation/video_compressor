@@ -1148,13 +1148,16 @@ def _mais_antigo():
     return (pasta_dos_blocos() / bs[0]["arquivo"]) if bs else None
 
 
-def anexar_fechados() -> list[dict]:
+def anexar_fechados(apagar: bool = True) -> list[dict]:
     """ANEXA ao acervo continuo os blocos que JA' FECHARAM (feature 010 — a D-01 do dono).
 
-    O bloco que o ffmpeg esta' escrevendo AGORA fica de fora (e' o mais novo da lista). O bloco NAO e'
-    apagado: enquanto o produto da 0.42.0 le' os blocos, o acervo e' construido em paralelo — e' ele que
-    prova, no bordo, que os blocos de compressao viram UM arquivo que toca inteiro. Quando o produto
-    passar a ler o acervo, este `apagar` vira True e os blocos somem (a D-01 pede um arquivo so').
+    O bloco que o ffmpeg esta' escrevendo AGORA fica de fora (e' o mais novo da lista). O bloco FECHADO e'
+    APAGADO depois de anexado (a D-01 pede UM arquivo, nao a sobra dos blocos) — o produto passou a ler o
+    acervo (o `blocos()` e o `pedaco_do_acervo` ja' o consultam), entao a sombra cumpriu o papel dela.
+
+    `apagar=False` mantem a SOMBRA (o acervo construido em paralelo, com os blocos no disco): e' o caminho
+    antigo, que a bancada usa para provar que os dois jeitos servem o MESMO trecho (medido: anexar contra
+    reescrever, F1 — 30,5x menos bytes; o dobro de disco era o custo da convivencia).
     """
     if not acervo_ligado():
         return []
@@ -1171,9 +1174,11 @@ def anexar_fechados() -> list[dict]:
         if not caminho.exists():
             continue
         try:
-            it = ac.anexar(d, camera(), caminho, b["inicio"], apagar=False)
+            it = ac.anexar(d, camera(), caminho, b["inicio"], apagar=apagar)
             anexados.append(it)
-            _log("acervo: %s anexado (offset %d, %d B)" % (b["arquivo"], it["offset"], it["bytes"]))
+            _log("acervo: %s anexado (offset %d, %d B)%s"
+                 % (b["arquivo"], it["offset"], it["bytes"],
+                    "" if apagar else " [sombra: o bloco fica no disco]"))
         except Exception as e:  # noqa: BLE001
             _log("aviso: nao consegui anexar %s ao acervo (%s: %s)" % (b["arquivo"], type(e).__name__, e))
     return anexados
@@ -1237,6 +1242,16 @@ def _escapar_no_tee(caminho: "str | pathlib.Path") -> str:
     return str(caminho).replace("\\", "/").replace(":", "\\:")
 
 
+# A PSI DO TS (01/12/2026 — o item de bordo medido na revisao de bitrate): a PAT/PMT repete a cada 0,1 s e
+# a SDT a cada 0,5 s por padrao, e isso custa ~28 kbps do bloco. Medido na bancada (testsrc2 1280x720,
+# 800 kbps alvo, 30 s, ffmpeg do produto): 907,2 -> 879,6 kbps com as duas opcoes; so' o `pat_period=1` ja'
+# devolve 27,1 (a SDT so' 1,5). DENTRO do `tee` o `:` separa opcao e NAO ha' escape para o valor (medido:
+# `Unknown option 'sdt_period'`, no contexto do muxer externo) — no tee cabe UM par, entao o tee leva o
+# `pat_period` e o ramo sem rele' (que aceita uma lista) leva os dois.
+PSI_DO_TS = "pat_period=1"
+PSI_DO_TS_COMPLETA = "pat_period=1:sdt_period=1"
+
+
 def especificacao_do_tee(blocos: pathlib.Path, relay: bool | None = None) -> str:
     """O spec do `tee` do gravador: bloco no HD (primeiro) + relé no mediamtx local (segundo).
 
@@ -1251,7 +1266,7 @@ def especificacao_do_tee(blocos: pathlib.Path, relay: bool | None = None) -> str
         # anexado ao outro virar UM arquivo que toca inteiro (medido na F1: com o reset, 20 s de
         # duracao e o tempo volta no meio; sem ele, 40 s e monotono).
         spec = ("[f=segment:segment_time=" + str(segundos) + ":segment_atclocktime=1:reset_timestamps=0:"
-                "strftime=1:segment_format=mpegts]"
+                "strftime=1:segment_format=mpegts:segment_format_options=" + PSI_DO_TS + "]"
                 + _escapar_no_tee(blocos))
     else:
         spec = ("[f=segment:segment_time=" + str(segundos) + ":segment_atclocktime=1:reset_timestamps=1:"
@@ -1302,6 +1317,8 @@ def comando_do_gravador() -> list:
         return comuns + ["-f", "segment", "-segment_time", str(bloco_segundos()),
                          "-segment_atclocktime", "1", "-reset_timestamps", "0",
                          "-segment_format", "mpegts",
+                         # sem o rele' a lista dos pares cabe inteira: as duas opcoes de PSI (27,6 kbps)
+                         "-segment_format_options", PSI_DO_TS_COMPLETA,
                          "-strftime", "1", str(db / nome_bloco)]
     # MP4 FRAGMENTADO (dono, 27/11/2026, D4: "dar play e ver em tempo real"): o bloco tem de ser
     # decodificavel ANTES de estar inteiro — e' o que deixa o cliente tocar o trecho ENQUANTO ele

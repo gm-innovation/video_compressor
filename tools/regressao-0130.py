@@ -425,6 +425,10 @@ PROVAS = (
     # 26/11/2026). As expectativas foram alinhadas ao contrato vigente e o teste ENTRA aqui para não voltar a
     # apodrecer: a lista é escrita à mão e prova fora dela não é prova.
     "tests/test-bordo-sem-login-e-autonomo.py",
+    # O APP TEM DE ABRIR (19/11/2026: `hd` fora do `try` derrubava o arranque) — e, desde 01/12/2026, os
+    # DOIS `spawn` do `desktop/servidor.js` tem de esconder a janela de console (`windowsHide`: sem ele o
+    # Windows abre uma janela por filho, e a reabre a cada reinicio, num PC de bordo sem ninguem olhando).
+    "tests/test-app-sobe-o-servidor-local.py",
 )
 
 

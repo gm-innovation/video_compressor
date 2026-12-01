@@ -1,17 +1,21 @@
 #!/usr/bin/env python3
 """PROVA: o acervo continuo LIGADO no gravador do bordo (feature 010, F2 — 01/12/2026).
 
-O dono decidiu (D-01): *"D-01 tem que manter o mesmo arquivo"*. Esta prova mede as DUAS pontas:
+O dono decidiu (D-01): *"D-01 tem que manter o mesmo arquivo"*. Esta prova mede as DUAS pontas — e, desde
+o follow-up de 01/12/2026, tambem a PSI do bloco e o FIM DA SOMBRA:
 
   A) O COMANDO do gravador (`comando_do_gravador` / `especificacao_do_tee`), sem ligar camera nenhuma:
      - acervo DESLIGADO (o que o produto publica na 0.42.0): bloco mp4 + `-reset_timestamps 1` + os
-       `movflags` do mp4 fragmentado — NADA muda;
+       `movflags` do mp4 fragmentado — NADA muda (e nada de PSI: o mp4 nao tem PAT/PMT);
      - acervo LIGADO (`LECSOR_ACERVO=1`): bloco `.ts` + `-segment_format mpegts` + `-reset_timestamps 0`
-       (o relogio continua) + o `-output_ts_offset` que continua o arquivo entre processos.
+       (o relogio continua) + o `-output_ts_offset` que continua o arquivo entre processos + a PSI mais
+       barata (`pat_period=1`, e `sdt_period=1` quando o muxer aceita a lista).
 
   B) O APPENDER de verdade (`anexar_fechados`), com o ffmpeg REAL gerando blocos TS com o relogio
      continuo em duas rodadas (a segunda com o offset da primeira): os blocos fechados viram UM arquivo,
-     o arquivo tem a duracao somada, o relogio NAO volta e o indice aponta os dois trechos.
+     o arquivo tem a duracao somada, o relogio NAO volta e o indice aponta os dois trechos. O bloco
+     FECHADO sai do disco (a D-01: um arquivo, nao a sobra); `apagar=False` mantem a SOMBRA, e e' com ela
+     que a bancada prova que os dois caminhos servem o MESMO trecho.
 
     python tests/test-acervo-continuo-no-bordo.py
 """
@@ -131,6 +135,8 @@ def main() -> int:
     exigir(any("movflags=+frag_keyframe" in str(a) for a in desligado),
            "desligado: os movflags do mp4 fragmentado")
     exigir("-output_ts_offset" not in desligado, "desligado: sem offset de relogio")
+    exigir(not any("pat_period" in str(a) for a in desligado),
+           "desligado: nada de PSI no mp4 (a opcao e' do muxer mpegts)")
 
     os.environ["LECSOR_ACERVO"] = "1"
     ligado = gc.comando_do_gravador()
@@ -139,6 +145,24 @@ def main() -> int:
     exigir(ligado[ligado.index("-segment_format") + 1] == "mpegts", "ligado: `-segment_format mpegts`")
     exigir("-output_ts_offset" in ligado, "ligado: o `-output_ts_offset` (o arquivo continua entre processos)")
     exigir(not any(a == "-flags" for a in ligado), "ligado: sem `+global_header` (no TS o SPS/PPS vai no fluxo)")
+    # A PSI DO BLOCO (follow-up 01/12/2026): medido na bancada (testsrc2, 800 kbps, 30 s), a PAT/PMT de
+    # 0,1 s para 1 s devolve 27,1 dos 28,6 kbps que a PSI custa; a SDT so' 1,5. Sem o rele' a lista de
+    # pares cabe inteira e o comando leva as duas.
+    exigir("-segment_format_options" in ligado
+           and ligado[ligado.index("-segment_format_options") + 1] == gc.PSI_DO_TS_COMPLETA,
+           "ligado: a PSI mais barata no bloco (`%s`)" % gc.PSI_DO_TS_COMPLETA)
+    # COM O RELE' o muxer vira `tee`, e dentro do `tee` o `:` separa opcao (nao ha' escape p/ o valor):
+    # cabe UM par — medido (`Unknown option 'sdt_period'`), e e' o `pat_period` que devolve quase tudo.
+    os.environ["LECSOR_HD_RELAY"] = "1"
+    com_rele = gc.comando_do_gravador()
+    spec = str(com_rele[-1])          # o spec do tee e' o ULTIMO argumento do comando
+    exigir(com_rele[com_rele.index("-f", com_rele.index("-an")) + 1] == "tee",
+           "com o rele': o muxer do comando e' o `tee` (um encode, dois destinos)")
+    exigir("segment_format_options=pat_period=1" in spec.split("|")[0],
+           "com o rele': o `pat_period=1` entra no spec do tee (o bloco continua TS)")
+    exigir("sdt_period" not in spec.split("|")[0],
+           "com o rele': e SO' um par (no tee o segundo viraria opcao do muxer externo)")
+    os.environ["LECSOR_HD_RELAY"] = "0"
 
     print("\n=== B) o appender de verdade: tres processos viram UM arquivo ===")
     os.environ["LECSOR_BLOCO_SEGUNDOS"] = "1"
@@ -154,6 +178,7 @@ def main() -> int:
     todos = sorted(hd.glob("bloco-*.ts"))
     mais_novo = todos[-1].name
     exigir(len(todos) == 3, "tres blocos no HD (dois fechados + o que ainda grava)")
+    orig = (hd / b1.name).read_bytes()   # ANTES do anexo: com o flip o bloco sai do disco
     anexados = gc.anexar_fechados()
     exigir(len(anexados) == len(todos) - 1,
            "anexar_fechados() anexou %d de %d bloco(s) fechado(s)" % (len(anexados), len(todos) - 1))
@@ -164,8 +189,10 @@ def main() -> int:
     exigir(arq.exists(), "o arquivo unico existe na pasta do bordo")
     itens = ac.ler_indice(hd, "radar")
     exigir(len(itens) >= 2, "o indice tem %d trecho(s)" % len(itens))
-    exigir(all(b.exists() for b in todos),
-           "os blocos NAO foram apagados (a sombra: o produto de hoje segue lendo os blocos)")
+    # A D-01 (o fim da sombra): o bloco FECHADO sai do disco — o que fica e' UM arquivo, nao a sobra.
+    restam = sorted(p.name for p in hd.glob("bloco-*.ts"))
+    exigir(restam == [mais_novo],
+           "os blocos FECHADOS sairam do disco (a D-01: um arquivo); o que o ffmpeg escreve continua: %s" % restam)
     d = duracao(arq)
     exigir(abs(d - sum(i["segundos"] for i in itens)) < 0.6, "a duracao do acervo e' a soma dos trechos (%.2f s)" % d)
     p = pts(arq)
@@ -175,6 +202,17 @@ def main() -> int:
     exigir(float(ac.offset_ts(hd, "radar")) > 0, "o estado guarda o relogio (%s) p/ o proximo processo"
            % ac.offset_ts(hd, "radar"))
 
+    print("\n=== B2) a SOMBRA (o caminho antigo) ainda existe: `apagar=False` deixa o bloco ===")
+    b3 = hd / "bloco-20261201-100004.ts"      # o que era o "mais novo" e agora fechou
+    b4 = rodada(hd / "bloco-20261201-100006.ts", "640x360", 1.0, "%.3f" % (dur1 + dur2 + 1.0))
+    quantos_antes = len(ac.ler_indice(hd, "radar"))
+    sombra = gc.anexar_fechados(apagar=False)
+    exigir(any(str(it.get("bloco") or "") == b3.name for it in sombra),
+           "com `apagar=False` o appender anexou o bloco que fechou (%s)" % b3.name)
+    exigir(b3.exists() and b4.exists(),
+           "e o bloco anexado FICOU no disco (a sombra: o dobro de disco era o custo da convivencia)")
+    exigir(len(ac.ler_indice(hd, "radar")) > quantos_antes, "e o indice cresceu (o trecho entrou no arquivo)")
+
     print("\n=== C) o anel do acervo e' pela FRENTE ===")
     antes = arq.stat().st_size
     r = gc.manter_anel()
@@ -183,8 +221,7 @@ def main() -> int:
 
     print("\n=== E) com o bloco fora do disco, o trecho vem do ACERVO ===")
     # o que o cliente pede tem de continuar atendido mesmo depois que o bloco saiu do disco
-    orig = (hd / b1.name).read_bytes()
-    for p in todos:
+    for p in list(hd.glob("bloco-*.ts")):
         p.unlink()
     exigir(not list(hd.glob("bloco-*.ts")), "nenhum bloco no disco")
     bs = gc.blocos()
@@ -209,8 +246,8 @@ def main() -> int:
             print("  - " + f)
         return 1
     print("\nRESULTADO: tudo passou — o acervo ligado no bordo gera UM arquivo (o relogio continua, a "
-          "resolucao troca dentro dele, o indice aponta os trechos) e, desligado, o produto de hoje fica "
-          "exatamente como estava.")
+          "resolucao troca dentro dele, o indice aponta os trechos, o bloco fechado sai do disco) e, "
+          "desligado, o produto de hoje fica exatamente como estava.")
     return 0
 
 

@@ -168,7 +168,7 @@ function subir(config) {
   const env = amb(process.env, configAtual, python);
   analiseAtual = '';
   const item = (nome, comando, args, cwd, envDoItem) => {
-    const p = spawn(comando, args, { cwd, env: envDoItem || env, shell: false });
+    const p = spawn(comando, args, { cwd, env: envDoItem || env, shell: false, windowsHide: true });
     p.stdout.pipe(fs.createWriteStream(path.join(logs, nome + '.log'), { flags: 'a' }));
     p.stderr.pipe(fs.createWriteStream(path.join(logs, nome + '-erro.log'), { flags: 'a' }));
     const registro = { nome, comando, args, cwd, p, tentativas: 0 };
@@ -188,7 +188,7 @@ function subir(config) {
         `[app] ${nome} saiu (codigo ${codigo}) — subindo de novo (${registro.tentativas}/3)\n`);
       setTimeout(() => {
         if (!querendo || !filhos.includes(registro)) return;
-        const novo = spawn(comando, args, { cwd, env: envDoItem || env, shell: false });
+        const novo = spawn(comando, args, { cwd, env: envDoItem || env, shell: false, windowsHide: true });
         novo.stdout.pipe(fs.createWriteStream(path.join(logs, nome + '.log'), { flags: 'a' }));
         novo.stderr.pipe(fs.createWriteStream(path.join(logs, nome + '-erro.log'), { flags: 'a' }));
         registro.p = novo;
