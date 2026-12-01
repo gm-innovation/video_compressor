@@ -183,7 +183,7 @@ async function atualizar() {
 let marcaTela = '';
 function assinaturaTelas() {
   try {
-    return JSON.stringify([S.tela, S.cameras, S.eventos, S.contagens, S.relatorios, S.analises, S.transmissao, S.hd, S.cameraDoHd],
+    return JSON.stringify([S.tela, S.cameras, S.eventos, S.contagens, S.relatorios, S.analises, S.transmissao, S.hd],
       (k, v) => ((k === 'gerado_em' || k === 'caixas_idade' || k === 'agora' || k === 'atualizado_em') ? undefined : v));
   } catch (e) { return 'erro:' + Math.random(); }
 }
@@ -862,24 +862,33 @@ function andarDia(passo) {
    bloco é um segmento, os buracos aparecem como buracos e o fim da linha é o "agora". O trecho é puxado do
    PC de captura pelo caminho que já existe (o cliente pede, o bordo envia) e o player toca o que já chegou
    (`/api/hd/tocar` serve o arquivo que CRESCE — o bloco é mp4 fragmentado, então o prefixo é decodificável). */
-/* DE QUAL CÂMERA A FITA ESTÁ FALANDO (feature Reversa 010, F4 — item 4). O bordo publica um catálogo por
-   câmera (o radar de óleo e as que o admin marcar) e a tela do cliente mostra UMA por vez: o seletor
-   nasce no radar (o primeiro publicado — a ordem é a da instalação) e só aparece quando há mais de
-   uma. Sem escolha (ou com a escolha fora da lista, p.ex. depois de o bordo mudar o cadastro) a resposta
-   é a de sempre: com uma câmera só, nada muda. */
-function cameraDoHd(catalogos, escolhida) {
-  const ids = (catalogos || []).map((c) => String((c && c.camera_id) || '')).filter(Boolean);
-  if (escolhida && ids.includes(String(escolhida))) return String(escolhida);
-  return ids[0] || '';
+function chaveDaCamera(c) {
+  const r = (c && c.resumo) || {};
+  return String(r.camera || r.rotulo || '');
 }
 
-/* A lista de catálogos QUE A FITA MOSTRA: só a da câmera escolhida. Sem catálogo nenhum devolve [] — e a
-   tela segue dizendo o motivo (o `#hd-resumo`), como sempre. */
+function camerasDoCatalogo(catalogos) {
+  const lista = (catalogos || []).filter((c) => c && c.camera_id);
+  const chaves = [];
+  for (const c of lista) { const k = chaveDaCamera(c); if (k && !chaves.includes(k)) chaves.push(k); }
+  /* Qualquer catálogo SEM o tipo (`resumo.camera`) e' bordo antigo: a tela fica a de sempre — sem
+     filtro nenhum —, e o seletor não aparece (não se inventa tipo que o bordo não publicou). */
+  return chaves.length && chaves.length === new Set(lista.map(chaveDaCamera)).size ? chaves : [];
+}
+
+function cameraDoHd(catalogos, escolhida) {
+  const chaves = camerasDoCatalogo(catalogos);
+  if (escolhida && chaves.includes(String(escolhida))) return String(escolhida);
+  return chaves[0] || '';
+}
+
+/* A lista de catálogos QUE A FITA MOSTRA: só os do tipo escolhido (numa embarcação ou em TODAS — o
+   observador). Sem tipo no catálogo, devolve a lista inteira — a tela de sempre. */
 function catalogosDaCamera(catalogos, escolhida) {
   const lista = (catalogos || []).filter((c) => c && c.camera_id);
   if (!lista.length) return [];
-  const id = cameraDoHd(lista, escolhida);
-  return lista.filter((c) => String(c.camera_id) === id);
+  const chave = cameraDoHd(lista, escolhida);
+  return chave ? lista.filter((c) => chaveDaCamera(c) === chave) : lista;
 }
 
 /* O CATÁLOGO DA VEZ: o que a fita, o acervo do dia e o resumo usam. */
@@ -887,26 +896,23 @@ function catalogosDoHd() {
   return catalogosDaCamera((S.hd || {}).catalogos, S.cameraDoHd);
 }
 
-/* O SELETOR DE CÂMERA: só existe quando o bordo publica mais de uma (com uma só, a tela é a de sempre). */
+/* O SELETOR DE CÂMERA: só existe quando o bordo publica mais de um TIPO (com um só, a tela é a de sempre). */
 function preencherSeletorDeCamera() {
   const caixa = $('hd-camera-caixa'), sel = $('hd-camera');
   if (!caixa || !sel) return;
   const cat = (S.hd || {}).catalogos || [];
-  const ids = [];
-  for (const c of cat) { const id = String((c && c.camera_id) || ''); if (id && !ids.includes(id)) ids.push(id); }
+  const chaves = camerasDoCatalogo(cat);
   S.cameraDoHd = cameraDoHd(cat, S.cameraDoHd);
-  caixa.hidden = ids.length < 2;
+  caixa.hidden = chaves.length < 2;
   sel.innerHTML = '';
-  for (const id of ids) {
-    const c = cat.find((x) => String(x.camera_id) === id) || {};
+  for (const k of chaves) {
     const o = document.createElement('option');
-    o.value = id;
-    o.textContent = String((c.resumo && (c.resumo.rotulo || c.resumo.camera)) || id);
-    if (id === S.cameraDoHd) o.selected = true;
+    o.value = k;
+    o.textContent = k;
+    if (k === S.cameraDoHd) o.selected = true;
     sel.appendChild(o);
   }
 }
-
 function trechosDoCatalogo() {
   const cat = catalogosDoHd();
   const saida = [];

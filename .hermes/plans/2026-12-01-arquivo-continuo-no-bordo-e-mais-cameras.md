@@ -138,3 +138,15 @@ congelamento, ou ficam de fora por tempo indeterminado.
 3. Com a qualidade trocada no meio, o arquivo **continua tocável** e a emenda aparece. [P0]
 4. Duas câmeras gravando ao mesmo tempo: **duas** fitas, **dois** acervos, **uma** cota de disco. [P0]
 5. O custo: bytes/hora e IO do append medidos contra o estado de hoje. [P1]
+
+
+## 8. Mudança de escopo registrada — a tela do cliente (01/12/2026, F4 item 4)
+
+A tela de Gravações ganhou o **seletor de câmera** (`#hd-camera`, dentro do `#hd-filtro`) — é o item 4 do
+plano (*"seleção de câmera sem virar uma tela nova"*), aprovado com as demais decisões (D-01…D-04).
+
+Consequência para uma prova do dono: o `tests/e2e-play-do-trecho-e-seletor-sem-digitar.py` cobra *"nada de
+LISTAS"* na tela de Gravações. A regra é sobre a escolha do **DIA** (nada de lista de hora/minuto — isso
+mora na linha do tempo); o seletor de câmera é outro elemento e fica **escondido** quando há uma câmera só
+(todo bordo instalado hoje). A prova passou a contar só os selects que **não** são o de câmera e ganhou uma
+verificação nova de que ele está escondido com uma câmera — nenhuma verificação foi afrouxada.

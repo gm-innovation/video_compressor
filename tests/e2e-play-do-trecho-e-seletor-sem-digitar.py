@@ -218,11 +218,18 @@ def main() -> int:  # noqa: C901  (a prova e' longa de proposito: mede a jornada
             faixa = pag.locator("#hd-filtro")
             texto = faixa.locator('input[type="text"], input[type="datetime-local"], textarea').count()
             dias = faixa.locator('input[type="date"]').count()
-            listas = faixa.locator("select").count()
+            # O SELETOR DE CAMERA (feature 010, F4 item 4) e' o UNICO select da barra e NAO e' lista
+            # de dia: a regra do dono ("nada de LISTAS") e' sobre a escolha do DIA (hora/minuto moram
+            # na linha do tempo). Com UMA camera — o caso desta prova — ele nem aparece na tela.
+            listas = faixa.locator("select:not(#hd-camera)").count()
+            cameras = faixa.locator("select#hd-camera").count()
             checar("o DIA nao tem campo de digitacao (nada de text/datetime-local)",
                    texto == 0, f"{texto} campo(s) de digitacao")
             checar("o dia se escolhe no calendario (input type=date) e por passo — nada de LISTAS",
                    dias == 1 and listas == 0, f"date={dias} select={listas}")
+            checar("o unico seletor da barra e' o de CAMERA, e ele fica ESCONDIDO com uma camera so'",
+                   cameras == 1 and not pag.locator("#hd-camera-caixa").is_visible(),
+                   f"cameras={cameras} visivel={pag.locator('#hd-camera-caixa').is_visible()}")
 
             print()
             print("== 2. o passo de DIA anda de verdade (e o 'hoje' volta)")

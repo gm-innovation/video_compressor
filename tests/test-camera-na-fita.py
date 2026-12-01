@@ -43,9 +43,9 @@ def main() -> int:
         print("PULADO — sem `node` no PATH (a prova nao roda; a jornada fica NAO MEDIDA)")
         return 1
     fonte = APP.read_text(encoding="utf-8")
-    pedaco = recortar(fonte, "function cameraDoHd", "/* O CAT\u00c1LOGO DA VEZ")
+    pedaco = recortar(fonte, "function chaveDaCamera", "/* O CAT\u00c1LOGO DA VEZ")
     print("     recorte de app.js:", len(pedaco.splitlines()), "linha(s) do proprio app")
-    for nome in ("function cameraDoHd", "function catalogosDaCamera"):
+    for nome in ("function chaveDaCamera", "function cameraDoHd", "function catalogosDaCamera"):
         if nome not in pedaco:
             print(f"FALHA o recorte nao trouxe `{nome}` — a prova nao estaria medindo o app")
             return 1
@@ -83,6 +83,24 @@ const saida = {
   semEscolhaUndefined: cameraDoHd(dois, undefined),
   semEscolhaNull: cameraDoHd(dois, null),
 };
+const doTipo = (id, tipo, arquivos) => ({ camera_id: id, resumo: { camera: tipo, rotulo: tipo, ligada: true },
+  blocos: (arquivos || []).map((a) => ({ arquivo: a, bytes: 10 })) });
+const radarA = doTipo('cam-a', 'radar', ['a-1.ts']);
+const radarB = doTipo('cam-b', 'radar', ['b-1.ts']);
+const flirA = doTipo('cam-c', 'flir', ['c-1.ts']);
+const observador = [radarA, radarB, flirA];
+saida.observadorChave = cameraDoHd(observador, '');
+saida.observadorLista = ids(catalogosDaCamera(observador, ''));
+saida.observadorBlocos = catalogosDaCamera(observador, '').reduce((n, c) => n + c.blocos.length, 0);
+saida.observadorFlir = ids(catalogosDaCamera(observador, 'flir'));
+saida.observadorBlocosFlir = catalogosDaCamera(observador, 'flir').reduce((n, c) => n + c.blocos.length, 0);
+saida.bordoAntigo = cameraDoHd([{ camera_id: 'cam-x' }], '');
+saida.bordoAntigoLista = ids(catalogosDaCamera([{ camera_id: 'cam-x' }, { camera_id: 'cam-y' }], 'cam-y'));
+const semTipo = [{ camera_id: 'r-a', resumo: { total: 15, blocos: 1 }, blocos: [{ arquivo: 'x.ts' }] },
+                 { camera_id: 'r-b', resumo: { total: 15, blocos: 1 }, blocos: [{ arquivo: 'y.ts' }] }];
+saida.semTipoChave = cameraDoHd(semTipo, '');
+saida.semTipoLista = ids(catalogosDaCamera(semTipo, ''));
+saida.semTipoBlocos = catalogosDaCamera(semTipo, '').reduce((n, c) => n + c.blocos.length, 0);
 console.log(JSON.stringify(saida));
 """
 
@@ -117,6 +135,17 @@ console.log(JSON.stringify(saida));
            d["vazio"] == "" and d["vazioLista"] == [] and d["semId"] == "" and d["semIdLista"] == [])
     checar("catalogo sem `camera_id` (bordo velho) nao vira uma camera fantasma",
            d["semId"] == "" and d["semIdLista"] == [])
+    checar("o observador ve' o radar do MESMO tipo em embarcacoes diferentes na MESMA fita",
+           d["observadorChave"] == "radar" and d["observadorLista"] == ["cam-a", "cam-b"]
+           and d["observadorBlocos"] == 2, f'{d["observadorChave"]} {d["observadorLista"]}')
+    checar("e escolhendo o FLIR, a fita do observador e' so' a dos FLIR (1 bloco, nao 3)",
+           d["observadorFlir"] == ["cam-c"] and d["observadorBlocosFlir"] == 1, str(d["observadorFlir"]))
+    checar("catalogo SEM o tipo (bordo antigo) nao inventa filtro: a tela e' a de sempre",
+           d["bordoAntigo"] == "" and d["bordoAntigoLista"] == ["cam-x", "cam-y"],
+           f'{d["bordoAntigo"]} {d["bordoAntigoLista"]}')
+    checar("e o catalogo sem `resumo.camera` mostra TUDO junto (o observador nao perde embarcacao)",
+           d["semTipoChave"] == "" and d["semTipoLista"] == ["r-a", "r-b"] and d["semTipoBlocos"] == 2,
+           f'{d["semTipoChave"]} {d["semTipoLista"]}')
 
     print()
     if FALHAS:
@@ -124,8 +153,9 @@ console.log(JSON.stringify(saida));
         for f in FALHAS:
             print("  - " + f)
         return 1
-    print("RESULTADO: tudo passou — a tela mostra UMA camera por vez (a escolhida), com uma so' e' a de "
-          "sempre e escolha invalida nao apaga a fita.")
+    print("RESULTADO: tudo passou — a tela mostra UMA camera por vez (a escolhida), o TIPO atravessa as "
+          "embarcacoes (o observador ve' o radar de todas), com uma so' e' a de sempre e escolha invalida "
+          "nao apaga a fita.")
     return 0
 
 
