@@ -729,8 +729,15 @@ def _do_cadastro() -> dict:
         # de video e' exclusivo. O `TypeError` e' a compatibilidade com um `api` mais antigo (ou com os
         # dobres dos testes), que so' conhece a forma sem argumento.
         api = _modulo_da_api()
+        alvo = camera()
+        if alvo == CAMERA_PADRAO:
+            # A CAMERA DE SEMPRE pede pelo caminho de sempre (o `tipo='radar'` do cadastro, com o
+            # `tipo_definido_pelo_admin` decidindo). Passar "radar" como nome de camera mudaria a
+            # RESPOSTA quando o admin renomeia — e o motivo de "nenhuma camera de radar" do produto tem
+            # de continuar sendo o dele (ha' prova disso: test-o-hd-acha-o-dispositivo-do-radar).
+            alvo = ""
         try:
-            return dict(api.dispositivo_do_radar(camera()) or {})
+            return dict(api.dispositivo_do_radar(alvo) or {})
         except TypeError:
             return dict(api.dispositivo_do_radar() or {})
     except Exception as e:  # noqa: BLE001
