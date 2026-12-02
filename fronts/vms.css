@@ -47,6 +47,12 @@ body[data-tela="gravacoes"] .cabecalho-dir{margin-left:auto}
 .pil{border:1px solid var(--borda2);background:#131c2b;border-radius:9px;padding:7px 11px;font-size:12.5px;
   display:flex;align-items:center;gap:7px}
 .pil:hover{background:#182338}
+/* O LINK-PÍLULA (`<a class="pil">`, como o "baixar o trecho" do player) PRECISA PARECER BOTÃO: sem o azul
+   e o sublinhado do link cru (o dono viu a pílula azul sublinhada no print, 02/12/2026) e sem cor que
+   desapareça no fundo. Sem `href` (o trecho ainda não está em terra) ele fica esmaecido, e não sumido. */
+a.pil{display:inline-block;color:var(--texto);text-decoration:none;cursor:pointer}
+a.pil:visited{color:var(--texto)}
+a.pil[aria-disabled="true"]{opacity:.55;cursor:default}
 .pil.on{border-color:var(--azul);color:#fff;background:#16233a}
 .pil.ia{border-color:var(--azul)}
 select.pil{padding:7px 9px}
@@ -391,8 +397,13 @@ body[data-tela="gravacoes"] #hd-janela-player.py-fullscreen{position:fixed;inset
   font-size:10px;padding:1px 5px;border-radius:4px;white-space:nowrap;font-weight:600;
   font-family:'JetBrains Mono',Consolas,monospace}
 .ldd-cursor.oculto,.ldd-agora.oculto,.ldd-selecao.oculto{display:none}
+/* A BARRA DO TRECHO MARCADO OCUPA O LUGAR DELA SEMPRE (dono, 02/12/2026: "precisa ficar tudo fixo na tela"):
+   ela aparecia/sumia com a marcação e a FITA PULAVA 50 px embaixo (medido na prova 016: a fita ia de 164 px
+   para 114 px). `min-height` reserva a altura da barra cheia, então marcar, limpar ou abrir as ações do
+   intervalo não move mais a fita nem o player. */
 .ldd-intervalo{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:9px;padding-top:8px;
-  border-top:1px dashed #26364d;font-size:11px;color:var(--fraco,#94a3b8)}
+  border-top:1px dashed #26364d;font-size:11px;color:var(--fraco,#94a3b8);min-height:45px}
+.ldd-int-vazio{color:var(--fraco,#94a3b8)}
 .ldd-int-rotulo{color:#cbd5e1}
 .ldd-int-estado{color:#93c5fd}
 .ldd-int-estado.aviso{color:var(--aviso,#f59e0b)}

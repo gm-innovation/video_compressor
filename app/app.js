@@ -1349,8 +1349,17 @@ function desenharIntervalo(blocos) {
   limpar(cx);
   const sel = S.selecao;
   const it = S.intervalo;
-  if (!sel && !it) { cx.classList.add('oculto'); return; }
+  /* A BARRA OCUPA O LUGAR DELA SEMPRE (dono, 02/12/2026: "precisa ficar tudo fixo na tela"): enquanto ela
+     era `display:none` sem marcação, a fita pulava 50 px ao marcar/limpar (medido na prova 016: a caixa da
+     fita ia de 164 px para 114 px). O lugar reservado é a altura da barra cheia (`.ldd-intervalo`). */
   cx.classList.remove('oculto');
+  if (!sel && !it) {
+    const vazio = document.createElement('span');
+    vazio.className = 'ldd-int-vazio';
+    vazio.textContent = 'arraste na fita para marcar o trecho e baixar';
+    cx.appendChild(vazio);
+    return;
+  }
   if (sel) {
     const minutos = minutosDaSelecao(sel);
     const tem = !!blocoDaSelecao(blocos, sel);
@@ -1459,12 +1468,24 @@ function ligarTrilha() {
       S.selecao = { de: Math.round(a.min), ate: Math.round(a.max) };
       S.cursor = S.selecao.de;
     } else {
-      S.janelaIni = null;
-      S.selecao = null;
-      S.intervalo = null;
+      /* O CLIQUE NA FITA NAO APAGA O TRECHO MARCADO E NAO TROCA A IMAGEM POR UMA TELA VAZIA (dono,
+         02/12/2026, sobre a 0.48.0: "quando clico na faixa o player fecha, esta' cheio de bugs").
+         O que o clique fazia: zerava `S.selecao`/`S.intervalo` (o trecho marcado sumia e a barra de acoes
+         fechava — a fita pulava) e trocava o trecho do cliente pelo bloco debaixo do ponteiro, que ainda
+         nao tem bytes — e sem bytes a caixa do video esconde (`pintaEstadoDoTrecho`): a tela ficava vazia
+         e parecia o player fechando.
+         O que ele FAZ agora: leva o cursor, PEDE o bloco apontado ao bordo (a regra do DVR que o dono
+         escreveu: "clique = levar o cursor e assistir dali") e so' TROCA o trecho quando o bloco
+         apontado ja' tem bytes em terra — ou quando nao ha nada tocando. O trecho marcado so' sai no
+         "limpar". */
       S.cursor = Math.round(a.base);
       const b = blocoDoCursor(S.blocosDoDia);
-      if (b) tocarTrecho(b.camera_id, b.arquivo);
+      if (b) {
+        pedirSeFalta(b.camera_id, b.arquivo);
+        if (!S.tocando || trechoTemBytes(pedidoDoTrecho(b.camera_id, b.arquivo))) {
+          tocarTrecho(b.camera_id, b.arquivo);
+        }
+      }
     }
     desenharLinhaDoDia();
   };
@@ -1601,6 +1622,19 @@ function montarPlayer(cx) {
   baixarTrecho.setAttribute('download', '');
   baixarTrecho.setAttribute('data-papel', 'baixarTrecho');
   baixarTrecho.textContent = 'baixar o trecho';
+  /* O CLIQUE SEM DESTINO NÃO PODE SER UM BECO SEM SAÍDA (dono, 02/12/2026: "o botão de baixar o trecho
+     também não funciona"). Com o trecho em terra, o `href` está posto e o navegador baixa; sem o arquivo,
+     o clique PEDE o trecho ao bordo e a tela passa a dizer em que pé está. */
+  baixarTrecho.addEventListener('click', (ev) => {
+    if (baixarTrecho.getAttribute('href')) return;
+    ev.preventDefault();
+    const t = S.tocando;
+    if (!t) return;
+    const marcado = S.selecao ? blocoDaSelecao(S.blocosDoDia || [], S.selecao) : null;
+    const alvo = marcado || t;
+    pedirSeFalta(alvo.camera_id, alvo.arquivo);
+    desenharTrecho();
+  });
   /* VOLTAR para a lista (feature 012: o player esconde a lista, o "voltar" mostra ela de novo). */
   const voltar = document.createElement('button'); voltar.className = 'pil'; voltar.textContent = '← voltar para a lista';
   voltar.setAttribute('data-voltar', ''); voltar.setAttribute('aria-label', 'Voltar para a lista');
@@ -1654,6 +1688,10 @@ function montarPlayer(cx) {
   v1.addEventListener('ended', () => aoTerminarSlot(1));
   /* Atualiza o botão de play/pausa quando o vídeo tocar/pausar (pelo navegador ou pelo usuário). */
   const atualizarPlay = () => {
+    /* O PLAYER PODE JÁ TER FECHADO QUANDO O EVENTO CHEGA (medido na prova 016, 02/12/2026: fechar o trecho
+       tira os <video> da tela, mas o `pause` que a remoção dispara chega depois — `PLAYER` já é null e o
+       handler estourava `Cannot read properties of null (reading 'vids')` no console do cliente). */
+    if (!PLAYER) return;
     const v = PLAYER.vids[PLAYER.ativo];
     if (v && play) {
       play.textContent = v.paused ? '▶' : '❚❚';
@@ -1839,21 +1877,32 @@ function desenharTrecho() {
                                                        : tituloDoArquivo(t.arquivo));
   if (P.btnBaixar) {
     /* R-C04 (dono, 02/12/2026): "baixar o trecho" baixa O TRECHO MARCADO na fita. Se não há marcação,
-       baixa o que está tocando — e o rótulo com o tamanho NUNCA sai vazio (o dono viu a pílula vazia). */
+       baixa o que está tocando — e o rótulo com o tamanho NUNCA sai vazio (o dono viu a pílula vazia).
+       O BOTÃO NÃO PODE OFERECER UM LINK QUE NÃO BAIXA (dono, 02/12/2026, sobre a 0.48.0: "o botão de baixar
+       o trecho também não funciona"): `/api/hd/baixar` responde 404 "trecho não está pronto em terra" para
+       o pedido que ainda não chegou — e o `href` era escrito assim que o pedido existia, pronto ou não. O
+       `href` passa a existir SÓ quando o trecho está em terra; sem ele, o botão diz o que falta ("aguardando
+       o barco") e o clique pede o trecho ao bordo (o DOM do botão não pode ser um beco sem saída).
+       O rótulo diz o tamanho do arquivo que o botão entrega — antes ele mostrava os minutos do trecho
+       MARCADO ao lado do pedido de UM bloco (marcar 3 min e receber 1 min é o "não funciona" do dono). */
     const marcado = S.selecao ? blocoDaSelecao(S.blocosDoDia || [], S.selecao) : null;
     const pMarcado = marcado ? pedidoDoTrecho(marcado.camera_id, marcado.arquivo) : null;
     /* SEM PEDIDO NÃO HÁ ARQUIVO PARA BAIXAR (prova 015, 02/12/2026): marcado o trecho, o pedido dele é feito
-       aqui — senão o "baixar o trecho" abria o trecho que está tocando, ou pior, ficava sem destino nenhum
-       (o botão pílula sem href que o dono viu). Para o cliente, marcar na fita é pedir o trecho. */
+       aqui — senão o "baixar o trecho" abria o trecho que está tocando, ou pior, ficava sem destino nenhum.
+       Para o cliente, marcar na fita é pedir o trecho. */
     if (marcado && !pMarcado) pedirSeFalta(marcado.camera_id, marcado.arquivo);
-    if (pMarcado) {
-      P.btnBaixar.textContent = 'baixar o trecho (' + minutosDaSelecao(S.selecao) + ' min)';
-      P.btnBaixar.href = '/api/hd/baixar?id=' + encodeURIComponent(pMarcado.id);
+    const pBaixar = marcado ? pMarcado : p;
+    const pronto = !!(pBaixar && pBaixar.estado === 'enviado');
+    if (pronto) {
+      P.btnBaixar.href = '/api/hd/baixar?id=' + encodeURIComponent(pBaixar.id);
+      P.btnBaixar.removeAttribute('aria-disabled');
     } else {
-      const fx = faixaDoBloco(t.arquivo);
-      P.btnBaixar.textContent = 'baixar o trecho' + (fx ? (' (' + fx.min + ')') : '');
-      if (p) P.btnBaixar.href = '/api/hd/baixar?id=' + encodeURIComponent(p.id);
+      P.btnBaixar.removeAttribute('href');
+      P.btnBaixar.setAttribute('aria-disabled', 'true');
     }
+    const fx = faixaDoBloco((marcado || t).arquivo);
+    P.btnBaixar.textContent = 'baixar o trecho' + (fx ? (' (' + fx.min + ')') : '')
+      + (pronto ? '' : ' — aguardando o barco');
   }
   if (!p) pedirSeFalta(t.camera_id, t.arquivo);
   /* A ORDEM do PRÓXIMO bloco vai CEDO (não no fim do atual) — o bordo já começa a mandar. */
