@@ -284,8 +284,9 @@ table.historico tr:last-child td{border-bottom:0}
 /* o que a faixa diz quando NÃO há o que mostrar (motivo medido pelo bordo) e o aviso de bloco ilegível:
    em âmbar, porque é uma informação do estado do bordo — não é enfeite. */
 .faixa-hd .rotulo-hd.aviso{color:var(--aviso,#f59e0b)}
-/* O seletor de câmera só aparece quando o bordo publica mais de uma câmera (o `.grupo-hd` é
-   `inline-flex`, que vence o `[hidden]` do navegador — por isso a regra explícita). */
+/* O seletor de câmera FICA À VISTA sempre que o bordo publica alguma câmera no HD (dono, 02/12/2026,
+   componente 1 dos recortes do mockup). O `.grupo-hd` é `inline-flex`, que vence o `[hidden]` do
+   navegador — por isso a regra explícita. R-C03: ele vale só para o que vem do HD. */
 #hd-camera-caixa[hidden]{display:none}
 
 /* AS ABAS (feature 012, item 5 — dono, 02/12/2026): "Gravado do HD" e "Gravado ao Vivo" acima do

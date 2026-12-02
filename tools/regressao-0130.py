@@ -445,6 +445,16 @@ PROVAS = (
     # DOIS `spawn` do `desktop/servidor.js` tem de esconder a janela de console (`windowsHide`: sem ele o
     # Windows abre uma janela por filho, e a reabre a cada reinicio, num PC de bordo sem ninguem olhando).
     "tests/test-app-sobe-o-servidor-local.py",
+    # A TELA DE GRAVACOES COM OS COMPONENTES DO MOCKUP NO LUGAR E A FITA MARCANDO SO' O ARRASTADO (feature
+    # Reversa 014, rodada 0.47.0). O dono devolveu a 0.46.0 com cinco recortes numerados do mockup congelado
+    # (*"nao, nao esta' com o layout novo, onde estao esses componentes?"*) e respondeu C-01..C-05. A prova
+    # cobre o seletor de camera visivel, a pausa na BARRA (nao no cabecalho), os rotulos de "baixar o trecho
+    # (N min)" e "tela cheia", o "baixar" apontando para o TRECHO MARCADO (R-C04), o arrasto no zoom de 20m
+    # marcando so' o arrastado (o defeito medido: `Number(null) === 0` fazia a fita saltar para 00:00 e marcar
+    # o acervo inteiro — o print do dono), o trecho que nao abre SUMINDO da fita (R-C02), "assistir dali"
+    # abrindo o bloco marcado num clique (R-C01), o trecho que chega abrindo sozinho em ate' 6 s e a lista
+    # com o rotulo da camera em vez do id cru do dispositivo.
+    "tests/e2e-a-tela-de-gravacoes-como-o-dono-pediu.py",
 )
 
 

@@ -287,20 +287,28 @@ def main() -> int:  # noqa: C901
             return a ? (a.getAttribute('href') || '') : ''; }""")
         checar("o 'baixar o trecho' aponta para o pedido do TRECHO MARCADO (ped-11)", "id=ped-11" in href,
                f"href={href!r}")
+        # A FOTO DA TELA (a conferencia visual do dono: o mockup congelado contra o que esta' no ar)
+        foto = pathlib.Path(os.environ.get("LOCALAPPDATA", str(tmp))) / "Temp" / "014-a-tela-como-o-dono-pediu.png"
+        try:
+            pag.screenshot(path=str(foto), full_page=True)
+            print(f"     foto da tela: {foto}")
+        except Exception as e:  # noqa: BLE001
+            print(f"     (nao consegui salvar a foto: {e})")
 
         print("\n== 7. A FITA MARCA SO' O ARRASTADO, EM QUALQUER ZOOM (o defeito medido)")
         pag.click('#ldd-zoom button[data-janela="20"]')
         pag.wait_for_timeout(700)
         antes = estado(pag)
         c = antes["campo"]
-        pag.mouse.move(c["l"] + c["w"] * 0.30, c["t"] + c["h"] / 2); pag.mouse.down()
-        pag.mouse.move(c["l"] + c["w"] * 0.33, c["t"] + c["h"] / 2, steps=4); pag.mouse.up()
+        pag.mouse.move(c["l"] + c["w"] * 0.20, c["t"] + c["h"] / 2); pag.mouse.down()
+        pag.mouse.move(c["l"] + c["w"] * 0.60, c["t"] + c["h"] / 2, steps=4); pag.mouse.up()
         pag.wait_for_timeout(900)
         depois = estado(pag)
         sel = depois["selecao"] or {}
         amplitude = (sel.get("ate", 0) - sel.get("de", 0)) if sel else 0
         checar("marcou alguma coisa", bool(sel), f"selecao={depois['selecao']}")
-        checar("o arrasto de 3% no zoom de 20m marca ate' 6 min (nao o acervo inteiro)", amplitude <= 6,
+        checar("o arrasto no zoom de 20m marca o que foi arrastado (ate' 10 min, nao o acervo inteiro)",
+               bool(sel) and amplitude <= 10,
                f"amplitude={amplitude} min, selecao={depois['selecao']}")
         checar("a fita NAO salta para 00:00 quando o zoom nao e' 24h",
                (depois["fitaIni"] or 0) > 100, f"fitaIni={depois['fitaIni']} (antes={antes['fitaIni']})")
@@ -327,7 +335,15 @@ def main() -> int:  # noqa: C901
         con = sqlite3.connect(str(banco))
         con.execute("UPDATE hd_pedidos SET estado='pedido', trecho='', bytes=0 WHERE id='ped-11'")
         con.commit()
-        botao = pag.query_selector("#ldd-intervalo button")     # 'assistir dali' com a marcacao ainda viva
+        # marca de novo o trecho das 11:00 (o arrasto do zoom de 20m mexeu na marcacao)
+        pag.click('#ldd-zoom button[data-janela="1440"]')
+        pag.wait_for_timeout(700)
+        c = estado(pag)["campo"]
+        x1 = c["l"] + c["w"] * (659 / 1440)
+        pag.mouse.move(x1, c["t"] + c["h"] / 2); pag.mouse.down()
+        pag.mouse.move(x1 + c["w"] * (4 / 1440), c["t"] + c["h"] / 2, steps=4); pag.mouse.up()
+        pag.wait_for_timeout(900)
+        botao = pag.query_selector("#ldd-intervalo button")     # 'assistir dali' com a marcacao viva
         if botao:
             botao.click()                                      # abre o que esta' em voo
         pag.wait_for_timeout(1500)

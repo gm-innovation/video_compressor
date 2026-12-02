@@ -29,7 +29,19 @@ const $ = (id) => document.getElementById(id);
 const limpar = (el) => { while (el.firstChild) el.removeChild(el.firstChild); };
 const esc = (s) => String(s === null || s === undefined ? '' : s);
 const dois = (n) => String(n).padStart(2, '0');
-const rotuloDe = (id) => { const achou = (S.cameras || []).find((c) => c.id === id); return achou ? achou.rotulo : id; };
+/* O NOME DA CÂMERA NA TELA. O `S.cameras` é a lista da EMBARCAÇÃO (o admin cadastrou ali); o id que vem
+   do HD pode ser o id CRU do dispositivo que o PC de captura achou (`cam-device-xyz`) — nesse caso o nome
+   está no catálogo do bordo. Sem este recuo o cliente via o id cru na lista (defeito medido na VPS do dono,
+   02/12/2026: "onde estão esses componentes?"). */
+const NOMES_DE_TIPO = { radar: 'Radar de óleo', flir: 'FLIR (térmica)' };
+const rotuloDe = (id) => {
+  const achou = (S.cameras || []).find((c) => c.id === id);
+  if (achou && achou.rotulo) return achou.rotulo;
+  const cat = ((S.hd || {}).catalogos || []).find((c) => c.camera_id === id);
+  const r = (cat && cat.resumo) || {};
+  const nome = r.camera_rotulo || NOMES_DE_TIPO[r.camera] || '';
+  return nome ? String(nome) : id;
+};
 
 async function api(rota, opcoes) {
   const r = await fetch(rota, Object.assign({ credentials: 'same-origin', headers: { 'Content-Type': 'application/json' } }, opcoes));
@@ -904,10 +916,14 @@ function preencherSeletorDeCamera() {
   const cat = (S.hd || {}).catalogos || [];
   const chaves = camerasDoCatalogo(cat);
   S.cameraDoHd = cameraDoHd(cat, S.cameraDoHd);
-  caixa.hidden = chaves.length < 2;
+  /* O SELETOR FICA À VISTA (dono, 02/12/2026, componente 1 dos recortes do mockup: "onde estão esses
+     componentes?"). Antes ele só aparecia com 2+ tipos publicados e ficava escondido com um só — o cliente
+     não sabia de QUAL câmera era a gravação. R-C03: ele vale só para o que vem do HD. */
+  caixa.hidden = chaves.length === 0;
   sel.innerHTML = '';
-  /* Mapa de tipos para nomes (feature 012): radar → "Radar de óleo", flir → "FLIR (térmica)". */
-  const nomes = { radar: 'Radar de óleo', flir: 'FLIR (térmica)' };
+  /* Mapa de tipos para nomes (feature 012): radar → "Radar de óleo", flir → "FLIR (térmica)" — o mesmo
+     NOMES_DE_TIPO que a lista usa (uma fonte só, para a tela não dizer dois nomes diferentes). */
+  const nomes = NOMES_DE_TIPO;
   for (const k of chaves) {
     const o = document.createElement('option');
     o.value = k;
@@ -996,8 +1012,16 @@ const BLOCO_SEGUNDOS = 60;
 const FAIXA_TOLERANCIA_SEGUNDOS = 90;      /* um bloco perdido NÃO abre vão; 2 ou mais abrem */
 const JANELAS_DA_FITA = [['24h', 1440], ['2h', 120], ['1h', 60], ['30m', 30], ['20m', 20], ['5m', 5]];
 
+/* R-C02 (dono, 02/12/2026: "some"): o trecho que NÃO ABRE (gravado sem SPS/PPS) SAI da fita. O motivo é
+   medido pelo bordo e já está no pedido daquele bloco — mostrar a faixa seria prometer o que não toca. */
+function trechoPerdido(b) {
+  const p = pedidoDoTrecho(b.camera_id, b.arquivo);
+  return !!(p && p.estado === 'erro' && /SPS\/PPS/i.test(p.motivo || ''));
+}
 function blocosDoDia(dia) {
-  return trechosDoCatalogo().filter((b) => String(b.inicio).slice(0, 10) === dia);
+  return trechosDoCatalogo()
+    .filter((b) => String(b.inicio).slice(0, 10) === dia)
+    .filter((b) => !trechoPerdido(b));
 }
 
 /* O minuto do relógio (0..1440) a partir do `inicio` do bloco — o componente LOCAL do ISO, que é o
@@ -1078,7 +1102,13 @@ function bandaDaFaixa(f) {
 function janelaDaFita() {
   const janela = Number(S.janela) || 1440;
   if (janela >= 1440) return 0;
-  if (S.arrastando && Number.isFinite(Number(S.janelaIni))) return Number(S.janelaIni);
+  /* A JANELA CONGELADA NO ARRASTO: `S.janelaIni` só vale se for um número de verdade. O `Number(null)` é
+     0 e PASSA no `Number.isFinite` — era esse o defeito medido na sonda 019 (02/12/2026): fora do zoom de
+     24h o índice do arrasto virava relativo a 00:00, a fita saltava para o começo do dia e a marcação
+     corria até o dedo (o `00:07 → 11:16 (120 min)` do print do dono). */
+  if (S.arrastando && S.janelaIni !== null && S.janelaIni !== undefined && Number.isFinite(Number(S.janelaIni))) {
+    return Number(S.janelaIni);
+  }
   const c = Number.isFinite(Number(S.cursor)) ? Number(S.cursor) : 720;
   /* A AGULHA ANDA NO MEIO E O "AGORA" FECHA A JANELA (dono, 01/12/2026: "a agulha se mova por segundos,
      não por minutos"): centrada no cursor, a agulha tem o passado e o futuro à vista. Quando o cursor
@@ -1374,8 +1404,11 @@ function ligarTrilha() {
   trilha.addEventListener('pointerdown', (ev) => {
     const m = minutoDoEvento(ev);
     if (m === null) return;
-    S.arrastando = { base: m, min: m, max: m, moveu: false };
+    /* A JANELA VIGENTE É CONGELADA ANTES DE LIGAR O ARRASTO (sonda 019, 02/12/2026): com o
+       `S.arrastando` já ligado, o `janelaDaFita()` lia o `S.janelaIni` ainda NULO como 0 e a fita saltava
+       para o começo do dia. Congelando primeiro, o arrasto fica relativo à janela que o cliente está vendo. */
     S.janelaIni = janelaDaFita();
+    S.arrastando = { base: m, min: m, max: m, moveu: false };
     try { trilha.setPointerCapture(ev.pointerId); } catch (e) { /* sem captura, segue */ }
     ev.preventDefault();
   });
@@ -1520,8 +1553,9 @@ function montarPlayer(cx) {
     if (v.paused) { v.play(); play.textContent = '❚❚'; play.setAttribute('aria-label', 'Pausar'); }
     else { v.pause(); play.textContent = '▶'; play.setAttribute('aria-label', 'Continuar'); }
   });
-  /* Feature 012, item 4 (dono, 02/12/2026): BOTÃO de tela cheia na JANELA (vídeo + fita + controles). */
-  const cheia = document.createElement('button'); cheia.className = 'pil'; cheia.textContent = '⛶';
+  /* Feature 012, item 4 (dono, 02/12/2026): BOTÃO de tela cheia na JANELA (vídeo + fita + controles).
+     O RÓTULO é do mockup congelado ("⛶ tela cheia") — o dono cobrou: só o símbolo não diz o que faz. */
+  const cheia = document.createElement('button'); cheia.className = 'pil'; cheia.textContent = '⛶ tela cheia';
   cheia.setAttribute('data-papel', 'cheia'); cheia.setAttribute('aria-label', 'Tela cheia');
   cheia.addEventListener('click', () => {
     /* A tela cheia é da .janela-do-player (#hd-janela-player), que contém o player E a fita. Assim ambos
@@ -1539,7 +1573,9 @@ function montarPlayer(cx) {
   const voltar = document.createElement('button'); voltar.className = 'pil'; voltar.textContent = '← voltar para a lista';
   voltar.setAttribute('data-voltar', ''); voltar.setAttribute('aria-label', 'Voltar para a lista');
   voltar.addEventListener('click', () => { S.tocando = null; desenharTrecho(); });
-  chapeu.append(h, play, baixarTrecho, cheia, voltar);
+  /* O DONO (02/12/2026, com os recortes numerados do mockup): a PAUSA é o PRIMEIRO controle da BARRA de
+     reprodução, não do cabeçalho. O cabeçalho leva título, "baixar o trecho", "tela cheia" e "voltar". */
+  chapeu.append(h, baixarTrecho, cheia, voltar);
   /* REMOVIDO "janela" desta div: ela colide com a classe .janela das células da grade. */
   const caixa = document.createElement('div'); caixa.className = 'duplo-video';
   /* Feature 012, item 2: SEM controles nativos do <video> — os controles são os nossos (acima). */
@@ -1562,7 +1598,9 @@ function montarPlayer(cx) {
   tempos.setAttribute('data-papel', 'tempos'); tempos.textContent = '--:--:-- / --:--:--';
   const volume = document.createElement('button'); volume.className = 'pil'; volume.textContent = '🔊';
   volume.setAttribute('data-papel', 'volume'); volume.setAttribute('aria-label', 'Ligar/desligar o som');
-  barra.append(volta10, prog, avanca10, tempos, volume);
+  /* A PAUSA ABRE A BARRA (o mockup congelado, 02/12/2026): play/pausa, −10 s, a fita de progresso, +10 s,
+     os tempos e o volume. */
+  barra.append(play, volta10, prog, avanca10, tempos, volume);
   const fmtT = (x) => (isFinite(x) && x >= 0)
     ? [Math.floor(x / 3600), Math.floor((x % 3600) / 60), Math.floor(x % 60)]
         .map((n) => String(n).padStart(2, '0')).join(':')
@@ -1735,9 +1773,10 @@ function pintaEstadoDoTrecho() {
          + 'acompanhando')
       : (parcial > 0
          ? ('chegando do bordo em tempo real: já recebi ' + emMB(parcial)
+            + (p.bytes > parcial ? (' de ' + emMB(p.bytes)) : '')
             + ' — o vídeo toca o que chegou e continua buscando' + textoDeEspera(p.ha_segundos))
-         : ('o bordo está enviando este trecho — o vídeo abre assim que os primeiros bytes chegarem'
-            + textoDeEspera(p.ha_segundos)));
+         : ('o bordo está enviando este trecho' + (p.bytes > 0 ? (' (' + emMB(p.bytes) + ')') : '')
+            + ' — o vídeo abre assim que os primeiros bytes chegarem' + textoDeEspera(p.ha_segundos)));
   }
   limpar(P.acoes);
   /* O "baixar" do trecho mora no CABEÇALHO ("baixar o trecho (N min)"), como no mockup congelado da 013:
@@ -1767,9 +1806,18 @@ function desenharTrecho() {
   P.h.textContent = 'Reprodução do trecho · ' + (quando ? (quando.dia + ' ' + quando.hora)
                                                        : tituloDoArquivo(t.arquivo));
   if (P.btnBaixar) {
-    const fx = faixaDoBloco(t.arquivo);
-    P.btnBaixar.textContent = 'baixar o trecho' + (fx ? (' (' + fx.min + ')') : '');
-    if (p) P.btnBaixar.href = '/api/hd/baixar?id=' + encodeURIComponent(p.id);
+    /* R-C04 (dono, 02/12/2026): "baixar o trecho" baixa O TRECHO MARCADO na fita. Se não há marcação,
+       baixa o que está tocando — e o rótulo com o tamanho NUNCA sai vazio (o dono viu a pílula vazia). */
+    const marcado = S.selecao ? blocoDaSelecao(S.blocosDoDia || [], S.selecao) : null;
+    const pMarcado = marcado ? pedidoDoTrecho(marcado.camera_id, marcado.arquivo) : null;
+    if (pMarcado) {
+      P.btnBaixar.textContent = 'baixar o trecho (' + minutosDaSelecao(S.selecao) + ' min)';
+      P.btnBaixar.href = '/api/hd/baixar?id=' + encodeURIComponent(pMarcado.id);
+    } else {
+      const fx = faixaDoBloco(t.arquivo);
+      P.btnBaixar.textContent = 'baixar o trecho' + (fx ? (' (' + fx.min + ')') : '');
+      if (p) P.btnBaixar.href = '/api/hd/baixar?id=' + encodeURIComponent(p.id);
+    }
   }
   if (!p) pedirSeFalta(t.camera_id, t.arquivo);
   /* A ORDEM do PRÓXIMO bloco vai CEDO (não no fim do atual) — o bordo já começa a mandar. */
@@ -2711,6 +2759,17 @@ setInterval(async () => {
   /* O INTERVALO em voo ("3 de 10 minutos chegaram") tambem se atualiza sozinho ate' o terra juntar. */
   if (S.intervalo && !S.intervalo.pronto && !S.intervalo.erro) await atualizarIntervalo();
 }, 15000);
+/* O TRECHO ABERTO NÃO PODE PARECER TRAVADO (dono, 02/12/2026: "a tela continua da mesma forma e agora nem
+   abrindo o player está mais"). Com o player ABERTO e um pedido vivo (o trecho que o bordo está mandando, ou
+   o próximo que já foi pedido), o catálogo se atualiza a cada 3 s — o vídeo abre sozinho assim que o pedido
+   vira `enviado`, sem o cliente ter de sair e voltar na tela. O relógio de 15 s continua para o resto. */
+setInterval(async () => {
+  if (S.tela !== 'gravacoes' || !S.tocando) return;
+  const vivos = (((S.hd || {}).pedidos) || []).some((p) => p.estado === 'pedido' || p.estado === 'pedindo');
+  if (!vivos) return;
+  await carregarHd();
+  if (S.tela === 'gravacoes') desenharTela();
+}, 3000);
 /* fechou a aba/navegador: avisa na hora; desligar o computador fica por conta do batimento */
 window.addEventListener('pagehide', () => {
   for (const id of (S.minhas || [])) {
