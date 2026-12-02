@@ -467,6 +467,18 @@ PROVAS = (
     # mudava o estado e nao a tela — o estado exato do print do dono), o "sair" no canto superior direito, o
     # campo de data preenchido, a fita sem a linha de legenda e com a nota curta do print, e a tela sem erro.
     "tests/e2e-a-fita-o-cabecalho-e-as-abas-como-o-print.py",
+    # RODADA 0.49.0 — A TELA FIXA, O CLIQUE NA FITA E O BAIXAR DO TRECHO (dono, 02/12/2026, sobre a 0.48.0 no ar,
+    # com o print da tela: *"precisa ficar tudo fixo na tela, quando clico na faixa o player fecha, esta' cheio
+    # de bugs, o botao de baixar o trecho tambem nao funciona, precisa fazer os testes corretamente!"*). A prova
+    # `tests/e2e-a-faixa-nao-fecha-o-player-e-o-baixar-do-trecho.py` mede as QUATRO coisas ligadas ao mesmo
+    # defeito de interacao: a pagina sem rolagem com a fita inteira na janela e a GEOMETRIA que nao pula quando o
+    # player abre ou quando um clique redesenha a tela; o CLIQUE NA FITA que nao troca o trecho do cliente por um
+    # bloco sem bytes (era o "player fechando": sem bytes a caixa do video esconde) e nao apaga o trecho marcado
+    # (o clique zerava `S.selecao`/`S.intervalo` e a barra de acoes fechava — 50 px de pulo na fita); o "BAIXAR O
+    # TRECHO" que so' ganha `href` quando o trecho esta' em terra (antes o link nascia junto com o PEDIDO e a API
+    # respondia 404 "trecho nao esta' pronto em terra" — o "nao funciona" do dono) e que, sem o arquivo, nao e'
+    # um beco sem saida; e o DOWNLOAD de verdade (200 + bytes + Content-Disposition).
+    "tests/e2e-a-faixa-nao-fecha-o-player-e-o-baixar-do-trecho.py",
 )
 
 
