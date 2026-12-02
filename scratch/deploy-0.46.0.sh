@@ -60,13 +60,13 @@ printf '  a tabela das listas no app.js (2):               '
 grep -c 'tab-gravacao' "$APP/app/app.js" || true
 printf '  a barra de reproducao propria no app.js (1):     '
 grep -c "classList.add('barra-trecho')\|barra.className = 'barra-trecho'" "$APP/app/app.js" || true
-printf '  o botao de baixar do cabecalho no app.js (1):    '
+printf '  o botao de baixar do cabecalho no app.js (1+):   '
 grep -c "baixar o trecho" "$APP/app/app.js" || true
 printf '  o prazo de guarda valido no app.js (2):          '
 grep -c 'prazoDeGuarda' "$APP/app/app.js" || true
 printf '  o css do cartao no vms.css (1):                  '
 grep -c '^.cartao-gravacao' "$APP/fronts/vms.css" || true
-printf '  o css da barra no vms.css (1):                   '
+printf '  o css da barra no vms.css (1+):                  '
 grep -c '^.barra-trecho' "$APP/fronts/vms.css" || true
 
 echo "== fim do deploy-0.46.0 =="

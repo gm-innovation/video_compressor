@@ -4,15 +4,16 @@
  "feature-id": "013-a-aba-linha-do-tempo-e-as-duas-listas",
  "short-name": "a-aba-linha-do-tempo-e-as-duas-listas",
  "started-at": "2026-12-02T08:00:00-03:00",
- "updated-at": "2026-12-02T14:20:00-03:00",
- "current-stage": "audit",
+ "updated-at": "2026-12-02T14:30:00-03:00",
+ "current-stage": "sync",
  "stages-completed": [
   "requirements",
   "clarify",
   "plan",
   "to-do",
   "coding",
-  "audit"
+  "audit",
+  "sync"
  ],
  "artifacts": {
   "requirements": "_reversa_forward/013-a-aba-linha-do-tempo-e-as-duas-listas/requirements.md",
@@ -30,7 +31,7 @@
   "short-name": "tela-de-gravacoes-os-seis-ajustes"
  },
  "round": "0.46.0",
- "note": "02/12/2026: o dono aprovou o plano (\"prossiga\") e a rodada foi codada e MEDIDA. Prova da rodada `tests/e2e-a-tela-de-gravacoes-igual-ao-mockup.py`: 44/44 (a VERMELHA, 17 falhas, esta' em `b60c8f2`). Regressao inteira TUDO VERDE (89 provas). As 3 provas antigas que mediam o contrato da 012 foram ajustadas ao front novo (a aba inicial virou \"Linha do tempo\", a lista do cliente foi para a aba \"Gravado ao Vivo\" e a frase do trecho pronto virou a do mockup). O defeito do `guarda ate Invalid Date` foi consertado. Falta o `sync` (bump 0.46.0 + release + deploy + nota).",
+ "note": "02/12/2026: a rodada 013 esta' FECHADA. Prova da rodada 44/44 (a vermelha, 17 falhas, em `b60c8f2`); regressao inteira TUDO VERDE (89 provas); audit com o veredito 🟢 CONFIRMED (e o 🔴 GAP honesto da prova de campo do app de captura, que a rodada nao toca). Publicada a 0.46.0: repo `c9f4e86` + `666945a` + `5b67364`, release `v0.46.0` id 466419034, instalador `LECSOR-0.46.0-x64.exe` (sha256 518863a3...), VPS 0.46.0 `active`, nota no vault `cffcc71`.",
  "feature": "tela-de-gravacoes-os-seis-ajustes",
  "closed-features": [
   {

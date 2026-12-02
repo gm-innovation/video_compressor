@@ -69,7 +69,9 @@ de guarda em **data válida** (hoje sai `guarda até Invalid Date`).
 - [X] `coding` (Claude? não: feito aqui — `app/index.html`, `app/app.js`, `fronts/vms.css`)
 - [X] Regressão inteira **TUDO VERDE (89 provas)** na 0.46.0 — a prova da 013 entrou na lista do `tools/regressao-0130.py`
 - [X] `audit.md` fechado depois da medida (🟢 CONFIRMED no que foi medido; 🔴 GAP na prova de campo, que a rodada não toca)
-- [ ] bump 0.46.0 + release + deploy + nota no vault
+- [X] bump 0.46.0 + release **`v0.46.0` (id 466419034)** + deploy na VPS (`active`, os marcadores da rodada no código publicado) + a nota no vault (**`cffcc71`**)
+
+**A rodada 013 está FECHADA: tudo verde e publicado.**
 
 ## 11. Histórico de alterações
 
@@ -77,3 +79,4 @@ de guarda em **data válida** (hoje sai `guarda até Invalid Date`).
 |------|-----------|-------|
 | 2026-12-02 | Rodada aberta a partir do print + do mockup devolvido pelo dono | Hermes |
 | 2026-12-02 | Implementação (as 4 fases) + prova da rodada em 44/44 | Hermes |
+| 2026-12-02 | Regressão 89/89 verde, audit fechado, 0.46.0 publicada (release id 466419034) e a nota no vault (`cffcc71`) | Hermes |
