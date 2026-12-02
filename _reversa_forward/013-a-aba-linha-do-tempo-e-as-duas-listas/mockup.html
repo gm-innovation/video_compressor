@@ -1,0 +1,205 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
+<title>Maquete — tela de Gravações (feature 012)</title>
+<style>
+ :root{--fundo:#0a0f1a;--painel:#111826;--painel2:#0d1420;--borda:#1e293b;--borda2:#243044;
+   --texto:#e6edf7;--texto2:#94a3b8;--marca:#E2604A;--azul:#3b82f6;--ok:#22c55e;--ruim:#ef4444;--aviso:#f59e0b}
+ *{box-sizing:border-box}
+ html,body{height:100%}
+ body{margin:0;background:var(--fundo);color:var(--texto);font-family:'Inter','DM Sans',system-ui,Segoe UI,sans-serif;
+   font-size:14px;overflow:hidden}
+ button{font:inherit;color:inherit;cursor:pointer;background:none;border:0}
+ .sistema{display:flex;height:100vh}
+ .lateral{width:216px;flex:0 0 216px;background:var(--painel2);border-right:1px solid var(--borda);display:flex;flex-direction:column;padding:12px 10px 10px}
+ .marca{display:flex;align-items:center;gap:9px;padding:6px 6px 14px}
+ .marca .simbolo{width:26px;height:26px;border-radius:7px;background:linear-gradient(135deg,var(--marca),#b03a28);display:grid;place-items:center;font-weight:800;font-size:14px;color:#fff}
+ .marca .nome{font-family:'Space Grotesk',sans-serif;font-weight:700;letter-spacing:.04em;font-size:15px}
+ .grupo{margin:10px 0 4px;font-size:10.5px;letter-spacing:.14em;color:var(--texto2);padding:0 8px;text-transform:uppercase}
+ .item{display:flex;align-items:center;gap:10px;padding:8px 9px;border-radius:8px;color:var(--texto2);font-size:13.5px;width:100%;text-align:left}
+ .item.on{background:#16233a;color:#fff;box-shadow:inset 3px 0 0 var(--azul)}
+ .chip-conta{margin-top:auto;display:flex;align-items:center;gap:9px;background:#16202f;border:1px solid var(--borda);border-radius:9px;padding:8px 9px;font-size:12px;color:var(--texto2)}
+ .chip-conta .bolinha{width:26px;height:26px;border-radius:50%;background:var(--marca);color:#fff;display:grid;place-items:center;font-weight:700;font-size:11px}
+ .chip-conta .email{color:var(--texto);font-weight:600}
+ .principal{flex:1;display:flex;flex-direction:column;min-width:0}
+ .cabecalho{display:flex;align-items:center;gap:14px;padding:10px 18px 2px}
+ .cabecalho h1{font-family:'Space Grotesk',sans-serif;font-size:20px;margin:0}
+ .cabecalho .sub{color:var(--texto2);font-size:12px;margin-top:1px}
+ .dir{margin-left:auto;display:flex;gap:8px;align-items:center}
+ .pil{border:1px solid var(--borda2);background:#131c2b;border-radius:9px;padding:6px 10px;font-size:12.5px;display:flex;align-items:center;gap:7px}
+ .pil.on{border-color:var(--azul);color:#fff;background:#16233a}
+ .barra{display:flex;align-items:center;gap:8px;padding:2px 18px 4px;flex-wrap:wrap}
+ .abz-topo{display:flex;align-items:flex-end;gap:22px;margin:0 18px 4px;border-bottom:1px solid var(--borda)}
+ .abz-topo .ab{padding:5px 1px 6px;font-size:13.5px;color:var(--texto2);border:0;border-bottom:2px solid transparent;border-radius:0}
+ .abz-topo .ab.on{color:#fff;font-weight:600;background:none;border-bottom-color:var(--azul)}
+ .abz-topo .prazo{margin-left:auto;font-size:11.5px;color:var(--aviso);padding-bottom:8px}
+ .palco{flex:1;min-height:0;padding:6px 18px 6px;display:flex;flex-direction:column;gap:7px}
+ .cartao{background:var(--painel);border:1px solid var(--borda);border-radius:12px}
+ .cartao-cheio{flex:1;display:flex;flex-direction:column;min-height:0}
+ .chapeu{display:flex;align-items:center;gap:10px;padding:7px 12px;border-bottom:1px solid var(--borda)}
+ .chapeu .t{font-weight:600}
+ .chapeu .dir{margin-left:auto;display:flex;gap:7px}
+ .mini{border:1px solid var(--borda2);background:#131c2b;border-radius:8px;padding:5px 10px;font-size:12px;display:flex;gap:6px;align-items:center}
+ .mini.destaque{border-color:var(--marca);color:#ffd9d1}
+ .video{position:relative;flex:1;min-height:0;background:#05080e;margin:8px;border-radius:8px;overflow:hidden;border:1px solid var(--borda)}
+ .video .fio{position:absolute;inset:0;background:repeating-linear-gradient(115deg,#0b1220 0 22px,#0d1526 22px 44px)}
+ .video .quadro{position:absolute;inset:0;display:grid;place-items:center;color:#37455c;font-size:13px;letter-spacing:.06em;text-transform:uppercase}
+ .ctrl{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:center;gap:10px;padding:8px 12px;
+   background:linear-gradient(transparent,rgba(3,6,12,.92) 40%);font-size:12.5px;color:#dbe4f2}
+ .ctrl .bola{width:30px;height:30px;border-radius:8px;border:1px solid var(--borda2);background:#131c2b;display:grid;place-items:center;font-size:13px}
+ .ctrl .bola.grande{width:38px;height:38px;background:var(--azul);border-color:var(--azul);color:#fff}
+ .ctrl .linha{flex:1;height:5px;background:#1e293b;border-radius:3px;position:relative}
+ .ctrl .linha i{position:absolute;left:0;top:0;bottom:0;width:58%;background:var(--azul);border-radius:3px}
+ .ctrl .linha b{position:absolute;top:-4px;left:58%;width:13px;height:13px;border-radius:50%;background:#fff}
+ .legenda{display:flex;align-items:center;gap:8px;padding:0 14px 7px;color:var(--texto2);font-size:12.5px;flex-wrap:wrap}
+ .legenda .sel{border:1px dashed var(--azul);border-radius:7px;padding:3px 8px;color:#cfe0ff}
+ .ldd{padding:6px 12px 8px}
+ .ldd .topo{display:flex;align-items:center;gap:10px;margin-bottom:5px;font-size:12.5px;color:var(--texto2);flex-wrap:wrap}
+ .zoom{display:flex;gap:6px;margin-left:auto}
+ .zoom .z{border:1px solid var(--borda2);border-radius:7px;padding:3px 8px;font-size:12px;color:var(--texto2)}
+ .zoom .z.on{background:#16233a;border-color:var(--azul);color:#fff}
+ .regua{display:flex;justify-content:space-between;font-size:10.5px;color:#64748b;padding:0 2px 3px}
+ .fita{position:relative;height:22px;border-radius:6px;background:#16202f;border:1px solid var(--borda);overflow:hidden}
+ .fita .grav{position:absolute;inset:0;background:linear-gradient(90deg,#1d3a63,#25507f)}
+ .fita .sel{position:absolute;top:0;bottom:0;left:64%;width:22%;background:rgba(59,130,246,.45);border-left:2px solid #fff;border-right:2px solid #fff}
+ .fita .agulha{position:absolute;top:-3px;bottom:-3px;left:70.6%;width:2px;background:var(--marca)}
+ .fita .agora{position:absolute;top:0;bottom:0;right:0;width:9%;background:repeating-linear-gradient(45deg,#22304a 0 6px,#1a2438 6px 12px)}
+ .lista{padding:5px 10px 8px;overflow:auto}
+ .tab{width:100%;border-collapse:collapse;font-size:12.5px}
+ .tab th{color:var(--texto2);font-weight:500;text-align:left;padding:4px 8px;border-bottom:1px solid var(--borda);font-size:11px;text-transform:uppercase;letter-spacing:.06em}
+ .tab td{padding:6px 8px;border-bottom:1px solid #16202f;color:#cbd5e1}
+ .tab .bb{border:1px solid var(--azul);color:#fff;border-radius:7px;padding:2px 9px;font-size:11.5px}
+ .nota{padding:8px 12px 4px;color:var(--texto2);font-size:12px}
+ .rodape{padding:0 18px 6px;color:#64748b;font-size:11px;display:flex;justify-content:space-between}
+ .marca-num{display:inline-grid;place-items:center;width:17px;height:17px;border-radius:50%;background:var(--marca);color:#fff;
+   font-size:10.5px;font-weight:800;margin-right:5px;vertical-align:middle}
+</style></head><body>
+<div class="sistema">
+  <aside class="lateral">
+    <div class="marca"><div class="simbolo">L</div><div class="nome">LECSOR</div></div>
+    <div class="grupo">Eventos</div>
+    <button class="item">▦ Visualizar</button>
+    <button class="item">🔔 Alertas</button>
+    <button class="item on">🎞 Gravações</button>
+    <div class="grupo">Câmeras</div>
+    <button class="item">◉ Câmeras</button>
+    <div class="chip-conta"><div class="bolinha">BY</div><div><div class="email">cliente@lecsor.test</div>Cliente · todas as embarcações</div></div>
+  </aside>
+
+  <main class="principal">
+    <div class="cabecalho">
+      <div><h1>Gravações</h1><div class="sub">O radar de óleo e a FLIR no computador de captura — escolha o dia e o minuto.</div></div>
+      <div class="dir">
+        <button class="pil"><span class="marca-num">6</span>⏻ sair</button>
+        <button class="pil">«</button>
+      </div>
+    </div>
+
+    <div class="barra">
+      <button class="pil">‹</button>
+      <label class="pil">📅 02/12/2026</label>
+      <button class="pil">›</button>
+      <button class="pil">hoje</button>
+      <label class="pil on"><span class="marca-num">1</span>🎥 Radar de óleo ▾</label>
+    </div>
+
+    <div class="abz-topo">
+      <button class="ab on" onclick="mostrar('hd-lista')"><span class="marca-num">5</span>Gravado do HD</button>
+      <button class="ab" onclick="mostrar('vivo')">Gravado ao Vivo</button>
+      <span class="prazo">os trechos ficam no terra 7 dias ou até o download</span>
+    </div>
+
+    <!-- ===== visão 1: a LISTA da aba "Gravado do HD" (sem player) ===== -->
+    <div class="palco" id="v-hd-lista">
+      <section class="cartao cartao-cheio">
+        <div class="chapeu">
+          <div class="t">Gravado do HD · os trechos que você tirou do HD do barco</div>
+          <div class="dir"><button class="mini"><span class="marca-num">3</span>🕒 escolher outro trecho no HD</button></div>
+        </div>
+        <div class="lista">
+          <table class="tab">
+            <tr><th>embarcação</th><th>câmera</th><th>trecho</th><th>duração</th><th>tamanho</th><th>guarda até</th><th></th></tr>
+            <tr><td>LECSOR I</td><td>Radar de óleo</td><td>02/12 07:41 → 07:52</td><td>11 min</td><td>10,7 MB</td><td>09/12 07:52</td><td><button class="bb">assistir</button> <button class="bb">baixar</button></td></tr>
+            <tr><td>LECSOR I</td><td>FLIR (térmica)</td><td>02/12 06:10 → 06:18</td><td>8 min</td><td>7,9 MB</td><td>09/12 06:18</td><td><button class="bb">assistir</button> <button class="bb">baixar</button></td></tr>
+            <tr><td>LECSOR I</td><td>Radar de óleo</td><td>01/12 22:31 → 22:44</td><td>13 min</td><td>12,4 MB</td><td>08/12 22:44</td><td><button class="bb">assistir</button> <button class="bb">baixar</button></td></tr>
+            <tr><td>LECSOR I</td><td>FLIR (térmica)</td><td>01/12 21:05 → 21:09</td><td>4 min</td><td>3,7 MB</td><td>08/12 21:09</td><td><button class="bb">assistir</button> <button class="bb">baixar</button></td></tr>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <!-- ===== visão 2: o PLAYER (sem lista abaixo) ===== -->
+    <div class="palco" id="v-hd-player" style="display:none">
+      <section class="cartao cartao-cheio">
+        <div class="chapeu">
+          <div class="t">Reprodução do trecho · 02/12/2026 07:49:08</div>
+          <div class="dir">
+            <button class="mini destaque"><span class="marca-num">3</span>⤓ baixar o trecho (11 min)</button>
+            <button class="mini"><span class="marca-num">4</span>⛶ tela cheia</button>
+            <button class="mini" onclick="mostrar('hd-lista')">← voltar para a lista</button>
+          </div>
+        </div>
+        <div class="video">
+          <div class="fio"></div>
+          <div class="quadro">trecho do radar de óleo</div>
+          <div class="ctrl">
+            <button class="bola grande"><span class="marca-num">2</span>⏸</button>
+            <button class="bola">−10s</button>
+            <div class="linha"><i></i><b></b></div>
+            <button class="bola">+10s</button>
+            <span>07:49:08 / 07:52:40</span>
+            <button class="bola">🔊</button>
+          </div>
+        </div>
+        <div class="legenda">
+          <span class="sel">trecho marcado na fita 07:41:10 → 07:52:40 · 11 min</span>
+          <span>10,7 MB — guardado no lado terra</span>
+          <span style="margin-left:auto">o streaming só se mantém enquanto você está acompanhando</span>
+        </div>
+      </section>
+
+      <section class="cartao">
+        <div class="ldd">
+          <div class="topo">
+            <b style="color:#e6edf7">Linha do tempo 02/12/2026</b>
+            <span class="zoom">
+              <span class="z">24h</span><span class="z">2h</span><span class="z">1h</span>
+              <span class="z">30m</span><span class="z on">20m</span><span class="z">5m</span>
+            </span>
+            <span style="margin-left:14px">488 minuto(s) gravado(s) neste dia · o HD do barco tem 2591 bloco(s)</span>
+          </div>
+          <div class="regua"><span>07:39</span><span>07:41</span><span>07:43</span><span>07:45</span><span>07:47</span><span>07:49</span><span>07:51</span><span>07:53</span><span>07:55</span><span>07:57</span></div>
+          <div class="fita"><div class="grav"></div><div class="sel"></div><div class="agulha"></div><div class="agora"></div></div>
+        </div>
+      </section>
+    </div>
+
+    <!-- ===== visão 3: a LISTA da aba "Gravado ao Vivo" ===== -->
+    <div class="palco" id="v-vivo" style="display:none">
+      <section class="cartao cartao-cheio">
+        <div class="chapeu"><div class="t">Gravado ao Vivo · o que você gravou na tela ao vivo</div></div>
+        <div class="nota">As gravações que VOCÊ pediu pelo quadro da câmera, na tela ao vivo. <b>Elas saem do lado
+          terra quando você deixa a tela</b> (é a regra) — aqui é onde elas ficam enquanto isso e onde se baixa.</div>
+        <div class="lista">
+          <table class="tab">
+            <tr><th>embarcação</th><th>câmera</th><th>quando</th><th>duração</th><th>tamanho</th><th></th></tr>
+            <tr><td>LECSOR I</td><td>Radar de óleo</td><td>02/12 08:02 → 08:05</td><td>3 min</td><td>2,9 MB</td><td><button class="bb">assistir</button> <button class="bb">baixar</button></td></tr>
+            <tr><td>LECSOR I</td><td>FLIR (térmica)</td><td>02/12 07:58 → 08:00</td><td>2 min</td><td>1,8 MB</td><td><button class="bb">assistir</button> <button class="bb">baixar</button></td></tr>
+            <tr><td>LECSOR I</td><td>Radar de óleo</td><td>02/12 07:50 → 07:53</td><td>3 min</td><td>3,1 MB</td><td><button class="bb">assistir</button> <button class="bb">baixar</button></td></tr>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <div class="rodape"><span>Cada número marca um dos 6 pedidos do dono.</span><span>Lecsor — Todos os direitos reservados</span></div>
+  </main>
+</div>
+<script>
+ window.mostrar = function (qual) {
+   document.getElementById('v-hd-lista').style.display  = qual === 'hd-lista'  ? '' : 'none';
+   document.getElementById('v-hd-player').style.display = qual === 'hd-player' ? '' : 'none';
+   document.getElementById('v-vivo').style.display      = qual === 'vivo'      ? '' : 'none';
+   document.querySelectorAll('.ab').forEach(function (x) {
+     x.classList.toggle('on', qual === 'vivo' ? x.textContent.indexOf('Vivo') > -1 : x.textContent.indexOf('HD') > -1);
+   });
+ };
+</script>
+</body></html>
