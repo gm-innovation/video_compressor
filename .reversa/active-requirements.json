@@ -1,10 +1,10 @@
 {
  "schema-version": 1,
- "feature-dir": "_reversa_forward/013-a-aba-linha-do-tempo-e-as-duas-listas",
- "feature-id": "013-a-aba-linha-do-tempo-e-as-duas-listas",
- "short-name": "a-aba-linha-do-tempo-e-as-duas-listas",
- "started-at": "2026-12-02T08:00:00-03:00",
- "updated-at": "2026-12-02T14:30:00-03:00",
+ "feature-dir": "_reversa_forward/014-a-tela-como-o-dono-pediu",
+ "feature-id": "014-a-tela-como-o-dono-pediu",
+ "short-name": "a-tela-como-o-dono-pediu",
+ "started-at": "2026-12-02T11:40:00-03:00",
+ "updated-at": "2026-12-02T12:55:00-03:00",
  "current-stage": "sync",
  "stages-completed": [
   "requirements",
@@ -16,23 +16,21 @@
   "sync"
  ],
  "artifacts": {
-  "requirements": "_reversa_forward/013-a-aba-linha-do-tempo-e-as-duas-listas/requirements.md",
-  "mockup-congelado": "_reversa_forward/013-a-aba-linha-do-tempo-e-as-duas-listas/mockup.html",
-  "mockup-png": "_reversa_forward/013-a-aba-linha-do-tempo-e-as-duas-listas/mockup-hd-player-1366x768.png",
-  "mockup-ao-vivo-png": "_reversa_forward/013-a-aba-linha-do-tempo-e-as-duas-listas/mockup-ao-vivo-1366x768.png",
-  "roadmap": "_reversa_forward/013-a-aba-linha-do-tempo-e-as-duas-listas/roadmap.md",
-  "actions": "_reversa_forward/013-a-aba-linha-do-tempo-e-as-duas-listas/actions.md",
-  "audit": "_reversa_forward/013-a-aba-linha-do-tempo-e-as-duas-listas/audit.md",
-  "prova-da-rodada": "tests/e2e-a-tela-de-gravacoes-igual-ao-mockup.py"
+  "requirements": "_reversa_forward/014-a-tela-como-o-dono-pediu/requirements.md",
+  "roadmap": "_reversa_forward/014-a-tela-como-o-dono-pediu/roadmap.md",
+  "actions": "_reversa_forward/014-a-tela-como-o-dono-pediu/actions.md",
+  "audit": "_reversa_forward/014-a-tela-como-o-dono-pediu/audit.md",
+  "prova-da-rodada": "tests/e2e-a-tela-de-gravacoes-como-o-dono-pediu.py",
+  "sonda-da-causa": "scratch/sonda-019-marcacao-na-fita.py"
  },
- "hermes-plan": ".hermes/plans/2026-12-02-tela-de-gravacoes-igual-ao-mockup.md",
+ "hermes-plan": ".hermes/plans/2026-12-02-defeito-da-tela-de-gravacoes-e-do-player.md",
  "feature-anterior": {
-  "feature-dir": "_reversa_forward/012-tela-de-gravacoes-os-seis-ajustes",
-  "short-name": "tela-de-gravacoes-os-seis-ajustes"
+  "feature-dir": "_reversa_forward/013-a-aba-linha-do-tempo-e-as-duas-listas",
+  "short-name": "a-aba-linha-do-tempo-e-as-duas-listas"
  },
- "round": "0.46.0",
- "note": "02/12/2026: a rodada 013 esta' FECHADA. Prova da rodada 44/44 (a vermelha, 17 falhas, em `b60c8f2`); regressao inteira TUDO VERDE (89 provas); audit com o veredito 🟢 CONFIRMED (e o 🔴 GAP honesto da prova de campo do app de captura, que a rodada nao toca). Publicada a 0.46.0: repo `c9f4e86` + `666945a` + `5b67364`, release `v0.46.0` id 466419034, instalador `LECSOR-0.46.0-x64.exe` (sha256 518863a3...), VPS 0.46.0 `active`, nota no vault `cffcc71`.",
- "feature": "tela-de-gravacoes-os-seis-ajustes",
+ "round": "0.47.0",
+ "note": "02/12/2026: a rodada 014 esta' FECHADA. O dono reprovou a 0.46.0 com 5 recortes do mockup (*nao, nao esta com o layout novo, onde estao esses componentes?*) e as correcoes C-01...C-05 sairam aqui: a pausa sai do cabecalho e vira o primeiro controle da barra, 'tela cheia' ganha rotulo, o seletor de camera fica a vista (so para o que vem do HD), 'baixar o trecho' passa a baixar o trecho marcado na fita, o trecho que nao abre (SPS/PPS) some da fita e a lista mostra o nome da camera em vez do id cru. A causa da fita foi MEDIDA na bancada (sonda 019): `janelaDaFita()` aceitava `S.janelaIni` nulo como 0 porque `Number(null) === 0` - o arrasto fora do zoom de 24h marcava o acervo inteiro. Prova vermelha em `00611f7` (13 falhas) -> 22-25 OK; regressao inteira TUDO VERDE (90 provas), com a prova antiga do seletor ajustada ao contrato novo. Publicada a 0.47.0: repo `e0befc0` + `6923ea1` + `27ac17b`, release `v0.47.0` id 466542353, instalador `LECSOR-0.47.0-x64.exe` 171945217 B (sha256 4500a623...), VPS 0.47.0 `active`, nota no vault `0c1ac9e`.",
+ "feature": "a-tela-como-o-dono-pediu",
  "closed-features": [
   {
    "feature-dir": "_reversa_forward/012-tela-de-gravacoes-os-seis-ajustes",
@@ -40,6 +38,13 @@
    "round": "0.45.0",
    "closed-at": "2026-12-02",
    "note": "os seis ajustes da tela de Gravacoes (as abas, o seletor, os controles, a tela cheia da janela e o cancelar do HD): publicada na 0.45.0, regressao 88/88 e release v0.45.0 (id 466349722)."
+  },
+  {
+   "feature-dir": "_reversa_forward/013-a-aba-linha-do-tempo-e-as-duas-listas",
+   "short-name": "a-aba-linha-do-tempo-e-as-duas-listas",
+   "round": "0.46.0",
+   "closed-at": "2026-12-02",
+   "note": "a tela de Gravacoes igual ao mockup congelado (a aba 'Linha do tempo' como inicial, as duas listas em cartao, o cabecalho e a barra do player): publicada na 0.46.0, prova 44/44, regressao 89/89 e release v0.46.0 (id 466419034)."
   }
  ]
 }
