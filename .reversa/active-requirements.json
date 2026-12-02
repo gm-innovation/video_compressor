@@ -1,36 +1,44 @@
 {
-  "schema-version": 1,
-  "feature-dir": "_reversa_forward/013-a-aba-linha-do-tempo-e-as-duas-listas",
-  "feature-id": "013-a-aba-linha-do-tempo-e-as-duas-listas",
-  "short-name": "a-aba-linha-do-tempo-e-o-acervo-do-hd",
-  "started-at": "2026-12-02T08:00:00-03:00",
-  "updated-at": "2026-12-02T10:49:33-03:00",
-  "current-stage": "plan",
-  "stages-completed": [
-    "requirements",
-    "clarify",
-    "plan"
-  ],
-  "artifacts": {
-    "requirements": "_reversa_forward/013-a-aba-linha-do-tempo-e-as-duas-listas/requirements.md",
-    "mockup-congelado": "_reversa_forward/013-a-aba-linha-do-tempo-e-as-duas-listas/mockup.html",
-    "mockup-png": "_reversa_forward/013-a-aba-linha-do-tempo-e-as-duas-listas/mockup-hd-player-1366x768.png"
-  },
-  "hermes-plan": ".hermes/plans/2026-12-02-tela-de-gravacoes-igual-ao-mockup.md",
-  "feature-anterior": {
-    "feature-dir": "_reversa_forward/011-os-tres-ajustes-de-bordo",
-    "short-name": "os-tres-ajustes-de-bordo"
-  },
-  "round": "0.46.0",
-  "note": "02/12/2026: o dono congelou o front (\"tem que ser esse front!\", imagem byte a byte = o mockup da 012, sha256 640461c5). Requirements traz a tabela das 9 divergencias medidas entre o app e o mockup. Plano escrito; aguardando o 'aprovado' para fechar o to-do e comecar a codar (a prova vermelha vem antes).",
-  "feature": "tela-de-gravacoes-os-seis-ajustes",
-  "nota": "o estagio `coding` foi executado por despacho direto do Claude Code (ordem do dono), nao pelo agente reversa-coding; roadmap/actions/audit foram escritos depois, para registrar a rodada",
-  "closed-features": [
-    {
-      "feature-id": "012-tela-de-gravacoes-os-seis-ajustes",
-      "closed-at": "2026-12-02",
-      "round": "0.45.0",
-      "result": "publicada (release v0.45.0 id 466349722); regressao 88/88 verde"
-    }
-  ]
+ "schema-version": 1,
+ "feature-dir": "_reversa_forward/013-a-aba-linha-do-tempo-e-as-duas-listas",
+ "feature-id": "013-a-aba-linha-do-tempo-e-as-duas-listas",
+ "short-name": "a-aba-linha-do-tempo-e-as-duas-listas",
+ "started-at": "2026-12-02T08:00:00-03:00",
+ "updated-at": "2026-12-02T14:20:00-03:00",
+ "current-stage": "audit",
+ "stages-completed": [
+  "requirements",
+  "clarify",
+  "plan",
+  "to-do",
+  "coding",
+  "audit"
+ ],
+ "artifacts": {
+  "requirements": "_reversa_forward/013-a-aba-linha-do-tempo-e-as-duas-listas/requirements.md",
+  "mockup-congelado": "_reversa_forward/013-a-aba-linha-do-tempo-e-as-duas-listas/mockup.html",
+  "mockup-png": "_reversa_forward/013-a-aba-linha-do-tempo-e-as-duas-listas/mockup-hd-player-1366x768.png",
+  "mockup-ao-vivo-png": "_reversa_forward/013-a-aba-linha-do-tempo-e-as-duas-listas/mockup-ao-vivo-1366x768.png",
+  "roadmap": "_reversa_forward/013-a-aba-linha-do-tempo-e-as-duas-listas/roadmap.md",
+  "actions": "_reversa_forward/013-a-aba-linha-do-tempo-e-as-duas-listas/actions.md",
+  "audit": "_reversa_forward/013-a-aba-linha-do-tempo-e-as-duas-listas/audit.md",
+  "prova-da-rodada": "tests/e2e-a-tela-de-gravacoes-igual-ao-mockup.py"
+ },
+ "hermes-plan": ".hermes/plans/2026-12-02-tela-de-gravacoes-igual-ao-mockup.md",
+ "feature-anterior": {
+  "feature-dir": "_reversa_forward/012-tela-de-gravacoes-os-seis-ajustes",
+  "short-name": "tela-de-gravacoes-os-seis-ajustes"
+ },
+ "round": "0.46.0",
+ "note": "02/12/2026: o dono aprovou o plano (\"prossiga\") e a rodada foi codada e MEDIDA. Prova da rodada `tests/e2e-a-tela-de-gravacoes-igual-ao-mockup.py`: 44/44 (a VERMELHA, 17 falhas, esta' em `b60c8f2`). Regressao inteira TUDO VERDE (89 provas). As 3 provas antigas que mediam o contrato da 012 foram ajustadas ao front novo (a aba inicial virou \"Linha do tempo\", a lista do cliente foi para a aba \"Gravado ao Vivo\" e a frase do trecho pronto virou a do mockup). O defeito do `guarda ate Invalid Date` foi consertado. Falta o `sync` (bump 0.46.0 + release + deploy + nota).",
+ "feature": "tela-de-gravacoes-os-seis-ajustes",
+ "closed-features": [
+  {
+   "feature-dir": "_reversa_forward/012-tela-de-gravacoes-os-seis-ajustes",
+   "short-name": "tela-de-gravacoes-os-seis-ajustes",
+   "round": "0.45.0",
+   "closed-at": "2026-12-02",
+   "note": "os seis ajustes da tela de Gravacoes (as abas, o seletor, os controles, a tela cheia da janela e o cancelar do HD): publicada na 0.45.0, regressao 88/88 e release v0.45.0 (id 466349722)."
+  }
+ ]
 }

@@ -67,8 +67,8 @@ de guarda em **data válida** (hoje sai `guarda até Invalid Date`).
 - [X] plano em `.hermes/plans/2026-12-02-tela-de-gravacoes-igual-ao-mockup.md`
 - [X] prova vermelha ANTES do código (`b60c8f2`, 17 falhas)
 - [X] `coding` (Claude? não: feito aqui — `app/index.html`, `app/app.js`, `fronts/vms.css`)
-- [ ] Regressão inteira verde na 0.46.0 (`tools/regressao-0130.py`, 89 provas)
-- [ ] `audit.md` fechado depois da medida
+- [X] Regressão inteira **TUDO VERDE (89 provas)** na 0.46.0 — a prova da 013 entrou na lista do `tools/regressao-0130.py`
+- [X] `audit.md` fechado depois da medida (🟢 CONFIRMED no que foi medido; 🔴 GAP na prova de campo, que a rodada não toca)
 - [ ] bump 0.46.0 + release + deploy + nota no vault
 
 ## 11. Histórico de alterações
