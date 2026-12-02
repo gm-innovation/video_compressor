@@ -218,17 +218,19 @@ def main() -> int:  # noqa: C901  (a prova e' longa de proposito: mede a jornada
             faixa = pag.locator("#hd-filtro")
             texto = faixa.locator('input[type="text"], input[type="datetime-local"], textarea').count()
             dias = faixa.locator('input[type="date"]').count()
-            # O SELETOR DE CAMERA (feature 010, F4 item 4) e' o UNICO select da barra e NAO e' lista
-            # de dia: a regra do dono ("nada de LISTAS") e' sobre a escolha do DIA (hora/minuto moram
-            # na linha do tempo). Com UMA camera — o caso desta prova — ele nem aparece na tela.
+            # O SELETOR DE CAMERA (feature 010, F4 item 4 · feature 014, R-C03) e' o UNICO select da barra e
+            # NAO e' lista de dia: a regra do dono ("nada de LISTAS") e' sobre a escolha do DIA (hora/minuto
+            # moram na linha do tempo). ELE FICA A' VISTA mesmo com UMA camera (dono, 02/12/2026, componente 1
+            # dos recortes do mockup: *"nao, nao esta' com o layout novo, onde estao esses componentes?"* —
+            # antes ele se escondia com um so' tipo e o cliente nao sabia de qual camera era a gravacao).
             listas = faixa.locator("select:not(#hd-camera)").count()
             cameras = faixa.locator("select#hd-camera").count()
             checar("o DIA nao tem campo de digitacao (nada de text/datetime-local)",
                    texto == 0, f"{texto} campo(s) de digitacao")
             checar("o dia se escolhe no calendario (input type=date) e por passo — nada de LISTAS",
                    dias == 1 and listas == 0, f"date={dias} select={listas}")
-            checar("o unico seletor da barra e' o de CAMERA, e ele fica ESCONDIDO com uma camera so'",
-                   cameras == 1 and not pag.locator("#hd-camera-caixa").is_visible(),
+            checar("o unico seletor da barra e' o de CAMERA, e ele FICA A' VISTA (feature 014 / R-C03)",
+                   cameras == 1 and pag.locator("#hd-camera-caixa").is_visible(),
                    f"cameras={cameras} visivel={pag.locator('#hd-camera-caixa').is_visible()}")
 
             print()
