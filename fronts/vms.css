@@ -83,6 +83,10 @@ select.pil{padding:7px 9px}
 .janela:fullscreen{aspect-ratio:auto;width:100%;height:100%;border:0;border-radius:0;background:#000}
 .janela:fullscreen .card-cam{height:44px;padding:4px 12px}
 .janela:fullscreen .img-cam .st-aviso{left:16px;right:16px;bottom:66px}
+/* A JANELA DO PLAYER (feature 012): wrapper que contém o player + a fita. NÃO confundir com .janela
+   (a célula da grade de câmeras). O nome mantém a palavra "janela" para o teste da feature 012. */
+.janela-do-player{position:relative;display:block;background:var(--fundo);min-height:0;min-width:0}
+.janela-do-player:fullscreen{aspect-ratio:auto;width:100%;height:100%;border:0;border-radius:0;background:#000}
 .destaque:fullscreen{background:#000}
 /* a area DA IMAGEM e' a celula inteira: o card nao come mais altura (ele flutua SOBRE a imagem) */
 .img-cam{position:absolute;inset:0;overflow:hidden;background:#000}
@@ -283,6 +287,27 @@ table.historico tr:last-child td{border-bottom:0}
 /* O seletor de câmera só aparece quando o bordo publica mais de uma câmera (o `.grupo-hd` é
    `inline-flex`, que vence o `[hidden]` do navegador — por isso a regra explícita). */
 #hd-camera-caixa[hidden]{display:none}
+
+/* AS ABAS (feature 012, item 5 — dono, 02/12/2026): "Gravado do HD" e "Gravado ao Vivo" acima do
+   player, logo abaixo da linha de data. A aba ativa fica destacada e mostra a lista dela. */
+.abas-gravacoes{display:flex;gap:8px;padding:10px 18px 0;align-items:center}
+.abas-gravacoes .aba{border:0;background:transparent;padding:8px 14px;border-radius:8px 8px 0 0;
+  font-size:13px;color:var(--texto2);border-bottom:2px solid transparent;transition:all .15s ease}
+.abas-gravacoes .aba:hover{background:#16202f;color:var(--texto)}
+.abas-gravacoes .aba.on{color:#fff;border-bottom-color:var(--azul);background:#16233a}
+/* AS LISTAS DAS ABAS: cada uma fica escondida até a aba dela ser ativada. */
+.lista-aba{padding:0 18px;flex:1;overflow-y:auto;min-height:0}
+.lista-aba.oculto{display:none}
+
+/* A JANELA DO PLAYER (feature 012, item 4): é ELA que entra em tela cheia e a que abriga o player E a
+   fita. Como os dois passaram a morar DENTRO dela (antes eram filhos diretos da tela), ela tem de ser
+   uma coluna flexível que ocupa a sobra — sem isto a fita cai para fora da janela (o e2e do 009 mede
+   exatamente isso, em dois tamanhos de tela). */
+body[data-tela="gravacoes"] #hd-janela-player:not(.oculto){display:flex;flex-direction:column;flex:1 1 auto;min-height:0;overflow:hidden}
+body[data-tela="gravacoes"] #hd-janela-player.py-fullscreen{position:fixed;inset:0;z-index:60;background:#0b1220;margin:0;padding:0}
+#hd-janela-player.py-fullscreen #hd-trecho{margin:12px 18px 0}
+#hd-janela-player.py-fullscreen #hd-linha-do-dia{margin-bottom:14px}
+
 .ldd-conta.aviso{color:var(--aviso,#f59e0b)}
 .nota.aviso{color:#ffd479;border-left:3px solid var(--aviso,#f59e0b);padding-left:9px}
 .palco-do-trecho{margin:12px 18px 0;padding:12px 14px;border:1px solid #1e293b;border-radius:10px;

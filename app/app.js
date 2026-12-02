@@ -896,7 +896,8 @@ function catalogosDoHd() {
   return catalogosDaCamera((S.hd || {}).catalogos, S.cameraDoHd);
 }
 
-/* O SELETOR DE CÂMERA: só existe quando o bordo publica mais de um TIPO (com um só, a tela é a de sempre). */
+/* O SELETOR DE CÂMERA: só existe quando o bordo publica mais de um TIPO (com um só, a tela é a de sempre).
+   Feature 012, item 1 (dono, 02/12/2026): mostra o NOME do catálogo, não o tipo cru. */
 function preencherSeletorDeCamera() {
   const caixa = $('hd-camera-caixa'), sel = $('hd-camera');
   if (!caixa || !sel) return;
@@ -905,10 +906,13 @@ function preencherSeletorDeCamera() {
   S.cameraDoHd = cameraDoHd(cat, S.cameraDoHd);
   caixa.hidden = chaves.length < 2;
   sel.innerHTML = '';
+  /* Mapa de tipos para nomes (feature 012): radar → "Radar de óleo", flir → "FLIR (térmica)". */
+  const nomes = { radar: 'Radar de óleo', flir: 'FLIR (térmica)' };
   for (const k of chaves) {
     const o = document.createElement('option');
     o.value = k;
-    o.textContent = k;
+    /* O nome do catálogo: se o tipo está no mapa, usa o nome bonito; senão usa a chave tal qual. */
+    o.textContent = nomes[k] || k;
     if (k === S.cameraDoHd) o.selected = true;
     sel.appendChild(o);
   }
@@ -1500,27 +1504,61 @@ function pedirSeFalta(camera_id, arquivo) {
   pedirTrechoDoHd(camera_id, arquivo, null, true);
 }
 
-/* Monta o player UMA vez (o cabeçalho + os DOIS <video> + o estado + as ações). */
+/* Monta o player UMA vez (o cabeçalho + os DOIS <video> + o estado + as ações). Feature 012, itens 2 e 4:
+   controles próprios (play/pause, tela cheia do player) em vez dos controles nativos do <video>. */
 function montarPlayer(cx) {
   if (PLAYER && PLAYER.cx === cx) return PLAYER;
   limpar(cx);
   const chapeu = document.createElement('div'); chapeu.className = 'chapeu-trecho';
   const h = document.createElement('h2'); h.id = 'hd-trecho-h';
-  const fechar = document.createElement('button'); fechar.className = 'pil'; fechar.textContent = 'fechar';
-  fechar.addEventListener('click', () => { S.tocando = null; desenharTrecho(); });
-  chapeu.append(h, fechar);
+  /* Feature 012, item 2 (dono, 02/12/2026): BOTÃO NOSSO de play/pausa. */
+  const play = document.createElement('button'); play.className = 'pil'; play.textContent = '▶';
+  play.setAttribute('data-papel', 'play'); play.setAttribute('aria-label', 'Pausar');
+  play.addEventListener('click', () => {
+    const v = PLAYER.vids[PLAYER.ativo];
+    if (!v) return;
+    if (v.paused) { v.play(); play.textContent = '❚❚'; play.setAttribute('aria-label', 'Pausar'); }
+    else { v.pause(); play.textContent = '▶'; play.setAttribute('aria-label', 'Continuar'); }
+  });
+  /* Feature 012, item 4 (dono, 02/12/2026): BOTÃO de tela cheia na JANELA (vídeo + fita + controles). */
+  const cheia = document.createElement('button'); cheia.className = 'pil'; cheia.textContent = '⛶';
+  cheia.setAttribute('data-papel', 'cheia'); cheia.setAttribute('aria-label', 'Tela cheia');
+  cheia.addEventListener('click', () => {
+    /* A tela cheia é da .janela-do-player (#hd-janela-player), que contém o player E a fita. Assim ambos
+       entram em tela cheia juntos. Usa a função alternarTelaCheia() que já existe (app.js:513-516). */
+    alternarTelaCheia($('hd-janela-player'));
+  });
+  /* VOLTAR para a lista (feature 012: o player esconde a lista, o "voltar" mostra ela de novo). */
+  const voltar = document.createElement('button'); voltar.className = 'pil'; voltar.textContent = 'voltar';
+  voltar.setAttribute('data-voltar', ''); voltar.setAttribute('aria-label', 'Voltar para a lista');
+  voltar.addEventListener('click', () => { S.tocando = null; desenharTrecho(); });
+  chapeu.append(h, play, cheia, voltar);
+  /* REMOVIDO "janela" desta div: ela colide com a classe .janela das células da grade. */
   const caixa = document.createElement('div'); caixa.className = 'duplo-video';
+  /* Feature 012, item 2: SEM controles nativos do <video> — os controles são os nossos (acima). */
   const v0 = document.createElement('video'); v0.className = 'video-trecho na-tela';
-  v0.controls = true; v0.playsInline = true; v0.preload = 'auto';
+  v0.controls = false; v0.playsInline = true; v0.preload = 'auto';
   const v1 = document.createElement('video'); v1.className = 'video-trecho';
-  v1.controls = true; v1.playsInline = true; v1.preload = 'auto';
+  v1.controls = false; v1.playsInline = true; v1.preload = 'auto';
   caixa.append(v0, v1);
   const estado = document.createElement('div'); estado.className = 'estado-trecho';
   const acoes = document.createElement('div'); acoes.className = 'acoes-trecho';
   cx.append(chapeu, caixa, estado, acoes);
-  PLAYER = { cx: cx, h: h, caixa: caixa, vids: [v0, v1], ativo: 0, arq: null, estado: estado, acoes: acoes };
+  PLAYER = { cx: cx, h: h, caixa: caixa, vids: [v0, v1], ativo: 0, arq: null, estado: estado, acoes: acoes,
+             btnPlay: play };
   v0.addEventListener('ended', () => aoTerminarSlot(0));
   v1.addEventListener('ended', () => aoTerminarSlot(1));
+  /* Atualiza o botão de play/pausa quando o vídeo tocar/pausar (pelo navegador ou pelo usuário). */
+  const atualizarPlay = () => {
+    const v = PLAYER.vids[PLAYER.ativo];
+    if (v && play) {
+      play.textContent = v.paused ? '▶' : '❚❚';
+      play.setAttribute('aria-label', v.paused ? 'Continuar' : 'Pausar');
+    }
+  };
+  for (const v of [v0, v1]) {
+    v.addEventListener('play', atualizarPlay); v.addEventListener('pause', atualizarPlay);
+  }
   /* A AGULHA ACOMPANHA O VIDEO (dono, 30/11/2026: "a agulha precisa movimentar para acompanhar o andamento
      do video"): o `timeupdate` do <video> que esta' na tela leva o cursor da fita para o minuto que esta'
      tocando. O outro <video> (o oculto, pre-carregando) nao mexe na agulha. */
@@ -1668,8 +1706,10 @@ function desenharTrecho() {
   const cx = $('hd-trecho');
   if (!cx) return;
   const t = S.tocando;
-  if (!t) { cx.classList.add('oculto'); limpar(cx); PLAYER = null; return; }
+  if (!t) { cx.classList.add('oculto'); limpar(cx); PLAYER = null; desenharAbas(); return; }
   cx.classList.remove('oculto');
+  /* Feature 012: quando o player abre, esconde as listas (elas voltam quando o player fechar). */
+  desenharAbas();
   const P = montarPlayer(cx);
   const p = pedidoDoTrecho(t.camera_id, t.arquivo);
   const proximo = proximoBlocoDe(t.arquivo);
@@ -1758,6 +1798,110 @@ function blocoDeTerra() {
   };
 }
 
+/* AS ABAS DA TELA DE GRAVAÇÕES (feature 012, item 5 — dono, 02/12/2026): "Gravado do HD" (os trechos
+   tirados do HD do bordo, guardados no terra por 7 dias ou até o download) e "Gravado ao Vivo" (o que o
+   cliente gravou na tela ao vivo). Cada aba mostra a lista dela e esconde a outra. */
+function desenharAbas() {
+  const barraAbas = $('grav-abas');
+  if (!barraAbas) return;
+  const abaHd = barraAbas.querySelector('[data-aba="hd"]');
+  const abaVivo = barraAbas.querySelector('[data-aba="vivo"]');
+  const listaHd = $('grav-lista-hd');
+  const listaVivo = $('grav-lista-vivo');
+  if (!abaHd || !abaVivo || !listaHd || !listaVivo) return;
+
+  /* A aba ativa é lembrada em S.abaGravacoes. Padrão = 'vivo' para clientes normais (eles querem ver suas
+     gravações primeiro) e 'hd' para observadores (que não têm aba 'vivo'). */
+  if (!S.abaGravacoes) {
+    S.abaGravacoes = (S.papel === 'observador') ? 'hd' : 'vivo';
+  }
+
+  /* Atualiza as classes das abas. */
+  abaHd.classList.toggle('on', S.abaGravacoes === 'hd');
+  abaVivo.classList.toggle('on', S.abaGravacoes === 'vivo');
+
+  /* Mostra/esconde as listas conforme a aba ativa E se o player está aberto (feature 012: a lista fica
+     escondida enquanto o player toca — o player NÃO fica abaixo da lista). */
+  const playerAberto = !!S.tocando;
+  listaHd.classList.toggle('oculto', S.abaGravacoes !== 'hd' || playerAberto);
+  listaVivo.classList.toggle('oculto', S.abaGravacoes !== 'vivo' || playerAberto);
+
+  /* Desenha o conteúdo de AMBAS as listas (para que ambas estejam prontas, independentemente da aba ativa).
+     Isso garante que testes que verificam o conteúdo das listas funcionem corretamente. A lista do "Gravado
+     ao Vivo" NÃO é desenhada para o observador (ele não tem essa aba). */
+  desenharListaDoHd();
+  if (S.papel !== 'observador') desenharListaDoVivo();
+}
+
+/* LISTA "Gravado do HD" (feature 012, item 5): os trechos do HD do bordo pedidos pelo cliente, guardados
+   no lado terra por 7 dias ou até o download (RF-09). Cada linha tem data, duração, tamanho, o prazo de
+   guarda e os botões de assistir/baixar. Mostra TODOS os pedidos (incluindo os em voo), não só os enviados. */
+function desenharListaDoHd() {
+  const cx = $('grav-lista-hd');
+  if (!cx) return;
+  /* Mostra todos os pedidos do HD (pedido, pedindo, enviado, erro, sem_resposta, cancelado). */
+  const pedidos = ((S.hd || {}).pedidos || []);
+  if (!pedidos.length) {
+    cx.innerHTML = '<p style="color:var(--texto2);padding:20px 0;">Nenhum trecho guardado no terra ainda. '
+      + 'Para trazer um trecho do HD do bordo, abra o player e clique num bloco da fita — o trecho chega em '
+      + 'instantes e fica aqui por 7 dias ou até você baixar.</p>';
+    return;
+  }
+  /* Monta a lista: cada pedido é uma linha com data, duração estimada, tamanho, prazo e ações. */
+  let html = '<div style="margin-bottom:10px;font-size:12px;color:var(--texto2);">'
+    + 'Trechos guardados no lado terra — <b>7 dias ou até o download</b>, o que vier primeiro.</div>';
+  for (const p of pedidos) {
+    const quando = (p.criado_em || '').replace('T', ' ').slice(0, 19);
+    const tamanho = emMB(p.bytes || 0);
+    /* O prazo de guarda: 7 dias a partir do criado_em. */
+    const criado = new Date(p.criado_em + 'Z');
+    const expira = new Date(criado.getTime() + 7 * 24 * 60 * 60 * 1000);
+    const guardaAte = expira.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+    const emVoo = (p.estado === 'pedido' || p.estado === 'pedindo') && !p.trecho;
+    const pronto = !!p.trecho;  /* Tem trecho = dá para assistir/baixar, independente do estado. */
+    html += '<div style="display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--borda);'
+      + 'border-radius:8px;margin-bottom:8px;background:var(--painel);">';
+    html += `<div style="flex:1;min-width:0;"><div style="font-size:13px;">${esc(quando)}</div>`
+      + `<div style="font-size:12px;color:var(--texto2);margin-top:2px;">${tamanho || 'chegando...'}</div></div>`;
+    html += `<div style="font-size:11px;color:var(--texto2);" data-guarda="${esc(guardaAte)}">guarda até ${esc(guardaAte)}</div>`;
+    /* Botão assistir: quando TEM trecho (independente do estado: o arquivo pode ter chegado antes do estado virar 'enviado'). */
+    if (pronto) html += `<button class="pil" data-assistir="${esc(p.id)}" type="button">assistir</button>`;
+    else if (emVoo) html += `<span style="font-size:12px;color:var(--texto2);">chegando...</span>`;
+    /* Botão baixar: quando TEM trecho. */
+    if (pronto) html += `<a class="pil" href="/api/hd/intervalo?chave=${encodeURIComponent(p.trecho)}&camera_id=${encodeURIComponent(p.camera_id)}" download style="text-decoration:none;">baixar</a>`;
+    html += '</div>';
+  }
+  cx.innerHTML = html;
+
+  /* Liga os cliques dos botões "assistir". */
+  cx.querySelectorAll('[data-assistir]').forEach((b) => {
+    b.addEventListener('click', () => {
+      const pid = b.getAttribute('data-assistir');
+      const p = pedidos.find((x) => x.id === pid);
+      if (p) tocarTrecho(p.camera_id, p.arquivo);
+    });
+  });
+}
+
+/* LISTA "Gravado ao Vivo" (feature 012, item 5): o que o cliente gravou na tela ao vivo. É o mesmo
+   blocoDeTerra(), mas renderizado na lista da aba (não no #palco). Agora cria section.bloco-gravacao para
+   manter compatibilidade com os testes que procuram por esse elemento. */
+function desenharListaDoVivo() {
+  const cx = $('grav-lista-vivo');
+  if (!cx) return;
+  const bloco = blocoDeTerra();
+  /* Cria a section.bloco-gravacao (como blocoEmPalco fazia), para os testes encontrarem. */
+  const sec = document.createElement('section'); sec.className = 'bloco-gravacao';
+  const h = document.createElement('h2'); h.textContent = bloco.titulo;
+  h.style.cssText = 'margin:14px 10px 2px;font-size:14px;color:#e2e8f0';
+  const p = document.createElement('div'); p.textContent = bloco.sub;
+  p.style.cssText = 'margin:0 10px 8px;font-size:12px;color:#94a3b8';
+  const t = montarTabela(bloco.colunas, bloco.linhas, bloco.vazio);
+  sec.appendChild(h); sec.appendChild(p); sec.appendChild(t);
+  limpar(cx);
+  cx.appendChild(sec);
+}
+
 function tabelaEmPalco(colunas, linhas, vazio) {
   const palco = $('palco');
   const assinaturaCols = colunas.map((c) => c.rotulo).join('|');
@@ -1825,23 +1969,28 @@ function desenharTela() {
   $('hd-filtro').classList.toggle('oculto', S.tela !== 'gravacoes');
   /* O SELETOR DE CAMERA e' da tela de Gravacoes e desenha ANTES da fita (a fita usa a camera da vez). */
   if (S.tela === 'gravacoes') preencherSeletorDeCamera();
-  // A LINHA DO TEMPO do DVR e' da tela de Gravacoes: fora dela, some (nao e' enfeite fixo). O
-  // `desenharLinhaDoDia()` do ramo de gravacoes volta a mostrar logo abaixo.
-  $('hd-linha-do-dia').classList.toggle('oculto', S.tela !== 'gravacoes');
+  /* Feature 012: a JANELA do player (vídeo + fita + controles) é da tela de Gravações. Fora dela, some. */
+  const janelaPlayer = $('hd-janela-player');
+  if (janelaPlayer) janelaPlayer.classList.toggle('oculto', S.tela !== 'gravacoes');
   /* O PLAYER TAMBEM PERTENCE A UMA TELA SO' (dono, 30/11/2026: "quando retorno da pagina Gravacoes e vou
-     para Visualizar, as paginas sao misturadas"). O `#hd-trecho` e IRMAO do `#palco` — fica FORA dos
-     conteineres de tela —, entao quem o esconde tem de ser AQUI, junto do `#hd-filtro`/`#hd-linha-do-dia`
-     (quem so' o ligava era o `desenharTrecho()`, que so' roda no ramo de gravacoes). Ao SAIR da tela o
-     video PAUSA (nada de continuar tocando escondido); ao VOLTAR, o `desenharTrecho()` retoma. */
+     para Visualizar, as paginas sao misturadas"). O `#hd-trecho` fica DENTRO de #hd-janela-player, que é
+     quem some ao sair da tela. Ao SAIR da tela o video PAUSA (nada de continuar tocando escondido); ao
+     VOLTAR, o `desenharTrecho()` retoma. */
   const foraDaGravacao = S.tela !== 'gravacoes';
   const cxTrecho = $('hd-trecho');
   if (cxTrecho) {
-    cxTrecho.classList.toggle('oculto', foraDaGravacao || !S.tocando);
-    if (foraDaGravacao && PLAYER) {
-      /* `||` de proposito: o `desenharTela()` roda a cada ciclo; sem o `||` a 2a passada (ja' pausado)
-         zeraria o sinal e o trecho NAO voltaria a tocar ao voltar para a tela. */
-      PLAYER.pausadoPelaTela = PLAYER.pausadoPelaTela || PLAYER.vids.some((v) => !v.paused);
-      PLAYER.vids.forEach((v) => { try { v.pause(); } catch (e) { /* o <video> pode nem ter carregado */ } });
+    /* Fora da tela de gravações, o player SEMPRE fica escondido (.oculto), independentemente de S.tocando. */
+    if (foraDaGravacao) {
+      cxTrecho.classList.add('oculto');
+      if (PLAYER) {
+        /* `||` de proposito: o `desenharTela()` roda a cada ciclo; sem o `||` a 2a passada (ja' pausado)
+           zeraria o sinal e o trecho NAO voltaria a tocar ao voltar para a tela. */
+        PLAYER.pausadoPelaTela = PLAYER.pausadoPelaTela || PLAYER.vids.some((v) => !v.paused);
+        PLAYER.vids.forEach((v) => { try { v.pause(); } catch (e) { /* o <video> pode nem ter carregado */ } });
+      }
+    } else {
+      /* Dentro da tela de gravações, a visibilidade do player é controlada por S.tocando. */
+      cxTrecho.classList.toggle('oculto', !S.tocando);
     }
   }
   $('paginacao').classList.add('oculto');
@@ -1860,17 +2009,20 @@ function desenharTela() {
                    { rotulo: 'Clipe', campo: 'clipe' }], caidas.concat(daAnalise).concat(ev),
       'Nenhum alerta: todas as câmeras da sua embarcação estão no ar.');
   } else if (t === 'gravacoes') {
-    /* Duas origens na mesma página: o HD do bordo e o que já chegou em terra. O observador
-       (Petrobras/IBAMA) não é dono das sessões de transmissão: para ele só existe o de bordo. */
-    /* UM BLOCO SÓ (dono, 30/11/2026: "não precisa também dessa lista no bloco abaixo 'Gravado a
-       bordo...'"): a lista do HD do bordo SAIU — ela era a mesma informação da linha do tempo. O
-       que fica no palco é o que o CLIENTE gravou (a transmissão dele), e o observador
-       (Petrobras/IBAMA) não tem gravacão de transmissão nenhuma: ele so' ve a faixa. */
-    blocosEmPalco(S.papel === 'observador' ? [] : [blocoDeTerra()]);
-    /* O PLAY (dono, 27/11/2026): a linha do tempo + o player ficam colados na tabela do HD e se atualizam
-       sozinhos enquanto o trecho chega do bordo (o `parcial_bytes` cresce e a impressão muda). */
+    /* Feature 012, item 5 (dono, 02/12/2026): AS ABAS ("Gravado do HD" / "Gravado ao Vivo") acima do
+       player, logo abaixo da linha de data. O observador (Petrobras/IBAMA) não tem gravação ao vivo: para
+       ele a aba "vivo" fica escondida (palco vazio por desenho). */
+    $('grav-abas').classList.toggle('oculto', false);
+    /* Esconde a aba "ao vivo" do observador: ele só vê o HD do bordo. */
+    const abaVivo = $('grav-abas').querySelector('[data-aba="vivo"]');
+    if (abaVivo) abaVivo.hidden = S.papel === 'observador';
+    desenharAbas();
+    /* O PLAY (dono, 27/11/2026): a linha do tempo + o player ficam colados à lista e se atualizam sozinhos
+       enquanto o trecho chega do bordo (o `parcial_bytes` cresce e a impressão muda). */
     desenharLinhaDoDia();
     desenharTrecho();
+    /* Limpa o #palco: ele não é mais usado na tela de Gravações (as listas ficam nas abas). */
+    limpar($('palco'));
   } else if (t === 'cameras') {
     /* A coluna Tipo (dono, 25/11/2026): radar de óleo e FLIR (térmica) aparecem nomeados — o
        observador (Petrobras/IBAMA) vê só esses dois; o cliente vê os seus. */
@@ -2421,6 +2573,12 @@ if (seletorCamera) seletorCamera.addEventListener('change', () => {
   S.cameraDoHd = seletorCamera.value; S.cursor = null; S.selecao = null; desenharTela();
 });
 
+/* AS ABAS (feature 012, item 5 — dono, 02/12/2026): ao clicar numa aba, troca o estado e redesenha. */
+document.querySelectorAll('#grav-abas [data-aba]').forEach((b) => b.addEventListener('click', () => {
+  S.abaGravacoes = b.getAttribute('data-aba');
+  desenharTela();
+}));
+
 /* HD do radar: o cliente ve o catalogo, pede o trecho e baixa (o bordo e' quem envia). */
 async function carregarHd() {
   const r = await api('/api/hd/catalogo');
@@ -2458,6 +2616,17 @@ window.addEventListener('pagehide', () => {
     const url = '/api/transmissao/' + id + '/encerrar';
     if (!(navigator.sendBeacon && navigator.sendBeacon(url, bolo))) {
       fetch(url, { method: 'POST', body: '{"pendente":true}', keepalive: true, headers: { 'Content-Type': 'application/json' } });
+    }
+  }
+  /* Feature 012, item 6 (dono, 02/12/2026): ao sair da tela de Gravações, cancela os pedidos de HD EM VOO
+     (pedido/pedindo). É a mesma regra de parar transmissão do ao vivo. O trecho já recebido NÃO é apagado. */
+  if (S.tela === 'gravacoes') {
+    const pedidosEmVoo = ((S.hd || {}).pedidos || []).filter((p) => p.estado === 'pedido' || p.estado === 'pedindo');
+    if (pedidosEmVoo.length) {
+      const bolo = new Blob([JSON.stringify({})], { type: 'application/json' });
+      if (!(navigator.sendBeacon && navigator.sendBeacon('/api/hd/cancelar', bolo))) {
+        fetch('/api/hd/cancelar', { method: 'POST', body: '{}', keepalive: true, headers: { 'Content-Type': 'application/json' } });
+      }
     }
   }
 });

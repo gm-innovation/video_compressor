@@ -82,6 +82,14 @@ PROVAS = (
     # DUAS janelas (1366x768 e 1600x950) com o video TOCANDO: a pagina nao rola, a fita inteira dentro da
     # janela, o controle do <video> a vista e o video dentro da caixa.
     "tests/e2e-gravacoes-cabe-na-tela.py",
+    # RODADA 0.45.0 — A TELA DE GRAVACOES VIRA UM NVR: OS SEIS AJUSTES (feature Reversa 012). Dono,
+    # 02/12/2026: *"essa tela de gravacoes nao e' o que buscamos, e o player nem funciona... o que precisamos
+    # e' de algo como um app de dvr ou nvr"* + *"sem lista abaixo do player! as listas entram nas abas"*.
+    # Provas: as abas ACIMA do player com a lista DENTRO de cada uma, o seletor com o NOME do catalogo (nao o
+    # tipo cru), os botoes NOSSOS de pausa e de tela cheia, a tela cheia da JANELA (video + fita + controles)
+    # e o cancelamento do pedido do HD ao sair da tela SEM apagar o trecho. A prova VERMELHA da rodada
+    # (14 de 17 falhando) esta' em `e3fb4e0`. 17 provas.
+    "tests/e2e-os-seis-ajustes-da-tela-de-gravacoes.py",
     # RODADA 0.41.0 — A LINHA DO TEMPO ABAIXO DO PLAYER, O PLAYER MAIOR E A AGULHA DE SEGUNDO A SEGUNDO
     # (feature Reversa 008). Dono, 01/12/2026: *"a linha do tempo deve ficar abaixo do player, o player deve
     # ter um pouco mais de zoom para que a agulha se mova por segundos, não por minutos"*. CAUSA-RAIZ MEDIDA

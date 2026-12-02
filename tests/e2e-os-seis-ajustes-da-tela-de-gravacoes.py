@@ -229,9 +229,15 @@ def main() -> int:  # noqa: C901
                    bool(pausou) and (pausou["pausado"] or "continuar" in pausou["rotulo"]
                                      or "play" in pausou["rotulo"] or "▶" in pausou["rotulo"]),
                    str(pausou))
-            cheio = pag.evaluate("""() => { const b = document.querySelector('#hd-trecho [data-papel="cheia"]');
-                if (!b) return null; b.click(); const f = document.fullscreenElement;
-                return f ? {classe: f.className || '', temFita: !!f.querySelector('#hd-linha-do-dia')} : null; }""")
+            pag.evaluate("""() => { const b = document.querySelector('#hd-trecho [data-papel="cheia"]');
+                if (b) b.click(); }""")
+            # `requestFullscreen()` e' ASSINCRONO: esperar o evento antes de ler o que esta' em tela cheia
+            try:
+                pag.wait_for_function("() => !!document.fullscreenElement", timeout=6000)
+            except Exception:  # noqa: BLE001
+                pass
+            cheio = pag.evaluate("""() => { const f = document.fullscreenElement;
+                return f ? {classe: String(f.className || ''), temFita: !!f.querySelector('#hd-linha-do-dia')} : null; }""")
             checar("a tela cheia e' a JANELA do player (leva a fita junto), nao o <video> sozinho",
                    bool(cheio) and "janela" in cheio["classe"], str(cheio))
             pag.evaluate("() => { if (document.fullscreenElement) document.exitFullscreen(); }")

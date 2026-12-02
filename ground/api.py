@@ -6335,6 +6335,22 @@ class Handler(SimpleHTTPRequestHandler):
             if "erro" in r:
                 return self._json(422, r)
             return self._json(201, r, {"Cache-Control": "no-store"})
+        if rota == "/api/hd/cancelar":
+            # Feature 012, item 6 (dono, 02/12/2026): ao sair da tela, cancela os pedidos EM VOO (pedido/pedindo)
+            # do cliente — é a mesma regra de parar transmissão do ao vivo. O trecho já recebido NÃO é apagado.
+            if not u:
+                return self._json(401, {"erro": "entre no sistema"})
+            cancelados = []
+            with conexao() as c:
+                # Busca os pedidos EM VOO deste usuário (que ainda não foram enviados).
+                vivos = c.execute("""SELECT id,arquivo FROM hd_pedidos WHERE usuario_email=?
+                                     AND estado IN ('pedido','pedindo')""", (u["email"],)).fetchall()
+                for p in vivos:
+                    c.execute("UPDATE hd_pedidos SET estado='cancelado', motivo='cliente saiu da tela' WHERE id=?",
+                              (p["id"],))
+                    cancelados.append(p["id"])
+            auditar(u, "pedidos_hd_cancelados", f"{len(cancelados)} pedido(s) cancelado(s): sair da tela", "")
+            return self._json(200, {"ok": True, "cancelados": cancelados}, {"Cache-Control": "no-store"})
         if rota == "/api/hd/intervalo":
             # O INTERVALO CONTINUO (dono, 30/11/2026: "nao quero por blocos, preciso que seja continuo").
             # POST: pede/acompanha o periodo (devolve "3 de 10 minutos chegaram"); GET: entrega o arquivo

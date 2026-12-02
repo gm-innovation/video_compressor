@@ -1,1 +1,33 @@
-{"schema-version": 1, "feature-dir": "_reversa_forward/009-gravacoes-cabe-na-tela", "feature-id": "009", "short-name": "gravacoes-cabe-na-tela", "started-at": "2026-12-01T13:00:00-03:00", "updated-at": "2026-12-01T15:00:00-03:00", "current-stage": "sync", "stages-completed": ["requirements", "clarify", "plan", "to-do", "coding", "audit", "sync"], "artifacts": {"requirements": "_reversa_forward/009-gravacoes-cabe-na-tela/requirements.md", "roadmap": "_reversa_forward/009-gravacoes-cabe-na-tela/roadmap.md", "actions": "_reversa_forward/009-gravacoes-cabe-na-tela/actions.md", "audit": "_reversa_forward/009-gravacoes-cabe-na-tela/audit.md"}, "hermes-plan": ".hermes/plans/2026-12-01-gravacoes-cabe-na-tela.md", "feature-anterior": {"feature-dir": "_reversa_forward/008-linha-do-tempo-abaixo-do-player-e-agulha-por-segundo", "short-name": "linha-do-tempo-abaixo-do-player-e-agulha-por-segundo", "estagio-fisico": "done", "round": "0.41.0", "release": "v0.41.0 (id 464794888)"}, "round": "0.42.0", "note": "009: o dono (01/12/2026, com o player aberto) 'nao estou entendendo, esse negocio as vezes funciona, as vezes nao, nao mudou o que eu pedi e voce disse que fez...precisa ajustar ao tamanho da tela, com o player tocando, nao tenho acesso ao controle, nem consigo ver a linha do tempo, o scroll nao funciona, mas o ideal e' que nem precisasse rolar a pagina'; aprovado depois da imagem da tela (mockup 1366x768 e 1600x950). MEDIDO em producao (probe0195-layout.py, Chrome real, sessao de cliente), com o player aberto e o trecho tocando: 1600x950 documento 1110 px (transbordo 160), player 801 px, topo da fita em 938 px; 1366x768 documento 1011 px (transbordo 243), topo da fita em 811 px -> 43 px ABAIXO da janela, a fita inteira invisivel. A causa NAO era a ordem (a fita ja vinha abaixo do player, da 008): era ninguem ceder altura (teto fixo de 70vh no video + fita depois no fluxo + tabela no fim). O 'as vezes funciona, as vezes nao' era o TAMANHO DA JANELA (12 px da fita em 1600x950, nada em 1366x768). Correcao (so tela, nada em ground/): body[data-tela='gravacoes'] (marcador escrito pelo desenharTela), a .principal sem rolagem, o player cedendo a altura (flex:1 1 auto; min-height:150px; o 70vh sai), o <video> esticado na caixa (linha do grid minmax(0,1fr) + object-fit:contain, sem cortar), a fita sempre inteira e a tabela 'Suas gravacoes' com rolagem propria (max-height:30vh); @media (max-height:760px) aperta as folgas. Provas: tests/e2e-gravacoes-cabe-na-tela.py (nova) e tests/e2e-agulha-de-segundo-e-fita-abaixo-do-player.py (a 008 passa a cobrar a caixa no lugar do teto fixo). || ANTERIOR 008: 008: o dono (01/12/2026, com o video rodando) 'o video esta rodando e a agulha da linha do tempo continua parada' -> 'na verdade esta se movendo sim, mas minuto a minuto, deve ser segundo a segundo' -> 'a linha do tempo deve ficar abaixo do player, o player deve ter um pouco mais de zoom para que a agulha se mova por segundos, nao por minutos' (aprovado). MEDIDO em producao (probe0192-agulha.py, Chrome real, sessao de cliente): a fita tem 1316 px para a janela padrao de 1440 min (24 h) -> 1 px = 65,7 s (1 s = 0,015 px) -> a agulha so podia andar de minuto em minuto. NAO era o timeupdate: era a escala da fita. Correcao (tela, nada no ground/): S.janela padrao 20 (1 px ~ 0,9 s), +degraus 20m/5m, S.agoraMin (a fita fecha no agora, dia de hoje), regua com marca de minuto, relogio HH:MM:SS, agulha por requestAnimationFrame no video ativo, #hd-linha-do-dia ABAIXO de #hd-trecho, .video-trecho 70vh. Prova nova: tests/e2e-agulha-de-segundo-e-fita-abaixo-do-player.py (12/12; 0,96 px/s contra 0,015 px/s da 0.40.0). 9 provas existentes passaram a voltar o zoom para 24 h (a fracao do dia inteiro) antes de clicar; o e2e-reproducao-continua-sem-travar.py media o PROXY errado (comparava o data-arq", "paused-features": [], "feature": "009-gravacoes-cabe-na-tela"}
+{
+  "schema-version": 1,
+  "feature-dir": "_reversa_forward/012-tela-de-gravacoes-os-seis-ajustes",
+  "feature-id": "012",
+  "short-name": "tela-de-gravacoes-os-seis-ajustes",
+  "started-at": "2026-12-02T08:00:00-03:00",
+  "updated-at": "2026-12-02T09:18:57-03:00",
+  "current-stage": "audit",
+  "stages-completed": [
+    "requirements",
+    "clarify",
+    "plan",
+    "to-do",
+    "coding",
+    "audit"
+  ],
+  "artifacts": {
+    "requirements": "_reversa_forward/012-tela-de-gravacoes-os-seis-ajustes/requirements.md",
+    "roadmap": "_reversa_forward/012-tela-de-gravacoes-os-seis-ajustes/roadmap.md",
+    "actions": "_reversa_forward/012-tela-de-gravacoes-os-seis-ajustes/actions.md",
+    "audit": "_reversa_forward/012-tela-de-gravacoes-os-seis-ajustes/audit.md"
+  },
+  "hermes-plan": ".hermes/plans/2026-12-02-tela-de-gravacoes-os-seis-ajustes.md",
+  "feature-anterior": {
+    "feature-dir": "_reversa_forward/011-os-tres-ajustes-de-bordo",
+    "short-name": "os-tres-ajustes-de-bordo"
+  },
+  "round": "0.45.0",
+  "note": "012: seis ajustes da tela de Gravacoes do cliente (abas acima do player com a lista dentro de cada aba, seletor com o nome do catalogo, play/pausa e tela cheia proprios da janela, e o cancelamento dos pedidos em HD ao sair da tela sem apagar o trecho). Prova vermelha em e3fb4e0 (14/17 falhavam) -> e2e 17/17 verde.",
+  "paused-features": [],
+  "feature": "tela-de-gravacoes-os-seis-ajustes",
+  "nota": "o estagio `coding` foi executado por despacho direto do Claude Code (ordem do dono), nao pelo agente reversa-coding; roadmap/actions/audit foram escritos depois, para registrar a rodada"
+}

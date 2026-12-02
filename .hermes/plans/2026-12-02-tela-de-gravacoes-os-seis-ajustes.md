@@ -1,7 +1,7 @@
 # Plano — a tela de GRAVAÇÕES: os 6 ajustes (feature 012, rodada 0.45.0)
 
-**Data:** 02/12/2026 · **Dono:** Alexandre · **Estado:** respostas D-01…D-06 recebidas (02/12) — aguardando
-**"aprovado"** para executar.
+**Data:** 02/12/2026 · **Dono:** Alexandre · **Status: aprovado** (o dono respondeu **"aprovado"** em
+02/12/2026).
 **Artefatos:** `_reversa_forward/012-tela-de-gravacoes-os-seis-ajustes/` (`requirements.md`, `mockup.html`,
 `mockup-1366x768.png`, `mockup-1600x950.png`).
 
