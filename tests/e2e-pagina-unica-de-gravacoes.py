@@ -217,7 +217,7 @@ def main() -> int:
             pag.click("#hd-dia-antes")
             pag.wait_for_timeout(600)
             ontem = pag.input_value("#hd-de-data")
-            checar("o passo '‹' levou para o dia anterior (o campo comeca vazio = hoje)",
+            checar("o passo '‹' levou para o dia anterior (o campo mostra o dia em foco)",
                    ontem == time.strftime("%Y-%m-%d", time.localtime(time.time() - 86400)),
                    f"{de_hoje!r} -> {ontem!r}")
             checar("a linha do tempo passou a mostrar o dia anterior",
@@ -226,9 +226,10 @@ def main() -> int:
                    pag.locator("#ldd-dia").inner_text())
             pag.click("#hd-hoje")
             pag.wait_for_timeout(600)
-            checar("o 'hoje' volta para o dia corrente",
-                   pag.input_value("#hd-de-data") == ""
-                   and pag.locator("#ldd-dia").inner_text() == time.strftime("%d/%m/%Y"))
+            checar("o 'hoje' volta para o dia corrente (o campo mostra o dia em foco, como no print)",
+                   pag.input_value("#hd-de-data") == time.strftime("%Y-%m-%d")
+                   and pag.locator("#ldd-dia").inner_text() == time.strftime("%d/%m/%Y"),
+                   f"{pag.input_value('#hd-de-data')!r}")
 
             print()
             print("== 5. a tela não pisca (o ciclo de 5 s não remonta o palco)")

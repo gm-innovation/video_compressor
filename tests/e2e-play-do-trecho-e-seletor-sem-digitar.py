@@ -242,8 +242,9 @@ def main() -> int:  # noqa: C901  (a prova e' longa de proposito: mede a jornada
                    f"{pag.input_value('#hd-de-data')!r} (esperado {ontem!r})")
             pag.click("#hd-hoje")
             pag.wait_for_timeout(600)
-            checar("o 'hoje' volta ao dia corrente (campo vazio = hoje)",
-                   pag.input_value("#hd-de-data") == "", f"{pag.input_value('#hd-de-data')!r}")
+            checar("o 'hoje' volta ao dia corrente (o campo mostra o dia em foco, como no print)",
+                   pag.input_value("#hd-de-data") == time.strftime("%Y-%m-%d"),
+                   f"{pag.input_value('#hd-de-data')!r}")
 
             print()
             print("== 3. a LINHA DO TEMPO e' a FITA CONTINUA (os blocos viram UMA faixa, sem emenda)")
