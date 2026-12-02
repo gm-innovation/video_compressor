@@ -455,6 +455,18 @@ PROVAS = (
     # abrindo o bloco marcado num clique (R-C01), o trecho que chega abrindo sozinho em ate' 6 s e a lista
     # com o rotulo da camera em vez do id cru do dispositivo.
     "tests/e2e-a-tela-de-gravacoes-como-o-dono-pediu.py",
+    # A FITA MARCA O QUE O CLIENTE ARRASTA, AS ABAS FUNCIONAM COM O PLAYER ABERTO E O CABECALHO E' O DO PRINT
+    # (feature Reversa 015, rodada 0.48.0). O dono devolveu a 0.47.0: *"nao consigo selecionar o trecho que
+    # quero gravar/baixar, as abas 'Gravado do HD' e 'Gravado ao Vivo' nao funcionam, o player esta' ainda bem
+    # diferente da imagem do print"*. A prova cobre as 9 lentes: a faixa "gravado" RECORTADA na janela (era
+    # desenhada com o minuto do DIA numa escala de JANELA — 42 631 px comecando em x = -41 407 no zoom de 20m),
+    # o arrasto marcando o minuto DEBAIXO DO PONTEIRO (a janela congelada no `pointerdown` era a do CURSOR, e o
+    # `janelaDaFita()` so' honrava o congelamento DURANTE o gesto: arrasto em x 574..899 saia com a faixa em
+    # x 791..1116), a faixa marcada desenhada no lugar do arrasto, o "baixar o trecho" apontando para o TRECHO
+    # MARCADO (antes saia `<a download>` SEM href), as abas trocando a tela COM O PLAYER ABERTO (antes o clique
+    # mudava o estado e nao a tela — o estado exato do print do dono), o "sair" no canto superior direito, o
+    # campo de data preenchido, a fita sem a linha de legenda e com a nota curta do print, e a tela sem erro.
+    "tests/e2e-a-fita-o-cabecalho-e-as-abas-como-o-print.py",
 )
 
 
