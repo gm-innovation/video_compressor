@@ -189,6 +189,10 @@ def main() -> int:
 
             print()
             print("== 3. UM bloco só, e é o do CLIENTE (a lista 'Gravado a bordo' saiu)")
+            # FEATURE 013 (dono, 02/12/2026: "falta a aba de linha do tempo que é a inicial da tela de
+            # gravações"): a tela abre na aba "Linha do tempo" (a fita) e a lista do cliente passou a viver
+            # na aba "Gravado ao Vivo" — o teste vai até ela antes de medir o bloco.
+            pag.click('#grav-abas [data-aba="vivo"]')
             pag.wait_for_selector("section.bloco-gravacao", timeout=25000)
             pag.wait_for_timeout(1200)
             blocos_tela = pag.locator("section.bloco-gravacao")
@@ -196,8 +200,8 @@ def main() -> int:
                    f"{blocos_tela.count()} bloco(s)")
             if blocos_tela.count() >= 1:
                 corpo = blocos_tela.nth(0).inner_text()
-                checar("o bloco e' o das gravacoes do CLIENTE ('Suas gravações')",
-                       "Suas gravações" in corpo, corpo[:160].replace("\n", " | "))
+                checar("o bloco e' o das gravacoes do CLIENTE (o cartao do 'Gravado ao Vivo')",
+                       "Gravado ao Vivo" in corpo, corpo[:160].replace("\n", " | "))
                 checar("a lista 'Gravado a bordo' NAO existe mais na tela",
                        "Gravado a bordo" not in pag.inner_text("#palco"))
                 linhas = blocos_tela.nth(0).locator("tbody tr")

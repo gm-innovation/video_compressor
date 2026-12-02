@@ -3,19 +3,19 @@
 """Prova do player — 007: o trecho que CHEGA DEPOIS de o cliente clicar tem de TOCAR.
 
 Palavras do dono (01/12/2026): *"o player nao esta' funcionando"* + print do player em
-`Reproducao do trecho · 01/12/2026 00:57:00`, `▶ 0:00`, sem imagem, com o texto "trecho completo em
-terra · 10,7 MB".
+`Reproducao do trecho · 01/12/2026 00:57:00`, `▶ 0:00`, sem imagem, com o texto "trecho marcado na fita ... · 10,7 MB — guardado no lado
+terra · o streaming so' se mantem enquanto voce esta acompanhando" (a linha do mockup da 013).
 
 O DEFEITO (medido com o bloco REAL da VPS, no Chrome): o cliente clica num bloco que AINDA nao chegou em
 terra; o `<video>` e' montado na hora com `/api/hd/tocar?id=…&q=0` (0 byte) e o Chrome devolve
 `MEDIA_ELEMENT_ERROR: Format error`. Esse erro e' PEGAJOSO: quando o bloco chega (pedido `enviado`), o app
-troca o TEXTO para "trecho completo em terra", mas `P.arq` ja' e' aquele arquivo — o `usarSlot()` e' pulado
+troca o TEXTO para a linha do mockup ("... guardado no lado terra ..."), mas `P.arq` ja' e' aquele arquivo — o `usarSlot()` e' pulado
 e o `<video>` fica quebrado em 0:00 PARA SEMPRE. O bloco e' TOCAVEL (duracao 59,99 s, frame renderiza).
 
 O que se MEDE, olhando a tela:
   1) clicando num bloco que nao chegou, o player abre, NAO monta <video> e NAO deixa erro de midia;
   2) quando os primeiros bytes chegam do bordo, o trecho MONTA e TOCA sozinho (sem recarregar a tela);
-  3) com o pedido `enviado`, o texto vira "trecho completo em terra" e o video continua tocando;
+  3) com o pedido `enviado`, o texto vira a linha do mockup ("... X MB — guardado no lado terra ...") e o
   4) nada disso deixa erro de javascript.
 
     python tests/e2e-trecho-que-chega-depois.py
@@ -235,7 +235,7 @@ def main() -> int:  # noqa: C901
             try:
                 pag.wait_for_function(
                     "() => { const e=document.querySelector('.estado-trecho');"
-                    " return !!e && /trecho completo em terra/.test(e.textContent); }", timeout=25000)
+                    " return !!e && /guardado no lado terra/.test(e.textContent); }", timeout=25000)
                 completo = True
             except Exception:
                 completo = False

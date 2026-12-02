@@ -437,3 +437,23 @@ body[data-tela="gravacoes"] #palco{flex:0 1 auto;min-height:0;max-height:30vh;ov
   body[data-tela="gravacoes"] .linha-do-dia{padding:8px 12px}
   body[data-tela="gravacoes"] .ldd-campo{height:28px}
 }
+
+/* ===== Feature 013 — o front do mockup congelado =====================================================
+   A nota do prazo na barra de abas, o cartao + a tabela das duas listas, a barra de reproducao propria e a
+   linha unica do trecho embaixo do player. */
+.abas-gravacoes .prazo-abas{margin-left:auto;font-size:11px;color:#8aa0c0}
+.cartao-gravacao{background:var(--painel);border:1px solid var(--borda);border-radius:10px;padding:14px 16px;margin:0 0 12px}
+.chapeu-gravacao{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:6px}
+.chapeu-gravacao .t{font-size:14px;color:#e2e8f0}
+.chapeu-gravacao .dir{display:flex;gap:8px}
+.nota-gravacao{font-size:12px;color:var(--fraco,#94a3b8);padding:6px 0;line-height:1.45}
+.tab-gravacao{width:100%;border-collapse:collapse;font-size:12px}
+.tab-gravacao th{text-align:left;text-transform:uppercase;font-size:10px;letter-spacing:.06em;color:#7d92b0;
+  padding:6px 8px;border-bottom:1px solid var(--borda)}
+.tab-gravacao td{padding:8px;border-bottom:1px solid rgba(255,255,255,.05);color:#cbd5e1;vertical-align:middle}
+.tab-gravacao .acoes-linha{white-space:nowrap;text-align:right}
+.tab-gravacao .acoes-linha .pil{display:inline-block;margin-left:4px}
+.tab-gravacao .chegando{color:#94a3b8;font-size:11px}
+.barra-trecho{display:flex;align-items:center;gap:10px;padding:6px 0}
+.barra-trecho .fita-trecho{flex:1;height:4px;accent-color:var(--azul)}
+.tempos-trecho{font-size:12px;color:#cbd5e1;font-variant-numeric:tabular-nums;min-width:150px;text-align:right}

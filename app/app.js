@@ -1528,11 +1528,18 @@ function montarPlayer(cx) {
        entram em tela cheia juntos. Usa a função alternarTelaCheia() que já existe (app.js:513-516). */
     alternarTelaCheia($('hd-janela-player'));
   });
+  /* BAIXAR O TRECHO, no cabecalho (feature 013, o mockup congelado: "baixar o trecho (11 min)"). E' um LINK
+     de download de verdade (`<a download>`): o href entra em `desenharTrecho()`, quando o pedido da vez e'
+     conhecido — e a prova da 012 procura exatamente `#hd-trecho a[href*="/api/hd/baixar?id="]`. */
+  const baixarTrecho = document.createElement('a'); baixarTrecho.className = 'pil';
+  baixarTrecho.setAttribute('download', '');
+  baixarTrecho.setAttribute('data-papel', 'baixarTrecho');
+  baixarTrecho.textContent = 'baixar o trecho';
   /* VOLTAR para a lista (feature 012: o player esconde a lista, o "voltar" mostra ela de novo). */
-  const voltar = document.createElement('button'); voltar.className = 'pil'; voltar.textContent = 'voltar';
+  const voltar = document.createElement('button'); voltar.className = 'pil'; voltar.textContent = '← voltar para a lista';
   voltar.setAttribute('data-voltar', ''); voltar.setAttribute('aria-label', 'Voltar para a lista');
   voltar.addEventListener('click', () => { S.tocando = null; desenharTrecho(); });
-  chapeu.append(h, play, cheia, voltar);
+  chapeu.append(h, play, baixarTrecho, cheia, voltar);
   /* REMOVIDO "janela" desta div: ela colide com a classe .janela das células da grade. */
   const caixa = document.createElement('div'); caixa.className = 'duplo-video';
   /* Feature 012, item 2: SEM controles nativos do <video> — os controles são os nossos (acima). */
@@ -1541,11 +1548,38 @@ function montarPlayer(cx) {
   const v1 = document.createElement('video'); v1.className = 'video-trecho';
   v1.controls = false; v1.playsInline = true; v1.preload = 'auto';
   caixa.append(v0, v1);
+  /* A BARRA DE REPRODUCAO E' NOSSA (feature 013, o mockup congelado): −10 s, a fita de progresso, +10 s, os
+     tempos e o volume. Os controles nativos do <video> continuam desligados (feature 012, item 2). */
+  const barra = document.createElement('div'); barra.className = 'barra-trecho';
+  const volta10 = document.createElement('button'); volta10.className = 'pil'; volta10.textContent = '−10 s';
+  volta10.setAttribute('data-papel', 'volta10'); volta10.setAttribute('aria-label', 'Voltar 10 segundos');
+  const prog = document.createElement('input'); prog.type = 'range'; prog.min = '0'; prog.max = '1000';
+  prog.step = '1'; prog.value = '0'; prog.className = 'fita-trecho';
+  prog.setAttribute('data-papel', 'progresso'); prog.setAttribute('aria-label', 'Andamento do trecho');
+  const avanca10 = document.createElement('button'); avanca10.className = 'pil'; avanca10.textContent = '+10 s';
+  avanca10.setAttribute('data-papel', 'avanca10'); avanca10.setAttribute('aria-label', 'Avançar 10 segundos');
+  const tempos = document.createElement('span'); tempos.className = 'tempos-trecho';
+  tempos.setAttribute('data-papel', 'tempos'); tempos.textContent = '--:--:-- / --:--:--';
+  const volume = document.createElement('button'); volume.className = 'pil'; volume.textContent = '🔊';
+  volume.setAttribute('data-papel', 'volume'); volume.setAttribute('aria-label', 'Ligar/desligar o som');
+  barra.append(volta10, prog, avanca10, tempos, volume);
+  const fmtT = (x) => (isFinite(x) && x >= 0)
+    ? [Math.floor(x / 3600), Math.floor((x % 3600) / 60), Math.floor(x % 60)]
+        .map((n) => String(n).padStart(2, '0')).join(':')
+    : '--:--:--';
+  const pintarBarra = () => {
+    const v = PLAYER && PLAYER.vids[PLAYER.ativo];
+    if (!v) return;
+    const d = isFinite(v.duration) && v.duration > 0 ? v.duration : 0;
+    if (d) prog.value = String(Math.round(((v.currentTime || 0) / d) * 1000));
+    tempos.textContent = fmtT(v.currentTime || 0) + ' / ' + fmtT(d);
+  };
   const estado = document.createElement('div'); estado.className = 'estado-trecho';
   const acoes = document.createElement('div'); acoes.className = 'acoes-trecho';
-  cx.append(chapeu, caixa, estado, acoes);
+  cx.append(chapeu, caixa, barra, estado, acoes);
   PLAYER = { cx: cx, h: h, caixa: caixa, vids: [v0, v1], ativo: 0, arq: null, estado: estado, acoes: acoes,
-             btnPlay: play };
+             btnPlay: play, btnBaixar: baixarTrecho, barra: barra, prog: prog, tempos: tempos,
+             volume: volume, pintarBarra: pintarBarra };
   v0.addEventListener('ended', () => aoTerminarSlot(0));
   v1.addEventListener('ended', () => aoTerminarSlot(1));
   /* Atualiza o botão de play/pausa quando o vídeo tocar/pausar (pelo navegador ou pelo usuário). */
@@ -1558,7 +1592,23 @@ function montarPlayer(cx) {
   };
   for (const v of [v0, v1]) {
     v.addEventListener('play', atualizarPlay); v.addEventListener('pause', atualizarPlay);
+    v.addEventListener('timeupdate', pintarBarra); v.addEventListener('loadedmetadata', pintarBarra);
+    v.addEventListener('durationchange', pintarBarra);
   }
+  const comVideo = (fn) => { const v = PLAYER && PLAYER.vids[PLAYER.ativo]; if (v) fn(v); };
+  const pulo = (seg) => comVideo((v) => {
+    const d = isFinite(v.duration) && v.duration > 0 ? v.duration : 0;
+    v.currentTime = Math.max(0, Math.min(d || 1e9, (v.currentTime || 0) + seg)); pintarBarra();
+  });
+  volta10.addEventListener('click', () => pulo(-10));
+  avanca10.addEventListener('click', () => pulo(10));
+  prog.addEventListener('input', () => comVideo((v) => {
+    const d = isFinite(v.duration) && v.duration > 0 ? v.duration : 0;
+    if (d) v.currentTime = (Number(prog.value) / 1000) * d;
+  }));
+  volume.addEventListener('click', () => comVideo((v) => {
+    v.muted = !v.muted; volume.textContent = v.muted ? '🔇' : '🔊';
+  }));
   /* A AGULHA ACOMPANHA O VIDEO (dono, 30/11/2026: "a agulha precisa movimentar para acompanhar o andamento
      do video"): o `timeupdate` do <video> que esta' na tela leva o cursor da fita para o minuto que esta'
      tocando. O outro <video> (o oculto, pre-carregando) nao mexe na agulha. */
@@ -1678,8 +1728,11 @@ function pintaEstadoDoTrecho() {
   } else if (p.estado === 'sem_resposta') {
     P.estado.textContent = 'o bordo não respondeu ainda — as imagens continuam no HD da embarcação.';
   } else {
+    const fx = faixaDoBloco(t.arquivo);
     P.estado.textContent = pronto
-      ? ('trecho completo em terra · ' + emMB(p.bytes || 0) + ' — guardado no lado terra')
+      ? ((fx ? ('trecho marcado na fita ' + fx.de + ' → ' + fx.ate + ' · ' + fx.min + ' · ') : '')
+         + emMB(p.bytes || 0) + ' — guardado no lado terra · o streaming só se mantém enquanto você está '
+         + 'acompanhando')
       : (parcial > 0
          ? ('chegando do bordo em tempo real: já recebi ' + emMB(parcial)
             + ' — o vídeo toca o que chegou e continua buscando' + textoDeEspera(p.ha_segundos))
@@ -1687,11 +1740,8 @@ function pintaEstadoDoTrecho() {
             + textoDeEspera(p.ha_segundos)));
   }
   limpar(P.acoes);
-  if (pronto) {
-    const b = document.createElement('a'); b.className = 'pil'; b.textContent = 'baixar';
-    b.href = '/api/hd/baixar?id=' + encodeURIComponent(p.id);
-    P.acoes.appendChild(b);
-  }
+  /* O "baixar" do trecho mora no CABEÇALHO ("baixar o trecho (N min)"), como no mockup congelado da 013:
+     aqui embaixo só fica o "pedir de novo" dos casos em que repetir pode dar outro resultado. */
   /* "pedir de novo" SÓ quando repetir pode dar outro resultado. Bloco sem SPS/PPS está perdido: insistir
      é mentir para o cliente (dono, 30/11/2026). */
   const perdido = p && p.estado === 'erro' && /SPS\/PPS/i.test(p.motivo || '');
@@ -1713,7 +1763,14 @@ function desenharTrecho() {
   const P = montarPlayer(cx);
   const p = pedidoDoTrecho(t.camera_id, t.arquivo);
   const proximo = proximoBlocoDe(t.arquivo);
-  P.h.textContent = 'Reprodução do trecho · ' + tituloDoArquivo(t.arquivo);
+  const quando = quandoDoBloco(t.arquivo);
+  P.h.textContent = 'Reprodução do trecho · ' + (quando ? (quando.dia + ' ' + quando.hora)
+                                                       : tituloDoArquivo(t.arquivo));
+  if (P.btnBaixar) {
+    const fx = faixaDoBloco(t.arquivo);
+    P.btnBaixar.textContent = 'baixar o trecho' + (fx ? (' (' + fx.min + ')') : '');
+    if (p) P.btnBaixar.href = '/api/hd/baixar?id=' + encodeURIComponent(p.id);
+  }
   if (!p) pedirSeFalta(t.camera_id, t.arquivo);
   /* A ORDEM do PRÓXIMO bloco vai CEDO (não no fim do atual) — o bordo já começa a mandar. */
   if (proximo) pedirSeFalta(proximo.camera_id, proximo.arquivo);
@@ -1801,105 +1858,150 @@ function blocoDeTerra() {
 /* AS ABAS DA TELA DE GRAVAÇÕES (feature 012, item 5 — dono, 02/12/2026): "Gravado do HD" (os trechos
    tirados do HD do bordo, guardados no terra por 7 dias ou até o download) e "Gravado ao Vivo" (o que o
    cliente gravou na tela ao vivo). Cada aba mostra a lista dela e esconde a outra. */
+/* O INÍCIO DO BLOCO pelo nome do arquivo (`bloco-YYYYMMDD-HHMMSS-<camera>.mp4`) — a tela escreve a data e a
+   hora do trecho (feature 013, o front do mockup congelado). */
+function quandoDoBloco(arquivo) {
+  const m = /bloco-(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})/.exec(String(arquivo));
+  return m ? { dia: `${m[3]}/${m[2]}/${m[1]}`, hora: `${m[4]}:${m[5]}:${m[6]}`,
+               ddmm: `${m[3]}/${m[2]}`,
+               inicio: new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]) } : null;
+}
+
+/* A FAIXA do trecho: o bloco do bordo tem BLOCO_SEGUNDOS = 60, entao o trecho vai de X a X+60s. */
+function faixaDoBloco(arquivo) {
+  const q = quandoDoBloco(arquivo);
+  if (!q) return null;
+  const fim = new Date(q.inicio.getTime() + 60 * 1000);
+  const hh = (d) => [d.getHours(), d.getMinutes(), d.getSeconds()].map((n) => String(n).padStart(2, '0')).join(':');
+  return { de: hh(q.inicio), ate: hh(fim), min: '1 min', dia: q.ddmm };
+}
+
+/* O PRAZO DE GUARDA do trecho em terra (7 dias). O `criado_em` JA' VEM COM OFFSET (`em_iso` no api.py): somar
+   "Z" nele dava `guarda até Invalid Date` — o defeito medido na 013. */
+function prazoDeGuarda(criadoEm) {
+  const t = Date.parse(String(criadoEm || '').replace(' ', 'T'));
+  if (isNaN(t)) return '';
+  const d = new Date(t + 7 * 24 * 60 * 60 * 1000);
+  const p2 = (n) => String(n).padStart(2, '0');
+  return `${p2(d.getDate())}/${p2(d.getMonth() + 1)}/${d.getFullYear()} ${p2(d.getHours())}:${p2(d.getMinutes())}`;
+}
+
+/* AS ABAS DA TELA DE GRAVAÇÕES (feature 012, item 5 — e feature 013, dono 02/12/2026: "nas outras abas são as
+   listas"): "Linha do tempo" (a fita do dia — e' a aba INICIAL), "Gravado do HD" (os trechos tirados do HD do
+   bordo, guardados no terra por 7 dias ou até o download) e "Gravado ao Vivo" (o que o cliente gravou na tela
+   ao vivo). Nas duas abas de lista a janela do player/fita sai de cena; com um trecho aberto ela volta (o player
+   por cima, como no mockup). */
 function desenharAbas() {
   const barraAbas = $('grav-abas');
   if (!barraAbas) return;
+  const abaLinha = barraAbas.querySelector('[data-aba="linha"]');
   const abaHd = barraAbas.querySelector('[data-aba="hd"]');
   const abaVivo = barraAbas.querySelector('[data-aba="vivo"]');
   const listaHd = $('grav-lista-hd');
   const listaVivo = $('grav-lista-vivo');
-  if (!abaHd || !abaVivo || !listaHd || !listaVivo) return;
+  const janela = $('hd-janela-player');
+  if (!abaLinha || !abaHd || !abaVivo || !listaHd || !listaVivo) return;
 
-  /* A aba ativa é lembrada em S.abaGravacoes. Padrão = 'vivo' para clientes normais (eles querem ver suas
-     gravações primeiro) e 'hd' para observadores (que não têm aba 'vivo'). */
-  if (!S.abaGravacoes) {
-    S.abaGravacoes = (S.papel === 'observador') ? 'hd' : 'vivo';
-  }
+  /* A aba INICIAL e' a "Linha do tempo" (dono, 02/12/2026: "a aba de linha do tempo que e' a inicial"). */
+  if (!S.abaGravacoes) S.abaGravacoes = 'linha';
 
-  /* Atualiza as classes das abas. */
+  abaLinha.classList.toggle('on', S.abaGravacoes === 'linha');
   abaHd.classList.toggle('on', S.abaGravacoes === 'hd');
   abaVivo.classList.toggle('on', S.abaGravacoes === 'vivo');
 
-  /* Mostra/esconde as listas conforme a aba ativa E se o player está aberto (feature 012: a lista fica
-     escondida enquanto o player toca — o player NÃO fica abaixo da lista). */
   const playerAberto = !!S.tocando;
+  if (janela) janela.classList.toggle('oculto', !(S.abaGravacoes === 'linha' || playerAberto));
   listaHd.classList.toggle('oculto', S.abaGravacoes !== 'hd' || playerAberto);
   listaVivo.classList.toggle('oculto', S.abaGravacoes !== 'vivo' || playerAberto);
 
-  /* Desenha o conteúdo de AMBAS as listas (para que ambas estejam prontas, independentemente da aba ativa).
-     Isso garante que testes que verificam o conteúdo das listas funcionem corretamente. A lista do "Gravado
+  /* Desenha o conteúdo de AMBAS as listas (elas ficam prontas, independente da aba ativa). A lista do "Gravado
      ao Vivo" NÃO é desenhada para o observador (ele não tem essa aba). */
   desenharListaDoHd();
   if (S.papel !== 'observador') desenharListaDoVivo();
 }
 
-/* LISTA "Gravado do HD" (feature 012, item 5): os trechos do HD do bordo pedidos pelo cliente, guardados
-   no lado terra por 7 dias ou até o download (RF-09). Cada linha tem data, duração, tamanho, o prazo de
-   guarda e os botões de assistir/baixar. Mostra TODOS os pedidos (incluindo os em voo), não só os enviados. */
+
+/* LISTA "Gravado do HD" (feature 012/013): os trechos GRAVADOS DO HD que vieram para o terra, num cartão com a
+   tabela do mockup (embarcação, câmera, trecho, duração, tamanho, guarda até). O acervo do HD do bordo NÃO
+   entra aqui (dono, 02/12/2026: *"a" só o que foi gravado do hd*) — ele vive na fita, na aba "Linha do tempo". */
 function desenharListaDoHd() {
   const cx = $('grav-lista-hd');
   if (!cx) return;
-  /* Mostra todos os pedidos do HD (pedido, pedindo, enviado, erro, sem_resposta, cancelado). */
   const pedidos = ((S.hd || {}).pedidos || []);
+  const emb = nomeDaEmbarcacao();
+  let html = '<section class="cartao-gravacao"><div class="chapeu-gravacao">'
+    + '<div class="t">Gravado do HD · os trechos que você tirou do HD do barco</div>'
+    + '<div class="dir"><button class="pil" data-ir-linha="1" type="button">escolher outro trecho no HD</button></div>'
+    + '</div>';
   if (!pedidos.length) {
-    cx.innerHTML = '<p style="color:var(--texto2);padding:20px 0;">Nenhum trecho guardado no terra ainda. '
-      + 'Para trazer um trecho do HD do bordo, abra o player e clique num bloco da fita — o trecho chega em '
-      + 'instantes e fica aqui por 7 dias ou até você baixar.</p>';
-    return;
+    html += '<div class="nota-gravacao">Nenhum trecho guardado no terra ainda. Vá à aba <b>Linha do tempo</b>, '
+      + 'escolha o dia e clique num bloco da fita: o trecho chega em instantes e fica aqui por <b>7 dias ou até o '
+      + 'download</b>.</div>';
+  } else {
+    html += '<table class="tab-gravacao"><thead><tr><th>embarcação</th><th>câmera</th><th>trecho</th><th>duração</th>'
+      + '<th>tamanho</th><th>guarda até</th><th></th></tr></thead><tbody>';
+    for (const p of pedidos) {
+      const q = quandoDoBloco(p.arquivo);
+      const faixa = faixaDoBloco(p.arquivo);
+      const prazo = prazoDeGuarda(p.criado_em);
+      const emVoo = (p.estado === 'pedido' || p.estado === 'pedindo') && !p.trecho;
+      const pronto = !!p.trecho;
+      const onde = faixa && q ? (q.ddmm + ' ' + faixa.de + ' → ' + faixa.ate) : String(p.arquivo || '');
+      html += '<tr>'
+        + `<td>${esc(emb || '—')}</td><td>${esc(rotuloDe(p.camera_id))}</td><td>${esc(onde)}</td>`
+        + `<td>${esc(faixa ? faixa.min : '—')}</td><td>${esc(emMB(p.bytes || 0) || 'chegando...')}</td>`
+        + `<td data-guarda="${esc(prazo)}">${esc(prazo)}</td><td class="acoes-linha">`;
+      if (pronto) {
+        html += `<button class="pil" data-assistir="${esc(p.id)}" type="button">assistir</button>`
+          + `<a class="pil" download style="text-decoration:none;" href="/api/hd/intervalo?chave=${encodeURIComponent(p.trecho)}&camera_id=${encodeURIComponent(p.camera_id)}">baixar</a>`;
+      } else {
+        html += `<span class="chegando">${esc(emVoo ? 'chegando…' : (p.estado || ''))}</span>`;
+      }
+      html += '</td></tr>';
+    }
+    html += '</tbody></table>';
   }
-  /* Monta a lista: cada pedido é uma linha com data, duração estimada, tamanho, prazo e ações. */
-  let html = '<div style="margin-bottom:10px;font-size:12px;color:var(--texto2);">'
-    + 'Trechos guardados no lado terra — <b>7 dias ou até o download</b>, o que vier primeiro.</div>';
-  for (const p of pedidos) {
-    const quando = (p.criado_em || '').replace('T', ' ').slice(0, 19);
-    const tamanho = emMB(p.bytes || 0);
-    /* O prazo de guarda: 7 dias a partir do criado_em. */
-    const criado = new Date(p.criado_em + 'Z');
-    const expira = new Date(criado.getTime() + 7 * 24 * 60 * 60 * 1000);
-    const guardaAte = expira.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' });
-    const emVoo = (p.estado === 'pedido' || p.estado === 'pedindo') && !p.trecho;
-    const pronto = !!p.trecho;  /* Tem trecho = dá para assistir/baixar, independente do estado. */
-    html += '<div style="display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--borda);'
-      + 'border-radius:8px;margin-bottom:8px;background:var(--painel);">';
-    html += `<div style="flex:1;min-width:0;"><div style="font-size:13px;">${esc(quando)}</div>`
-      + `<div style="font-size:12px;color:var(--texto2);margin-top:2px;">${tamanho || 'chegando...'}</div></div>`;
-    html += `<div style="font-size:11px;color:var(--texto2);" data-guarda="${esc(guardaAte)}">guarda até ${esc(guardaAte)}</div>`;
-    /* Botão assistir: quando TEM trecho (independente do estado: o arquivo pode ter chegado antes do estado virar 'enviado'). */
-    if (pronto) html += `<button class="pil" data-assistir="${esc(p.id)}" type="button">assistir</button>`;
-    else if (emVoo) html += `<span style="font-size:12px;color:var(--texto2);">chegando...</span>`;
-    /* Botão baixar: quando TEM trecho. */
-    if (pronto) html += `<a class="pil" href="/api/hd/intervalo?chave=${encodeURIComponent(p.trecho)}&camera_id=${encodeURIComponent(p.camera_id)}" download style="text-decoration:none;">baixar</a>`;
-    html += '</div>';
-  }
+  html += '</section>';
   cx.innerHTML = html;
-
-  /* Liga os cliques dos botões "assistir". */
+  /* "assistir" toca o trecho que JÁ está em terra; "escolher outro trecho no HD" leva à fita. */
   cx.querySelectorAll('[data-assistir]').forEach((b) => {
     b.addEventListener('click', () => {
-      const pid = b.getAttribute('data-assistir');
-      const p = pedidos.find((x) => x.id === pid);
+      const p = pedidos.find((x) => x.id === b.getAttribute('data-assistir'));
       if (p) tocarTrecho(p.camera_id, p.arquivo);
     });
   });
+  const ir = cx.querySelector('[data-ir-linha]');
+  if (ir) ir.addEventListener('click', () => { S.abaGravacoes = 'linha'; desenharAbas(); });
 }
 
-/* LISTA "Gravado ao Vivo" (feature 012, item 5): o que o cliente gravou na tela ao vivo. É o mesmo
-   blocoDeTerra(), mas renderizado na lista da aba (não no #palco). Agora cria section.bloco-gravacao para
-   manter compatibilidade com os testes que procuram por esse elemento. */
+/* LISTA "Gravado ao Vivo" (feature 013, dono, 02/12/2026: *"lista de gravações também, da mesma forma que a aba
+   'Gravado do HD'"*): o que o cliente gravou na tela ao vivo, no mesmo padrão de cartão + tabela. A regra J5
+   continua: o arquivo sai do lado terra quando o cliente deixa a tela. Mantém `section.bloco-gravacao` (o
+   contrato que a prova da 012 procura). */
 function desenharListaDoVivo() {
   const cx = $('grav-lista-vivo');
   if (!cx) return;
   const bloco = blocoDeTerra();
-  /* Cria a section.bloco-gravacao (como blocoEmPalco fazia), para os testes encontrarem. */
-  const sec = document.createElement('section'); sec.className = 'bloco-gravacao';
-  const h = document.createElement('h2'); h.textContent = bloco.titulo;
-  h.style.cssText = 'margin:14px 10px 2px;font-size:14px;color:#e2e8f0';
-  const p = document.createElement('div'); p.textContent = bloco.sub;
-  p.style.cssText = 'margin:0 10px 8px;font-size:12px;color:#94a3b8';
-  const t = montarTabela(bloco.colunas, bloco.linhas, bloco.vazio);
-  sec.appendChild(h); sec.appendChild(p); sec.appendChild(t);
-  limpar(cx);
-  cx.appendChild(sec);
+  const emb = nomeDaEmbarcacao();
+  let html = '<section class="bloco-gravacao cartao-gravacao"><div class="chapeu-gravacao">'
+    + '<div class="t">Gravado ao Vivo · o que você gravou na tela ao vivo</div></div>'
+    + `<div class="nota-gravacao">${esc(bloco.sub)}</div>`;
+  if (!bloco.linhas.length) {
+    html += `<div class="nota-gravacao">${esc(bloco.vazio)}</div>`;
+  } else {
+    html += '<table class="tab-gravacao"><thead><tr><th>embarcação</th><th>câmera</th><th>quando</th><th>duração</th>'
+      + '<th>tamanho</th><th></th></tr></thead><tbody>';
+    for (const l of bloco.linhas) {
+      html += `<tr><td>${esc(emb || '—')}</td><td>${esc(l.camera)}</td><td>${esc(l.quando)}</td>`
+        + `<td>${esc(l.durou)}</td><td>${esc(l.tamanho)}</td><td class="acoes-linha" data-baixar="1"></td></tr>`;
+    }
+    html += '</tbody></table>';
+  }
+  html += '</section>';
+  cx.innerHTML = html;
+  /* Os botões de baixar vêm do blocoDeTerra() como NÓS: reinjeta cada um na linha dele. */
+  const alvos = cx.querySelectorAll('[data-baixar]');
+  bloco.linhas.forEach((l, i) => { if (alvos[i] && l.baixar) alvos[i].appendChild(l.baixar); });
 }
 
 function tabelaEmPalco(colunas, linhas, vazio) {

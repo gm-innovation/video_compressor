@@ -83,6 +83,14 @@ PROVAS = (
     # janela, o controle do <video> a vista e o video dentro da caixa.
     "tests/e2e-gravacoes-cabe-na-tela.py",
     # RODADA 0.45.0 — A TELA DE GRAVACOES VIRA UM NVR: OS SEIS AJUSTES (feature Reversa 012). Dono,
+    # RODADA 0.46.0 — A TELA DE GRAVACOES IGUAL AO MOCKUP CONGELADO (feature Reversa 013). Dono, 02/12/2026,
+    # com a imagem `mockup-hd-player-1366x768.png`: *"tem que ser esse front!"* — e, antes: *"falta a aba de
+    # linha do tempo que e' a inicial da tela de gravacoes"* e *"nas outras abas sao as listas"*. Prova: as 3
+    # abas ("Linha do tempo" inicial, depois as duas listas), a fita SO' na aba dela, o cartao + a tabela das
+    # duas listas, o cabecalho do player com pausa/baixar o trecho/tela cheia/voltar para a lista, a barra de
+    # reproducao propria (−10 s, fita, +10 s, tempos, volume), a linha unica do trecho marcado e o "guarda ate"
+    # em DATA VALIDA (o defeito medido era `guarda ate Invalid Date`). Prova VERMELHA em `b60c8f2` (17 falhas).
+    "tests/e2e-a-tela-de-gravacoes-igual-ao-mockup.py",
     # 02/12/2026: *"essa tela de gravacoes nao e' o que buscamos, e o player nem funciona... o que precisamos
     # e' de algo como um app de dvr ou nvr"* + *"sem lista abaixo do player! as listas entram nas abas"*.
     # Provas: as abas ACIMA do player com a lista DENTRO de cada uma, o seletor com o NOME do catalogo (nao o
