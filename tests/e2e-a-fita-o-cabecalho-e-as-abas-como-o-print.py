@@ -218,10 +218,15 @@ def main() -> int:  # noqa: C901
     con.execute("""INSERT OR REPLACE INTO cameras
                    (id,embarcacao_id,rotulo,fluxo_id,local,ativo,ip,porta,protocolo,canal,tipo,alvo)
                    VALUES ('radar-01',?,'Radar de óleo','',1,1,'','','dshow','','radar','300k')""", (emb,))
-    # O HD: UM BLOCO POR MINUTO das 09:00 as 14:00 (300 min) — e' o que faz a faixa "gravado" ter de caber
-    # na janela do zoom (no catalogo grande do barco, a faixa estourava: 42631 px comecando em x = -41407).
+    # O HD: UM BLOCO POR MINUTO **EM VOLTA DO HORÁRIO ATUAL** (241 min) — e' o que faz a faixa "gravado" ter
+    # de caber na janela do zoom (no catálogo grande do barco, a faixa estourava: 42631 px começando em
+    # x = -41407). O catálogo fixo (09:00..14:00) deixava a prova À MERCÊ DA HORA: a janela da fita nasce no
+    # cursor (= o agora) e, rodando fora daquela faixa, o arrasto caía num vazio, o "assistir dali" ficava
+    # desabilitado e a prova acusava o app por um defeito DELA (corrigido em 02/12/2026, rodada 0.49.0).
+    agora = time.localtime().tm_hour * 60 + time.localtime().tm_min
+    base_min = max(0, min(1440 - 241, agora - 120))
     blocos = []
-    for m in range(540, 841):
+    for m in range(base_min, base_min + 241):
         (hd / nome(m, "radar-01")).write_bytes(dados)
         blocos.append({"arquivo": nome(m, "radar-01"), "inicio": iso(m), "bytes": len(dados), "fim": ""})
     resumo = {"ligada": True, "camera": "radar", "camera_rotulo": "Radar de óleo", "blocos": len(blocos),
@@ -230,7 +235,7 @@ def main() -> int:  # noqa: C901
                    VALUES (?,?,?,?,?)""",
                 (emb, "radar-01", json.dumps(resumo), json.dumps(blocos), time.strftime("%Y-%m-%dT%H:%M:%S")))
     criado = time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime()) + "+00:00"
-    for pid, m in (("ped-12", 552), ("ped-18", 558)):
+    for pid, m in (("ped-12", base_min + 60), ("ped-18", base_min + 66)):
         trecho = pid + "-" + nome(m, "radar-01")
         (hd / trecho).write_bytes(dados)
         con.execute("""INSERT OR REPLACE INTO hd_pedidos
@@ -321,10 +326,21 @@ def main() -> int:  # noqa: C901
         pag.click("#ldd-intervalo button", timeout=6000)
         pag.wait_for_timeout(5000)
         est = estado(pag)
-        # O LINK DO BAIXAR NASCE QUANDO O PEDIDO DO TRECHO MARCADO EXISTE NO CATALOGO: ao abrir o trecho o app
-        # pede o pedido ao servidor e recarrega o catalogo quando ele chega. Mede-se em ate' 15 s.
+        # O `href` DO BAIXAR SÓ EXISTE QUANDO O TRECHO ESTÁ EM TERRA (rodada 016, 02/12/2026): até a 0.48.0 o
+        # app escrevia o link junto com o PEDIDO e a API respondia 404 "trecho nao esta' pronto em terra" — o
+        # "o botão de baixar o trecho não funciona" do dono. Aqui O BORDO MANDA o trecho marcado (o pedido vira
+        # `enviado` e o arquivo chega no HD de terra) e o link passa a ter destino. Mede-se em ate' 20 s.
+        arq = (est["tocando"] or {}).get("arquivo") if isinstance(est["tocando"], dict) else None
+        if arq:
+            (hd / ("trecho-" + arq)).write_bytes(dados)
+            con = sqlite3.connect(str(banco))
+            con.execute("""UPDATE hd_pedidos SET estado='enviado', trecho=?, bytes=?, pronto_em=?
+                           WHERE camera_id='radar-01' AND arquivo=?""",
+                        ("trecho-" + arq, len(dados), criado, arq))
+            con.commit()
+            con.close()
         href = None
-        for _ in range(15):
+        for _ in range(20):
             href = pag.evaluate("""() => { const a = document.querySelector('#hd-trecho a[href*="/api/hd/baixar"]');
                                           return a ? a.getAttribute('href') : null; }""")
             if href:
