@@ -1102,11 +1102,14 @@ function bandaDaFaixa(f) {
 function janelaDaFita() {
   const janela = Number(S.janela) || 1440;
   if (janela >= 1440) return 0;
-  /* A JANELA CONGELADA NO ARRASTO: `S.janelaIni` só vale se for um número de verdade. O `Number(null)` é
-     0 e PASSA no `Number.isFinite` — era esse o defeito medido na sonda 019 (02/12/2026): fora do zoom de
-     24h o índice do arrasto virava relativo a 00:00, a fita saltava para o começo do dia e a marcação
-     corria até o dedo (o `00:07 → 11:16 (120 min)` do print do dono). */
-  if (S.arrastando && S.janelaIni !== null && S.janelaIni !== undefined && Number.isFinite(Number(S.janelaIni))) {
+  /* A JANELA CONGELADA: `S.janelaIni` vale enquanto for um número de verdade — durante o arrasto E DEPOIS
+     dele. O `Number(null)` é 0 e PASSA no `Number.isFinite` (era o defeito da sonda 019, 02/12/2026: fora
+     do zoom de 24h o índice do arrasto virava relativo a 00:00 e a fita saltava para o começo do dia).
+     Antes, este teste exigia `S.arrastando` ligado: acabado o arrasto, a janela se recalculava pelo CURSOR
+     e a marcação — redesenhada na escala nova — aparecia fora do que o cliente arrastou (medido na prova
+     015: arrasto em x 574..899, faixa em x 791..1116). Quem devolve o foco à fita é o ZOOM, a troca de dia
+     ou um clique sem arrasto — nunca um gesto que acabou de acontecer. */
+  if (S.janelaIni !== null && S.janelaIni !== undefined && Number.isFinite(Number(S.janelaIni))) {
     return Number(S.janelaIni);
   }
   const c = Number.isFinite(Number(S.cursor)) ? Number(S.cursor) : 720;
@@ -1171,23 +1174,31 @@ function desenharLinhaDoDia() {
   const embarcacoes = [...new Set(blocos.map((b) => b.embarcacao).filter(Boolean))];
   const conta = $('ldd-conta');
   if (conta) {
-    /* O ACERVO APARECE MESMO QUANDO O DIA NÃO TEM OS MINUTOS NO TERRA: o dia escolhido pode estar no
-       índice do bordo (o HD tem a gravação) sem os blocos daquele dia na lista que o terra guarda. */
+    /* A NOTA DA FITA É A CURTA DO PRINT (prova 015, 02/12/2026): "N minuto(s) gravado(s) neste dia · o HD
+       do barco tem N bloco(s)". A versão anterior costurava frase de acervo ("... em 3 dia(s), de 30/11
+       15:31 até agora") e "gravando agora" — texto que o print não tem e que empurrava a fita para baixo. */
     const doAcervo = acervoDoCatalogo().find((d) => d.dia === dia);
-    const acervo = notaDoAcervo();
-    const gravandoAgora = dia === hoje && blocos.some((b) => minutosDoISO(b.inicio) === (new Date().getHours() * 60 + new Date().getMinutes()));
-    conta.textContent = (blocos.length
-      ? (blocos.length + ' minuto(s) gravado(s) neste dia'
-         + (embarcacoes.length > 1 ? ' · ' + embarcacoes.length + ' embarcações: ' + embarcacoes.join(', ') : '')
-         + (gravandoAgora ? ' · gravando agora' : ''))
-      : (doAcervo
-          ? ('neste dia o HD do barco tem gravação (' + doAcervo.blocos + ' bloco(s), de '
-             + dataLegivel(doAcervo.primeiro) + ' até ' + dataLegivel(doAcervo.ultimo) + ')')
-          : 'nenhum minuto gravado neste dia'))
-      + (acervo ? ' · ' + acervo : '')
-      + (ilegivel ? ' · o bordo está gravando blocos que não abrem' : '');
+    const blocosNoBarco = catalogosDoHd()
+      .reduce((t, c) => t + (Number((c.resumo || {}).blocos) || 0), 0);
+    const pedacos = [];
+    if (blocos.length) {
+      pedacos.push(blocos.length + ' minuto(s) gravado(s) neste dia');
+      if (embarcacoes.length > 1) pedacos.push(embarcacoes.length + ' embarcações: ' + embarcacoes.join(', '));
+    } else if (doAcervo) {
+      pedacos.push('nenhum minuto neste dia, mas o HD do barco guarda a gravação');
+    } else {
+      pedacos.push('nenhum minuto gravado neste dia');
+    }
+    if (blocosNoBarco) pedacos.push('o HD do barco tem ' + blocosNoBarco + ' bloco(s)');
+    if (ilegivel) pedacos.push('o bordo está gravando blocos que não abrem');
+    conta.textContent = pedacos.join(' · ');
     conta.classList.toggle('aviso', !!ilegivel);
   }
+  /* O CAMPO DA DATA MOSTRA O DIA EM FOCO — NUNCA VAZIO (prova 015, componente 7 do print: em 02/12/2026 o
+     campo do app aparecia em `dd/mm/aaaa`). Vazio, o cliente não sabia que dia estava vendo nem como voltar
+     àquele dia; preenchido, o `type=date` do navegador já abre no dia certo. */
+  const campoData = $('hd-de-data');
+  if (campoData && !campoData.value) campoData.value = dia;
   /* O QUE A TELA DIZ QUANDO NÃO TEM NADA PARA MOSTRAR (nem catálogo, nem bloco): o motivo REAL, medido
      pelo bordo. Sem isto o cliente vê uma faixa vazia e acha que o produto está quebrado. */
   const resumo = $('hd-resumo');
@@ -1208,7 +1219,7 @@ function desenharLinhaDoDia() {
   const faixas = faixasDoDia(blocos);
   const agoraMin = dia === hoje ? (new Date().getHours() * 60 + new Date().getMinutes()) : null;
   S.agoraMin = agoraMin;   /* a fita não abre metade vazia à direita do "agora" (ver `janelaDaFita`) */
-  if (S.diaEscolhido !== dia) { S.diaEscolhido = dia; S.cursor = null; S.selecao = null; S.intervalo = null; }
+  if (S.diaEscolhido !== dia) { S.diaEscolhido = dia; S.cursor = null; S.selecao = null; S.intervalo = null; S.janelaIni = null; }
   if (S.intervalo && S.intervalo.dia && S.intervalo.dia !== dia) S.intervalo = null;
   if (S.cursor === null || S.cursor === '' || !Number.isFinite(Number(S.cursor))) {
     S.cursor = agoraMin !== null ? agoraMin : (faixas.length ? faixas[faixas.length - 1].fimMin : 720);
@@ -1246,8 +1257,15 @@ function desenharLinhaDoDia() {
       if (f.fimMin < ini - 1 || f.iniMin > ini + janela) continue;
       const e = document.createElement('div');
       e.className = 'ldd-faixa';
-      e.style.left = pos(f.iniMin) + '%';
-      e.style.width = Math.max(0.15, pos(f.fimMin + 1) - pos(f.iniMin)) + '%';
+      /* A FAIXA É RECORTADA NA JANELA (prova 015, 02/12/2026): com o acervo grande do barco, a faixa era
+         desenhada com o minuto do DIA em cima de uma escala de JANELA — 16284 px no zoom de 20m (o VPS
+         media 42631 px, começando em x = -41407). Ela pintava certo na tela por estar fora do quadro, mas
+         o QUE A TELA MOSTRAVA não era o trecho que o cliente apontava. Recortada, a faixa vive só na
+         janela: o que está à vista é o gravado, e o ponteiro aponta o minuto que o cliente vê. */
+      const l = Math.max(0, pos(f.iniMin));
+      const r = Math.min(100, pos(f.fimMin + 1));
+      e.style.left = l + '%';
+      e.style.width = Math.max(0.15, r - l) + '%';
       e.dataset.ini = hhmm(f.iniMin);
       e.dataset.fim = hhmm(f.fimMin + 1);
       const marcas = emendasDaFaixa(f);
@@ -1404,10 +1422,13 @@ function ligarTrilha() {
   trilha.addEventListener('pointerdown', (ev) => {
     const m = minutoDoEvento(ev);
     if (m === null) return;
-    /* A JANELA VIGENTE É CONGELADA ANTES DE LIGAR O ARRASTO (sonda 019, 02/12/2026): com o
-       `S.arrastando` já ligado, o `janelaDaFita()` lia o `S.janelaIni` ainda NULO como 0 e a fita saltava
-       para o começo do dia. Congelando primeiro, o arrasto fica relativo à janela que o cliente está vendo. */
-    S.janelaIni = janelaDaFita();
+    /* A JANELA VIGENTE É CONGELADA ANTES DE LIGAR O ARRASTO (sonda 019, 02/12/2026) — e a vigente é A QUE
+       ESTÁ DESENHADA (`S.fitaIni`, a régua e a fita que o cliente está vendo), não a que o cursor pediria
+       agora: o cursor acompanha o ponteiro sem redesenhar, então o `janelaDaFita()` recalculado no
+       `pointerdown` saía 4 min à frente da fita visível (medido na prova 015: janela congelada em 789 com a
+       régua mostrando 785..805). Congelada a fita que ele vê, o arrasto e a faixa marcada falam a mesma
+       língua. */
+    S.janelaIni = Number.isFinite(Number(S.fitaIni)) ? Number(S.fitaIni) : janelaDaFita();
     S.arrastando = { base: m, min: m, max: m, moveu: false };
     try { trilha.setPointerCapture(ev.pointerId); } catch (e) { /* sem captura, segue */ }
     ev.preventDefault();
@@ -1425,12 +1446,20 @@ function ligarTrilha() {
   });
   const soltar = () => {
     const a = S.arrastando;
-    S.arrastando = null; S.janelaIni = null;
-    if (!a) return;
+    /* A JANELA NÃO RECENTRA DEPOIS DO ARRASTO (prova 015, 02/12/2026): zerar o `S.janelaIni` aqui fazia a
+       janela se recentrar no cursor um instante depois de o cliente soltar; a marcação, redesenhada com a
+       escala da janela NOVA, aparecia deslocada do que ele arrastou (arrasto em x 574..899 → faixa em
+       x 791..1116). Congelada a janela que ele VIU, a faixa marcada fica em cima do dedo. Só o clique (sem
+       arrasto) e o zoom refocam a fita. */
+    const janelaVista = janelaDaFita();
+    S.arrastando = null;
+    if (!a) return;   /* eventos repetidos do mesmo gesto (cancel + up) não mexem na janela que o cliente viu */
     if (a.moveu) {
+      S.janelaIni = janelaVista;
       S.selecao = { de: Math.round(a.min), ate: Math.round(a.max) };
       S.cursor = S.selecao.de;
     } else {
+      S.janelaIni = null;
       S.selecao = null;
       S.intervalo = null;
       S.cursor = Math.round(a.base);
@@ -1440,7 +1469,10 @@ function ligarTrilha() {
     desenharLinhaDoDia();
   };
   trilha.addEventListener('pointerup', soltar);
-  trilha.addEventListener('pointercancel', () => { S.arrastando = null; S.janelaIni = null; });
+  /* O CANCELAMENTO DO GESTO SEGUE A MESMA REGRA DO SOLTAR (prova 015): o navegador cancela o ponteiro no
+     meio do arrasto (troca de app, rolagem, perda de captura) e, antes, isso zerava a janela — a marcação
+     pulava de lugar depois do gesto. Cancelado ou solto, o trecho que o cliente arrastou é o trecho dele. */
+  trilha.addEventListener('pointercancel', soltar);
 }
 
 /* O cliente pediu o INTERVALO: o terra pede os blocos ao bordo, junta e devolve UM arquivo. */
@@ -1810,6 +1842,10 @@ function desenharTrecho() {
        baixa o que está tocando — e o rótulo com o tamanho NUNCA sai vazio (o dono viu a pílula vazia). */
     const marcado = S.selecao ? blocoDaSelecao(S.blocosDoDia || [], S.selecao) : null;
     const pMarcado = marcado ? pedidoDoTrecho(marcado.camera_id, marcado.arquivo) : null;
+    /* SEM PEDIDO NÃO HÁ ARQUIVO PARA BAIXAR (prova 015, 02/12/2026): marcado o trecho, o pedido dele é feito
+       aqui — senão o "baixar o trecho" abria o trecho que está tocando, ou pior, ficava sem destino nenhum
+       (o botão pílula sem href que o dono viu). Para o cliente, marcar na fita é pedir o trecho. */
+    if (marcado && !pMarcado) pedirSeFalta(marcado.camera_id, marcado.arquivo);
     if (pMarcado) {
       P.btnBaixar.textContent = 'baixar o trecho (' + minutosDaSelecao(S.selecao) + ' min)';
       P.btnBaixar.href = '/api/hd/baixar?id=' + encodeURIComponent(pMarcado.id);
@@ -1859,6 +1895,10 @@ function desenharTrecho() {
    na hora. O buffer do PRÓXIMO bloco já começa aqui. */
 function tocarTrecho(camera_id, arquivo) {
   S.tocando = { camera_id: camera_id, arquivo: arquivo };
+  /* O TRECHO ABRE NA ABA ONDE ELE VIVE (prova 015, 02/12/2026): a fita e o player são a aba "Linha do
+     tempo". Aberto o trecho da lista do HD, a tela vai para a fita — senão o vídeo tocaria numa aba onde a
+     janela do player está fora de cena. */
+  S.abaGravacoes = 'linha';
   if (!pedidoDoTrecho(camera_id, arquivo)) pedirSeFalta(camera_id, arquivo);
   desenharTrecho();
 }
@@ -1957,8 +1997,13 @@ function desenharAbas() {
   abaHd.classList.toggle('on', S.abaGravacoes === 'hd');
   abaVivo.classList.toggle('on', S.abaGravacoes === 'vivo');
 
+  /* A JANELA DO PLAYER É A DA ABA "LINHA DO TEMPO" — E AS LISTAS NÃO SOMEM POR CAUSA DELA (prova 015,
+     02/12/2026): até a 0.47.0, `playerAberto` escondia as duas listas e mantinha a janela em cima, então
+     com um trecho aberto — exatamente o estado do print do dono — clicar em "Gravado do HD" ou "Gravado ao
+     Vivo" não mostrava nada (medido: estado `linha→hd→vivo`, tela igual, listas ocultas). Cada aba agora
+     manda na sua parte: a fita mora na "Linha do tempo", cada lista na sua aba. */
   const playerAberto = !!S.tocando;
-  if (janela) janela.classList.toggle('oculto', !(S.abaGravacoes === 'linha' || playerAberto));
+  if (janela) janela.classList.toggle('oculto', S.abaGravacoes !== 'linha' && !playerAberto);
   listaHd.classList.toggle('oculto', S.abaGravacoes !== 'hd' || playerAberto);
   listaVivo.classList.toggle('oculto', S.abaGravacoes !== 'vivo' || playerAberto);
 
@@ -2723,9 +2768,14 @@ if (seletorCamera) seletorCamera.addEventListener('change', () => {
   S.cameraDoHd = seletorCamera.value; S.cursor = null; S.selecao = null; desenharTela();
 });
 
-/* AS ABAS (feature 012, item 5 — dono, 02/12/2026): ao clicar numa aba, troca o estado e redesenha. */
+/* AS ABAS (feature 012, item 5 — dono, 02/12/2026): ao clicar numa aba, troca o estado e redesenha.
+   SAIR DA "LINHA DO TEMPO" FECHA O TRECHO (prova 015, 02/12/2026): com um trecho aberto, a janela do player
+   ficava por cima das listas e o clique nas abas "Gravado do HD"/"Gravado ao Vivo" não mostrava lista nenhuma
+   — o defeito que o dono mediu na tela viva. O trecho pertence à fita: saiu da fita, o trecho fecha. */
 document.querySelectorAll('#grav-abas [data-aba]').forEach((b) => b.addEventListener('click', () => {
-  S.abaGravacoes = b.getAttribute('data-aba');
+  const aba = b.getAttribute('data-aba');
+  if (aba !== 'linha' && S.tocando) S.tocando = null;
+  S.abaGravacoes = aba;
   desenharTela();
 }));
 

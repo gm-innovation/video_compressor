@@ -39,6 +39,10 @@ body.recolhido .lateral{width:0;flex:0 0 0;padding:0;border-right:0;overflow:hid
 .cabecalho{display:flex;align-items:flex-start;gap:14px;padding:14px 18px 10px}
 .cabecalho h1{font-family:'Space Grotesk',sans-serif;font-size:21px;margin:0}
 .cabecalho .sub{color:var(--texto2);font-size:12.5px;margin-top:3px}
+/* O CANTO SUPERIOR DIREITO DO PRINT (componente 6): o "sair" e o "«" no fim da linha do cabeçalho. Na tela
+   de transmissões quem empurra é o `.controles`; nas gravações ele está fora de cena, e aí é este grupo. */
+.cabecalho-dir{display:flex;align-items:center;gap:8px}
+body[data-tela="gravacoes"] .cabecalho-dir{margin-left:auto}
 .controles{margin-left:auto;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .pil{border:1px solid var(--borda2);background:#131c2b;border-radius:9px;padding:7px 11px;font-size:12.5px;
   display:flex;align-items:center;gap:7px}

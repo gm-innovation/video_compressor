@@ -51,10 +51,9 @@
 
   <main class="principal">
     <header class="cabecalho">
-      <!-- RECOLHER/ABRIR O MENU (dono, 24/11/2026): devolve a largura da barra para a grade. O estado
-           fica guardado no navegador e a grade se recalcula sozinha (ResizeObserver no palco). -->
-      <button class="pil" id="btn-menu" type="button" title="Recolher menu" aria-label="Recolher menu"
-              aria-expanded="true" aria-controls="lateral">«</button>
+      <!-- O TÍTULO À ESQUERDA E OS CONTROLES DO LADO — e, NO CANTO SUPERIOR DIREITO (como no print do mockup,
+           componente 6), o "sair" e o botão do menu. O "sair" saiu de dentro de `#controles`: ali ele só
+           existia nas telas de transmissão e sumia justamente na tela de gravações, que é a do print. -->
       <div>
         <h1 id="titulo-tela">Transmissões ao vivo</h1>
         <div class="sub" id="sub-tela">Monitoramento em tempo real das câmeras selecionadas.</div>
@@ -68,7 +67,13 @@
         <button class="pil ia" id="btn-ia" title="Análises de vídeo (Fase 5)"><span class="avatar-ia">IA</span>Análises</button>
         <button class="pil" id="btn-destaque" title="Destacar 1 a 4 câmeras em tela cheia">Destacar</button>
         <button class="pil" id="btn-cheia">Tela cheia</button>
-        <button class="pil" id="btn-sair">sair</button>
+      </div>
+      <div class="cabecalho-dir">
+        <button class="pil" id="btn-sair" type="button" title="sair do sistema">⏻ sair</button>
+        <!-- RECOLHER/ABRIR O MENU (dono, 24/11/2026): devolve a largura da barra para a grade. O estado
+             fica guardado no navegador e a grade se recalcula sozinha (ResizeObserver no palco). -->
+        <button class="pil" id="btn-menu" type="button" title="Recolher menu" aria-label="Recolher menu"
+                aria-expanded="true" aria-controls="lateral">«</button>
       </div>
     </header>
 
@@ -120,11 +125,6 @@
       <div class="ldd-cabecalho">
         <span class="ldd-titulo">Linha do tempo <b id="ldd-dia">—</b></span>
         <span class="ldd-zoom" id="ldd-zoom"></span>
-        <span class="ldd-legenda">
-          <span class="ldd-amostra gravado"></span>gravado
-          <span class="ldd-amostra buraco"></span>sem gravação
-          <span class="ldd-agora-amostra"></span>agora
-        </span>
         <span class="ldd-conta" id="ldd-conta"></span>
       </div>
       <div class="ldd-trilha" id="ldd-trilha"
