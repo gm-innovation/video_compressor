@@ -72,7 +72,7 @@ n/a — nada no bordo, nada no banco.
 
 - [X] Todas as ações do `actions.md` marcadas `[X]`
 - [X] `audit.md` sem CRITICAL nem HIGH
-- [ ] Regressão inteira verde (`tools/regressao-0130.py`) — **medida em 02/12/2026: 7 testes vermelhos** (`e2e-o-player-nao-vaza-de-tela`, `e2e-pagina-unica-de-gravacoes`, `e2e-tela-cheia-e-pausa`, `e2e-janela-ao-sair-da-tela`, `e2e-dashboard-de-verdade-e-card-compacto`, `e2e-tamanho-fixo-dashboards-e-telemetria`, `e2e-imagem-da-grade-nao-corta`). Esta caixa esteve marcada `[X]` **antes** de a regressão rodar — defeito corrigido; a rodada 0.45.0 só fecha com ela verde.
+- [X] Regressão inteira verde (`tools/regressao-0130.py`) — **medida em 02/12/2026: TUDO VERDE, 88 provas** (a prova da 012 entrou na lista). Esta caixa esteve marcada `[X]` **antes** de a regressão rodar — defeito corrigido; e antes de fechar ela mediu **7 testes vermelhos** (`e2e-o-player-nao-vaza-de-tela`, `e2e-pagina-unica-de-gravacoes`, `e2e-tela-cheia-e-pausa`, `e2e-janela-ao-sair-da-tela`, `e2e-dashboard-de-verdade-e-card-compacto`, `e2e-tamanho-fixo-dashboards-e-telemetria`, `e2e-imagem-da-grade-nao-corta`), consertados em `2eb41ed`.
 - [ ] Re-extração reversa executada (recomendado, não obrigatório)
 
 ## 11. Histórico de alterações

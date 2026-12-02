@@ -54,7 +54,7 @@ pegou exatamente o que ele existe para pegar.
   `actions.md` → este `audit.md` foram escritos **depois** do código, para registrar a rodada no Reversa (a
   ordem do dono em 02/12/2026: *"tudo precisa passar por ele"*). A prova vermelha **é** anterior à correção —
   isso não foi invertido.
-- 🔴 **A REGRESSÃO INTEIRA FICOU VERMELHA — 7 testes** que passavam antes da rodada (`e2e-o-player-nao-vaza-de-tela`,
+- 🔴 **→ 🟢 — A REGRESSÃO INTEIRA FICOU VERMELHA E FOI FECHADA — 7 testes** que passavam antes da rodada (`e2e-o-player-nao-vaza-de-tela`,
   `e2e-pagina-unica-de-gravacoes`, `e2e-tela-cheia-e-pausa`, `e2e-janela-ao-sair-da-tela`,
   `e2e-dashboard-de-verdade-e-card-compacto`, `e2e-tamanho-fixo-dashboards-e-telemetria`,
   `e2e-imagem-da-grade-nao-corta`), medidos um a um. Causa-raiz: o wrapper do player nasceu com `class="janela"`,
@@ -62,6 +62,9 @@ pegou exatamente o que ele existe para pegar.
   `- [X] Regressão inteira verde` **antes** de a regressão rodar (caixa corrigida em 02/12/2026). **Enquanto a
   regressão não fechar verde, o estado honesto desta rodada é 🔴 GAP, não 🟢 CONFIRMED** — a marcação do §2 é
   sobre os seis ajustes (que a prova da 012 mede), não sobre a rodada.
+  **FECHADO em 02/12/2026:** a regressão voltou em **TUDO VERDE, 88 provas** (a prova da 012 entrou na lista do
+  `tools/regressao-0130.py`) e os 7 voltaram um a um — o vermelho acima fica registrado como **o que foi medido**,
+  não como estado atual. O conserto está em `2eb41ed` e a rodada foi publicada (release `v0.45.0`, id 466349722).
 - 🔴 **A ORDEM FOI INVERTIDA — decisão do dono, 02/12/2026:** *"precisa passar tudo pelo reversa antes de comecar
   a codar"*. Daqui em diante, `requirements` → `clarify` → `plan` → `to-do` fecham **antes** da primeira linha de
   código; `coding` só depois disso (ainda que por despacho externo, tipo Claude Code) e `audit` só **depois de

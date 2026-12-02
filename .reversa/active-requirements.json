@@ -4,15 +4,16 @@
   "feature-id": "012",
   "short-name": "tela-de-gravacoes-os-seis-ajustes",
   "started-at": "2026-12-02T08:00:00-03:00",
-  "updated-at": "2026-12-02T09:18:57-03:00",
-  "current-stage": "audit",
+  "updated-at": "2026-12-02T10:32:28-03:00",
+  "current-stage": "sync",
   "stages-completed": [
     "requirements",
     "clarify",
     "plan",
     "to-do",
     "coding",
-    "audit"
+    "audit",
+    "sync"
   ],
   "artifacts": {
     "requirements": "_reversa_forward/012-tela-de-gravacoes-os-seis-ajustes/requirements.md",
@@ -26,7 +27,7 @@
     "short-name": "os-tres-ajustes-de-bordo"
   },
   "round": "0.45.0",
-  "note": "012: seis ajustes da tela de Gravacoes do cliente (abas acima do player com a lista dentro de cada aba, seletor com o nome do catalogo, play/pausa e tela cheia proprios da janela, e o cancelamento dos pedidos em HD ao sair da tela sem apagar o trecho). Prova vermelha em e3fb4e0 (14/17 falhavam) -> e2e 17/17 verde.",
+  "note": "012: seis ajustes da tela de Gravacoes do cliente (abas acima do player com a lista dentro de cada aba, seletor com o nome do catalogo, play/pausa e tela cheia proprios da janela, e o cancelamento dos pedidos em HD ao sair da tela sem apagar o trecho). Prova vermelha em e3fb4e0 (14/17 falhavam) -> e2e 17/17 verde. FECHADA em 02/12/2026: a regressao voltou em TUDO VERDE (88 provas) depois do conserto da colisao de classe (.janela ja era a celula da grade); a prova da 012 entrou na lista do tools/regressao-0130.py. Release v0.45.0 (id 466349722), VPS 0.45.0, deploy conferido (200 em /api/saude, /api/bordo e /bordo), nota no vault f182704.",
   "paused-features": [],
   "feature": "tela-de-gravacoes-os-seis-ajustes",
   "nota": "o estagio `coding` foi executado por despacho direto do Claude Code (ordem do dono), nao pelo agente reversa-coding; roadmap/actions/audit foram escritos depois, para registrar a rodada"
