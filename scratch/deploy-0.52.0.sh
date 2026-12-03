@@ -57,8 +57,10 @@ printf '  o limiar do arrasto em 4 px (1):                       '
 grep -c "4 / r.width" "$APP/app/app.js" || true
 printf '  a selecao sem Math.round (1):                          '
 grep -c "S.selecao = { de: a.min, ate: a.max };" "$APP/app/app.js" || true
-printf '  o bloco que CONTEM o cursor (Math.floor) (1):          '
-grep -c "m === Math.floor(c)" "$APP/app/app.js" || true
+printf '  o minutoDoEvento ao SEGUNDO (1):                       '
+grep -c "Math.round(m \* 60) / 60" "$APP/app/app.js" || true
+printf '  o bloco MAIS PROXIMO do cursor (Math.round) (1):       '
+grep -c "m === Math.round(c)" "$APP/app/app.js" || true
 printf '  a selecao cobre a marcacao pelo bloco (1):             '
 grep -c "Math.ceil(sel.ate) - Math.floor(sel.de)" "$APP/app/app.js" || true
 printf '  o palco vazio (1):                                     '
