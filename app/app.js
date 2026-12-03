@@ -1592,6 +1592,26 @@ function pedirSeFalta(camera_id, arquivo) {
 
 /* Monta o player UMA vez (o cabeçalho + os DOIS <video> + o estado + as ações). Feature 012, itens 2 e 4:
    controles próprios (play/pause, tela cheia do player) em vez dos controles nativos do <video>. */
+/* 017 (dono, 03/12/2026): as sobras laterais da caixa do vídeo (o letterbox do `object-fit:contain`) são o
+   lugar dos botões de comando ("como acaba sobrando bastante espaço nas laterais, podemos utilizar esse
+   espaço para botões"). Esta função mede a sobra de cada lado e a publica na variável CSS `--barra-lateral`
+   (o CSS posiciona as colunas nessa largura). Quando a sobra não cabe uma coluna (janela estreita ou
+   vertical), a caixa ganha a classe `estreito` e os botões descem para uma faixa sobre a base da imagem —
+   a mesma regra do "card sobre a imagem" de 25/11/2026. */
+function ajustarLaterais() {
+  const P = PLAYER;
+  if (!P || !P.caixa) return;
+  const b = P.caixa.getBoundingClientRect();
+  if (!b.width || !b.height) return;
+  const v = P.vids[P.ativo];
+  const vw = (v && v.videoWidth) ? v.videoWidth : 16;
+  const vh = (v && v.videoHeight) ? v.videoHeight : 9;
+  const sobra = Math.max(0, (b.width - vw * Math.min(b.width / vw, b.height / vh)) / 2);
+  P.caixa.style.setProperty('--barra-lateral', Math.round(sobra) + 'px');
+  P.caixa.classList.toggle('estreito', sobra < 120);
+}
+window.addEventListener('resize', () => ajustarLaterais());
+
 function montarPlayer(cx) {
   if (PLAYER && PLAYER.cx === cx) return PLAYER;
   limpar(cx);
@@ -1641,7 +1661,9 @@ function montarPlayer(cx) {
   voltar.addEventListener('click', () => { S.tocando = null; desenharTrecho(); });
   /* O DONO (02/12/2026, com os recortes numerados do mockup): a PAUSA é o PRIMEIRO controle da BARRA de
      reprodução, não do cabeçalho. O cabeçalho leva título, "baixar o trecho", "tela cheia" e "voltar". */
-  chapeu.append(h, baixarTrecho, cheia, voltar);
+  /* 017 (dono, 03/12/2026): o chapéu fica SÓ com o título — os botões descem para as faixas laterais e não
+     podem aparecer duas vezes ("está colocando duas vezes os mesmos botões"). */
+  chapeu.append(h);
   /* REMOVIDO "janela" desta div: ela colide com a classe .janela das células da grade. */
   const caixa = document.createElement('div'); caixa.className = 'duplo-video';
   /* Feature 012, item 2: SEM controles nativos do <video> — os controles são os nossos (acima). */
@@ -1650,40 +1672,33 @@ function montarPlayer(cx) {
   const v1 = document.createElement('video'); v1.className = 'video-trecho';
   v1.controls = false; v1.playsInline = true; v1.preload = 'auto';
   caixa.append(v0, v1);
-  /* A BARRA DE REPRODUCAO E' NOSSA (feature 013, o mockup congelado): −10 s, a fita de progresso, +10 s, os
-     tempos e o volume. Os controles nativos do <video> continuam desligados (feature 012, item 2). */
-  const barra = document.createElement('div'); barra.className = 'barra-trecho';
+  /* 017 (dono, 03/12/2026): "como acaba sobrando bastante espaço nas laterais, podemos utilizar esse espaço
+     para botões de comando como +10s e -10s, dentre outros". A barra de reprodução SAI do rodapé e os
+     MESMOS botões passam a viver nas duas faixas pretas ao lado da imagem (o letterbox do
+     `object-fit:contain`): a coluna da ESQUERDA leva o transporte (pausa, −10 s, +10 s, volume) e a da
+     DIREITA, os comandos da tela (tela cheia, baixar o trecho, voltar). O progresso e os tempos saíram — o
+     lugar da barra é a fita, que já marca o trecho. */
+  const esq = document.createElement('div'); esq.className = 'controles-laterais esq';
+  const dir = document.createElement('div'); dir.className = 'controles-laterais dir';
   const volta10 = document.createElement('button'); volta10.className = 'pil'; volta10.textContent = '−10 s';
   volta10.setAttribute('data-papel', 'volta10'); volta10.setAttribute('aria-label', 'Voltar 10 segundos');
-  const prog = document.createElement('input'); prog.type = 'range'; prog.min = '0'; prog.max = '1000';
-  prog.step = '1'; prog.value = '0'; prog.className = 'fita-trecho';
-  prog.setAttribute('data-papel', 'progresso'); prog.setAttribute('aria-label', 'Andamento do trecho');
   const avanca10 = document.createElement('button'); avanca10.className = 'pil'; avanca10.textContent = '+10 s';
   avanca10.setAttribute('data-papel', 'avanca10'); avanca10.setAttribute('aria-label', 'Avançar 10 segundos');
-  const tempos = document.createElement('span'); tempos.className = 'tempos-trecho';
-  tempos.setAttribute('data-papel', 'tempos'); tempos.textContent = '--:--:-- / --:--:--';
   const volume = document.createElement('button'); volume.className = 'pil'; volume.textContent = '🔊';
   volume.setAttribute('data-papel', 'volume'); volume.setAttribute('aria-label', 'Ligar/desligar o som');
-  /* A PAUSA ABRE A BARRA (o mockup congelado, 02/12/2026): play/pausa, −10 s, a fita de progresso, +10 s,
-     os tempos e o volume. */
-  barra.append(play, volta10, prog, avanca10, tempos, volume);
-  const fmtT = (x) => (isFinite(x) && x >= 0)
-    ? [Math.floor(x / 3600), Math.floor((x % 3600) / 60), Math.floor(x % 60)]
-        .map((n) => String(n).padStart(2, '0')).join(':')
-    : '--:--:--';
-  const pintarBarra = () => {
-    const v = PLAYER && PLAYER.vids[PLAYER.ativo];
-    if (!v) return;
-    const d = isFinite(v.duration) && v.duration > 0 ? v.duration : 0;
-    if (d) prog.value = String(Math.round(((v.currentTime || 0) / d) * 1000));
-    tempos.textContent = fmtT(v.currentTime || 0) + ' / ' + fmtT(d);
-  };
+  esq.append(play, volta10, avanca10, volume);
+  dir.append(cheia, baixarTrecho, voltar);
+  caixa.append(esq, dir);
+  /* O `pintarBarra` virou a MEDIDA das faixas laterais (é ela que decide a largura das colunas de botões). */
+  const pintarBarra = () => ajustarLaterais();
   const estado = document.createElement('div'); estado.className = 'estado-trecho';
   const acoes = document.createElement('div'); acoes.className = 'acoes-trecho';
-  cx.append(chapeu, caixa, barra, estado, acoes);
+  /* O `estado` (sem bytes / erro / o barco não respondeu) OCUPA O LUGAR da caixa quando não há imagem e
+     fica VAZIO (e sem altura) quando o trecho está no ar — é o aviso, não uma linha fixa de rodapé. */
+  cx.append(chapeu, caixa, estado, acoes);
   PLAYER = { cx: cx, h: h, caixa: caixa, vids: [v0, v1], ativo: 0, arq: null, estado: estado, acoes: acoes,
-             btnPlay: play, btnBaixar: baixarTrecho, barra: barra, prog: prog, tempos: tempos,
-             volume: volume, pintarBarra: pintarBarra };
+             btnPlay: play, btnBaixar: baixarTrecho, volume: volume, esq: esq, dir: dir,
+             pintarBarra: pintarBarra };
   v0.addEventListener('ended', () => aoTerminarSlot(0));
   v1.addEventListener('ended', () => aoTerminarSlot(1));
   /* Atualiza o botão de play/pausa quando o vídeo tocar/pausar (pelo navegador ou pelo usuário). */
@@ -1710,10 +1725,7 @@ function montarPlayer(cx) {
   });
   volta10.addEventListener('click', () => pulo(-10));
   avanca10.addEventListener('click', () => pulo(10));
-  prog.addEventListener('input', () => comVideo((v) => {
-    const d = isFinite(v.duration) && v.duration > 0 ? v.duration : 0;
-    if (d) v.currentTime = (Number(prog.value) / 1000) * d;
-  }));
+  /* Sem o `<input range>` do progresso (017), a busca no trecho é a própria fita ("assistir dali"). */
   volume.addEventListener('click', () => comVideo((v) => {
     v.muted = !v.muted; volume.textContent = v.muted ? '🔇' : '🔊';
   }));
@@ -1836,11 +1848,12 @@ function pintaEstadoDoTrecho() {
   } else if (p.estado === 'sem_resposta') {
     P.estado.textContent = 'o bordo não respondeu ainda — as imagens continuam no HD da embarcação.';
   } else {
-    const fx = faixaDoBloco(t.arquivo);
+    /* 017 (dono, 03/12/2026, com a imagem da linha recortada): a frase "trecho marcado na fita … · N MB —
+       guardado no lado terra · o streaming só se mantém enquanto você está acompanhando" SAI da tela — ela
+       era a linha de rodapé que comia o espaço da imagem, e o trecho marcado já está na fita. O aviso fica
+       só quando o trecho AINDA NÃO está no ar (chegando/enviando). */
     P.estado.textContent = pronto
-      ? ((fx ? ('trecho marcado na fita ' + fx.de + ' → ' + fx.ate + ' · ' + fx.min + ' · ') : '')
-         + emMB(p.bytes || 0) + ' — guardado no lado terra · o streaming só se mantém enquanto você está '
-         + 'acompanhando')
+      ? ''
       : (parcial > 0
          ? ('chegando do bordo em tempo real: já recebi ' + emMB(parcial)
             + (p.bytes > parcial ? (' de ' + emMB(p.bytes)) : '')
@@ -1870,6 +1883,7 @@ function desenharTrecho() {
   /* Feature 012: quando o player abre, esconde as listas (elas voltam quando o player fechar). */
   desenharAbas();
   const P = montarPlayer(cx);
+  ajustarLaterais();      // 017: as colunas de botões vivem na sobra lateral medida da caixa do vídeo
   const p = pedidoDoTrecho(t.camera_id, t.arquivo);
   const proximo = proximoBlocoDe(t.arquivo);
   const quando = quandoDoBloco(t.arquivo);

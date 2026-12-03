@@ -342,6 +342,39 @@ body[data-tela="gravacoes"] #hd-janela-player.py-fullscreen{position:fixed;inset
 .duplo-video .video-trecho:not(.na-tela){visibility:hidden}
 .estado-trecho{font-size:12px;color:var(--fraco,#94a3b8)}
 .acoes-trecho{display:inline-flex;align-items:center;gap:6px}
+/* ------------------------------------------------------------------------------------------------
+   017 (dono, 03/12/2026) — O PLAYER NO PALCO: os botões moram nas LATERAIS PRETAS.
+   "como acaba sobrando bastante espaço nas laterais, podemos utilizar esse espaço para botões de comando
+   como +10s e -10s, dentre outros". A caixa do vídeo (.duplo-video) é o palco: as duas colunas de botões
+   vivem na sobra do letterbox do `object-fit:contain`, cuja largura de cada lado o app.js publica em
+   `--barra-lateral` (medida a cada resize/entrada de trecho). A coluna da esquerda leva o transporte
+   (pausa, −10 s, +10 s, volume); a da direita, os comandos da tela (tela cheia, baixar o trecho, voltar).
+   ------------------------------------------------------------------------------------------------ */
+.duplo-video{position:relative}
+.controles-laterais{position:absolute;top:0;bottom:0;width:var(--barra-lateral,120px);display:flex;
+  flex-direction:column;align-items:center;justify-content:center;gap:10px;z-index:3}
+.controles-laterais.esq{left:0}
+.controles-laterais.dir{right:0}
+/* O rótulo pode ser longo ("baixar o trecho (1 min) — aguardando o barco"): na coluna ele QUEBRA em 2–3
+   linhas em vez de vazar do preto (a prova mede que nenhum botão cobre a imagem). */
+.controles-laterais .pil{white-space:normal;max-width:100%;text-align:center;line-height:1.2;
+  justify-content:center}
+/* A SOBRA ESTREITA (janela estreita ou vertical, < 120 px de cada lado): a coluna não cabe → os botões
+   descem para uma faixa translúcida SOBRE a base da imagem (a regra do "card sobre a imagem", 25/11/2026).
+   Nunca por cima da PARTE ÚTIL da imagem: a faixa encosta na base, onde o card das câmeras já vive. */
+.duplo-video.estreito .controles-laterais{top:auto;bottom:6px;width:auto;flex-direction:row;
+  background:rgba(6,10,18,.74);border:1px solid var(--borda2,#243044);border-radius:8px;padding:4px 6px}
+.duplo-video.estreito .controles-laterais.esq{left:6px}
+.duplo-video.estreito .controles-laterais.dir{right:6px}
+/* O AVISO do trecho (sem bytes / erro / o barco não respondeu): ocupa o lugar da imagem quando ela não
+   existe e NÃO ocupa espaço nenhum quando o trecho está no ar (a linha do print do dono saiu da tela). */
+body[data-tela="gravacoes"] #hd-trecho .estado-trecho:empty,
+body[data-tela="gravacoes"] #hd-trecho .acoes-trecho:empty{display:none}   /* sem linha E sem gastar o `gap` */
+body[data-tela="gravacoes"] #hd-trecho .estado-trecho:not(:empty){flex:1 1 auto;display:flex;
+  align-items:center;justify-content:center;text-align:center;padding:0 28px}
+/* O cartão do player: cada pixel que sobra da vertical vai para a CAIXA da imagem (o `gap` de 10 px do
+   `.palco-do-trecho` some agora que o rodapé virou duas colunas). */
+body[data-tela="gravacoes"] #hd-trecho.palco-do-trecho{gap:8px}
 
 /* ------------------------------------------------------------------------------------------------
    A LINHA DO TEMPO DO "NVR" (dono, 30/11/2026: "o que precisamos é de algo como um app de dvr ou nvr").
@@ -473,3 +506,34 @@ body[data-tela="gravacoes"] #palco{flex:0 1 auto;min-height:0;max-height:30vh;ov
 .barra-trecho{display:flex;align-items:center;gap:10px;padding:6px 0}
 .barra-trecho .fita-trecho{flex:1;height:4px;accent-color:var(--azul)}
 .tempos-trecho{font-size:12px;color:#cbd5e1;font-variant-numeric:tabular-nums;min-width:150px;text-align:right}
+/* A BARRA DE REPRODUÇÃO SAIU (017): `.barra-trecho` e `.tempos-trecho` seguem aqui só como histórico do
+   mark-up antigo — os controles que elas continham agora vivem nas laterais pretas (`.controles-laterais`). */
+
+/* ================================================================================================
+   017 — O TOPO E A FITA CEDEM ESPAÇO AO PLAYER (fases 2 e 3 do plano aprovado em 03/12/2026).
+   O alvo é a IMAGEM ocupar ≥ 50% da altura da janela (hoje ela ocupa 8,2%). O espaço sai do TOPO
+   (cabeçalho + filtro + abas) e da FITA (o rodapé da tela de gravações) — NUNCA dos controles, que
+   apenas mudaram de lugar (as colunas laterais). O que é PRESERVADO: a fita inteira (o cliente marca o
+   trecho à mão), o chapéu com o título, e todos os comandos.
+   ================================================================================================ */
+body[data-tela="gravacoes"] .cabecalho{padding:6px 18px 4px;align-items:center;gap:10px}
+/* O TÍTULO E O SUBTÍTULO NA MESMA LINHA (fase 3): o subtítulo não é informação nova (C-02) e empilhado
+   custava ~20 px dos 160 px do topo. O `#sub-tela` continua no DOM com o texto que o app.js escreve. */
+body[data-tela="gravacoes"] .cabecalho > div:first-child{display:flex;align-items:baseline;gap:9px;min-width:0}
+body[data-tela="gravacoes"] .cabecalho h1{font-size:19px;line-height:1.15;white-space:nowrap}
+body[data-tela="gravacoes"] .cabecalho .sub{margin-top:0;font-size:12px;overflow:hidden;text-overflow:ellipsis;
+  white-space:nowrap}
+body[data-tela="gravacoes"] .cabecalho .sub::before{content:'· ';color:var(--fraco,#94a3b8)}
+body[data-tela="gravacoes"] .cabecalho-dir .pil{padding:5px 10px}
+body[data-tela="gravacoes"] .faixa-hd{padding:5px 18px 0}
+body[data-tela="gravacoes"] .faixa-hd .grupo-hd input[type=date],
+body[data-tela="gravacoes"] .faixa-hd .grupo-hd select{padding:3px 7px}
+body[data-tela="gravacoes"] .abas-gravacoes{padding:5px 18px 0}
+body[data-tela="gravacoes"] .abas-gravacoes .aba{padding:6px 12px}
+/* A FITA: o mesmo conteúdo, mais junto — o alvo é ~110 px (medido 168 px antes da 017). */
+body[data-tela="gravacoes"] .linha-do-dia{margin:8px 18px 8px;padding:6px 14px}
+body[data-tela="gravacoes"] .linha-do-dia .ldd-cabecalho{margin-bottom:4px}
+body[data-tela="gravacoes"] .linha-do-dia .ldd-trilha{padding-top:11px}
+body[data-tela="gravacoes"] .linha-do-dia .ldd-campo{height:30px}
+body[data-tela="gravacoes"] .linha-do-dia .ldd-intervalo{margin-top:6px;padding-top:5px;min-height:30px}
+body[data-tela="gravacoes"] .ldd-zoom .pil{font-size:10px;padding:2px 7px}
