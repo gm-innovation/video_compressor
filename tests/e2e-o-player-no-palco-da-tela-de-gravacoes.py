@@ -160,8 +160,20 @@ def marcar_e_assistir(pag) -> None:
     pag.wait_for_timeout(900)
     campo = pag.evaluate("() => { const b = document.querySelector('#ldd-campo').getBoundingClientRect();"
                          " return { l: b.left, t: b.top, w: b.width, h: b.height }; }")
+    # A FITA MOSTRA O DIA (24 h) e os blocos semeados ficam EM VOLTA DE AGORA. Arrastar em frações FIXAS do dia
+    # (0,42–0,54 = 10:05–12:58) só encontra bloco quando o relógio do teste cai nessa janela — a mesma
+    # bomba-relógio que a prova 015 pagou (semeada em hora fixa). O arraste agora é calculado SOBRE os blocos
+    # semeados (`S.blocosDoDia`) na escala que a fita está MOSTRANDO (`S.fitaIni`/`S.fitaJanela`).
+    fx = pag.evaluate("""() => { const bs = (S.blocosDoDia || []).map(b => minutosDoISO(b.inicio)).filter(Number.isFinite);
+        if (!bs.length) return null;
+        const ini = Math.min(...bs);
+        const j = Number(S.fitaJanela) || 1440, fi = Number.isFinite(S.fitaIni) ? S.fitaIni : 0;
+        const f = (m) => Math.max(0.02, Math.min(0.98, (m - fi) / j));
+        return { a: f(ini + 20), b: f(ini + 45) }; }""")
+    if not fx:
+        raise RuntimeError("sem blocos semeados em S.blocosDoDia para o arraste — a prova nao pode marcar")
     y = campo["t"] + campo["h"] / 2
-    arrastar(pag, campo["l"] + campo["w"] * 0.42, campo["l"] + campo["w"] * 0.54, y)
+    arrastar(pag, campo["l"] + campo["w"] * fx["a"], campo["l"] + campo["w"] * fx["b"], y)
     pag.click("#ldd-intervalo button", timeout=8000)
     pag.wait_for_timeout(2500)
 
