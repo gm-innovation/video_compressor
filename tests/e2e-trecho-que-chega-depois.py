@@ -232,10 +232,13 @@ def main() -> int:  # noqa: C901
             with sqlite3.connect(str(banco)) as c:
                 c.execute("UPDATE hd_pedidos SET estado='enviado', trecho=?, bytes=?, pronto_em=? WHERE id='ped-0001'",
                           (f"ped-0001-{nome}", bytes_finais, time.strftime("%Y-%m-%dT%H:%M:%S") + "+00:00"))
+            # 017 (dono, 03/12/2026): a linha da nota saiu da tela — a TELA agora mostra que o trecho chegou
+            # pelo VIDEO tocando e pelo "baixar o trecho" ganhando destino (`href`, que so' existe com o
+            # pedido `enviado`): e' esse o sinal observavel, e e' o que esta prova passa a medir.
             try:
                 pag.wait_for_function(
-                    "() => { const e=document.querySelector('.estado-trecho');"
-                    " return !!e && /guardado no lado terra/.test(e.textContent); }", timeout=25000)
+                    "() => { const a=document.querySelector('#hd-trecho a[data-papel=\"baixarTrecho\"]');"
+                    " return !!a && !!a.getAttribute('href'); }", timeout=25000)
                 completo = True
             except Exception:
                 completo = False
@@ -250,7 +253,10 @@ def main() -> int:  # noqa: C901
                 assentou = False
             e3 = pag.evaluate(ESTADO)
             print("     ", json.dumps(e3, ensure_ascii=False)[:220])
-            checar("o texto vira 'trecho completo em terra' (o app sabe que chegou)", completo, e3["texto"])
+            checar("o 'baixar o trecho' ganha destino (a tela SABE que o trecho chegou em terra)", completo,
+                   "href=%r texto=%r" % (pag.evaluate(
+                       "() => { const a=document.querySelector('#hd-trecho a[data-papel=\"baixarTrecho\"]');"
+                       " return a ? a.getAttribute('href') : null; }"), e3["texto"]))
             checar("e o video CONTINUA tocando (a chegada nao deixa o player quebrado)",
                    assentou and e3["erro"] is None and e3["ready"] >= 2,
                    f"ready={e3['ready']} erro={e3['erro']}")

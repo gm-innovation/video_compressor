@@ -479,6 +479,19 @@ PROVAS = (
     # respondia 404 "trecho nao esta' pronto em terra" — o "nao funciona" do dono) e que, sem o arquivo, nao e'
     # um beco sem saida; e o DOWNLOAD de verdade (200 + bytes + Content-Disposition).
     "tests/e2e-a-faixa-nao-fecha-o-player-e-o-baixar-do-trecho.py",
+    # RODADA 0.50.0 — O PLAYER NO PALCO DA TELA DE GRAVACOES (feature Reversa 017). Dono, 02/12/2026, sobre a
+    # 0.49.0 no ar: *"pra mim nao mudou nada na tela de gravacoes, a tela esta' com pouco espaco para a
+    # imagem, parece que ela e' o que menos importa na tela, quando e' o contrario"*. MEDIDO na tela real (a
+    # sonda `sonda-017-layout.py`, com o trecho TOCANDO): a imagem do radar entregava 391x220 = **8,2% da
+    # AREA** (28,6% da altura da caixa) e a caixa ficava **346 px de preto de cada lado**; o topo gastava
+    # 160 px e a fita 168 px. O espaco saiu da FITA (168 -> 136 px), do TOPO (160 -> 115 px: titulo e
+    # subtitulo na mesma linha, filtro e abas mais juntos) e do RODAPE do cartao — a barra de reproducao e a
+    # linha da nota SAIRAM (decidido pelo dono em 03/12/2026, com a imagem recortada). Os MESMOS comandos
+    # voltaram nas LATERAIS PRETAS (o letterbox do `object-fit:contain`), cada um UMA UNICA VEZ e sem cobrir
+    # a imagem. Prova VERMELHA contra o codigo de hoje (14 falhas: a imagem em 28,6%/49,3%, a barra e a nota
+    # no cartao, o topo em 160 px e a ausencia das colunas). MEDIDO depois, verde: imagem **52,6%** da altura
+    # em 1366x768 e **66,3%** em 1920x1080, preto 16,8%/11,1%, topo 115 px, os comandos uma vez cada.
+    "tests/e2e-o-player-no-palco-da-tela-de-gravacoes.py",
 )
 
 

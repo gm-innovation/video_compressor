@@ -265,22 +265,29 @@ def main() -> int:  # noqa: C901
                f"tocando={est['tocando']}")
         checar("o player abriu", visivel(pag, "#hd-trecho"), f"visivel={visivel(pag, '#hd-trecho')}")
 
-        print("\n== 4. A PAUSA NA BARRA DE REPRODUCAO (o componente 2 do mockup)")
-        checar("existe a pausa NA BARRA de reproducao",
-               bool(pag.evaluate("""() => !!document.querySelector('#hd-trecho .barra-trecho [data-papel="play"]')""")))
+        # 017 (dono, 03/12/2026): a barra de reproducao saiu do rodape e a pausa passou a ser o PRIMEIRO
+        # controle da COLUNA de comandos da esquerda (as faixas pretas laterais da imagem).
+        print("\n== 4. A PAUSA NA COLUNA DE COMANDOS (o componente 2 do mockup; 017: saiu da barra)")
+        checar("existe a pausa NA COLUNA de comandos da esquerda",
+               bool(pag.evaluate("""() => { const b = document.querySelector('#hd-trecho .controles-laterais.esq');
+                   return !!b && !!b.querySelector('[data-papel="play"]'); }""")))
         checar("a pausa NAO fica no cabecalho do player",
                not pag.evaluate("""() => !!document.querySelector('#hd-trecho .chapeu-trecho [data-papel="play"]')"""))
-        checar("a pausa e' o PRIMEIRO controle da barra",
-               bool(pag.evaluate("""() => { const b = document.querySelector('#hd-trecho .barra-trecho');
+        checar("a pausa e' o PRIMEIRO controle da coluna da esquerda",
+               bool(pag.evaluate("""() => { const b = document.querySelector('#hd-trecho .controles-laterais.esq');
                    return !!b && b.firstElementChild && b.firstElementChild.getAttribute('data-papel') === 'play'; }""")))
 
-        print("\n== 5. O CABECALHO DO PLAYER COM OS ROTULOS (os componentes 3 e 4 do mockup)")
+        print("\n== 5. OS ROTULOS DOS COMANDOS (os componentes 3 e 4 do mockup; 017: na coluna da direita)")
+        col = texto(pag, "#hd-trecho .controles-laterais.dir")
+        checar("os comandos tem 'baixar o trecho (N min)' COM rotulo",
+               "baixar o trecho (" in col, f"coluna={col!r}")
+        checar("os comandos tem 'tela cheia' COM rotulo (nao so' o simbolo)",
+               "tela cheia" in col, f"coluna={col!r}")
+        checar("os comandos tem '← voltar para a lista'", "voltar para a lista" in col, f"coluna={col!r}")
         cab = texto(pag, "#hd-trecho .chapeu-trecho")
-        checar("o cabecalho tem 'baixar o trecho (N min)' COM rotulo",
-               "baixar o trecho (" in cab, f"cabecalho={cab!r}")
-        checar("o cabecalho tem 'tela cheia' COM rotulo (nao so' o simbolo)",
-               "tela cheia" in cab, f"cabecalho={cab!r}")
-        checar("o cabecalho tem '← voltar para a lista'", "voltar para a lista" in cab, f"cabecalho={cab!r}")
+        checar("o chapeu do player fica SO' com o titulo (017) — sem comando repetido",
+               "Reprodução do trecho" in cab and "baixar o trecho" not in cab and "tela cheia" not in cab,
+               f"cabecalho={cab!r}")
 
         print("\n== 6. 'BAIXAR O TRECHO' BAIXA O TRECHO MARCADO (R-C04)")
         href = pag.evaluate("""() => { const a = document.querySelector('#hd-trecho [data-papel="baixarTrecho"]');

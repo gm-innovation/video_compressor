@@ -236,17 +236,20 @@ def main() -> int:  # noqa: C901
             checar("o cabecalho tem 'baixar o trecho'", "baixar o trecho" in texto(pag, "#hd-trecho"),
                    texto(pag, "#hd-trecho")[:200])
             checar("o cabecalho tem 'voltar para a lista'", "voltar para a lista" in texto(pag, "#hd-trecho"))
-            checar("o player tem a barra propria de reproducao",
-                   visivel(pag, "#hd-trecho .barra-trecho"))
+            # 017 (dono, 03/12/2026): a barra de reproducao e a linha da nota sairam do rodape do cartao; os
+            # MESMOS comandos passaram para as COLUNAS nas faixas pretas laterais (o letterbox da imagem).
+            checar("o player tem a coluna de comandos nas laterais (017)",
+                   visivel(pag, "#hd-trecho .controles-laterais"))
             for sel, nome in (("[data-papel='volta10']", "−10 s"), ("[data-papel='avanca10']", "+10 s"),
-                              ("[data-papel='progresso']", "a fita de progresso"),
-                              ("[data-papel='tempos']", "os tempos"), ("[data-papel='volume']", "o volume")):
-                checar(f"a barra tem {nome}",
-                       pag.evaluate("(s) => !!document.querySelector('#hd-trecho .barra-trecho ' + s)", sel))
+                              ("[data-papel='volume']", "o volume")):
+                checar(f"os comandos tem {nome}",
+                       pag.evaluate("(s) => !!document.querySelector"
+                                    "('#hd-trecho .controles-laterais ' + s)", sel))
+            checar("a barra propria de reproducao SAIU do cartao (017)",
+                   not visivel(pag, "#hd-trecho .barra-trecho"))
             linha = texto(pag, "#hd-trecho")
-            checar("a linha do trecho marcado aparece", "trecho marcado na fita" in linha)
-            checar("a linha mostra o tamanho guardado no lado terra", "guardado no lado terra" in linha)
-            checar("a linha mostra a nota do streaming", "só se mantém enquanto você está acompanhando" in linha)
+            checar("a linha do trecho marcado SAIU do cartao (017)", "trecho marcado na fita" not in linha)
+            checar("a nota do 'guardado no lado terra' SAIU do cartao (017)", "guardado no lado terra" not in linha)
         checar("nenhum erro de pagina", not erros, "; ".join(erros[:2]))
 
         png = pathlib.Path(tempfile.gettempdir()) / "prova-013-gravacoes.png"
