@@ -468,8 +468,13 @@ body[data-tela="gravacoes"] .principal{overflow:hidden}
 body[data-tela="gravacoes"] .cabecalho,
 body[data-tela="gravacoes"] #hd-filtro,
 body[data-tela="gravacoes"] .rodape{flex:0 0 auto}
-/* O PLAYER cede a altura — não a empurra. `min-height` garante que ele nunca desapareça por completo. */
-body[data-tela="gravacoes"] #hd-trecho:not(.oculto){flex:1 1 auto;min-height:150px;margin:10px 18px 0}
+/* O PLAYER cede a altura — não a empurra. `min-height` garante que ele nunca desapareça por completo.
+   019 (dono, 03/12/2026): o palco vale SEMPRE (não só com trecho aberto) — sem trecho ele mostra o vazio e
+   ocupa o MESMO lugar; era o `display:none` do vazio que fazia a fita subir e, ao clicar, descer 475 px. */
+body[data-tela="gravacoes"] #hd-trecho{flex:1 1 auto;min-height:150px;margin:10px 18px 0}
+/* O PALCO VAZIO: a mesma caixa, com a instrução — a fita NÃO se move. */
+body[data-tela="gravacoes"] #hd-trecho .duplo-video.vazio{display:flex;align-items:center;justify-content:center}
+#hd-trecho .vazio-trecho{color:#64748b;font-size:13px;text-align:center;padding:0 16px}
 body[data-tela="gravacoes"] #hd-trecho .chapeu-trecho,
 body[data-tela="gravacoes"] #hd-trecho .estado-trecho,
 body[data-tela="gravacoes"] #hd-trecho .acoes-trecho{flex:0 0 auto}

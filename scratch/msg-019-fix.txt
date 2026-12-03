@@ -1,0 +1,55 @@
+fix(019): a agulha e o recorte caem no segundo e a fita nao anda
+
+O dono, sobre a 0.51.0 no ar: "a selecao de localizacao da agulha nao esta'
+precisa, eu clico em uma posicao e a agulha fica ao lado, nao onde eu cliquei, da
+mesma forma que a selecao do recorte do video, tentei varias vezes, o tamanho da
+tela fica variando quando tento fazer a selecao, o que atrapalha". Eram TRES
+defeitos na mesma fita, todos MEDIDOS antes de mexer (sondas 022/023/024, na tela
+real com API local + Chromium e blocos semeados em volta do agora).
+
+As causas:
+
+ - o CLIQUE jogava o cursor no MINUTO CHEIO (Math.round) e a agulha do video
+   sempre foi FRACIONARIA: no zoom padrao de 20 min (campo de 1084 px) 1 min =
+   54 px, entao a agulha caia ~22 px ao lado do dedo (e ate' 148 px no zoom de
+   5 min);
+ - as duas BORDAS da faixa tambem eram arredondadas, e o limiar de "arrastei de
+   verdade" era de 1 MINUTO (54 px no zoom de 20) — um arrasto curto nao marcava
+   nada e parecia "nao funciona";
+ - a fita estava no topo (154 px) e DESCA para 629 px (delta de 475 px) no
+   instante em que o trecho abria — o palco do player nascia por cima — e por
+   isso o arrasto seguinte caia FORA da trilha (o "tentei varias vezes").
+
+O que muda:
+
+ - app/app.js: o clique e as bordas da selecao passam a cair no SEGUNDO
+   (S.cursor = a.base; S.selecao = { de, ate } — saem os Math.round do cursor e
+   da selecao);
+ - app/app.js: o minutoDoEvento devolve o valor AO SEGUNDO (Math.round(m * 60) /
+   60): o ponteiro do navegador anda no PIXEL inteiro, entao a conversao px->minuto
+   entregava uma sujeira sub-segundo (762,0000002) que quebrava as tolerancias de
+   +-1 min das provas antigas e o proprio tamanho do trecho; a quantizacao devolve
+   o INTEIRO exato quando o clique cai no minuto cheio e mantem o segundo; 
+ - app/app.js: o limiar de "moveu" passa a ser o MENOR entre 1 minuto e 4 px —
+   fino nos zooms apertados (o caso do dono) e preservando o arrasto curto que
+   ja' funcionava no zoom de 24 h (a prova antiga e2e-pagina-unica-de-gravacoes
+   arrasta 4 min = 3 px: com o limiar fixo de 4 px ela reprovava);
+ - app/app.js: minutosDaSelecao passa a COBRIR a marcacao pelo bloco
+   (ceil(ate) - floor(de)); o bordo segue mandando blocos de 60 s e o rotulo do
+   trecho sai no segundo (hhmmss);
+ - app/app.js: o palco do player NUNCA mais some — sem trecho ele fica vazio
+   (montarVazio) e instrui; o desenharTela deixa de esconder o #hd-trecho. A
+   fita nao anda mais;
+ - app/index.html: o #hd-trecho perde o "oculto";
+ - fronts/vms.css: a regra do #hd-trecho vale sempre (sem o :not(.oculto)) e
+   entram .duplo-video.vazio e .vazio-trecho.
+
+O bloco tocado continua o MAIS PROXIMO do cursor (Math.round): a precisao desta
+rodada e' da AGULHA e das BORDAS, nao do bloco. O Math.floor chegou a ser
+tentado no blocoDoCursor e QUEBRAVA o clique de 1 px de erro no inicio do bloco
+(a prova e2e-play-do-trecho-e-seletor-sem-digitar reprovou) — corrigido antes de
+fechar.
+
+Fonte: feature Reversa 019-a-agulha-e-a-selecao-da-fita (plano
+.hermes/plans/2026-12-03-a-agulha-e-a-selecao-da-fita.md, 5 fases P0/P1; sondas
+022/023/024 em scratch/).

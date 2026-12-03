@@ -1131,6 +1131,11 @@ function blocoDoCursor(blocos) {
   for (const b of (blocos || [])) {
     const m = minutosDoISO(b.inicio);
     if (!Number.isFinite(m)) continue;
+    /* O BLOCO MAIS PRÓXIMO DO CURSOR (o `Math.round`, como sempre foi): o bloco de início `m` é o rótulo que
+       o cliente aponta na régua e o cursor agora cai no segundo. Manter aqui o `Math.round` é o que segura o
+       clique de 1 px de erro (a prova `e2e-play-do-trecho-e-seletor-sem-digitar` clica no INÍCIO do bloco: com
+       `Math.floor` o deslize de 1 px escolhia o bloco ANTERIOR). A precisão da feature 019 é da AGULHA e das
+       bordas da faixa — o bloco tocado é o mais próximo. */
     if (m === Math.round(c)) exato = b;
     const d = Math.abs(m - c);
     if (d < dist) { dist = d; perto = b; }
@@ -1151,7 +1156,10 @@ function blocoDaSelecao(blocos, sel) {
 
 function minutosDaSelecao(sel) {
   if (!sel) return 0;
-  return Math.max(1, Math.min(120, Math.round(sel.ate - sel.de) || 1));
+  /* O BORDO CONTINUA MANDANDO BLOCOS DE 60 s (o protocolo não muda): o arquivo que o cliente baixa é o dos
+     blocos que COBREM a marcação — do começo do bloco que contém `de` até o fim do bloco que contém `ate`
+     (feature 019). Um trecho marcado de 11:47:07 a 11:49:32 pede 3 blocos (11:47, 11:48, 11:49). */
+  return Math.max(1, Math.min(120, Math.ceil(sel.ate) - Math.floor(sel.de) || 1));
 }
 
 function desenharLinhaDoDia() {
@@ -1365,7 +1373,9 @@ function desenharIntervalo(blocos) {
     const tem = !!blocoDaSelecao(blocos, sel);
     const rot = document.createElement('span');
     rot.className = 'ldd-int-rotulo';
-    rot.textContent = 'Trecho marcado: ' + hhmm(sel.de) + ' → ' + hhmm(sel.ate) + ' (' + minutos + ' min)'
+    /* O TRECHO MARCADO SAI NO SEGUNDO (feature 019): o mesmo relógio da agulha (`hhmmss`), não o `hhmm`
+       que arredondava a marcação para o minuto cheio. */
+    rot.textContent = 'Trecho marcado: ' + hhmmss(sel.de) + ' → ' + hhmmss(sel.ate) + ' (' + minutos + ' min)'
       + (tem ? '' : ' — sem gravação neste trecho');
     const b1 = document.createElement('button');
     b1.type = 'button'; b1.className = 'pil'; b1.textContent = 'assistir dali';
@@ -1419,7 +1429,13 @@ function minutoDoEvento(ev) {
   if (!r.width) return null;
   const janela = Number(S.janela) || 1440;
   const m = janelaDaFita() + ((ev.clientX - r.left) / r.width) * janela;
-  return Math.max(0, Math.min(1440, m));
+  /* AO SEGUNDO (feature 019, 03/12/2026). O ponteiro do navegador anda no PIXEL inteiro, então a conversão
+     px→minuto entrega um valor com sujeira sub-segundo (medido: 762,0000002), e essa sujeira quebrava as
+     tolerâncias de ±1 min das provas antigas (`e2e-a-fita-o-cabecalho-e-as-abas-como-o-print` lê
+     `selecao.de - 1 <= minuto`) e o próprio tamanho do trecho. O dono quer a agulha no SEGUNDO (o balão
+     mostra `hh:mm:ss`): `Math.round(m * 60) / 60` devolve o segundo exato — e volta a ser o INTEIRO exato
+     quando o clique cai no minuto cheio (45720/60 = 762.0 no binário). */
+  return Math.max(0, Math.min(1440, Math.round(m * 60) / 60));
 }
 
 /* A TRILHA É O CONTROLE (dono: "clique = levar o cursor e assistir dali; arrastar = marcar o trecho").
@@ -1438,7 +1454,16 @@ function ligarTrilha() {
        régua mostrando 785..805). Congelada a fita que ele vê, o arrasto e a faixa marcada falam a mesma
        língua. */
     S.janelaIni = Number.isFinite(Number(S.fitaIni)) ? Number(S.fitaIni) : janelaDaFita();
-    S.arrastando = { base: m, min: m, max: m, moveu: false };
+    /* O LIMIAR DO ARRASTO É O MENOR ENTRE 1 MINUTO E 4 PX (feature 019, 03/12/2026). Antes era sempre 1
+       MINUTO: com a janela de 20 min num campo de 1084 px isso é 54 px — um arrasto curto não marcava nada e
+       parecia "não funciona"; com a janela de 24 h, 1 min é 0,75 px e um arrasto de 4 min (3 px) marcava. O
+       teto de 4 px dá o dedo fino nos zooms apertados (o caso do dono) e o teto de 1 minuto preserva o
+       arrasto curto que já funcionava no zoom de 24 h (a prova `e2e-pagina-unica-de-gravacoes` mede os dois). */
+    const campo = $('ldd-campo');
+    const r = campo ? campo.getBoundingClientRect() : null;
+    const janela = Number(S.janela) || 1440;
+    const limiar = (r && r.width) ? Math.min(1, (4 / r.width) * janela) : 1;
+    S.arrastando = { base: m, min: m, max: m, moveu: false, limiar: limiar };
     try { trilha.setPointerCapture(ev.pointerId); } catch (e) { /* sem captura, segue */ }
     ev.preventDefault();
   });
@@ -1448,9 +1473,12 @@ function ligarTrilha() {
     const m = minutoDoEvento(ev);
     if (m === null) return;
     a.min = Math.min(a.base, m); a.max = Math.max(a.base, m);
-    if (Math.abs(m - a.base) >= 1) a.moveu = true;
-    S.selecao = a.moveu ? { de: Math.round(a.min), ate: Math.round(a.max) } : null;
-    S.cursor = Math.round(m);
+    if (Math.abs(m - a.base) >= (a.limiar || 1)) a.moveu = true;
+    /* NO SEGUNDO, NÃO NO MINUTO (dono, 03/12/2026: "clico em uma posição e a agulha fica ao lado, não onde
+       eu cliquei, da mesma forma que a seleção do recorte do vídeo"): o `Math.round` que jogava a agulha e
+       as bordas da marcação no minuto cheio sai daqui — o `minutoDoEvento` já devolve a fração. */
+    S.selecao = a.moveu ? { de: a.min, ate: a.max } : null;
+    S.cursor = m;
     desenharLinhaDoDia();
   });
   const soltar = () => {
@@ -1465,7 +1493,7 @@ function ligarTrilha() {
     if (!a) return;   /* eventos repetidos do mesmo gesto (cancel + up) não mexem na janela que o cliente viu */
     if (a.moveu) {
       S.janelaIni = janelaVista;
-      S.selecao = { de: Math.round(a.min), ate: Math.round(a.max) };
+      S.selecao = { de: a.min, ate: a.max };
       S.cursor = S.selecao.de;
     } else {
       /* O CLIQUE NA FITA NAO APAGA O TRECHO MARCADO E NAO TROCA A IMAGEM POR UMA TELA VAZIA (dono,
@@ -1478,7 +1506,7 @@ function ligarTrilha() {
          escreveu: "clique = levar o cursor e assistir dali") e so' TROCA o trecho quando o bloco
          apontado ja' tem bytes em terra — ou quando nao ha nada tocando. O trecho marcado so' sai no
          "limpar". */
-      S.cursor = Math.round(a.base);
+      S.cursor = a.base;
       const b = blocoDoCursor(S.blocosDoDia);
       if (b) {
         pedirSeFalta(b.camera_id, b.arquivo);
@@ -1889,12 +1917,40 @@ function textoDaBanda(p) {
   return '';
 }
 
+/* O PALCO VAZIO (feature 019): sem trecho, o palco continua ocupando o lugar dele — só muda o conteúdo.
+   É isto que impede a fita de subir/descer a cada clique (o "tamanho da tela variando" do dono). */
+function montarVazio(cx) {
+  if (cx.dataset.vazio === '1' && cx.querySelector('.duplo-video')) return;
+  limpar(cx);
+  cx.classList.remove('oculto');
+  const chapeu = document.createElement('div'); chapeu.className = 'chapeu-trecho';
+  const h = document.createElement('h2'); h.id = 'hd-trecho-h'; h.textContent = 'Reprodução do trecho';
+  chapeu.append(h);
+  const caixa = document.createElement('div'); caixa.className = 'duplo-video vazio';
+  const nota = document.createElement('div'); nota.className = 'vazio-trecho';
+  nota.textContent = 'clique na fita para assistir a partir dali · arraste para marcar o trecho';
+  caixa.append(nota);
+  cx.append(chapeu, caixa);
+  cx.dataset.vazio = '1';
+}
+
 function desenharTrecho() {
   const cx = $('hd-trecho');
   if (!cx) return;
   const t = S.tocando;
-  if (!t) { cx.classList.add('oculto'); limpar(cx); PLAYER = null; desenharAbas(); return; }
+  if (!t) {
+    /* O PALCO NÃO PODE SUMIR (feature 019, dono 03/12/2026: "o tamanho da tela fica variando quando tento
+       fazer a seleção, o que atrapalha"). Antes, sem trecho o palco era `display:none` e a fita SUBIA para
+       o topo; quando o cliente clicava na fita, o palco abria e a fita DESCAVA 475 px (medido na sonda 024:
+       `top` 154 → 629) — o arrasto seguinte caía fora da trilha e não marcava nada. Agora o palco SEMPRE
+       ocupa o lugar dele: vazio, ele diz o que fazer; com trecho, ele toca. A fita fica no MESMO lugar. */
+    PLAYER = null;
+    montarVazio(cx);
+    desenharAbas();
+    return;
+  }
   cx.classList.remove('oculto');
+  delete cx.dataset.vazio;
   /* Feature 012: quando o player abre, esconde as listas (elas voltam quando o player fechar). */
   desenharAbas();
   const P = montarPlayer(cx);
@@ -2262,8 +2318,10 @@ function desenharTela() {
         PLAYER.vids.forEach((v) => { try { v.pause(); } catch (e) { /* o <video> pode nem ter carregado */ } });
       }
     } else {
-      /* Dentro da tela de gravações, a visibilidade do player é controlada por S.tocando. */
-      cxTrecho.classList.toggle('oculto', !S.tocando);
+      /* Dentro da tela de gravações, o palco NUNCA some (feature 019, dono 03/12/2026): ele ocupa o lugar
+         dele vazio (a instrução) ou tocando — é isso que impede a fita de andar. Quem decide o CONTEÚDO é
+         o `desenharTrecho()`. */
+      cxTrecho.classList.remove('oculto');
     }
   }
   $('paginacao').classList.add('oculto');

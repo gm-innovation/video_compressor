@@ -113,7 +113,9 @@
       <!-- O PLAY DO TRECHO (dono, 27/11/2026: "não aparece nada para dar play na gravação, eu deveria poder dar
            play e ver em tempo real com barra de linha do tempo"). Vive FORA da tabela: a barra de linha do tempo
            (o que existe, os buracos e o "agora") e o player que puxa o trecho do bordo ENQUANTO ele chega. -->
-      <div class="palco-do-trecho oculto" id="hd-trecho"></div>
+      <!-- 019: SEM `oculto` — o palco ocupa o lugar dele desde o começo (vazio ele instrui; com trecho ele
+           toca). Era o `display:none` do vazio que empurrava a fita 475 px ao abrir o trecho. -->
+      <div class="palco-do-trecho" id="hd-trecho"></div>
 
       <!-- A LINHA DO TEMPO CONTÍNUA, MODELO NVR — EMBAIXO DO PLAYER (dono, 01/12/2026: "a linha do tempo deve
            ficar abaixo do player, o player deve ter um pouco mais de zoom para que a agulha se mova por
