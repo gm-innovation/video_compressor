@@ -1,0 +1,12 @@
+docs(019): o sync do Reversa — a 019 no estagio `sync` e a 018 fechada
+
+`.reversa/active-requirements.json`:
+
+ - a feature ativa passa a 019-a-agulha-e-a-selecao-da-fita (rodada 0.52.0), com
+   os artefatos (requirements/roadmap/actions/audit/prova-da-rodada), o plano do
+   Hermes e os 7 estagios completos (requirements -> sync);
+ - a 018-a-banda-e-o-ninguem-acompanhando-no-hd entra em `closed-features`
+   (rodada 0.51.0) com a nota do que ela entregou.
+
+E o fecho da rodada: 0.52.0 publicada (release v0.52.0 na VPS, sha256 local ==
+digest do asset), a nota no vault da LECSOR e a regressao em 95/95.
