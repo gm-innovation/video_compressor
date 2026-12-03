@@ -1,0 +1,16 @@
+docs(018): a auditoria da rodada 0.51.0 e os artefatos do Reversa
+
+`_reversa_forward/018-a-banda-e-o-ninguem-acompanhando-no-hd/`:
+
+ - requirements.md — o pedido do dono (verbatim) e as DUAS causas medidas no codigo da 0.50.0
+   (o `baterPonto()` que saia cedo na tela de Gravacoes, o endpoint do batimento que so' existia no
+   ao vivo, o `sessoes_vivas()` que so' contava transmissoes, o vigia que fechava por 600 s e nunca
+   por ninguem acompanhar, e a banda do HD que nao existia em lugar nenhum);
+ - roadmap.md — 5 fases com P0/P1 dentro de cada fase;
+ - actions.md — os arquivos tocados (ground/api.py, app/app.js) e as provas;
+ - audit.md — 16 medidas MEDIDO 🟢 (o batimento que nasce, o "estou aqui" que renova, o 403 para
+   outro cliente, o cancelamento em 60 s, o parcial que sai, o cancelado que sai da flag, a banda
+   medida de 400 kbps batendo com a conta e o ao vivo intacto), o GAP declarado (a janela do dono, a
+   Fase 4 do bordo e a janela de 60 s simulada) e os riscos que NAO se confirmaram.
+
+Prova vermelha 12 falhas -> verde 19/19; regressao 94/94.
