@@ -1857,8 +1857,10 @@ function pintaEstadoDoTrecho() {
       : (parcial > 0
          ? ('chegando do bordo em tempo real: já recebi ' + emMB(parcial)
             + (p.bytes > parcial ? (' de ' + emMB(p.bytes)) : '')
+            + textoDaBanda(p)
             + ' — o vídeo toca o que chegou e continua buscando' + textoDeEspera(p.ha_segundos))
          : ('o bordo está enviando este trecho' + (p.bytes > 0 ? (' (' + emMB(p.bytes) + ')') : '')
+            + textoDaBanda(p)
             + ' — o vídeo abre assim que os primeiros bytes chegarem' + textoDeEspera(p.ha_segundos)));
   }
   limpar(P.acoes);
@@ -1872,6 +1874,19 @@ function pintaEstadoDoTrecho() {
     r.addEventListener('click', () => pedirTrechoDoHd(t.camera_id, t.arquivo, null));
     P.acoes.appendChild(r);
   }
+}
+
+/* A BANDA MEDIDA DO TRECHO (feature 018, dono, 03/12/2026: "quando estou vendo as gravacoes do HD nao
+   estou tendo a medicao da banda utilizada"). O numero vem do SERVIDOR (`kbps_agora`/`kbps_medio`), medido
+   sobre os bytes que CHEGARAM — nunca sobre o alvo declarado pelo admin. Vazio quando nao ha o que medir. */
+function textoDaBanda(p) {
+  if (!p) return '';
+  const agora = Number(p.kbps_agora) || 0;
+  const medio = Number(p.kbps_medio) || 0;
+  const n = (v) => v.toLocaleString('pt-BR');
+  if (agora > 0) return ' · ' + n(agora) + ' kbps agora';
+  if (medio > 0) return ' · ' + n(medio) + ' kbps';
+  return '';
 }
 
 function desenharTrecho() {
@@ -2105,7 +2120,7 @@ function desenharListaDoHd() {
       const onde = faixa && q ? (q.ddmm + ' ' + faixa.de + ' → ' + faixa.ate) : String(p.arquivo || '');
       html += '<tr>'
         + `<td>${esc(emb || '—')}</td><td>${esc(rotuloDe(p.camera_id))}</td><td>${esc(onde)}</td>`
-        + `<td>${esc(faixa ? faixa.min : '—')}</td><td>${esc(emMB(p.bytes || 0) || 'chegando...')}</td>`
+        + `<td>${esc(faixa ? faixa.min : '—')}</td><td>${esc((emMB(p.bytes || 0) || 'chegando...') + textoDaBanda(p))}</td>`
         + `<td data-guarda="${esc(prazo)}">${esc(prazo)}</td><td class="acoes-linha">`;
       if (pronto) {
         html += `<button class="pil" data-assistir="${esc(p.id)}" type="button">assistir</button>`
@@ -2642,12 +2657,26 @@ async function pararTransmissao(tid, botao) {
    SAIDA DA TELA (dono, 24/11/2026): o batimento vale SO' na tela das cameras e com a aba visivel. Antes
    ele corria em qualquer tela, entao a sessao nunca expirava. Agora, saindo da tela, o lado terra deixa
    de receber o "estou aqui" e encerra a sessao depois da janela (SEGUNDOS_SEM_BATIMENTO = 60 s) — o
-   cliente pode sair, ver outras coisas e VOLTAR dentro de 60 s sem precisar reconectar. */
+   cliente pode sair, ver outras coisas e VOLTAR dentro de 60 s sem precisar reconectar.
+
+   O TRECHO DO HD TAMBEM (feature 018, dono, 03/12/2026: "quando estou vendo as gravacoes do HD ...
+   nao esta' seguindo as regras de parar a transmissao quando nao tiver ninguem acompanhando, da mesma
+   forma que as cameras ao vivo"). A tela de Gravacoes bate ponto no pedido do trecho em voo: sem ele o
+   lado terra CANCELA o pedido em 60 s e o bordo para de enviar (a flag so' oferece o que esta' em
+   `pedido`). A mesma janela e a mesma regra do ao vivo — sair da tela, fechar o computador ou cair a
+   conexao interrompem o envio. */
 async function baterPonto() {
-  if (S.tela !== 'visualizar' || document.visibilityState !== 'visible') return;
-  const minhas = S.minhas || [];
-  for (const id of minhas) {
-    try { await api('/api/transmissao/' + id + '/batimento', { method: 'POST', body: '{}' }); } catch (e) { /* volta na proxima */ }
+  if (document.visibilityState !== 'visible') return;
+  if (S.tela === 'visualizar') {
+    for (const id of (S.minhas || [])) {
+      try { await api('/api/transmissao/' + id + '/batimento', { method: 'POST', body: '{}' }); } catch (e) { /* volta na proxima */ }
+    }
+  }
+  if (S.tela === 'gravacoes') {
+    for (const p of ((S.hd || {}).pedidos || [])) {
+      if (p.estado !== 'pedido' && p.estado !== 'pedindo') continue;
+      try { await api('/api/hd/pedido/' + p.id + '/batimento', { method: 'POST', body: '{}' }); } catch (e) { /* volta na proxima */ }
+    }
   }
 }
 
@@ -2670,7 +2699,9 @@ function relogios() {
 function trocarTela(tela) {
   S.tela = tela; S.pagina = 1;
   document.querySelectorAll('.item[data-tela]').forEach((b) => b.classList.toggle('on', b.dataset.tela === tela));
-  if (tela === 'gravacoes') { Promise.all([carregarTransmissao(), carregarHd()]).then(desenharTela); }
+  /* entrou na tela de Gravacoes: desenha E bate ponto na hora (o pedido do HD tem a mesma janela de
+     60 s do ao vivo — feature 018). O batimento depende da lista de pedidos, por isso vem no `then`. */
+  if (tela === 'gravacoes') { Promise.all([carregarTransmissao(), carregarHd()]).then(() => { desenharTela(); baterPonto(); }); }
   if (tela === 'visualizar') {
     desenharVisualizar();
     /* voltou para a tela do video: bate o "estou aqui" NA HORA (nao espera o tick de 10 s) — assim o

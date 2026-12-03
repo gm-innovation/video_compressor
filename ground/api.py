@@ -896,6 +896,12 @@ def catalogo_do_hd(embarcacao_id: str, camera_id: str = "") -> dict:
         fechar_pedidos_do_hd_sem_resposta()
     except Exception as e:  # noqa: BLE001  (a limpeza nunca derruba a leitura do catalogo)
         print("[api] aviso: fechar pedidos do HD sem resposta:", type(e).__name__, e, flush=True)
+    try:
+        # SEM NINGUEM ACOMPANHANDO (feature 018): a leitura da tela tambem fecha o pedido sem batimento —
+        # assim o "chegando..." nunca fica de pe sem a tela viva, mesmo sem o vigia rodar.
+        fechar_pedidos_do_hd_sem_batimento()
+    except Exception as e:  # noqa: BLE001
+        print("[api] aviso: fechar pedidos do HD sem batimento:", type(e).__name__, e, flush=True)
     with conexao() as c:
         if camera_id:
             linhas = [dict(x) for x in c.execute(
@@ -938,6 +944,9 @@ def catalogo_do_hd(embarcacao_id: str, camera_id: str = "") -> dict:
         # rota do trecho grava em blocos de 1 MB). O player toca o que ja' chegou e a tela mostra o
         # progresso — sem prometer tamanho nenhum.
         p["parcial_bytes"] = _bytes_do_trecho_parcial(p)
+        # A BANDA MEDIDA (feature 018): kbps medio e o kbps da janela que passou do trecho que esta'
+        # chegando — a tela de Gravacoes passa a mostrar o que oHD consome, como o ao vivo mostra.
+        p.update(_banda_do_pedido(p))
     return {"embarcacao_id": embarcacao_id, "catalogos": saida, "pedidos": pedidos,
             "limite_sem_resposta_s": int(segundos_sem_resposta_do_hd())}
 
@@ -955,6 +964,24 @@ def _bytes_do_trecho_parcial(p: dict) -> int:
         return int(alvo.stat().st_size) if alvo.exists() else 0
     except Exception:  # noqa: BLE001
         return 0
+
+
+def _apagar_parcial_do_pedido(p: dict) -> bool:
+    """O parcial que JA' chegou a terra SAI quando o pedido e' encerrado (D-1, dono, 03/12/2026).
+
+    A regra do dono: *"so' mantem na vps o que for gravado; ao final da gravacao, precisa avisar ao cliente
+    para ele fazer o download do video, quando ele desligar o sistema ou sair da tela os arquivos serao
+    apagados"*. O PEDIDO continua no banco (a trilha e' imutavel); o ARQUIVO em terra vai embora — o cliente
+    saiu, nao ha' quem acompanhe, e banda de Starlink Maritime nao se guarda por engano.
+    """
+    try:
+        alvo = hd_dir() / f"{p['id']}-{Path(str(p.get('arquivo') or 'trecho.mp4')).name}"
+        if alvo.exists():
+            alvo.unlink()
+            return True
+    except Exception:  # noqa: BLE001
+        pass
+    return False
 
 
 def marcar_ordens_entregues_pela_flag(embarcacao_id: str, carimbo: str = "") -> int:
@@ -1007,9 +1034,14 @@ def pedir_trecho_do_hd(usuario, camera_id: str, arquivo: str) -> dict:
             return {"ok": True, "ja_tinha": True, "id": ja["id"],
                     "recado": "este trecho ja' foi pedido: o PC de captura esta' enviando"}
         pid = secrets.token_hex(8)
-        c.execute("""INSERT INTO hd_pedidos (id,embarcacao_id,camera_id,arquivo,usuario_email,estado,criado_em)
-                     VALUES (?,?,?,?,?,'pedido',?)""",
-                  (pid, cam["embarcacao_id"], camera_id, nome, usuario["email"], em_iso()))
+        # O PEDIDO NASCE COM O BATIMENTO DE AGORA (feature 018): se o cliente pedir e nao acompanhar, o
+        # vigia cancela em SEGUNDOS_SEM_BATIMENTO s e o bordo para de mandar o que ninguem esta' vendo —
+        # a mesma regra do ao vivo. O batimento e' renovado pela tela de Gravacoes enquanto ela viver.
+        agora = em_iso()
+        c.execute("""INSERT INTO hd_pedidos
+                       (id,embarcacao_id,camera_id,arquivo,usuario_email,estado,criado_em,batimento_em)
+                     VALUES (?,?,?,?,?,'pedido',?,?)""",
+                  (pid, cam["embarcacao_id"], camera_id, nome, usuario["email"], agora, agora))
     auditar(usuario, "trecho_do_hd_pedido", f"{camera_id} {nome}", "")
     return {"ok": True, "id": pid, "recado": "pedido enviado ao PC de captura: o trecho chega em instantes"}
 
@@ -1067,6 +1099,62 @@ def fechar_pedidos_do_hd_sem_resposta(agora: dt.datetime | None = None) -> list[
         auditar(None, "trecho_do_hd_sem_resposta",
                 f"{p['camera_id']} {p['arquivo']} (pedido de {p['criado_em']})", "")
     return velhos
+
+
+def fechar_pedidos_do_hd_sem_batimento(agora: dt.datetime | None = None) -> list[dict]:
+    """Ninguem acompanhando: o pedido do trecho do HD e' CANCELADO (feature 018, dono, 03/12/2026).
+
+    A regra do AO VIVO vale igual aqui: a tela de Gravacoes manda o "estou aqui" enquanto esta' aberta (e
+    visivel); sem batimento por `SEGUNDOS_SEM_BATIMENTO` (60 s) o pedido e' cancelado — e o bordo PARA de
+    enviar sem o app de captura mudar uma linha, porque `pedidos_de_hd()` so' oferece o que esta' em
+    `estado='pedido'`. Cobre sair da tela, fechar a aba, fechar o computador e cair a conexao.
+
+    O pedido NAO e' apagado: passa a `cancelado` com o motivo (e vai para a auditoria, que e' imutavel).
+    O ARQUIVO parcial que ja' chegou a terra SAI (D-1 — regra do dono: "quando ele desligar o sistema ou sair
+    da tela os arquivos serao apagados").
+    """
+    agora = agora or dt.datetime.now(dt.timezone.utc)
+    corte = (agora - dt.timedelta(seconds=SEGUNDOS_SEM_BATIMENTO)).isoformat(timespec="seconds")
+    motivo = (f"voce saiu da tela de Gravacoes por mais de {SEGUNDOS_SEM_BATIMENTO} s "
+              "(ou a tela foi fechada) — o envio do trecho foi cancelado")
+    with conexao() as c:
+        velhos = [dict(x) for x in c.execute(
+            """SELECT id,embarcacao_id,camera_id,arquivo,usuario_email,criado_em FROM hd_pedidos
+               WHERE estado IN ('pedido','pedindo') AND batimento_em <> '' AND batimento_em < ?""",
+            (corte,)).fetchall()]
+        for p in velhos:
+            c.execute("UPDATE hd_pedidos SET estado='cancelado', motivo=?, pronto_em=? WHERE id=?",
+                      (motivo, em_iso(agora), p["id"]))
+    for p in velhos:
+        auditar(None, "trecho_do_hd_sem_batimento",
+                f"{p['camera_id']} {p['arquivo']} (ninguem acompanhando; pedido de {p['criado_em']})", "")
+        _apagar_parcial_do_pedido(p)
+    return velhos
+
+
+# A BANDA QUE O TRECHO DO HD ESTA' USANDO (feature 018, dono, 03/12/2026: "quando estou vendo as gravacoes
+# do HD nao estou tendo a medicao da banda utilizada"). A conta e' a MESMA do bloco ja' gravado
+# (`bytes x 8 / segundos` em kbps), sobre o que CHEGOU — nunca sobre o alvo declarado pelo admin. O
+# `kbps_agora` compara com a medida anterior para a taxa da janela que passou (o numero sobe e desce
+# enquanto o arquivo cresce). Guarda, por pedido, a ultima medida e o carimbo dela.
+_BANDA_DO_HD: dict[str, tuple] = {}
+
+
+def _banda_do_pedido(p: dict) -> dict:
+    chegados = _bytes_do_trecho_parcial(p)
+    segundos = _idade_em_segundos(p.get("criado_em")) or 0
+    kbps_medio = round(chegados * 8 / segundos / 1000) if (chegados > 0 and segundos > 0) else 0
+    pid = str(p.get("id") or "")
+    agora = dt.datetime.now(dt.timezone.utc).timestamp()
+    kbps_agora = 0
+    anterior = _BANDA_DO_HD.get(pid)
+    if anterior and agora > anterior[0] and chegados >= anterior[1]:
+        ganho = chegados - anterior[1]
+        if ganho > 0:
+            kbps_agora = round(ganho * 8 / (agora - anterior[0]) / 1000)
+    _BANDA_DO_HD[pid] = (agora, chegados)
+    return {"segundos": int(segundos), "bytes_chegados": int(chegados),
+            "kbps_medio": kbps_medio, "kbps_agora": kbps_agora}
 
 
 # --------------------------------------------------------------------------------------------
@@ -2382,13 +2470,19 @@ def _vigiar_uma_vez(agora: dt.datetime | None = None) -> dict:
     limite_entrega = (agora - dt.timedelta(seconds=SEGUNDOS_ENTREGA_LENTA)).isoformat(timespec="seconds")
     limite_bordo = (agora - dt.timedelta(seconds=SEGUNDOS_SEM_BORDO)).isoformat(timespec="seconds")
     feitas = {"sem_batimento": [], "por_tempo": [], "sem_resposta": [], "bordo_mudo": [],
-              "pedidos_do_hd_sem_resposta": []}
+              "pedidos_do_hd_sem_resposta": [], "pedidos_do_hd_sem_batimento": []}
     # Os pedidos de TRECHO do HD que o bordo nao respondeu caem por aqui tambem — sem depender de alguem
     # abrir a tela: o "chegando…" travado vira `sem_resposta` dentro do prazo (dono, 26/11/2026).
     try:
         feitas["pedidos_do_hd_sem_resposta"] = [p["id"] for p in fechar_pedidos_do_hd_sem_resposta(agora)]
     except Exception as e:  # noqa: BLE001
         print("[api] aviso: fechar pedidos do HD sem resposta:", type(e).__name__, e, flush=True)
+    # O OPOSTO DO DE CIMA (feature 018): aqui NAO e' o bordo que falhou — e' o cliente que parou de
+    # acompanhar. O pedido e' cancelado em 60 s e o bordo para de enviar na proxima leitura da flag.
+    try:
+        feitas["pedidos_do_hd_sem_batimento"] = [p["id"] for p in fechar_pedidos_do_hd_sem_batimento(agora)]
+    except Exception as e:  # noqa: BLE001
+        print("[api] aviso: fechar pedidos do HD sem batimento:", type(e).__name__, e, flush=True)
     with conexao() as c:
         # D-A (dono, 24/11/2026): a janela de 60 s vale tambem GRAVANDO — ao sair da tela e nao voltar em
         # 60 s a sessao morre (e a gravacao do lado terra encerra junto; o cliente e' avisado a baixar
@@ -2790,6 +2884,16 @@ def inicializar(semear_demo: bool = False) -> None:
         if colunas_hd and "indice" not in colunas_hd:
             c.execute("ALTER TABLE hd_catalogo ADD COLUMN indice TEXT DEFAULT ''")
             print("[api] migracao aplicada: indice em hd_catalogo", flush=True)
+        # O "ESTOU AQUI" DO TRECHO DO HD (feature 018, dono, 03/12/2026: "quando estou vendo as gravacoes
+        # do HD ... nao esta' seguindo as regras de parar a transmissao quando nao tiver ninguem
+        # acompanhando, da mesma forma que as cameras ao vivo"). O pedido do trecho ganha o batimento do
+        # CLIENTE — o mesmo do ao vivo. Sem ele, o pedido que o cliente deixou de acompanhar (saiu da
+        # tela, fechou o computador, caiu a conexao) seguia sendo enviado pelo bordo ate' o prazo de 10
+        # min. Instalacao que ATUALIZA ganha a coluna aqui, sem passo manual no cliente.
+        colunas_ped = {r["name"] for r in c.execute("PRAGMA table_info(hd_pedidos)")}
+        if colunas_ped and "batimento_em" not in colunas_ped:
+            c.execute("ALTER TABLE hd_pedidos ADD COLUMN batimento_em TEXT DEFAULT ''")
+            print("[api] migracao aplicada: batimento_em em hd_pedidos", flush=True)
         # Papel `tecnico` (bordo) precisa do CHECK novo. SQLite nao altera CHECK no lugar: o
         # `db/migracao-tecnico.sql` recria a tabela preservando as linhas, e roda aqui para a
         # instalacao que ATUALIZA se consertar sozinha (o dono nao faz passo manual no cliente).
@@ -6351,6 +6455,29 @@ class Handler(SimpleHTTPRequestHandler):
                     cancelados.append(p["id"])
             auditar(u, "pedidos_hd_cancelados", f"{len(cancelados)} pedido(s) cancelado(s): sair da tela", "")
             return self._json(200, {"ok": True, "cancelados": cancelados}, {"Cache-Control": "no-store"})
+        if rota.startswith("/api/hd/pedido/") and rota.endswith("/batimento"):
+            # O "ESTOU AQUI" DO TRECHO DO HD (feature 018, dono, 03/12/2026: "quando estou vendo as
+            # gravacoes do HD ... nao esta' seguindo as regras de parar a transmissao quando nao tiver
+            # ninguem acompanhando, da mesma forma que as cameras ao vivo"). A tela de Gravacoes bate
+            # ponto enquanto o pedido esta' em voo; sem batimento por SEGUNDOS_SEM_BATIMENTO (60 s) o
+            # lado terra CANCELA o pedido — e o bordo para de enviar sozinho, porque a flag so' oferece o
+            # que esta' em `estado='pedido'`. E' o caminho que faltava: sair da tela sem fechar a aba,
+            # fechar o computador e cair a conexao (o `pagehide` so' cobre o fechamento da pagina).
+            if not u:
+                return self._json(401, {"erro": "entre no sistema"})
+            pid = rota[len("/api/hd/pedido/"):-len("/batimento")]
+            with conexao() as c:
+                p = c.execute("SELECT * FROM hd_pedidos WHERE id=?", (pid,)).fetchone()
+            if not p:
+                return self._json(404, {"erro": "pedido nao encontrado"})
+            if p["usuario_email"] != u["email"] and not self._pode_operar(u):
+                return self._json(403, {"erro": "este trecho nao e' seu"})
+            # a tela ESTA' VIVA: um pedido de saida pendente (a pagina recarregou) cai, como no ao vivo.
+            cancelar_saida(u["email"])
+            with conexao() as c:
+                c.execute("UPDATE hd_pedidos SET batimento_em=? WHERE id=?", (em_iso(), pid))
+            return self._json(200, {"ok": True, "id": pid, "estado": p["estado"]},
+                              {"Cache-Control": "no-store"})
         if rota == "/api/hd/intervalo":
             # O INTERVALO CONTINUO (dono, 30/11/2026: "nao quero por blocos, preciso que seja continuo").
             # POST: pede/acompanha o periodo (devolve "3 de 10 minutos chegaram"); GET: entrega o arquivo
