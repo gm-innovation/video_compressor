@@ -1,10 +1,10 @@
 {
  "schema-version": 1,
- "feature-dir": "_reversa_forward/016-a-tela-fixa-o-clique-na-fita-e-o-baixar",
- "feature-id": "016-a-tela-fixa-o-clique-na-fita-e-o-baixar",
- "short-name": "a-tela-fixa-o-clique-na-fita-e-o-baixar",
- "started-at": "2026-12-02T15:05:00-03:00",
- "updated-at": "2026-12-02T16:40:00-03:00",
+ "feature-dir": "_reversa_forward/017-o-player-no-palco-da-tela-de-gravacoes",
+ "feature-id": "017-o-player-no-palco-da-tela-de-gravacoes",
+ "short-name": "o-player-no-palco-da-tela-de-gravacoes",
+ "started-at": "2026-12-02T17:20:00-03:00",
+ "updated-at": "2026-12-03T09:40:00-03:00",
  "current-stage": "sync",
  "stages-completed": [
   "requirements",
@@ -16,21 +16,23 @@
   "sync"
  ],
  "artifacts": {
-  "requirements": "_reversa_forward/016-a-tela-fixa-o-clique-na-fita-e-o-baixar/requirements.md",
-  "roadmap": "_reversa_forward/016-a-tela-fixa-o-clique-na-fita-e-o-baixar/roadmap.md",
-  "actions": "_reversa_forward/016-a-tela-fixa-o-clique-na-fita-e-o-baixar/actions.md",
-  "audit": "_reversa_forward/016-a-tela-fixa-o-clique-na-fita-e-o-baixar/audit.md",
-  "prova-da-rodada": "tests/e2e-a-faixa-nao-fecha-o-player-e-o-baixar-do-trecho.py",
-  "prova-alinhada": "tests/e2e-a-fita-o-cabecalho-e-as-abas-como-o-print.py"
+  "requirements": "_reversa_forward/017-o-player-no-palco-da-tela-de-gravacoes/requirements.md",
+  "roadmap": "_reversa_forward/017-o-player-no-palco-da-tela-de-gravacoes/roadmap.md",
+  "actions": "_reversa_forward/017-o-player-no-palco-da-tela-de-gravacoes/actions.md",
+  "audit": "_reversa_forward/017-o-player-no-palco-da-tela-de-gravacoes/audit.md",
+  "prova-da-rodada": "tests/e2e-o-player-no-palco-da-tela-de-gravacoes.py",
+  "prova-alinhada": "tests/e2e-a-tela-de-gravacoes-igual-ao-mockup.py",
+  "prova-alinhada-2": "tests/e2e-trecho-que-chega-depois.py",
+  "prova-alinhada-3": "tests/e2e-a-tela-de-gravacoes-como-o-dono-pediu.py"
  },
- "hermes-plan": ".hermes/plans/2026-12-02-tela-fixa-clique-na-fita-e-baixar.md",
+ "hermes-plan": ".hermes/plans/2026-12-03-o-player-no-palco-da-tela-de-gravacoes.md",
  "feature-anterior": {
-  "feature-dir": "_reversa_forward/015-a-fita-o-cabecalho-e-as-abas",
-  "short-name": "a-fita-o-cabecalho-e-as-abas"
+  "feature-dir": "_reversa_forward/016-a-tela-fixa-o-clique-na-fita-e-o-baixar",
+  "short-name": "a-tela-fixa-o-clique-na-fita-e-o-baixar"
  },
- "round": "0.49.0",
- "note": "02/12/2026: a rodada 016 esta' FECHADA. O dono devolveu a 0.48.0 NO AR, com o print da tela de Gravacoes (*precisa ficar tudo fixo na tela, quando clico na faixa o player fecha, esta' cheio de bugs, o botao de baixar o trecho tambem nao funciona, precisa fazer os testes corretamente!*). As causas foram MEDIDAS na bancada (prova nova, 5 falhas): o ramo do clique na fita zerava `S.selecao`/`S.intervalo` (o trecho marcado sumia e a barra de acoes fechava — a caixa da fita ia de 164 px para 114 px) e trocava o trecho do cliente pelo bloco debaixo do ponteiro, sem bytes — e sem bytes a caixa do video esconde, o que na tela e' o player 'fechando'; e o `href` do 'baixar o trecho' nascia junto com o PEDIDO, antes de o arquivo existir, e a API responde 404 'trecho nao esta' pronto em terra' (o link azul sublinhado do print, `#0000ee` + underline, era esse). Corrigido: o clique leva o cursor, PEDE o bloco apontado e so' troca o trecho quando ele ja' tem bytes em terra; o trecho marcado so' sai no 'limpar'; a barra do trecho marcado reserva o lugar (a fita nao pula mais 50 px); o `href` so' existe com o pedido `enviado` e, sem o arquivo, o botao diz 'aguardando o barco' e o clique pede o trecho ao bordo; o rotulo passou a dizer o tamanho do arquivo que o botao entrega; `a.pil` deixou de ser link cru; e o `atualizarPlay` ganhou guarda contra o `pause` que chega depois de o player fechar (o erro de JS que a suite nao pegava). A rodada tambem consertou duas provas: a 015 era refem da HORA do dia (semeava 09:00-14:00 e a janela da fita nasce no 'agora' — fora da faixa, o 'assistir dali' ficava desabilitado) e media o link do baixar como se o pedido bastasse. Prova vermelha 5 falhas -> TUDO VERDE; regressao 91 -> 92 provas, 92/92. Publicada a 0.49.0: release `v0.49.0` id 466745737, instalador `LECSOR-0.49.0-x64.exe` 171948260 B (sha256 b1db4e3927d5e7395fe5beb91607cf701924a56b7f616b5e2f171ec0c28d5b4f, == o digest do asset), VPS 0.49.0 `active` com os 9 marcadores do codigo publicado.",
- "feature": "a-tela-fixa-o-clique-na-fita-e-o-baixar",
+ "round": "0.50.0",
+ "note": "03/12/2026: a rodada 017 esta' FECHADA. O dono devolveu a 0.49.0 NO AR: *pra mim nao mudou nada na tela de gravacoes, a tela esta' com pouco espaco para a imagem, parece que ela e' o que menos importa na tela, quando e' o contrario*. MEDIDO na tela real, com o trecho tocando (sonda `scratch/sonda-017-layout.py`, 1366x768): a imagem entregava 391x220 px = 8,2% da AREA (28,6% da altura da caixa) e sobravam 346 px de preto de cada lado; o topo gastava 160 px e a fita 168 px. O espaco saiu de onde o dono mandou: a barra de reproducao do player e a linha da nota do trecho marcado (recortadas por ele na imagem de 03/12) saem do cartao, o topo cai para 115 px (titulo e subtitulo na mesma linha, filtro e abas mais juntos) e a fita para 136 px (mesmo conteudo: campo, regua minuto a minuto e o trecho marcado continuam inteiros). Os MESMOS comandos nao somem: viram duas colunas nas LATERAIS PRETAS da imagem (o letterbox do `object-fit:contain`), com a largura medida no app (`--barra-lateral`, refeita a cada resize) — esquerda (pausa, −10 s, +10 s, volume) e direita (tela cheia, baixar o trecho, voltar para a lista) —, cada comando UMA unica vez (o dono tinha reclamado da duplicidade) e nenhum botao sobre a imagem. A prova nova `tests/e2e-o-player-no-palco-da-tela-de-gravacoes.py` mede isso em 1366x768 e 1920x1080: VERMELHA na 0.49.0 (14 falhas: a imagem em 28,6%/49,3%, a barra e a nota no cartao, o topo em 160 px, sem as colunas) e TUDO VERDE depois (imagem 52,6% da altura em 1366x768 e 66,3% em 1920x1080, preto 16,8%/11,1%, topo 115 px). Tres provas foram alinhadas ao contrato novo (013 igual-ao-mockup, 007 trecho-que-chega-depois e 014 como-o-dono-pediu), que mediam a barra de reproducao, o cabecalho com os rotulos e o texto 'trecho completo em terra'. Regressao 92 -> 93 provas, 93/93.",
+ "feature": "o-player-no-palco-da-tela-de-gravacoes",
  "closed-features": [
   {
    "feature-dir": "_reversa_forward/012-tela-de-gravacoes-os-seis-ajustes",
@@ -59,6 +61,13 @@
    "round": "0.48.0",
    "closed-at": "2026-12-02",
    "note": "a fita marcando SO' o que o cliente arrasta, as abas funcionando com o player aberto e o cabecalho do player como o print. Publicada na 0.48.0: prova vermelha 14 falhas -> TUDO VERDE, regressao 91/91, release v0.48.0 (id 466626020), VPS 0.48.0 `active`. A 016 (0.49.0) mostrou que esta prova era refem da HORA do dia e que o link do baixar dela media o pedido, nao o arquivo — as duas coisas foram corrigidas na 016."
+  },
+  {
+   "feature-dir": "_reversa_forward/016-a-tela-fixa-o-clique-na-fita-e-o-baixar",
+   "short-name": "a-tela-fixa-o-clique-na-fita-e-o-baixar",
+   "round": "0.49.0",
+   "closed-at": "2026-12-02",
+   "note": "a tela de Gravacoes fixa, o clique na fita que nao troca o trecho por uma tela vazia nem apaga o trecho marcado, e o 'baixar o trecho' que so' oferece o link com o arquivo em terra. Publicada na 0.49.0: prova vermelha 5 falhas -> TUDO VERDE, regressao 91 -> 92 provas (92/92), release v0.49.0 (id 466745737), VPS 0.49.0 `active`. A 017 (0.50.0) mostrou que tres provas mediam a barra de reproducao e o cabecalho do player — que a 017 removeu do rodape — e as alinhou."
   }
  ]
 }
