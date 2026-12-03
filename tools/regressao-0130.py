@@ -503,6 +503,15 @@ PROVAS = (
     # VIVO entra como rede de caracterizacao: a transmissao sem batimento continua encerrada pela mesma janela
     # de 60 s, com o motivo dela. 18 provas. VERMELHA contra o codigo de hoje: 11 falhas.
     "tests/e2e-a-banda-e-o-ninguem-acompanhando-no-hd.py",
+    # A AGULHA E A SELECAO DA FITA (feature Reversa 019, dono, 03/12/2026): *"a selecao de localizacao da agulha
+    # nao esta' precisa, eu clico em uma posicao e a agulha fica ao lado, nao onde eu cliquei, da mesma forma que
+    # a selecao do recorte do video, tentei varias vezes, o tamanho da tela fica variando quando tento fazer a
+    # selecao, o que atrapalha"*. Tres medidas na tela real (API + Chromium), no zoom padrao (20 min) e no mais
+    # apertado (5 min), em 1366x768 e 1920x1080: (1) a agulha cai a <= 4 px do clique; (2) as duas bordas da faixa
+    # do recorte a <= 4 px de x1/x2; (3) o `top` da fita NAO muda (+-1 px) quando o trecho abre e o arrasto
+    # seguinte (no mesmo y) MARCA. VERMELHA contra o codigo de hoje: **18 falhas** (a agulha ate 148 px ao lado;
+    # a faixa ate 146 px; e o arrasto com o trecho aberto nao marcava).
+    "tests/e2e-a-agulha-e-a-selecao-da-fita.py",
 )
 
 
