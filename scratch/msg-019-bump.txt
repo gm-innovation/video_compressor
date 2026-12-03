@@ -1,0 +1,12 @@
+chore(019): a rodada 0.52.0 — VERSION, package.json e a nota de release
+
+0.51.0 -> 0.52.0. A nota entra no `tools/publicar-releases.py` (uma camada de
+escape: quem escapa e' o `json.dumps`) e o bump e' feito pelo
+`tools/_tmp_0520_bump.py`, no mesmo desenho do `_tmp_0510_bump.py` (que confere
+`VERSOES_PUBLICADAS`, a nota, o `package.json` e a `VERSION`).
+
+A nota publicada diz o que a rodada entrega: a agulha e o recorte da fita caem
+ONDE o cliente clica (no segundo), o limiar do arrasto no menor entre 1 minuto e
+4 px, a selecao que cobre a marcacao pelo bloco de 60 s, e o palco do player que
+nunca mais some (a fita nao anda) — com os numeros medidos (agulha 0,8 px, faixa
+0,6 px, delta da fita 0,0 px; prova vermelha 19 falhas -> verde).
