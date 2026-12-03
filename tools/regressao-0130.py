@@ -512,6 +512,7 @@ PROVAS = (
     # seguinte (no mesmo y) MARCA. VERMELHA contra o codigo de hoje: **18 falhas** (a agulha ate 148 px ao lado;
     # a faixa ate 146 px; e o arrasto com o trecho aberto nao marcava).
     "tests/e2e-a-agulha-e-a-selecao-da-fita.py",
+    "tests/e2e-a-agulha-no-trecho-e-o-marcador-do-agora.py",
 )
 
 

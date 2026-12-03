@@ -1028,6 +1028,11 @@ function blocosDoDia(dia) {
    relógio do barco (o mesmo que o resto da tela já usa). */
 function minutosDoISO(iso) {
   const s = String(iso || '');
+  /* UM ISO VAZIO NAO E' MEIA-NOITE (medido na prova da 020, 03/12/2026): `String(undefined||'')` = '' e
+     `Number('')` = 0 (nao NaN!), entao `minutosDoISO(undefined)` devolvia 0 e o `usarSlot()` calculava um
+     `off` de `de*60` (~58.770 s) — o <video> buscava no FIM do bloco e terminava na hora, pulando de bloco
+     em bloco. Sem o `inicio` nao ha' minuto: NaN (o chamador decide). */
+  if (s.length < 16) return NaN;
   const h = Number(s.slice(11, 13)), m = Number(s.slice(14, 16));
   return (Number.isFinite(h) && Number.isFinite(m)) ? h * 60 + m : NaN;
 }
@@ -1536,10 +1541,15 @@ function ligarTrilha() {
          COMEÇO do trecho (o `S.cursor` acima) e o player abre o bloco que cobre o `de`; daí o
          `proximoBlocoDe` com o TETO do trecho faz o `aoTerminarSlot` ciclar dentro dele (D-1: repete) e não
          vazar para o resto do acervo. Marcar na fita é pedir o trecho ao bordo (a mesma regra do clique). */
-      const b = blocoDoCursor(S.blocosDoDia);
-      if (b) {
-        pedirSeFalta(b.camera_id, b.arquivo);
-        tocarTrecho(b.camera_id, b.arquivo);
+      /* O BLOCO DO TRECHO E' O QUE COBRE O `de`, NAO O MAIS PROXIMO (feature 020, medido na prova: o `de`
+         de 951,5 abria o bloco das 15:52). O `blocoDoCursor()` arredonda o minuto — o certo para o CLIQUE
+         ("toque o bloco daqui") —, mas quem manda no ciclo e' o `limitesDoTrecho()`, que comeca no bloco do
+         `floor(de)` (o das 15:51). Os dois TEM de ser o mesmo bloco, senao o primeiro bloco tocado fica
+         fora do trecho e a agulha nasce no bloco errado. */
+      const lim = limitesDoTrecho(S.blocosDoDia);
+      if (lim) {
+        pedirSeFalta(lim.primeiro.camera_id, lim.primeiro.arquivo);
+        tocarTrecho(lim.primeiro.camera_id, lim.primeiro.arquivo);
       }
     } else {
       /* O CLIQUE NA FITA NAO APAGA O TRECHO MARCADO E NAO TROCA A IMAGEM POR UMA TELA VAZIA (dono,
@@ -1861,6 +1871,33 @@ function usarSlot(slot, bloco, tocar) {
     v.load();
   }
   if (tocar) {
+    /* O TRECHO COMECA NO `de`, NAO NO COMECO DO BLOCO (feature 020, dono 03/12/2026: "a agulha precisa ir
+       para esse trecho"). O bloco tem 60 s e o `de` pode cair no MEIO dele (o `de` de 948,40 num bloco de
+       948,00): sem a busca, o <video> abria no 0 e o `agulhaDoVideo()` levava a agulha para o INICIO do
+       BLOCO — ate' 59 s ao lado do ponto marcado (medido na sonda 027, na VPS: a agulha parava em 948,00
+       com o trecho comecando em 948,40). A busca acontece SO' no primeiro bloco do trecho, e so' quando o
+       video ainda nao passou do ponto — assim o `aoTerminarSlot`/a troca de aba nao arrastam o video de
+       volta para o `de` a cada volta do ciclo. */
+    if (S.selecao) {
+      const lim = limitesDoTrecho(S.blocosDoDia);
+      /* O `S.tocando` SO' TEM `camera_id`+`arquivo` (nao tem `inicio`): o minuto de inicio vem do catalogo do
+         dia, por `arquivo`. Sem isto o `off` saia de `minutosDoISO(undefined)` (bug medido: seek no fim). */
+      const doCatalogo = (S.blocosDoDia || []).find((b) => b.arquivo === bloco.arquivo);
+      const iniMin = minutosDoISO(doCatalogo ? doCatalogo.inicio : bloco.inicio);
+      if (lim && lim.primeiro.arquivo === bloco.arquivo && Number.isFinite(Number(S.selecao.de))
+          && Number.isFinite(iniMin)) {
+        const off = Math.max(0, (Number(S.selecao.de) - iniMin) * 60);
+        if (off > 0.25) {
+          const buscar = () => {
+            try {
+              if (v.currentTime < off - 0.5) v.currentTime = off;
+            } catch (e) { /* o metadado ainda nao chegou: o `loadedmetadata` chama de novo */ }
+          };
+          if (v.readyState >= 1) buscar();
+          else v.addEventListener('loadedmetadata', buscar, { once: true });
+        }
+      }
+    }
     P.vids[1 - slot].classList.remove('na-tela');
     v.classList.add('na-tela');
     P.ativo = slot;

@@ -23,6 +23,7 @@ from __future__ import annotations
 import json
 import os
 import pathlib
+import shutil
 import socket
 import sqlite3
 import subprocess
@@ -83,6 +84,21 @@ MED_TRECHO = """() => ({
     ? proximoBlocoDe(S.tocando.arquivo).arquivo : null,
 })"""
 
+# 4. O <video> do PRIMEIRO bloco do trecho BUSCOU o `de`? (o defeito medido na VPS pela sonda 027: o video
+#    abria no 0 do bloco e a agulha parava no inicio do BLOCO, ate' 59 s ao lado do ponto marcado.)
+MED_OFFSET = """() => {
+  if (!S.tocando || !S.selecao || typeof limitesDoTrecho !== 'function') return null;
+  const lim = limitesDoTrecho(S.blocosDoDia);
+  if (!lim || lim.primeiro.arquivo !== S.tocando.arquivo) return null;
+  const v = PLAYER.vids[PLAYER.ativo];
+  if (!v) return null;
+  const esperado = Math.max(0, (Number(S.selecao.de) - minutosDoISO(lim.primeiro.inicio)) * 60);
+  return { atual: Number(v.currentTime) || 0, esperado: esperado, src: v.src || null,
+           ready: v.readyState, net: v.networkState, err: v.error ? (v.error.code + '') : null,
+           dur: Number(v.duration) || 0, pausado: v.paused, urlDataset: v.dataset.url || null,
+           ativo: PLAYER.ativo, vids: (PLAYER.vids || []).length };
+}"""
+
 
 def main() -> int:
     tmp = pathlib.Path(tempfile.mkdtemp(prefix="lecsor-020-"))
@@ -110,7 +126,18 @@ def main() -> int:
 
     hd = tmp / "gravacoes" / "hd"
     hd.mkdir(parents=True, exist_ok=True)
-    dados = b"\x00\x00\x00\x18ftypmp42" + b"radar" * 200000
+    # UM MP4 DE VERDADE, NAO UM ARQUIVO FALSO: o `usarSlot()` busca o `de` do trecho no `loadedmetadata` do
+    # <video> — e um arquivo falso o `loadedmetadata` NUNCA dispara, o `currentTime` fica 0 e a busca passa
+    # batido (era o que mascarava o defeito; a sonda 027 mediu o mesmo na VPS com o video de verdade). 60 s,
+    # 1 fps, com o `moov` no inicio (+faststart) — o mesmo molde para os 241 blocos.
+    molde = tmp / "molde.mp4"
+    ff = shutil.which("ffmpeg") or str(RAIZ / "tools" / "ffmpeg.exe")
+    subprocess.run([ff, "-y", "-loglevel", "error", "-f", "lavfi",
+                    "-i", "color=c=black:s=320x240:r=1:d=60", "-c:v", "libx264", "-preset", "ultrafast",
+                    "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-an", str(molde)],
+                   check=True, timeout=120)
+    dados = molde.read_bytes()
+    print("o molde do bloco: %d bytes (MP4 de 60 s — o `loadedmetadata` dispara)" % len(dados))
     hoje = time.strftime("%Y-%m-%d")
     meia_noite = time.mktime(time.strptime(hoje, "%Y-%m-%d"))
     agora_min = int((time.time() - meia_noite) // 60)
@@ -132,7 +159,10 @@ def main() -> int:
     blocos = []
     for m in range(ini_m, ini_m + 241):
         (hd / nome(m)).write_bytes(dados)
-        blocos.append({"arquivo": nome(m), "inicio": iso(m), "bytes": len(dados), "fim": ""})
+        # O BLOCO COMO O BORDO O MANDA (com o `camera_id`): sem ele o `usarSlot()` nao acha o pedido
+        # (`pedidoDoTrecho`), devolve `false` e o <video> fica SEM o `src` — a busca do `de` nunca acontece.
+        blocos.append({"camera_id": "radar-01", "arquivo": nome(m), "inicio": iso(m), "bytes": len(dados),
+                       "embarcacao": "bancada"})
     resumo = {"ligada": True, "camera": "radar", "camera_rotulo": "Radar de oleo", "blocos": len(blocos),
               "bytes": len(dados) * len(blocos)}
     con.execute("""INSERT OR REPLACE INTO hd_catalogo (embarcacao_id,camera_id,resumo,blocos,atualizado_em)
@@ -178,19 +208,75 @@ def main() -> int:
         print("== 2. A AGULHA VAI PARA O COMEÇO DO TRECHO (o arraste)")
         cx = pag.locator("#ldd-trilha").bounding_box()
         y = cx["y"] + cx["height"] / 2
-        x1 = cx["x"] + cx["width"] * 0.35
-        x2 = cx["x"] + cx["width"] * 0.55
+        # FRAÇOES QUE GERAM FRAÇAO DE MINUTO (0,325 * 20 min = 6,5 min): a prova antiga arrastava 0,35
+        # (= 7,0 min exatos) e o `de` caia no minuto INTEIRO — o mesmo minuto do bloco —, mascarando o
+        # defeito que a sonda 027 expos na VPS (a agulha parando em 948,00 com o trecho em 948,40).
+        x1 = cx["x"] + cx["width"] * 0.325
+        x2 = cx["x"] + cx["width"] * 0.555
         pag.mouse.move(x1, y)
         pag.mouse.down()
         pag.mouse.move(x2, y, steps=12)
         pag.mouse.up()
-        pag.wait_for_timeout(1500)
+        # o pedido do trecho vai ao bordo e volta (o `pedirSeFalta`): o `usarSlot()` so' monta o `src` do
+        # <video> quando o `pedidoDoTrecho()` acha o pedido — dar tempo de o pedido existir.
+        pag.wait_for_timeout(4000)
+        # O BORDO ENVIA O TRECHO (o que o teste simula): o pedido do arraste ja' esta' no `hd_pedidos`; o
+        # `/api/hd/tocar` serve o arquivo DO PEDIDO, e com 0 byte ele devolve 409 (regra do 007) — o <video>
+        # nem carrega e a busca do `de` fica impossivel de medir. Escrever o arquivo e' o "o PC de captura
+        # enviou"; mexer no `parcial_bytes` faz a tela remontar o `src` (o `?q=` muda) — o caminho real.
+        # O `parcial_bytes` de cada pedido e' DERIVADO do disco (`<id>-<arquivo>` — ver
+        # `_bytes_do_trecho_parcial`), NAO de uma coluna. O player abre o PRIMEIRO bloco do trecho (o que
+        # cobre o `de`), e a prova antiga escrevia o arquivo do ULTIMO pedido (o "proximo") — o primeiro
+        # ficava com 0 byte, o <video> nao ganhava `src` (o `trechoTemBytes` = false) e a busca do `de` nem
+        # era medida. O bordo de verdade envia VÁRIOS blocos: a prova escreve o arquivo de TODOS os pedidos.
+        con = sqlite3.connect(str(banco))
+        linhas = con.execute("SELECT id, arquivo FROM hd_pedidos").fetchall()
+        for pid, arquivo_ped in linhas:
+            nome_ped = "%s-%s" % (pid, pathlib.Path(arquivo_ped or "t.mp4").name)
+            (hd / nome_ped).write_bytes(dados)
+        print("o bordo (o teste) enviou %d trecho(s) de %d bytes — pedidos: %s"
+              % (len(linhas), len(dados), ", ".join(str(x[0]) for x in linhas)))
+        con.close()
+        # A tela monta o <video> quando os bytes chegam (o polling ~1 s). A BUSCA DO `de` acontece no
+        # `loadedmetadata`; depois dela o vídeo TOCA A PARTIR DO `de`. O que se mede é o INSTANTE da montagem:
+        # assim que o <video> do PRIMEIRO bloco ganha `src` e tem `currentTime > 0` (a busca já rodou), PAUSA e
+        # lê. Medir 7 s depois é medir o vídeo já tocado (a versão anterior mediu "46,7 s" de um `de` de 30 s):
+        # a agulha TEM de acompanhar o vídeo (dono: "a agulha precisa movimentar"), então ela fica à frente do
+        # `de` — e a asserção de "parada no `de`" reprovava o comportamento CORRETO.
+        o = None
+        for _ in range(120):           # ate' 12 s (o app redesenha ~1 vez por segundo)
+            o = pag.evaluate(MED_OFFSET)
+            if o and o["ready"] >= 1 and o["atual"] > 0.2:
+                pag.evaluate("() => { const v = PLAYER.vids[PLAYER.ativo]; try { v.pause(); } catch (e) {} }")
+                o = pag.evaluate(MED_OFFSET)
+                break
+            pag.wait_for_timeout(100)
+        print("     <video> no instante da montagem: %s" % (json.dumps(o) if o else "None"))
         t = pag.evaluate(MED_TRECHO)
         ok(bool(t["selecao"]), "o arraste marcou um trecho na fita")
         if t["selecao"]:
-            ok(abs(float(t["cursor"]) - float(t["selecao"]["de"])) <= 1.0 / 60 + 0.01,
-               "a agulha ficou no COMEÇO do trecho (cursor %s @ de %s)" % (t["cursor"], t["selecao"]["de"]))
-            ok(bool(t["tocando"]), "o player abriu o trecho marcado (S.tocando = %s)" % (t["tocando"] or {}).get("arquivo"))
+            de = float(t["selecao"]["de"])
+            ok(abs(de - round(de)) > 0.05,
+               "o arraste caiu numa FRAÇAO de minuto (de = %.3f) — o caso que expoe a agulha no bloco" % de)
+            # O <video> do PRIMEIRO bloco COMECOU no `de`: `currentTime` >= o `off` (nunca no 0 do bloco, ate'
+            # 59 s ao lado do ponto marcado) e nao passou do `de`. Antes desta prova, `minutosDoISO(undefined)`
+            # devolvia 0 e o `off` saia `de*60` (~58.7 s): o <video> buscava no FIM, o `ended` disparava e o
+            # player pulava de bloco em bloco — o defeito que a prova antiga (arquivo falso, sem `src`) nao via.
+            ok(bool(o) and o["esperado"] > 0.25 and o["atual"] >= o["esperado"] - 1.0
+               and o["atual"] <= o["esperado"] + 4.0,
+               ("o <video> do primeiro bloco do trecho COMECOU no `de` (currentTime %.1f s, esperado %.1f s)"
+                % (o["atual"], o["esperado"])) if o else "o <video> do primeiro bloco do trecho COMECOU no `de`")
+            # A AGULHA nao fica ANTES do trecho e ACOMPANHA o `currentTime` do video (dono: "a agulha precisa
+            # movimentar para acompanhar o andamento do video"): cursor = inicio do bloco + currentTime/60.
+            if o and o["esperado"] > 0.25:
+                ini_min = de - o["esperado"] / 60
+                esperado_agulha = ini_min + o["atual"] / 60
+                ok(float(t["cursor"]) >= de - 1.0 / 60 - 0.01,
+                   "a agulha nao ficou ANTES do trecho (cursor %s @ de %s)" % (t["cursor"], t["selecao"]["de"]))
+                ok(abs(float(t["cursor"]) - esperado_agulha) <= 2.0 / 60,
+                   "a agulha acompanha o video (cursor %s, inicio+video = %.4f)" % (t["cursor"], esperado_agulha))
+            ok(bool(t["tocando"]), "o player abriu o trecho marcado (S.tocando = %s)"
+               % (t["tocando"] or {}).get("arquivo"))
             print("     trecho: %s  | primeiro: %s | ultimo: %s"
                   % (json.dumps(t["selecao"]), t["primeiro"], t["ultimo"]))
 

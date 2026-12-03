@@ -66,9 +66,13 @@ grep -c "const de = Math.floor(Number(sel.de));" "$APP/app/app.js" || true
 printf '  o arraste abre o trecho no player (1):                 '
 grep -c "S.cursor = S.selecao.de;" "$APP/app/app.js" || true
 printf '  o D-1: no fim do trecho, REPETE (1):                   '
-grep -c "lista\[k\] || null" "$APP/app/app.js" || true
+grep -c ": lista\[k\];" "$APP/app/app.js" || true
 printf '  a agulha e o recorte da 019 seguem (1):                '
 grep -c "Math.ceil(sel.ate) - Math.floor(sel.de)" "$APP/app/app.js" || true
+printf '  o seek do `de` le o inicio do CATALOGO (1):           '
+grep -c "doCatalogo" "$APP/app/app.js" || true
+printf '  o ISO vazio nao vira meia-noite (1):                  '
+grep -c "s.length < 16" "$APP/app/app.js" || true
 printf '  o palco do player SEMPRE na tela de Gravacoes (1):     '
 grep -c "#hd-trecho{flex:1 1 auto;min-height:150px" "$APP/fronts/vms.css" || true
 
