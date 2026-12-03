@@ -1,0 +1,24 @@
+acervo semeado: 241 blocos, de 09:57 a 13:57
+
+== 1. O MARCADOR DO 'AGORA' ANDA NO RELOGIO
+OK    o marcador do 'agora' esta' visivel (o dia de hoje, dentro da janela)
+OK    o marcador esta' desenhado na fita
+FALHA o marcador ANDOU sozinho: 0.00 min em 10 s (na 0.52.0 ficou parado)
+OK    a defasagem contra o relogio ficou <= 5 s (35.68 s e 45.68 s — na 0.52.0 chegava a 1 min)
+
+== 2. A AGULHA VAI PARA O COMEÇO DO TRECHO (o arraste)
+OK    o arraste marcou um trecho na fita
+OK    a agulha ficou no COMEÇO do trecho (cursor 827 @ de 827)
+FALHA o player abriu o trecho marcado (S.tocando = None)
+     trecho: {"de": 827, "ate": 831}  | primeiro: None | ultimo: None
+
+== 3. O PLAYER FICA SO' NO TRECHO (o `ended` real do <video> — o caminho do `aoTerminarSlot`)
+FALHA nao consegui medir o ciclo do trecho (sem trecho ou sem limites)
+
+== 4. NADA DISSO DEIXA ERRO DE JAVASCRIPT
+OK    a jornada da fita nao deixou erro de javascript
+
+FALHOU (3)
+  - o marcador ANDOU sozinho: 0.00 min em 10 s (na 0.52.0 ficou parado)
+  - o player abriu o trecho marcado (S.tocando = None)
+  - nao consegui medir o ciclo do trecho (sem trecho ou sem limites)
