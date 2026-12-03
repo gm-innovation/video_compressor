@@ -1,0 +1,22 @@
+docs(019): a auditoria da rodada 0.52.0 e os artefatos do Reversa
+
+`_reversa_forward/019-a-agulha-e-a-selecao-da-fita/`:
+
+ - requirements.md — o pedido do dono (verbatim) e as TRES causas medidas na
+   0.51.0 (o clique arredondando ao minuto cheio, as bordas da faixa idem com o
+   limiar de 1 minuto, e a fita descendo 475 px quando o trecho abre);
+ - roadmap.md — 5 fases com P0/P1 dentro de cada fase;
+ - actions.md — a ordem executada (medir -> requisitos -> plano -> codigo ->
+   prova -> regressao -> bump -> publicacao) e os arquivos tocados;
+ - audit.md — 12 medidas MEDIDO (a agulha e as bordas a <= 4 px, o delta da fita
+   0,0 px, o balao no segundo, a prova vermelha e a verde), as DUAS regressoes
+   que o proprio metodo pegou e que foram consertadas no CODIGO (o limiar fixo de
+   4 px e o Math.floor do bloco), o GAP declarado (a janela do dono, o bordo
+   congelado, os zooms nao varridos) e os riscos que NAO se confirmaram.
+
+Plano: `.hermes/plans/2026-12-03-a-agulha-e-a-selecao-da-fita.md`. O plano da 018
+(`2026-12-04-a-banda-e-o-niguem-acompanhando-no-hd.md`), que ficou sem commit,
+entra aqui tambem.
+
+Provas: vermelha 19 falhas (019-vermelho.log) -> verde (019-verde.log);
+regressao 95/95.
