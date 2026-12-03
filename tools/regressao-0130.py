@@ -492,6 +492,17 @@ PROVAS = (
     # no cartao, o topo em 160 px e a ausencia das colunas). MEDIDO depois, verde: imagem **52,6%** da altura
     # em 1366x768 e **66,3%** em 1920x1080, preto 16,8%/11,1%, topo 115 px, os comandos uma vez cada.
     "tests/e2e-o-player-no-palco-da-tela-de-gravacoes.py",
+    # A BANDA E O "NINGUEM ACOMPANHANDO" NO HD (feature Reversa 018, dono, 03/12/2026): *"quando estou vendo as
+    # gravacoes do HD nao estou tendo a medicao da banda utilizada e tambem nao esta' seguindo as regras de
+    # parar a transmissao quando nao tiver ninguem acompanhando, da mesma forma que as cameras ao vivo"*. Com o
+    # lado terra DE VERDADE (servidor + banco + HD proprios) e o cliente por HTTP: o pedido do trecho NASCE com
+    # o batimento (`batimento_em` = `criado_em`), o "estou aqui" da tela de Gravacoes RENOVA, o batimento velho
+    # faz o pedido virar `cancelado` (motivo "saiu da tela de Gravacoes") e o CANCELADO sai da flag do bordo —
+    # e' assim que o bordo para de enviar SOZINHO, sem o app de captura mudar; e a banda medida (bytes x 8 /
+    # segundos = 400 kbps do parcial) aparece no catalogo (`bytes_chegados`/`kbps_medio`/`kbps_agora`). O AO
+    # VIVO entra como rede de caracterizacao: a transmissao sem batimento continua encerrada pela mesma janela
+    # de 60 s, com o motivo dela. 18 provas. VERMELHA contra o codigo de hoje: 11 falhas.
+    "tests/e2e-a-banda-e-o-ninguem-acompanhando-no-hd.py",
 )
 
 
