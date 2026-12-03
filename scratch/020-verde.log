@@ -1,0 +1,24 @@
+acervo semeado: 241 blocos, de 10:03 a 14:03
+
+== 1. O MARCADOR DO 'AGORA' ANDA NO RELOGIO
+OK    o marcador do 'agora' esta' visivel (o dia de hoje, dentro da janela)
+OK    o marcador esta' desenhado na fita
+OK    o marcador ANDOU sozinho: 0.17 min em 10 s (na 0.52.0 ficou parado)
+OK    a defasagem contra o relogio ficou <= 5 s (0.73 s e 0.75 s — na 0.52.0 chegava a 1 min)
+
+== 2. A AGULHA VAI PARA O COMEÇO DO TRECHO (o arraste)
+OK    o arraste marcou um trecho na fita
+OK    a agulha ficou no COMEÇO do trecho (cursor 834 @ de 834)
+OK    o player abriu o trecho marcado (S.tocando = bloco-20261203-135400.mp4)
+     trecho: {"de": 834, "ate": 837}  | primeiro: bloco-20261203-135400.mp4 | ultimo: bloco-20261203-135600.mp4
+
+== 3. O PLAYER FICA SO' NO TRECHO (o `ended` real do <video> — o caminho do `aoTerminarSlot`)
+OK    o player comecou no PRIMEIRO bloco do trecho
+OK    o player andou DENTRO do trecho ate' o ultimo bloco (visitei 3)
+OK    no fim do trecho o player VOLTOU ao primeiro bloco (D-1: repete) — foi para bloco-20261203-135400.mp4
+OK    o proximo bloco nunca e' nulo dentro do ciclo do trecho
+
+== 4. NADA DISSO DEIXA ERRO DE JAVASCRIPT
+OK    a jornada da fita nao deixou erro de javascript
+
+TUDO VERDE

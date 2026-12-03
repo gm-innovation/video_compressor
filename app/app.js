@@ -1162,6 +1162,37 @@ function minutosDaSelecao(sel) {
   return Math.max(1, Math.min(120, Math.ceil(sel.ate) - Math.floor(sel.de) || 1));
 }
 
+/* O MINUTO DO DIA DO RELÓGIO, COM OS SEGUNDOS (feature 020). Usado pelo "agora" da fita e pelo tique. */
+function minutosDoAgora() {
+  const d = new Date();
+  return d.getHours() * 60 + d.getMinutes() + d.getSeconds() / 60;
+}
+
+/* O MARCADOR DO "AGORA" ANDA NO RELÓGIO (feature 020, dono 03/12/2026: "como o marcador amarelo mostra o
+   momento atual se não está em sincronia com o horário do computador e está 1 minuto antes do final da
+   gravação?"). A sonda 025 (03/12/2026) mediu, na tela real: o `#ldd-agora` ficou em 814,01 enquanto o
+   relógio andou 0,70 min em 45 s — o marcador só era reescrito dentro do `desenharLinhaDoDia()`, que roda
+   quando a TELA é redesenhada. Este tique move SÓ o marcador (a mesma economia da agulha do vídeo): NÃO
+   redesenha a fita e NÃO pede nada ao bordo. Fora de hoje, o marcador some (como sempre). */
+function tiqueDoAgora() {
+  if (S.tela !== 'gravacoes') return;
+  const el = $('ldd-agora');
+  if (!el) return;
+  const hoje = partesLocais(new Date()).data;
+  const dia = (($('hd-de-data') || {}).value || '').slice(0, 10) || hoje;
+  if (dia !== hoje) { S.agoraMin = null; el.classList.add('oculto'); return; }
+  const min = minutosDoAgora();
+  S.agoraMin = min;
+  const janela = Number(S.fitaJanela) || Number(S.janela) || 1440;
+  const ini = Number(S.fitaIni) || 0;
+  if (min >= ini && min <= ini + janela) {
+    el.style.left = ((min - ini) / janela) * 100 + '%';
+    el.classList.remove('oculto');
+  } else {
+    el.classList.add('oculto');
+  }
+}
+
 function desenharLinhaDoDia() {
   const cx = $('hd-linha-do-dia');
   if (!cx) return;
@@ -1225,7 +1256,12 @@ function desenharLinhaDoDia() {
 
   /* ---- o cursor: nasce no "agora" (hoje) ou no fim do último trecho; NÃO se perde a cada ciclo ---- */
   const faixas = faixasDoDia(blocos);
-  const agoraMin = dia === hoje ? (new Date().getHours() * 60 + new Date().getMinutes()) : null;
+  /* O "AGORA" COM OS SEGUNDOS (feature 020, dono 03/12/2026: "o marcador amarelo ... não está em sincronia
+     com o horário do computador e está 1 minuto antes do final da gravação"). Antes, o `getMinutes()` era o
+     minuto cheio: o marcador nascia até 59 s atrás do relógio e, como o acervo termina no bloco do minuto
+     corrente, ele aparecia "1 min antes do fim da gravação". Agora ele carrega a fração (e o `tiqueDoAgora()`
+     o mantém andando a cada segundo, fora do redesenho da fita). */
+  const agoraMin = dia === hoje ? minutosDoAgora() : null;
   S.agoraMin = agoraMin;   /* a fita não abre metade vazia à direita do "agora" (ver `janelaDaFita`) */
   if (S.diaEscolhido !== dia) { S.diaEscolhido = dia; S.cursor = null; S.selecao = null; S.intervalo = null; S.janelaIni = null; }
   if (S.intervalo && S.intervalo.dia && S.intervalo.dia !== dia) S.intervalo = null;
@@ -1495,6 +1531,16 @@ function ligarTrilha() {
       S.janelaIni = janelaVista;
       S.selecao = { de: a.min, ate: a.max };
       S.cursor = S.selecao.de;
+      /* O TRECHO MARCADO VAI PARA O PLAYER (feature 020, dono 03/12/2026: "quando eu seleciono um trecho, a
+         agulha precisa ir para esse trecho e ficar mostrando só esse trecho no player"). A agulha vai para o
+         COMEÇO do trecho (o `S.cursor` acima) e o player abre o bloco que cobre o `de`; daí o
+         `proximoBlocoDe` com o TETO do trecho faz o `aoTerminarSlot` ciclar dentro dele (D-1: repete) e não
+         vazar para o resto do acervo. Marcar na fita é pedir o trecho ao bordo (a mesma regra do clique). */
+      const b = blocoDoCursor(S.blocosDoDia);
+      if (b) {
+        pedirSeFalta(b.camera_id, b.arquivo);
+        tocarTrecho(b.camera_id, b.arquivo);
+      }
     } else {
       /* O CLIQUE NA FITA NAO APAGA O TRECHO MARCADO E NAO TROCA A IMAGEM POR UMA TELA VAZIA (dono,
          02/12/2026, sobre a 0.48.0: "quando clico na faixa o player fecha, esta' cheio de bugs").
@@ -1564,10 +1610,42 @@ function tituloDoArquivo(arquivo) {
     .replace(/(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})/, '$3/$2/$1 $4:$5:$6');
 }
 
+/* OS LIMITES DO TRECHO MARCADO na fita (feature 020, dono 03/12/2026: "quando eu seleciono um trecho, a
+   agulha precisa ir para esse trecho e ficar mostrando só esse trecho no player"). O `S.selecao` é
+   `{de, ate}` em minutos do dia, com fração; o PRIMEIRO bloco é o que cobre o `de` e o ÚLTIMO é o que cobre
+   o `ate`. Sem marcação, devolve `null` (e o player volta ao comportamento de sempre). */
+function limitesDoTrecho(blocos) {
+  const sel = S.selecao;
+  if (!sel || !Number.isFinite(Number(sel.de)) || !Number.isFinite(Number(sel.ate))) return null;
+  /* O MESMO CRITÉRIO DO `minutosDaSelecao()` (feature 019): o bloco que COBRE o `de` é o de `floor(de)` e o
+     que cobre o `ate` é o de `ceil(ate)-1` — os blocos que o terra vai pedir ao bordo. Uma tolerância larga
+     aqui elegia um bloco A MAIS (o `de` exato de 13:46 puxava o bloco das 13:45) e o "primeiro do trecho" do
+     player divergia do bloco que o pedido cobre. */
+  const de = Math.floor(Number(sel.de));
+  const ate = Math.ceil(Number(sel.ate)) - 1;
+  const dentro = (blocos || []).filter((b) => {
+    const m = minutosDoISO(b.inicio);
+    return Number.isFinite(m) && m >= de && m <= ate;
+  });
+  if (!dentro.length) return null;
+  dentro.sort((a, b) => minutosDoISO(a.inicio) - minutosDoISO(b.inicio));
+  return { primeiro: dentro[0], ultimo: dentro[dentro.length - 1] };
+}
+
+/* O PRÓXIMO BLOCO DENTRO DO TRECHO MARCADO (feature 020). Com um trecho marcado, o player NÃO vaza para o
+   resto do acervo: o próximo é o próximo do TRECHO e, no último, ele volta para o PRIMEIRO — D-1 (dono,
+   03/12/2026: "repete o trecho"). Sem marcação, o de sempre: o próximo do acervo inteiro. */
 function proximoBlocoDe(arquivo) {
   const lista = trechosDoCatalogo();
   const i = lista.findIndex((b) => b.arquivo === arquivo);
-  return i >= 0 ? (lista[i + 1] || null) : null;
+  if (i < 0) return null;
+  const lim = limitesDoTrecho(S.blocosDoDia);
+  if (lim) {
+    const j = lista.findIndex((b) => b.arquivo === lim.ultimo.arquivo);
+    const k = lista.findIndex((b) => b.arquivo === lim.primeiro.arquivo);
+    if (j >= 0 && k >= 0) return (i < j) ? (lista[i + 1] || null) : lista[k];
+  }
+  return lista[i + 1] || null;
 }
 
 /* A URL do trecho no canal do bordo (o endpoint que serve o arquivo que CRESCE). */
@@ -2946,6 +3024,8 @@ async function pedirTrechoDoHd(cameraId, arquivo, botao, silencioso) {
   if (!silencioso) alert((r.corpo && r.corpo.erro) || 'não consegui pedir este trecho');
 }
 setInterval(relogios, 1000); setInterval(() => { if (S.tela === 'visualizar') pintarEstados(); }, 2000);
+/* o marcador do "agora" da fita anda no relógio, sem redesenhar a fita (feature 020) */
+setInterval(tiqueDoAgora, 1000);
 /* "estou aqui" da transmissao (10 s): e' o que mantem viva a sessao aberta nesta tela */
 setInterval(baterPonto, 10000);
 /* O PEDIDO DE TRECHO NAO PODE PARECER TRAVADO (dono, 26/11/2026): com pedido vivo nesta tela o catalogo
