@@ -1268,7 +1268,7 @@ function desenharLinhaDoDia() {
      o mantém andando a cada segundo, fora do redesenho da fita). */
   const agoraMin = dia === hoje ? minutosDoAgora() : null;
   S.agoraMin = agoraMin;   /* a fita não abre metade vazia à direita do "agora" (ver `janelaDaFita`) */
-  if (S.diaEscolhido !== dia) { S.diaEscolhido = dia; S.cursor = null; S.selecao = null; S.intervalo = null; S.janelaIni = null; }
+  if (S.diaEscolhido !== dia) { S.diaEscolhido = dia; S.cursor = null; S.selecao = null; S.intervalo = null; S.janelaIni = null; S.agulhaDoUsuario = false; }
   if (S.intervalo && S.intervalo.dia && S.intervalo.dia !== dia) S.intervalo = null;
   if (S.cursor === null || S.cursor === '' || !Number.isFinite(Number(S.cursor))) {
     S.cursor = agoraMin !== null ? agoraMin : (faixas.length ? faixas[faixas.length - 1].fimMin : 720);
@@ -1488,6 +1488,13 @@ function ligarTrilha() {
   trilha.addEventListener('pointerdown', (ev) => {
     const m = minutoDoEvento(ev);
     if (m === null) return;
+    /* A AGULHA E' DO USUARIO A PARTIR DAQUI (feature 021, dono 03/12/2026: "clico em varios lugares da
+       fita a agulha nunca fica no lugar onde eu clico"). O `agulhaDoVideo()` — chamado a CADA QUADRO pelo
+       `animarAgulha` — sobrescrevia `S.cursor` com o minuto do bloco que o <video> segura, entao o clique
+       (que quase sempre cai num bloco SEM bytes e nao troca o video) durava UM QUADRO e sumia. Marcando o
+       cursor como do usuario aqui, o video so' volta a mandar na agulha quando TROCA de bloco (`usarSlot`,
+       abaixo) — ai' a agulha acompanha o filme de novo. */
+    S.agulhaDoUsuario = true;
     /* A JANELA VIGENTE É CONGELADA ANTES DE LIGAR O ARRASTO (sonda 019, 02/12/2026) — e a vigente é A QUE
        ESTÁ DESENHADA (`S.fitaIni`, a régua e a fita que o cliente está vendo), não a que o cursor pediria
        agora: o cursor acompanha o ponteiro sem redesenhar, então o `janelaDaFita()` recalculado no
@@ -1869,6 +1876,11 @@ function usarSlot(slot, bloco, tocar) {
     v.dataset.pedido = p.id;
     v.src = url;
     v.load();
+    /* BLOCO NOVO NO <video>: A AGULHA VOLTA A SER DELE (feature 021, 03/12/2026). So' quando o video TROCA
+       de verdade o bloco que esta' carregado (o dono clicou num bloco com bytes, ou o `aoTerminarSlot` do
+       ciclo avancou). Um re-render do MESMO bloco (`desenharTrecho` a cada passada) NAO baixa a bandeira —
+       senao a agulha do usuario seria arrancada a cada 2 s. */
+    if (tocar) S.agulhaDoUsuario = false;
   }
   if (tocar) {
     /* O TRECHO COMECA NO `de`, NAO NO COMECO DO BLOCO (feature 020, dono 03/12/2026: "a agulha precisa ir
@@ -1933,6 +1945,11 @@ function aoTerminarSlot(slot) {
 function agulhaDoVideo(slot) {
   if (!PLAYER || slot !== PLAYER.ativo || !S.tocando) return;
   if (S.tela !== 'gravacoes') return;
+  /* ENQUANTO A AGULHA E' DO USUARIO, O VIDEO NAO PUXA (feature 021, 03/12/2026). Um clique na fita poe o
+     cursor onde o dono apontou e SO' TROCA o bloco do <video> quando o bloco apontado tem bytes; enquanto
+     isso nao acontece, o video que esta' tocando NAO pode arrastar a agulha de volta. Quando o bloco troca,
+     o `usarSlot()` baixa esta bandeira e a agulha volta a acompanhar o filme. */
+  if (S.agulhaDoUsuario) return;
   const v = PLAYER.vids[slot];
   const bloco = (S.blocosDoDia || []).find((b) => b.arquivo === S.tocando.arquivo);
   const iniMin = bloco ? minutosDoISO(bloco.inicio) : NaN;

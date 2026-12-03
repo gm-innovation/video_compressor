@@ -513,6 +513,14 @@ PROVAS = (
     # a faixa ate 146 px; e o arrasto com o trecho aberto nao marcava).
     "tests/e2e-a-agulha-e-a-selecao-da-fita.py",
     "tests/e2e-a-agulha-no-trecho-e-o-marcador-do-agora.py",
+    # A AGULHA ONDE O DONO CLICA (feature Reversa 021, dono, 03/12/2026): *"clico em varios lugares da fita a
+    # agulha nunca fica no lugar onde eu clico"*. CAUSA-RAIZ MEDIDA na VPS (sonda 030c): o `agulhaDoVideo()`
+    # — chamado a CADA QUADRO pelo `animarAgulha` — reescrevia `S.cursor` com o minuto do bloco que o <video>
+    # segura; o clique (que cai num bloco SEM bytes e nao troca o video) durava um quadro e voltava. A prova
+    # clica num bloco A (abre e toca o video), depois num bloco B longe e SEM bytes: a agulha TEM de ficar em
+    # B (na 0.53.0 voltava para o minuto de A) e, depois do arraste, DENTRO do trecho. VERMELHA contra o
+    # codigo de hoje: **2 falhas** (cursor 1032,04 num clique de 1043,00).
+    "tests/e2e-a-agulha-onde-eu-clico.py",
 )
 
 
