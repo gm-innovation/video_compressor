@@ -1,0 +1,24 @@
+test(019): a prova vermelha da agulha e da selecao da fita
+
+tests/e2e-a-agulha-e-a-selecao-da-fita.py (novo) mede, NA TELA REAL (API local +
+Chromium, blocos semeados em volta do agora), o desalinhamento entre o ponto do
+ponteiro e o ponto desenhado — a AGULHA e cada BORDA da faixa marcada — e a
+posicao da fita antes e depois de o trecho abrir. Roda nas janelas de 20 min
+(padrao) e 5 min (a mais apertada) e em 1366x768 e 1920x1080.
+
+As fracoes de clique e as de arrasto sao escolhidas para NAO caírem em minuto
+inteiro em nenhum zoom (FRAÇOES = 0.13/0.27/0.42/0.58/0.71/0.89; ARRASTOS =
+(0.13,0.38)/(0.47,0.72)/(0.08,0.91)) — uma prova que clica em fracoes "redondas"
+escaparia do defeito do arredondamento.
+
+VERMELHA contra o codigo da 0.51.0 (git stash de app/ e fronts/):
+scratch/019-vermelho.log — 19 falhas (a agulha ate' 148 px ao lado do clique, as
+bordas ate' 146 px, o arrasto com o trecho aberto nao marcando e o top da fita
+mudando).
+
+Sondas que MEDIRAM a causa antes de qualquer patch (scratch/):
+ - sonda-022-a-agulha-fora-do-clique.py — onde o clique cai x onde a agulha fica;
+ - sonda-023-o-clique-na-fita.py — quem ouve o pointerdown, o S.cursor preso no
+   fitaIni e a selecao que nao marca;
+ - sonda-024-a-fita-se-mexe.py — a fita descendo 475 px (top 154 -> 629) quando
+   o trecho abre.

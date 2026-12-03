@@ -1,0 +1,116 @@
+     semeado: radar-01, 241 blocos de 36880 bytes em volta de 12:37
+
+========================================================================================================
+TELA 1366x768 zoom 20 min
+--------------------------------------------------------------------------------------------------------
+== 1366x768 zoom 20 min · 1. A AGULHA CAI ONDE O CLIENTE CLICA
+   clique x=  389.9 (13%) -> agulha x=  412.3   erro  22.4 px  (FORA)
+   clique x=  541.7 (27%) -> agulha x=  520.5   erro  21.2 px  (FORA)
+   clique x=  704.3 (42%) -> agulha x=  682.8   erro  21.5 px  (FORA)
+   clique x=  877.7 (58%) -> agulha x=  899.2   erro  21.5 px  (FORA)
+   clique x= 1018.6 (71%) -> agulha x= 1007.4   erro  11.2 px  (FORA)
+   clique x= 1213.8 (89%) -> agulha x= 1223.8   erro  10.0 px  (FORA)
+FALHA 1366x768 zoom 20 min: a agulha fica a <= 4 px do clique (pior 22.4 px) — pior erro 22.4 px
+== 1366x768 zoom 20 min · 2. O RECORTE CAI ONDE O DEDO PASSOU
+   arrasto x=  389.9..  660.9 -> faixa x=  412.3..  682.8   erros  22.4 /  21.9 px  (FORA)
+FALHA 1366x768 zoom 20 min: a faixa de 13%..38% começa e termina a <= 4 px de x1 e x2 — erros 22.4 / 21.9 px
+   arrasto x=  758.5.. 1029.5 -> faixa x=  736.9.. 1007.4   erros  21.6 /  22.1 px  (FORA)
+FALHA 1366x768 zoom 20 min: a faixa de 47%..72% começa e termina a <= 4 px de x1 e x2 — erros 21.6 / 22.1 px
+   arrasto x=  335.7.. 1235.4 -> faixa x=  358.2.. 1223.8   erros  22.5 /  11.7 px  (FORA)
+FALHA 1366x768 zoom 20 min: a faixa de 8%..91% começa e termina a <= 4 px de x1 e x2 — erros 22.5 / 11.7 px
+== 1366x768 zoom 20 min · 3. A FITA NAO ANDA QUANDO O TRECHO ABRE
+   top da fita: antes 621.2 -> depois 621.2  (delta +0.0 px) · tocando=True
+OK   1366x768 zoom 20 min: o top da fita NAO muda quando o trecho abre (delta <= 1 px)
+OK   1366x768 zoom 20 min: com o trecho aberto, o arrasto seguinte MARCA a seleção
+== 1366x768 zoom 20 min · 4. O RELOGIO DA AGULHA E A FITA
+OK   1366x768 zoom 20 min: o balao da agulha mostra hh:mm:ss
+OK   1366x768 zoom 20 min: a regua da fita continua na tela
+OK   1366x768 zoom 20 min: a tela nao rola
+
+========================================================================================================
+TELA 1366x768 zoom 5 min
+--------------------------------------------------------------------------------------------------------
+== 1366x768 zoom 5 min · 1. A AGULHA CAI ONDE O CLIENTE CLICA
+   clique x=  389.9 (13%) -> agulha x=  466.4   erro  76.5 px  (FORA)
+   clique x=  541.7 (27%) -> agulha x=  466.4   erro  75.3 px  (FORA)
+   clique x=  704.3 (42%) -> agulha x=  682.8   erro  21.5 px  (FORA)
+   clique x=  877.7 (58%) -> agulha x=  899.2   erro  21.5 px  (FORA)
+   clique x= 1018.6 (71%) -> agulha x= 1115.6   erro  97.0 px  (FORA)
+   clique x= 1213.8 (89%) -> agulha x= 1115.6   erro  98.2 px  (FORA)
+FALHA 1366x768 zoom 5 min: a agulha fica a <= 4 px do clique (pior 98.2 px) — pior erro 98.2 px
+== 1366x768 zoom 5 min · 2. O RECORTE CAI ONDE O DEDO PASSOU
+   arrasto x=  389.9..  660.9 -> faixa x=  466.4..  682.8   erros  76.5 /  21.9 px  (FORA)
+FALHA 1366x768 zoom 5 min: a faixa de 13%..38% começa e termina a <= 4 px de x1 e x2 — erros 76.5 / 21.9 px
+   arrasto x=  758.5.. 1029.5 -> faixa x=  682.8.. 1115.6   erros  75.7 /  86.1 px  (FORA)
+FALHA 1366x768 zoom 5 min: a faixa de 47%..72% começa e termina a <= 4 px de x1 e x2 — erros 75.7 / 86.1 px
+   arrasto x=  335.7.. 1235.4 -> faixa x=  250.0.. 1332.0   erros  85.7 /  96.6 px  (FORA)
+FALHA 1366x768 zoom 5 min: a faixa de 8%..91% começa e termina a <= 4 px de x1 e x2 — erros 85.7 / 96.6 px
+== 1366x768 zoom 5 min · 3. A FITA NAO ANDA QUANDO O TRECHO ABRE
+   top da fita: antes 621.2 -> depois 621.2  (delta +0.0 px) · tocando=True
+OK   1366x768 zoom 5 min: o top da fita NAO muda quando o trecho abre (delta <= 1 px)
+FALHA 1366x768 zoom 5 min: com o trecho aberto, o arrasto seguinte MARCA a seleção — S.selecao=None
+== 1366x768 zoom 5 min · 4. O RELOGIO DA AGULHA E A FITA
+OK   1366x768 zoom 5 min: o balao da agulha mostra hh:mm:ss
+OK   1366x768 zoom 5 min: a regua da fita continua na tela
+OK   1366x768 zoom 5 min: a tela nao rola
+
+== 1366x768 · 5. SEM ERRO DE JS
+OK   1366x768: nenhum erro de JS
+========================================================================================================
+TELA 1920x1080 zoom 20 min
+--------------------------------------------------------------------------------------------------------
+== 1920x1080 zoom 20 min · 1. A AGULHA CAI ONDE O CLIENTE CLICA
+   clique x=  461.9 (13%) -> agulha x=  495.4   erro  33.5 px  (FORA)
+   clique x=  691.3 (27%) -> agulha x=  659.0   erro  32.3 px  (FORA)
+   clique x=  937.0 (42%) -> agulha x=  904.4   erro  32.6 px  (FORA)
+   clique x= 1199.0 (58%) -> agulha x= 1231.6   erro  32.6 px  (FORA)
+   clique x= 1412.0 (71%) -> agulha x= 1395.2   erro  16.8 px  (FORA)
+   clique x= 1706.8 (89%) -> agulha x= 1722.4   erro  15.6 px  (FORA)
+FALHA 1920x1080 zoom 20 min: a agulha fica a <= 4 px do clique (pior 33.5 px) — pior erro 33.5 px
+== 1920x1080 zoom 20 min · 2. O RECORTE CAI ONDE O DEDO PASSOU
+   arrasto x=  461.9..  871.4 -> faixa x=  495.4..  904.4   erros  33.5 /  33.0 px  (FORA)
+FALHA 1920x1080 zoom 20 min: a faixa de 13%..38% começa e termina a <= 4 px de x1 e x2 — erros 33.5 / 33.0 px
+   arrasto x= 1018.9.. 1428.4 -> faixa x=  986.2.. 1395.2   erros  32.7 /  33.2 px  (FORA)
+FALHA 1920x1080 zoom 20 min: a faixa de 47%..72% começa e termina a <= 4 px de x1 e x2 — erros 32.7 / 33.2 px
+   arrasto x=  380.0.. 1739.6 -> faixa x=  413.6.. 1722.4   erros  33.6 /  17.2 px  (FORA)
+FALHA 1920x1080 zoom 20 min: a faixa de 8%..91% começa e termina a <= 4 px de x1 e x2 — erros 33.6 / 17.2 px
+== 1920x1080 zoom 20 min · 3. A FITA NAO ANDA QUANDO O TRECHO ABRE
+   top da fita: antes 933.2 -> depois 933.2  (delta +0.0 px) · tocando=True
+OK   1920x1080 zoom 20 min: o top da fita NAO muda quando o trecho abre (delta <= 1 px)
+OK   1920x1080 zoom 20 min: com o trecho aberto, o arrasto seguinte MARCA a seleção
+== 1920x1080 zoom 20 min · 4. O RELOGIO DA AGULHA E A FITA
+OK   1920x1080 zoom 20 min: o balao da agulha mostra hh:mm:ss
+OK   1920x1080 zoom 20 min: a regua da fita continua na tela
+OK   1920x1080 zoom 20 min: a tela nao rola
+
+========================================================================================================
+TELA 1920x1080 zoom 5 min
+--------------------------------------------------------------------------------------------------------
+== 1920x1080 zoom 5 min · 1. A AGULHA CAI ONDE O CLIENTE CLICA
+   clique x=  461.9 (13%) -> agulha x=  577.2   erro 115.2 px  (FORA)
+   clique x=  691.3 (27%) -> agulha x=  577.2   erro 114.1 px  (FORA)
+   clique x=  937.0 (42%) -> agulha x=  904.4   erro  32.6 px  (FORA)
+   clique x= 1199.0 (58%) -> agulha x= 1231.6   erro  32.6 px  (FORA)
+   clique x= 1412.0 (71%) -> agulha x= 1558.8   erro 146.8 px  (FORA)
+   clique x= 1706.8 (89%) -> agulha x= 1558.8   erro 148.0 px  (FORA)
+FALHA 1920x1080 zoom 5 min: a agulha fica a <= 4 px do clique (pior 148.0 px) — pior erro 148.0 px
+== 1920x1080 zoom 5 min · 2. O RECORTE CAI ONDE O DEDO PASSOU
+   arrasto x=  461.9..  871.4 -> faixa x=  577.2..  904.4   erros 115.2 /  32.9 px  (FORA)
+FALHA 1920x1080 zoom 5 min: a faixa de 13%..38% começa e termina a <= 4 px de x1 e x2 — erros 115.2 / 32.9 px
+   arrasto x= 1018.9.. 1428.4 -> faixa x=  904.4.. 1558.8   erros 114.5 / 130.4 px  (FORA)
+FALHA 1920x1080 zoom 5 min: a faixa de 47%..72% começa e termina a <= 4 px de x1 e x2 — erros 114.5 / 130.4 px
+   arrasto x=  380.0.. 1739.6 -> faixa x=  250.0.. 1886.0   erros 130.0 / 146.4 px  (FORA)
+FALHA 1920x1080 zoom 5 min: a faixa de 8%..91% começa e termina a <= 4 px de x1 e x2 — erros 130.0 / 146.4 px
+== 1920x1080 zoom 5 min · 3. A FITA NAO ANDA QUANDO O TRECHO ABRE
+   top da fita: antes 933.2 -> depois 933.2  (delta +0.0 px) · tocando=True
+OK   1920x1080 zoom 5 min: o top da fita NAO muda quando o trecho abre (delta <= 1 px)
+FALHA 1920x1080 zoom 5 min: com o trecho aberto, o arrasto seguinte MARCA a seleção — S.selecao=None
+== 1920x1080 zoom 5 min · 4. O RELOGIO DA AGULHA E A FITA
+OK   1920x1080 zoom 5 min: o balao da agulha mostra hh:mm:ss
+OK   1920x1080 zoom 5 min: a regua da fita continua na tela
+OK   1920x1080 zoom 5 min: a tela nao rola
+
+== 1920x1080 · 5. SEM ERRO DE JS
+OK   1920x1080: nenhum erro de JS
+
+FALHARAM (18): 1366x768 zoom 20 min: a agulha fica a <= 4 px do clique (pior 22.4 px) | 1366x768 zoom 20 min: a faixa de 13%..38% começa e termina a <= 4 px de x1 e x2 | 1366x768 zoom 20 min: a faixa de 47%..72% começa e termina a <= 4 px de x1 e x2 | 1366x768 zoom 20 min: a faixa de 8%..91% começa e termina a <= 4 px de x1 e x2 | 1366x768 zoom 5 min: a agulha fica a <= 4 px do clique (pior 98.2 px) | 1366x768 zoom 5 min: a faixa de 13%..38% começa e termina a <= 4 px de x1 e x2 | 1366x768 zoom 5 min: a faixa de 47%..72% começa e termina a <= 4 px de x1 e x2 | 1366x768 zoom 5 min: a faixa de 8%..91% começa e termina a <= 4 px de x1 e x2 | 1366x768 zoom 5 min: com o trecho aberto, o arrasto seguinte MARCA a seleção | 1920x1080 zoom 20 min: a agulha fica a <= 4 px do clique (pior 33.5 px)
