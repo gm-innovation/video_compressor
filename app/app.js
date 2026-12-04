@@ -1938,6 +1938,29 @@ function aoTerminarSlot(slot) {
   pintaEstadoDoTrecho();
 }
 
+/* O FIM DO TRECHO MARCADO, NO `ate` (feature 022, dono 03/12/2026: "quando a agulha chega ao final do
+   trecho marcado, ela deveria retornar ao inicio do trecho, mas ela passa alguns segundos e somente depois
+   retorna ao inicio do trecho"). O `aoTerminarSlot` so' avanca quando o BLOCO termina — e o `ate` marcado
+   quase nunca cai na borda do bloco: o player tocava ate' o fim do ultimo bloco, ALÉM do trecho. Medido na
+   sonda 031f (VPS, `ate`=11:48:49 no bloco de 11:48): a agulha ia ate' 11:48:59,85 — 10,6 s de sobra.
+   Aqui, ao alcancar o `ate` dentro do ULTIMO bloco do trecho, a troca para o PRIMEIRO bloco acontece NA
+   HORA (o `aoTerminarSlot` faz o ciclo D-1). Devolve `true` quando dispara, para o `agulhaDoVideo()` nao
+   reescrever a agulha com a posicao velha no mesmo quadro. Sem trecho marcado, nao faz nada. */
+function pararNoAte(slot) {
+  const P = PLAYER;
+  if (!P || slot !== P.ativo || !S.tocando || !S.selecao) return false;
+  const lim = limitesDoTrecho(S.blocosDoDia);
+  if (!lim || lim.ultimo.arquivo !== S.tocando.arquivo) return false;   // so' o ULTIMO bloco do trecho
+  const v = P.vids[slot];
+  const bloco = (S.blocosDoDia || []).find((b) => b.arquivo === S.tocando.arquivo);
+  const iniMin = bloco ? minutosDoISO(bloco.inicio) : NaN;
+  const ate = Number(S.selecao.ate);
+  if (!v || !Number.isFinite(iniMin) || !Number.isFinite(v.currentTime) || !Number.isFinite(ate)) return false;
+  if (iniMin + v.currentTime / 60 < ate - 0.03) return false;
+  aoTerminarSlot(slot);                       // ciclo D-1: volta ao PRIMEIRO bloco do trecho
+  return true;
+}
+
 /* A AGULHA (o cursor da fita) SEGUE O VIDEO (dono, 30/11/2026: "a agulha precisa movimentar para
    acompanhar o andamento do video"). O minuto da agulha = o inicio do BLOCO que esta' tocando + o
    `currentTime` do <video>. Move so' o cursor (leve); quando ele sai da janela do zoom, redesenha a fita
@@ -1945,6 +1968,9 @@ function aoTerminarSlot(slot) {
 function agulhaDoVideo(slot) {
   if (!PLAYER || slot !== PLAYER.ativo || !S.tocando) return;
   if (S.tela !== 'gravacoes') return;
+  /* CHEGOU AO `ate` MARCADO: volta ao PRIMEIRO bloco do trecho JÁ (feature 022). Roda ANTES da bandeira
+     da agulha do usuario: o fim do trecho manda, mesmo com a agulha posicionada por um clique. */
+  if (pararNoAte(slot)) return;
   /* ENQUANTO A AGULHA E' DO USUARIO, O VIDEO NAO PUXA (feature 021, 03/12/2026). Um clique na fita poe o
      cursor onde o dono apontou e SO' TROCA o bloco do <video> quando o bloco apontado tem bytes; enquanto
      isso nao acontece, o video que esta' tocando NAO pode arrastar a agulha de volta. Quando o bloco troca,

@@ -521,6 +521,12 @@ PROVAS = (
     # B (na 0.53.0 voltava para o minuto de A) e, depois do arraste, DENTRO do trecho. VERMELHA contra o
     # codigo de hoje: **2 falhas** (cursor 1032,04 num clique de 1043,00).
     "tests/e2e-a-agulha-onde-eu-clico.py",
+    # Feature 022 (a agulha PARA no `ate` marcado): o `aoTerminarSlot` so' avancava quando o BLOCO terminava
+    # e o `ate` marcado quase nunca cai na borda do bloco — o player tocava ALÉM do trecho (medido na sonda
+    # 031f na VPS: `ate` 11:48:49, a agulha ia ate' 11:48:59,85 — 10,6 s de sobra). O `pararNoAte()` faz o
+    # ciclo D-1 no instante do `ate`. A prova marca um trecho com o `ate` no MEIO do ultimo bloco e mede a
+    # sobra: VERMELHA contra o codigo de hoje (**10,0 s**), verde com a correcao.
+    "tests/e2e-o-fim-do-trecho-no-ate.py",
 )
 
 
