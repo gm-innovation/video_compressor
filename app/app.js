@@ -1446,10 +1446,20 @@ function desenharIntervalo(blocos) {
       estado.textContent = erro;
       estado.classList.add('aviso');
     } else if (it.pronto) {
-      estado.textContent = it.total + ' minuto(s) em UM arquivo (' + emMB(it.bytes || 0) + ') — ';
+      estado.textContent = it.total + ' minuto(s) em UM arquivo (' + emMB(it.bytes || 0) + ')';
+      /* UM BOTAO SO (dono, 04/12/2026: "pra que 2 botoes para baixar o arquivo? clico no botao baixar
+         trecho, ele carrega e aí aparece o botao baixar o arquivo. deveria ser apenas um botao, quando o
+         arquivo termina de carregar, abre a janela para definir onde salvar e o nome do arquivo"). O
+         "baixar o trecho" PEDE; quando o arquivo fica pronto o download DISPARA sozinho. O guarda
+         `S.intervaloBaixado` evita disparar a cada passada da tela. */
+      if (!S.intervaloBaixado) {
+        S.intervaloBaixado = true;
+        baixarIntervalo(it);
+      }
       const a = document.createElement('a');
-      a.className = 'pil'; a.textContent = 'baixar o arquivo'; a.href = it.url;
-      estado.appendChild(a);
+      a.className = 'pil'; a.textContent = 'baixar de novo';
+      a.href = it.url; a.download = nomeDoIntervalo(it);
+      estado.append(' — ', a);
       if (it.erros && it.erros.length) {
         estado.append(' · ' + it.erros.length + ' trecho(s) não vieram: ' + it.erros[0].motivo);
         estado.classList.add('aviso');
@@ -1460,6 +1470,20 @@ function desenharIntervalo(blocos) {
     }
   }
   cx.appendChild(estado);
+}
+
+/* O DOWNLOAD DO INTERVALO (feature 024, 04/12/2026). Um botao so': o "baixar o trecho" pede, e quando o
+   arquivo fica pronto isto dispara o download — o navegador abre a caixa de salvar com o nome sugerido. */
+function nomeDoIntervalo(it) {
+  const dia = String(it.de || '').slice(0, 10) || 'dia';
+  const hh = String(it.de || '').slice(11, 16).replace(':', '') || 'hora';
+  return 'trecho-' + (it.camera_id || 'camera') + '-' + dia + '-' + hh + '-' + (it.minutos || '') + 'min.mp4';
+}
+function baixarIntervalo(it) {
+  if (!it || !it.url) return;
+  const a = document.createElement('a');
+  a.href = it.url; a.download = nomeDoIntervalo(it);
+  document.body.appendChild(a); a.click(); a.remove();
 }
 
 /* O minuto (0..1440) debaixo do ponteiro, dentro da janela visível. */
@@ -1589,6 +1613,7 @@ function ligarTrilha() {
 
 /* O cliente pediu o INTERVALO: o terra pede os blocos ao bordo, junta e devolve UM arquivo. */
 async function pedirIntervalo(cameraId, de, minutos) {
+  S.intervaloBaixado = false;   /* trecho novo: o download volta a disparar sozinho quando ficar pronto */
   const r = await api('/api/hd/intervalo', {
     method: 'POST', body: JSON.stringify({ camera_id: cameraId, de: de, minutos: minutos }) });
   if (!r.ok) { alert((r.corpo && r.corpo.erro) || 'não consegui pedir o intervalo'); return; }
@@ -1899,14 +1924,23 @@ function usarSlot(slot, bloco, tocar) {
       if (lim && lim.primeiro.arquivo === bloco.arquivo && Number.isFinite(Number(S.selecao.de))
           && Number.isFinite(iniMin)) {
         const off = Math.max(0, (Number(S.selecao.de) - iniMin) * 60);
+        /* A AGULHA VOLTA A SER DO VIDEO QUANDO O SEEK CONCLUI (feature 024, 04/12/2026). O defeito do dono:
+           "eu selecionei um trecho, o video esta' rodando, mas a agulha esta' parada" — quando o trecho cai
+           no bloco que JA' esta' carregado, o bloco nao troca, a bandeira `S.agulhaDoUsuario` (feature 021)
+           nunca baixa e o `agulhaDoVideo` fica congelado. Baixar no `seeked` (o instante em que o video
+           alcanca o ponto clicado) devolve a agulha ao filme SEM arranca-la do clique antes da hora. */
+        const soltar = () => { S.agulhaDoUsuario = false; };
         if (off > 0.25) {
           const buscar = () => {
             try {
               if (v.currentTime < off - 0.5) v.currentTime = off;
             } catch (e) { /* o metadado ainda nao chegou: o `loadedmetadata` chama de novo */ }
           };
+          v.addEventListener('seeked', soltar, { once: true });
           if (v.readyState >= 1) buscar();
           else v.addEventListener('loadedmetadata', buscar, { once: true });
+        } else {
+          soltar();   /* ja' estamos no inicio do trecho: nada a buscar */
         }
       }
     }
@@ -2896,6 +2930,28 @@ async function baterPonto() {
   }
 }
 
+/* PARA O HD E ENCERRA O QUE ESTA' EM VOO (feature 024, 04/12/2026): a MESMA regra do ao vivo. Usado ao sair
+   da tela de Gravacoes e ao esconder a aba — o dono nao pode "ficar consumindo a banda de bordo sem
+   necessidade". O PLAYER para (nao toca escondido) e o pedido em voo NAO e' cancelado na hora: quem cancela
+   o "ninguem acompanhando" e' a janela de 60 s do terra (o batimento do HD so' corre nesta tela e visivel),
+   entao voltar dentro da janela RETOMA de onde parou (feature 016 — e' o que a prova
+   `e2e-o-player-nao-vaza-de-tela` mede). */
+function pararOEencerrarHd() {
+  for (const slot of [0, 1]) {
+    const v = (PLAYER.vids || [])[slot];
+    if (v) { try { v.pause(); } catch (e) { /* sem player aberto, segue */ } }
+  }
+  S.hdPausadoPorMim = true;   /* quem voltar tem de RETOMAR (feature 016) */
+}
+
+/* VOLTOU PARA A TELA (ou para a aba): RETOMA DE ONDE PAROU (feature 016 + 024). */
+function retomarHd() {
+  if (S.tela !== 'gravacoes' || !S.tocando || !S.hdPausadoPorMim) return;
+  S.hdPausadoPorMim = false;
+  const v = (PLAYER.vids || [])[PLAYER.ativo];
+  if (v) { try { v.play(); } catch (e) { /* o autoplay pode esperar o gesto */ } }
+}
+
 /* ---------------------------------------------------------------- rodape e utilidades */
 function atualizarRodape() {
   const total = S.cameras.length, sel = S.selecionadas.size;
@@ -2913,7 +2969,17 @@ function relogios() {
 }
 
 function trocarTela(tela) {
+  /* SAIR DA TELA DE GRAVACOES ENCERRA O TRECHO DO HD (feature 024, 04/12/2026). O `pagehide` so' dispara
+     ao FECHAR a aba/navegador — trocar de tela DENTRO do app nao o dispara, e o trecho seguia sendo
+     tocado/baixado com a tela fora (defeito do dono: "eu sai da tela ... ainda estava transmitindo"). */
+  /* SAIR DA TELA DE GRAVACOES: o batimento do HD para (entao o terra cancela o pedido sozinho na janela de
+     60 s) e o player JA' E' PAUSADO pela propria troca de tela (feature 016). Aqui so' se' marca que QUEM
+     VOLTAR tem de retomar — a pausa explicita deste helper e' da ABA ESCONDIDA. (Medido na regressao:
+     repetir a pausa aqui abortava a troca — a prova `e2e-pagina-unica-de-gravacoes` deixava de desenhar a
+     tabela da tela Cameras, e o `e2e-o-player-nao-vaza-de-tela` deixava de retomar.) */
+  if (S.tela === 'gravacoes' && tela !== 'gravacoes') S.hdPausadoPorMim = true;
   S.tela = tela; S.pagina = 1;
+  if (tela === 'gravacoes') retomarHd();
   document.querySelectorAll('.item[data-tela]').forEach((b) => b.classList.toggle('on', b.dataset.tela === tela));
   /* entrou na tela de Gravacoes: desenha E bate ponto na hora (o pedido do HD tem a mesma janela de
      60 s do ao vivo — feature 018). O batimento depende da lista de pedidos, por isso vem no `then`. */
@@ -3153,5 +3219,12 @@ window.addEventListener('pagehide', () => {
     }
   }
 });
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') baterPonto(); });
+document.addEventListener('visibilitychange', () => {
+  /* FORA DA ABA, O HD PARA (feature 024, 04/12/2026: "eu sai da tela e fiquei bastante tempo sem abri-la,
+     e quando retornei, ainda estava transmitindo ... ela deveria ter parado apos 1 minuto fora da pagina,
+     como na pagina de visualizacao, as regras devem ser as mesmas"). Escondida a aba, o player do HD para
+     e o pedido em voo e' cancelado — e o terra cancela o que restar pelo batimento (60 s). */
+  if (document.visibilityState === 'visible') { baterPonto(); retomarHd(); }
+  else if (S.tela === 'gravacoes') pararOEencerrarHd();
+});
 abrir();

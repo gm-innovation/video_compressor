@@ -1120,7 +1120,8 @@ def fechar_pedidos_do_hd_sem_batimento(agora: dt.datetime | None = None) -> list
     with conexao() as c:
         velhos = [dict(x) for x in c.execute(
             """SELECT id,embarcacao_id,camera_id,arquivo,usuario_email,criado_em FROM hd_pedidos
-               WHERE estado IN ('pedido','pedindo') AND batimento_em <> '' AND batimento_em < ?""",
+               WHERE estado IN ('pedido','pedindo')
+                 AND COALESCE(NULLIF(batimento_em,''), criado_em) < ?""",
             (corte,)).fetchall()]
         for p in velhos:
             c.execute("UPDATE hd_pedidos SET estado='cancelado', motivo=?, pronto_em=? WHERE id=?",
@@ -4441,6 +4442,28 @@ class Handler(SimpleHTTPRequestHandler):
             if not dono:
                 return self._json(403, {"erro": "este trecho nao e' seu"})
             return self._enviar_arquivo(hd_dir() / p["trecho"], baixar=True)
+        if rota == "/api/hd/intervalo":
+            # O INTERVALO CONTINUO (dono, 30/11/2026: "nao quero por blocos, preciso que seja continuo").
+            # O GET ENTREGA O ARQUIVO JUNTADO (feature 024, 04/12/2026). Este ramo vivia DENTRO do `do_POST`
+            # (o `if self.command == "GET"` de la' era codigo MORTO — `do_POST` nunca ve GET), entao todo GET
+            # caia no servidor de arquivos estaticos e devolvia a pagina crua "404 File not found" (defeito
+            # medido e reproduzido pelo dono, 04/12/2026: "quando clico em baixar o arquivo, abre uma pagina
+            # de erro"). A rota do GET mora aqui, com a MESMA checagem de login e de permissao da camera.
+            qq = parse_qs(urlparse(self.path).query)
+            chave = (qq.get("chave", [""])[0] or "").strip()
+            cam_id = (qq.get("camera_id", [""])[0] or "").strip()
+            if not u:
+                return self._json(401, {"erro": "entre no sistema"})
+            with conexao() as c:
+                cam = c.execute("SELECT * FROM cameras WHERE id=?", (cam_id,)).fetchone()
+            if not pode_ver_camera(u, cam):
+                return self._json(403, {"erro": "esta camera nao e' da sua empresa"})
+            if not re.match(r"^[0-9a-f]{16}$", chave):
+                return self._json(422, {"erro": "intervalo invalido"})
+            alvo = hd_dir() / "intervalos" / f"{chave}.mp4"
+            if not alvo.is_file():
+                return self._json(409, {"erro": "o intervalo ainda nao esta' pronto em terra"})
+            return self._enviar_arquivo(alvo, baixar=True)
         if rota == "/api/hd/tocar":
             # DAR PLAY NO TRECHO (dono, 27/11/2026: "não aparece nada para dar play na gravação, eu deveria
             # poder dar play e ver em tempo real com barra de linha do tempo" · D4 = "do bordo em tempo
@@ -6480,24 +6503,10 @@ class Handler(SimpleHTTPRequestHandler):
                               {"Cache-Control": "no-store"})
         if rota == "/api/hd/intervalo":
             # O INTERVALO CONTINUO (dono, 30/11/2026: "nao quero por blocos, preciso que seja continuo").
-            # POST: pede/acompanha o periodo (devolve "3 de 10 minutos chegaram"); GET: entrega o arquivo
-            # juntado. O terra e' quem junta — o cliente baixa UM arquivo, nao dez.
+            # POST: pede/acompanha o periodo (devolve "3 de 10 minutos chegaram"). O GET que entrega o arquivo
+            # juntado mora no `do_GET` (feature 024, 04/12/2026) — aqui o `self.command` e' SEMPRE POST.
             if not u:
                 return self._json(401, {"erro": "entre no sistema"})
-            qq = parse_qs(urlparse(self.path).query)
-            if self.command == "GET":
-                chave = (qq.get("chave", [""])[0] or "").strip()
-                cam_id = (qq.get("camera_id", [""])[0] or "").strip()
-                with conexao() as c:
-                    cam = c.execute("SELECT * FROM cameras WHERE id=?", (cam_id,)).fetchone()
-                if not pode_ver_camera(u, cam):
-                    return self._json(403, {"erro": "esta camera nao e' da sua empresa"})
-                if not re.match(r"^[0-9a-f]{16}$", chave):
-                    return self._json(422, {"erro": "intervalo invalido"})
-                alvo = hd_dir() / "intervalos" / f"{chave}.mp4"
-                if not alvo.is_file():
-                    return self._json(409, {"erro": "o intervalo ainda nao esta' pronto em terra"})
-                return self._enviar_arquivo(alvo, baixar=True)
             d = self._corpo()
             cam_id = str(d.get("camera_id") or "").strip()
             with conexao() as c:

@@ -533,6 +533,15 @@ PROVAS = (
     # poe `blackdetect`+`metadata=print` no comando da camera e o vigia REABRE a camera (= o "desliga e
     # liga a energia" em software). A prova confere o filtro no comando e a mecanica ponta a ponta.
     "tests/e2e-a-camera-que-dorme-e-o-quadro-preto.py",
+    # FEATURE 024 (rodada 0.57.0) — O BAIXAR DO TRECHO E O HD QUE NAO PARA (dono, 04/12/2026): "pra que 2
+    # botoes para baixar o arquivo? ... quando clico em baixar o arquivo, abre uma pagina de erro" · "eu
+    # selecionei um trecho, o video esta' rodando, mas a agulha esta' parada" · "eu sai da tela ... ainda
+    # estava transmitindo ... deveria ter parado apos 1 minuto fora da pagina". A prova sobe o TERRA de
+    # verdade: o `GET /api/hd/intervalo` passa a ser servido (o ramo de GET vivia DENTRO do `do_POST` — o
+    # `if self.command == "GET"` era codigo morto — e caia no estatico, devolvendo a pagina crua de 404), a
+    # regra dos 60 s alcanca o pedido NUNCA batido (`COALESCE(NULLIF(batimento_em,''), criado_em)`) e o
+    # front ganha o `pararOEencerrarHd` (sai da tela / esconde a aba).
+    "tests/e2e-o-baixar-do-trecho-e-o-hd-que-nao-para.py",
 )
 
 
