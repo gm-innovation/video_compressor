@@ -542,6 +542,8 @@ PROVAS = (
     # regra dos 60 s alcanca o pedido NUNCA batido (`COALESCE(NULLIF(batimento_em,''), criado_em)`) e o
     # front ganha o `pararOEencerrarHd` (sai da tela / esconde a aba).
     "tests/e2e-o-baixar-do-trecho-e-o-hd-que-nao-para.py",
+    "tests/e2e-a-agulha-no-inicio-do-trecho-ao-ciclar.py",
+    "tests/e2e-a-varredura-da-tela-de-gravacoes.py",
 )
 
 

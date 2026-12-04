@@ -1952,6 +1952,31 @@ function usarSlot(slot, bloco, tocar) {
   return true;
 }
 
+/* O PLAYER VOLTA AO INICIO DO TRECHO NO CICLO (feature 025, dono 04/12/2026: *"a agulha continua retornando
+   fora do trecho selecionado quando o finaliza"*). O `usarSlot()` so' busca o `de` quando ELE poe o bloco no
+   <video>; no ciclo dentro de UM BLOCO SO' o `desenharTrecho` ve o MESMO `arquivo` e nem chama o `usarSlot`
+   — o <video> ficava no FIM do bloco, parado, e a agulha voltava FORA do trecho (medido na prova 025:
+   `de`=904,70, a agulha em 904,87 com o video parado em 60 s). Aqui o seek acontece SEMPRE na volta do ciclo,
+   no <video> que esta' na tela, e o filme volta a tocar. Roda SO' no ciclo — um re-render do mesmo bloco no
+   MEIO do trecho nao pode arrastar o video de volta ao `de` (regra da feature 020). */
+function voltarAoInicioDoTrecho() {
+  const P = PLAYER;
+  const lim = limitesDoTrecho(S.blocosDoDia);
+  if (!P || !lim || !S.selecao) return;
+  const v = P.vids[P.ativo];
+  const b = (S.blocosDoDia || []).find((x) => x.arquivo === lim.primeiro.arquivo);
+  const iniMin = b ? minutosDoISO(b.inicio) : NaN;
+  if (!v || !Number.isFinite(Number(S.selecao.de)) || !Number.isFinite(iniMin)) return;
+  const off = Math.max(0, (Number(S.selecao.de) - iniMin) * 60);
+  S.agulhaDoUsuario = false;                 // o filme volta a mandar na agulha
+  const ir = () => {
+    try { v.currentTime = off; } catch (e) { return; }
+    const pr = v.play(); if (pr && pr.catch) pr.catch(() => { /* autoplay pode esperar o gesto */ });
+  };
+  if (v.readyState >= 1) ir();
+  else v.addEventListener('loadedmetadata', ir, { once: true });
+}
+
 /* Um bloco acabou: emenda no PRÓXIMO (D5). Se o próximo já está pré-carregado no slot oculto, isso é
    TROCA DE VISIBILIDADE (sem recarregar) — é isto que tira a pausa "para carregar". */
 function aoTerminarSlot(slot) {
@@ -1960,6 +1985,11 @@ function aoTerminarSlot(slot) {
   const proximo = proximoBlocoDe(S.tocando.arquivo);
   if (!proximo) return;                       // fim da linha: para na última imagem
   S.tocando = { camera_id: proximo.camera_id, arquivo: proximo.arquivo };
+  /* A VOLTA DO CICLO (feature 025, 04/12/2026). Quando o proximo e' o PRIMEIRO bloco do trecho, o <video>
+     tem de VOLTAR ao `de` — inclusive quando o bloco NAO troca de <video> (trecho dentro de um bloco so',
+     em que o `desenharTrecho` nem chama o `usarSlot`). O seek explicito esta' abaixo. */
+  const lim0 = limitesDoTrecho(S.blocosDoDia);
+  const voltaAoInicio = !!(lim0 && lim0.primeiro.arquivo === proximo.arquivo);
   const oculto = 1 - P.ativo;
   if (P.vids[oculto].dataset.arquivo === proximo.arquivo) {
     P.arq = proximo.arquivo;                  // troca: o próximo JÁ está no oculto
@@ -1967,6 +1997,7 @@ function aoTerminarSlot(slot) {
   } else {
     desenharTrecho();                         // ainda não chegou: o caminho normal decide
   }
+  if (voltaAoInicio) voltarAoInicioDoTrecho();  // o seek de volta ao `de` (feature 025)
   const depois = proximoBlocoDe(proximo.arquivo);
   if (depois) preBuscar(depois);              // a pre-busca continua avancando
   pintaEstadoDoTrecho();
