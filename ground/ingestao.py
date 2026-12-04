@@ -196,7 +196,7 @@ def _comando(fonte: str, fluxo_id: str, bitrate: str, codec: str, repetir: bool,
              srt_host: str, srt_port: int, audio: bool = False, fonte2: str | None = None,
              fps: int = 30, arquivo_saida: str | None = None, copiar: bool = False,
              dispositivo: str | None = None, resolucao: str = "1920x1080",
-             camera_id: str | None = None) -> list[str]:
+             camera_id: str | None = None, sidecar_preto: str | None = None) -> list[str]:
     destino = (f"srt://{srt_host}:{srt_port}?mode=caller&latency=200&pkt_size=1316&streamid=publish:{fluxo_id}")
     cmd = [caminho_ffmpeg(), "-hide_banner", "-nostdin", "-loglevel", "warning"]
     if tipo in ("camera", "sintetica", "radar", "rede"):
@@ -224,6 +224,18 @@ def _comando(fonte: str, fluxo_id: str, bitrate: str, codec: str, repetir: bool,
         cmd += ["-c:v", "copy"]
     else:
         cmd += ajuste_encode(bitrate, fps, codec)   # 30 fps: menos de 30 fica ruim, 60 gasta banda
+    if sidecar_preto and not copiar:
+        # A CAMERA QUE "DORME" (feature 023, dono 04/12/2026). Depois de muito tempo ociosa a camera
+        # passa a entregar um quadro PRETO — e o vigia de hoje (que so' olha BYTES) NAO ve, porque o
+        # preto continua gerando bytes. Medido (sonda 032, 04/12/2026): quadro preto = 52.264 B/5 s
+        # (~83 kbps) CONTINUOS, contra 697.480 B/5 s de um quadro normal — o `SEM_BYTES_S=30` nunca
+        # dispara. Aqui o `blackdetect` anota o inicio do preto num arquivo LATERAL (o `metadata=print`
+        # escreve mesmo com o `-loglevel warning` de hoje); quem le e REABRE a camera e' o vigia do
+        # remetente (`enviar_para_vps.py`) — o "desliga e liga a energia" feito em software.
+        # O caminho vai RELATIVO ao RAIZ (o Popen roda com `cwd=RAIZ`): o `:` de `C:\` NAO pode entrar
+        # no valor do filtro — medido em 04/12/2026, ele e' o separador de opcoes e o arquivo nao sai.
+        rel = os.path.relpath(sidecar_preto, RAIZ).replace(os.sep, "/")
+        cmd += ["-vf", f"blackdetect=d=2:pic_th=0.98,metadata=print:file={rel}"]
     # Audio do clipe de teste pesa mais que o video comprimido (MP2 padrao ~224 kbps): por padrao
     # vai sem audio, para o numero medido ser o do video; quem quiser mantem a 48 kbps mono.
     if copiar:
@@ -244,6 +256,31 @@ def alvo_automatico(entrada_kbps: float | None, fator: float = 0.5, piso: int = 
     if not entrada_kbps:
         return "1200k"
     return f"{max(piso, min(teto, round(entrada_kbps * fator / 50.0) * 50))}k"
+
+def quadro_preto(caminho: str | None, segundos: float = 2.0) -> bool:
+    """A camera esta' entregando um quadro PRETO agora? (feature 023, dono 04/12/2026)
+
+    Le o arquivo LATERAL que o `blackdetect`+`metadata=print` escreve (ver `_comando`). Regra: o
+    ULTIMO evento e' um `black_start` SEM `black_end` depois => o preto esta' de pe'; e so' conta se o
+    arquivo nao muda ha' `segundos` — um piscar de < 2 s nao pode reabrir a camera. E' o que o
+    `enviar_para_vps.py` (o vigia do remetente) consulta para reabrir a camera "dormindo".
+    """
+    if not caminho:
+        return False
+    p = Path(caminho)
+    try:
+        if not p.exists() or time.time() - p.stat().st_mtime < segundos:
+            return False
+        ultimo = ""
+        with p.open("r", encoding="utf-8", errors="replace") as f:
+            for linha in f:
+                if linha.startswith("lavfi.black_start"):
+                    ultimo = "start"
+                elif linha.startswith("lavfi.black_end"):
+                    ultimo = "end"
+        return ultimo == "start"
+    except OSError:
+        return False
 
 
 def _alimentar_radar(proc, caminho: str, modo: str, taxa: str, fps: int, fluxo_id: str) -> None:
@@ -368,10 +405,14 @@ def iniciar(fonte: str, *, rotulo: str, fluxo_id: str | None = None, bitrate: st
         aviso = (f"alvo {bitrate} e MAIOR que a entrada ({ent} kbps): a saida vai gastar mais banda que o video enviado. "
                  f"Para comprimir, use alvo abaixo da entrada (ex.: {alvo_automatico(ent)}) — o numero medido e o total do fluxo (video + audio + MPEG-TS).")
     arquivo_saida = str(ENVIOS / "log" / f"{fluxo_id}-{int(time.time())}.ts") if guardar_arquivo else None
+    log = LOG_DIR / f"{fluxo_id}-{int(time.time())}.log"
+    # o arquivo LATERAL do `blackdetect` (feature 023) fica com o MESMO nome do log, noutra extensao: o
+    # vigia do remetente acha o caminho a partir da coluna `log` da linha de `ingestoes`, sem schema novo.
+    sidecar_preto = str(log.with_suffix(".quadro-preto")) if tipo in ("camera", "rede") else None
     cmd = _comando(fonte, fluxo_id, bitrate, codec, repetir, tipo, srt_host, srt_port, audio=audio,
                    fonte2=fonte2, fps=fps, arquivo_saida=arquivo_saida, copiar=copiar,
-                   dispositivo=dispositivo, resolucao=resolucao, camera_id=camera_id)
-    log = LOG_DIR / f"{fluxo_id}-{int(time.time())}.log"
+                   dispositivo=dispositivo, resolucao=resolucao, camera_id=camera_id,
+                   sidecar_preto=sidecar_preto)
     saida = open(log, "ab", buffering=0) if abrir_log else subprocess.DEVNULL
     proc = subprocess.Popen(cmd, stdin=subprocess.PIPE if tipo == "radar" else None,
                             stdout=subprocess.PIPE, stderr=saida, cwd=str(RAIZ))

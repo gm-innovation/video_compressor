@@ -21,7 +21,9 @@ from pathlib import Path
 RAIZ = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RAIZ / "ground"))
 
-from ingestao import DISPOSITIVO_PADRAO, _processo_vivo, ao_vivo, conexao, parar  # noqa: E402
+from ingestao import (  # noqa: E402
+    DISPOSITIVO_PADRAO, _processo_vivo, ao_vivo, conexao, parar, quadro_preto,
+)
 
 HOST = sys.argv[1] if len(sys.argv) > 1 else "187.127.60.250"
 PORTA = int(sys.argv[2]) if len(sys.argv) > 2 else 8890
@@ -35,6 +37,7 @@ BITRATE = sys.argv[6] if len(sys.argv) > 6 else "3000k"
 
 TRAVA = RAIZ / "ground" / ".enviar-para-vps.pid"
 SEM_BYTES_S = 30   # quanto tempo sem subir byte nenhum antes de considerar o link caido
+SEM_PRETO_S = 2    # quadro preto continuo por isto (o `blackdetect` so' reporta a partir de 2 s)
 
 
 def _outro_remetente_vivo() -> int | None:
@@ -51,6 +54,21 @@ def _megabytes_da_linha(ident: int) -> float:
     with conexao() as c:
         r = c.execute("SELECT tamanho_mb FROM ingestoes WHERE id=?", (ident,)).fetchone()
     return float((r["tamanho_mb"] if r else 0) or 0)
+
+
+def _quadro_preto_da_linha(ident: int) -> bool:
+    """A camera desta linha esta' mandando um quadro PRETO? (feature 023, dono 04/12/2026)
+
+    O caminho do arquivo LATERAL sai da propria coluna `log` da linha (mesmo nome, outra extensao): sem
+    schema novo, sem estado extra. O `quadro_preto` (no `ingestao`) decide. Existe porque o preto MANDA
+    BYTES continuos (53 kB/5 s medidos) — o vigia de BYTES em `_megabytes_da_linha` e' CEGO a ele.
+    """
+    with conexao() as c:
+        r = c.execute("SELECT log FROM ingestoes WHERE id=?", (ident,)).fetchone()
+    log = (r["log"] if r else "") or ""
+    if not log:
+        return False
+    return quadro_preto(str(Path(log).with_suffix(".quadro-preto")), SEM_PRETO_S)
 
 
 def _foi_desligada(ident: int) -> bool:
@@ -102,6 +120,13 @@ if __name__ == "__main__":
                 elif time.time() - ultima_mudanca > SEM_BYTES_S:
                     print(f"o envio parou de subir bytes por {SEM_BYTES_S}s (link caiu) — "
                           "reiniciando sozinho", flush=True)
+                    break
+                # A CAMERA QUE "DORME" (feature 023): depois de muito tempo ociosa ela passa a entregar
+                # um quadro PRETO e continua mandando bytes — o teste acima nao pega. Aqui reabre (o
+                # "desliga e liga a energia" em software). Fora do `if` porque nao substitui o de bytes.
+                if _quadro_preto_da_linha(ident):
+                    print("a camera esta' mandando um quadro PRETO (dormiu) — reabrindo sozinho",
+                          flush=True)
                     break
             if not desligada_pela_tela:
                 parar(ident)

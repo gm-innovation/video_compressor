@@ -527,6 +527,12 @@ PROVAS = (
     # ciclo D-1 no instante do `ate`. A prova marca um trecho com o `ate` no MEIO do ultimo bloco e mede a
     # sobra: VERMELHA contra o codigo de hoje (**10,0 s**), verde com a correcao.
     "tests/e2e-o-fim-do-trecho-no-ate.py",
+    # 023 — a CAMERA QUE "DORME" (04/12/2026, dono): depois de muito tempo ociosa a camera entrega um
+    # quadro PRETO e o vigia de BYTES do bordo (`SEM_BYTES_S=30`) nao ve — o preto continua subindo bytes
+    # (medido na sonda 032: 52.264 B/5 s ~ 83 kbps, contra 697.480 B/5 s de um quadro normal). O fix
+    # poe `blackdetect`+`metadata=print` no comando da camera e o vigia REABRE a camera (= o "desliga e
+    # liga a energia" em software). A prova confere o filtro no comando e a mecanica ponta a ponta.
+    "tests/e2e-a-camera-que-dorme-e-o-quadro-preto.py",
 )
 
 
