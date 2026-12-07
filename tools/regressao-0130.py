@@ -71,6 +71,12 @@ PROVAS = (
     # embarcacao; agora sao uma por MAQUINA (a da licenca manda, o bordo que nao se identifica so'
     # entra onde o PC de captura nao respondeu), e a tabela antiga migra sozinha no boot.
     "tests/test-a-resposta-e-por-maquina.py",
+    # A CHAVE CARREGA O ENDERECO DO TERRA (dono, 07/12/2026 — rodada 030, decisao D3: *"sim, chave de
+    # licenca, configuro a embarcacao com o endereco e a chave ja leva o endereco"*). O bordo NAO abre
+    # porta, entao `licenca.gerar_token` poe o endereco DENTRO da chave, `ler_token` o le sem rede (e
+    # recusa uma copia com um caractere trocado), o vinculo guarda chave+endereco, o destino passa a ser
+    # o da CHAVE e a chave antiga continua valendo pelo endereco da instalacao. 13 provas.
+    "tests/test-a-chave-carrega-o-endereco.py",
     # RODADA 0.42.0 — A TELA DE GRAVACOES CABE NA JANELA (feature Reversa 009). Dono, 01/12/2026, com o
     # player aberto: *"precisa ajustar ao tamanho da tela, com o player tocando, nao tenho acesso ao
     # controle, nem consigo ver a linha do tempo, o scroll nao funciona, mas o ideal e' que nem precisasse

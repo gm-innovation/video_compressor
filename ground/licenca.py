@@ -21,6 +21,7 @@ recebeu e a revalida de tempos em tempos, sempre por pedido de SAIDA (nunca acei
 
 from __future__ import annotations
 
+import base64
 import hashlib
 import json
 import os
@@ -85,6 +86,69 @@ def ultimos4(chave: str) -> str:
 
 
 # --------------------------------------------------------------------------------------------------
+# A chave COM o endereco do lado terra dentro (dono, 07/12/2026 — rodada 030, decisao D3).
+#
+# Pedido do dono, VERBATIM: *"sim, chave de licenca, configuro a embarcacao com o endereco e a chave ja
+# leva o endereco"*. O bordo NAO abre porta, entao o endereco tem de CHEGAR nele no provisionamento:
+# quem o leva e' a chave. O que existe aqui e' um ENVELOPE (chave + endereco + embarcacao) com um
+# digito de conferencia — nao e' segredo nem senha: quem autoriza continua sendo a chave, que o lado
+# terra valida no banco. O digito existe so' para uma copia errada nao apontar o bordo para o lugar
+# errado. Endereco vazio devolve a chave de sempre (instalacao antiga continua valendo, nada quebra).
+# --------------------------------------------------------------------------------------------------
+PREFIXO = "LECSOR1"
+
+
+def _conferencia(corpo: str) -> str:
+    return hashlib.sha256(corpo.encode("utf-8")).hexdigest()[:8]
+
+
+def gerar_token(chave: str, endereco: str, embarcacao_id: str = "") -> str:
+    """A chave COM o endereco do lado terra daquela embarcacao — o que o admin copia e o bordo cola."""
+    canonica = normalizar(chave)
+    if not canonica:
+        return ""
+    alvo = str(endereco or "").strip().rstrip("/")
+    if not alvo:
+        return canonica
+    payload = {"b": str(embarcacao_id or "").strip(), "e": alvo, "k": canonica}
+    corpo = json.dumps(payload, separators=(",", ":"), sort_keys=True, ensure_ascii=False)
+    b64 = base64.urlsafe_b64encode(corpo.encode("utf-8")).decode("ascii").rstrip("=")
+    return f"{PREFIXO}-{b64}-{_conferencia(b64)}"
+
+
+def ler_token(texto: str) -> dict:
+    """O que o token carrega: `{"chave","endereco","embarcacao_id"}` — ou `{}` quando nao e' um token.
+
+    A conferencia e' checada ANTES de aceitar: um caractere trocado na copia devolve `{}`.
+    """
+    bruto = str(texto or "").strip()
+    if not bruto.startswith(PREFIXO + "-"):
+        return {}
+    corpo, _, conferencia = bruto[len(PREFIXO) + 1:].rpartition("-")
+    if not corpo or not conferencia or _conferencia(corpo) != conferencia.lower():
+        return {}
+    try:
+        dados = json.loads(base64.urlsafe_b64decode(corpo + "=" * (-len(corpo) % 4)).decode("utf-8"))
+    except Exception:  # noqa: BLE001
+        return {}
+    if not isinstance(dados, dict):
+        return {}
+    chave = normalizar(dados.get("k", ""))
+    if not chave:
+        return {}
+    return {"chave": chave, "endereco": str(dados.get("e", "")).strip().rstrip("/"),
+            "embarcacao_id": str(dados.get("b", "")).strip()}
+
+
+def endereco_do_terra(texto: str = "") -> str:
+    """O endereco do lado terra: o que veio DENTRO da chave (a chave manda) ou o da instalacao."""
+    do_token = ler_token(texto) if texto else {}
+    if do_token.get("endereco"):
+        return do_token["endereco"]
+    return str(ler().get("endereco") or "").strip().rstrip("/")
+
+
+# --------------------------------------------------------------------------------------------------
 # Maquina de captura: identificacao estavel, sem identificar pessoa (hostname + MAC hasheado).
 # --------------------------------------------------------------------------------------------------
 
@@ -128,7 +192,15 @@ def ler() -> dict:
         dados = json.loads(caminho_arquivo.read_text(encoding="utf-8"))
     except Exception:  # noqa: BLE001
         return {}
-    if not isinstance(dados, dict) or not normalizar(dados.get("chave", "")):
+    if not isinstance(dados, dict):
+        return {}
+    do_token = ler_token(dados.get("chave", ""))
+    if do_token:
+        dados["chave"] = do_token["chave"]
+        if do_token.get("endereco"):
+            dados["endereco"] = do_token["endereco"]
+        return dados
+    if not normalizar(dados.get("chave", "")):
         return {}
     dados["chave"] = normalizar(dados["chave"])
     return dados
@@ -138,7 +210,14 @@ def gravar(dados: dict) -> dict:
     """Grava o vinculo local. Nada aqui e' segredo de camera: e' a chave de PRODUTO desta maquina."""
     arquivo = caminho()
     guardado = dict(dados or {})
-    if guardado.get("chave"):
+    do_token = ler_token(guardado.get("chave", ""))
+    if do_token:
+        guardado["chave"] = do_token["chave"]
+        if do_token.get("endereco") and not guardado.get("endereco"):
+            guardado["endereco"] = do_token["endereco"]
+        if do_token.get("embarcacao_id") and not guardado.get("embarcacao_id"):
+            guardado["embarcacao_id"] = do_token["embarcacao_id"]
+    elif guardado.get("chave"):
         guardado["chave"] = normalizar(guardado["chave"])
     arquivo.parent.mkdir(parents=True, exist_ok=True)
     arquivo.write_text(json.dumps(guardado, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
@@ -238,6 +317,7 @@ def resumo() -> dict:
             "cliente_id": lic.get("cliente_id", ""), "cliente_nome": lic.get("cliente_nome", ""),
             "validade_tipo": lic.get("validade_tipo", "indeterminada"),
             "validade_em": lic.get("validade_em", ""),
+            "endereco": lic.get("endereco", ""),
             "maquina": lic.get("maquina", "") or maquina(),
             "ativada_em": lic.get("ativada_em", ""), "origem": lic.get("origem", "terra"),
             **st}
@@ -248,7 +328,14 @@ def resumo() -> dict:
 # --------------------------------------------------------------------------------------------------
 
 def base_do_terra(destino: str = "") -> str:
-    """Endereco HTTP do lado terra — a mesma conta que o repasse usa, para nao existir duas."""
+    """Endereco HTTP do lado terra — a mesma conta que o repasse usa, para nao existir duas.
+
+    A CHAVE MANDA (D3, rodada 030): quando ela trouxe um endereco, e' ele que vale; o endereco da
+    instalacao (`LECSOR_LADO_TERRA_API`/`LECSOR_DESTINO_SRT`) fica como o caso da chave antiga.
+    """
+    da_chave = endereco_do_terra()
+    if da_chave:
+        return da_chave
     try:
         from repasse import _api_lado_terra  # noqa: PLC0415
 

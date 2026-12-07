@@ -12,6 +12,9 @@ CREATE TABLE IF NOT EXISTS embarcacoes (
   cliente_id TEXT NOT NULL REFERENCES clientes(id),
   nome       TEXT NOT NULL,
   imo        TEXT DEFAULT '',
+  -- O ENDERECO DO LADO TERRA DESTA EMBARCACAO (dono, 07/12/2026 — rodada 030, decisao D1+D3): o lado
+  -- terra pode ser a nossa VPS, um servidor ou um NAS do cliente. Vazio = o endereco da instalacao.
+  terra_url  TEXT DEFAULT '',
   estado     TEXT NOT NULL DEFAULT 'em operacao',
   -- RADAR desta embarcacao (Fase 6, 17/11/2026): cada embarcacao pode ter o SEU radar. A fonte e' um
   -- arquivo de sinal (.drq) ou o radar pela rede (tcp://host:porta); o modo e a taxa sao os do dono

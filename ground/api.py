@@ -2962,8 +2962,11 @@ def inicializar(semear_demo: bool = False) -> None:
         # RADAR por embarcacao (Fase 6): instalacao que ATUALIZA ganha as colunas aqui, sem passo
         # manual no cliente — a config da embarcacao (fonte, modo, taxa, alvo) mora nestas colunas.
         colunas_emb = {r["name"] for r in c.execute("PRAGMA table_info(embarcacoes)")}
+        # O ENDERECO DO TERRA POR EMBARCACAO (rodada 030): o lado terra pode ser a nossa VPS, um
+        # servidor ou um NAS do cliente, e e' a CHAVE que leva esse endereco ao bordo (decisao D3).
         for nome, tipo in (("radar_fonte", "TEXT DEFAULT ''"), ("radar_modo", "TEXT DEFAULT 'ppi'"),
-                           ("radar_taxa", "TEXT DEFAULT '30fps'"), ("radar_alvo", "TEXT DEFAULT ''")):
+                           ("radar_taxa", "TEXT DEFAULT '30fps'"), ("radar_alvo", "TEXT DEFAULT ''"),
+                           ("terra_url", "TEXT DEFAULT ''")):
             if nome not in colunas_emb:
                 c.execute(f"ALTER TABLE embarcacoes ADD COLUMN {nome} {tipo}")
         # FLAG de estado (0.7.0): instalacao que atualiza ganha a coluna `manual` do desejo aqui — o
@@ -5642,8 +5645,12 @@ class Handler(SimpleHTTPRequestHandler):
                     return self._json(422, {"erro": "cliente_id inexistente"})
                 if c.execute("SELECT 1 FROM embarcacoes WHERE id=?", (d["id"],)).fetchone():
                     return self._json(409, {"erro": "embarcacao ja existe"})
-                c.execute("INSERT INTO embarcacoes (id,cliente_id,nome,imo,estado) VALUES (?,?,?,?,?)",
-                          (d["id"], d["cliente_id"], d["nome"], d.get("imo", ""), d.get("estado", "em operacao")))
+                terra_url = str(d.get("terra_url") or "").strip().rstrip("/")
+                if terra_url and not terra_url.startswith(("http://", "https://")):
+                    return self._json(422, {"erro": "terra_url tem que começar com http:// ou https://"})
+                c.execute("INSERT INTO embarcacoes (id,cliente_id,nome,imo,estado,terra_url) VALUES (?,?,?,?,?,?)",
+                          (d["id"], d["cliente_id"], d["nome"], d.get("imo", ""), d.get("estado", "em operacao"),
+                           terra_url))
             auditar(u, "criar_embarcacao", d["id"], self.client_address[0])
             return self._json(201, {"id": d["id"]})
         if rota.startswith("/api/clientes/") and rota.endswith("/editar"):
@@ -5692,6 +5699,10 @@ class Handler(SimpleHTTPRequestHandler):
             for chave in ("nome", "imo", "estado"):
                 if chave in d:
                     campos[chave] = str(d.get(chave) or "").strip()
+            if "terra_url" in d:
+                campos["terra_url"] = str(d.get("terra_url") or "").strip().rstrip("/")
+                if campos["terra_url"] and not campos["terra_url"].startswith(("http://", "https://")):
+                    return self._json(422, {"erro": "terra_url tem que começar com http:// ou https://"})
             if "nome" in campos and not campos["nome"]:
                 return self._json(422, {"erro": "nome da embarcacao nao pode ficar vazio"})
             cliente_novo = str(d.get("cliente_id") or "").strip()
@@ -7533,7 +7544,8 @@ class Handler(SimpleHTTPRequestHandler):
         except (TypeError, ValueError):
             return self._json(422, {"erro": "maquinas_max tem que ser um número (quantos PCs usam)"})
         with conexao() as c:
-            if not c.execute("SELECT 1 FROM embarcacoes WHERE id=?", (emb,)).fetchone():
+            linha_emb = c.execute("SELECT terra_url FROM embarcacoes WHERE id=?", (emb,)).fetchone()
+            if not linha_emb:
                 return self._json(422, {"erro": "embarcacao_id inexistente",
                                         "dica": "cadastre a embarcação antes de gerar a licença"})
             chave = licenca_modulo.gerar()
@@ -7547,9 +7559,14 @@ class Handler(SimpleHTTPRequestHandler):
                        (u["email"] if u else ""), em_iso()))
         auditar(u, "criar_licenca", f"{ident} -> {emb} ({licenca_modulo.pegada(chave)})",
                 self.client_address[0])
-        return self._json(201, {"id": ident, "chave": chave, "embarcacao_id": emb,
+        # O que o admin COPIA e entrega ao cliente e' a chave COM o endereco daquela embarcacao: e' o
+        # que faz o bordo achar o lado terra sem ninguem configurar IP no PC de captura (decisao D3).
+        terra = str(linha_emb["terra_url"] or "").strip().rstrip("/")
+        return self._json(201, {"id": ident, "chave": licenca_modulo.gerar_token(chave, terra, emb),
+                                "chave_base": chave, "embarcacao_id": emb, "terra_url": terra,
                                 "validade_tipo": tipo, "validade_em": quando, "maquinas_max": maquinas,
-                                "formato": "XXXX-XXXX-XXXX-XXXX"})
+                                "formato": ("chave com o endereço do lado terra dentro" if terra
+                                            else "XXXX-XXXX-XXXX-XXXX")})
 
     def _licenca_acao(self, u) -> None:
         """revogar / reativar / reemitir (chave nova) / atualizar (prazo e nº de PCs)."""
