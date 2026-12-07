@@ -1,91 +1,130 @@
 {
- "schema-version": 1,
- "feature-dir": "_reversa_forward/020-a-agulha-no-trecho-e-o-marcador-do-agora",
- "feature-id": "020-a-agulha-no-trecho-e-o-marcador-do-agora",
- "short-name": "a-agulha-no-trecho-e-o-marcador-do-agora",
- "started-at": "2026-12-03T22:00:00-03:00",
- "updated-at": "2026-12-04T02:00:00-03:00",
- "current-stage": "sync",
- "stages-completed": [
-  "requirements",
-  "clarify",
-  "plan",
-  "to-do",
-  "coding",
-  "audit",
-  "sync"
- ],
- "artifacts": {
-  "requirements": "_reversa_forward/020-a-agulha-no-trecho-e-o-marcador-do-agora/requirements.md",
-  "roadmap": "_reversa_forward/020-a-agulha-no-trecho-e-o-marcador-do-agora/roadmap.md",
-  "actions": "_reversa_forward/020-a-agulha-no-trecho-e-o-marcador-do-agora/actions.md",
-  "audit": "_reversa_forward/020-a-agulha-no-trecho-e-o-marcador-do-agora/audit.md",
-  "prova-da-rodada": "tests/e2e-a-agulha-no-trecho-e-o-marcador-do-agora.py"
- },
- "hermes-plan": ".hermes/plans/2026-12-03-a-agulha-no-trecho-e-o-marcador-do-agora.md",
- "feature-anterior": {
-  "feature-dir": "_reversa_forward/019-a-agulha-e-a-selecao-da-fita",
-  "short-name": "a-agulha-e-a-selecao-da-fita"
- },
- "round": "0.53.0",
- "note": "03-04/12/2026: a rodada 020 esta' FECHADA. O dono devolveu a 0.52.0 NO AR com DOIS pedidos: *quando eu seleciono um trecho, a agulha precisa ir para esse trecho e ficar mostrando so' esse trecho no player* e *como o marcador amarelo mostra o momento atual se nao esta' em sincronia com o horario do computador e esta' 1 minuto antes do final da gravacao?*. Eram TRES defeitos, medidos antes de mexer (sonda 025, na tela real com API local + Chromium e 241 blocos semeados em volta do agora): (a) o MARCADOR DO 'AGORA' CONGELAVA — o `#ldd-agora` ficou em 814,01 enquanto o relogio andou 0,70 min em 45 s (o marcador andou 0,00 min) e a defasagem contra o relogio cresceu de 0,42 para 1,17 min; a causa e' o 'agora' ser `getHours()*60 + getMinutes()` (o MINUTO CHEIO, sem os segundos) lido so' dentro do `desenharLinhaDoDia()` (que roda quando a TELA e' redesenhada) — como o acervo termina no bloco do minuto corrente, ele aparecia 1 min antes do fim da gravacao; (b) o PLAYER VAZAVA do trecho — o `aoTerminarSlot()` ia para o `proximoBlocoDe()` (o proximo do CATALOGO) SEM consultar a selecao; (c) o ARRaste nao levava a agulha nem o player ao trecho (so' o clique abria). Correcao: o 'agora' ganha os segundos (`minutosDoAgora()`) e um TIQUE de 1 s que move so' o marcador (sem redesenhar a fita, sem pedir nada ao bordo); nasce o TETO DO TRECHO (`limitesDoTrecho`, o MESMO criterio do `minutosDaSelecao` da 019 — `floor(de)` a `ceil(ate)-1`, os blocos que o terra pede ao bordo) e o `proximoBlocoDe` fica preso a ele: no ultimo bloco do trecho o player VOLTA AO PRIMEIRO (D-1, dono: *repete o trecho*); e o arraste passa a levar a agulha ao COMEÇO do trecho e a abrir o player no bloco que cobre o `de`. A prova nova `tests/e2e-a-agulha-no-trecho-e-o-marcador-do-agora.py` mede na tela real: o marcador ANDANDO (>= 0,05 min em 10 s, defasagem <= 5 s), a agulha no começo do trecho e o ciclo do trecho pelo `ended` REAL do <video> (o caminho do `aoTerminarSlot`): VERMELHA na 0.52.0 (3 falhas) e TUDO VERDE depois. O app de captura segue CONGELADO; o bordo continua mandando blocos de 60 s. Regressao 95 -> 96 provas.",
- "feature": "a-agulha-no-trecho-e-o-marcador-do-agora",
- "closed-features": [
-  {
-   "feature-dir": "_reversa_forward/012-tela-de-gravacoes-os-seis-ajustes",
-   "short-name": "tela-de-gravacoes-os-seis-ajustes",
-   "round": "0.45.0",
-   "closed-at": "2026-12-02",
-   "note": "os seis ajustes da tela de Gravacoes (as abas, o seletor, os controles, a tela cheia da janela e o cancelar do HD): publicada na 0.45.0, regressao 88/88 e release v0.45.0 (id 466349722)."
+  "schema-version": 1,
+  "feature-dir": "_reversa_forward/026-o-fuso-a-cota-e-as-cameras-que-gravam",
+  "feature-id": "026-o-fuso-a-cota-e-as-cameras-que-gravam",
+  "short-name": "o-fuso-a-cota-e-as-cameras-que-gravam",
+  "started-at": "2026-12-03T22:00:00-03:00",
+  "updated-at": "2026-12-04T02:00:00-03:00",
+  "current-stage": "audit",
+  "stages-completed": [
+    "requirements",
+    "clarify",
+    "plan",
+    "to-do",
+    "coding",
+    "audit"
+  ],
+  "artifacts": {
+    "requirements": "_reversa_forward/026-o-fuso-a-cota-e-as-cameras-que-gravam/requirements.md",
+    "actions": "_reversa_forward/026-o-fuso-a-cota-e-as-cameras-que-gravam/actions.md",
+    "audit": "_reversa_forward/026-o-fuso-a-cota-e-as-cameras-que-gravam/audit.md"
   },
-  {
-   "feature-dir": "_reversa_forward/013-a-aba-linha-do-tempo-e-as-duas-listas",
-   "short-name": "a-aba-linha-do-tempo-e-as-duas-listas",
-   "round": "0.46.0",
-   "closed-at": "2026-12-02",
-   "note": "a tela de Gravacoes igual ao mockup congelado (a aba 'Linha do tempo' como inicial, as duas listas em cartao, o cabecalho e a barra do player): publicada na 0.46.0, prova 44/44, regressao 89/89 e release v0.46.0 (id 466419034)."
+  "hermes-plan": ".hermes/plans/2026-12-07-correcao-hd-fuso-cota-cameras.md",
+  "feature-anterior": {
+    "feature-dir": "_reversa_forward/025-a-agulha-no-inicio-do-trecho",
+    "short-name": "a-agulha-no-inicio-do-trecho"
   },
-  {
-   "feature-dir": "_reversa_forward/014-a-tela-como-o-dono-pediu",
-   "short-name": "a-tela-como-o-dono-pediu",
-   "round": "0.47.0",
-   "closed-at": "2026-12-02",
-   "note": "a tela de Gravacoes com os componentes do mockup NO LUGAR (a pausa na barra, 'tela cheia' com rotulo, o seletor de camera a' vista, o 'baixar o trecho' do trecho marcado, o trecho sem SPS/PPS fora da fita e o nome da camera na lista): publicada na 0.47.0, prova vermelha 00611f7 (13 falhas) -> 22-25 OK, regressao 90/90 e release v0.47.0 (id 466542353)."
-  },
-  {
-   "feature-dir": "_reversa_forward/015-a-fita-o-cabecalho-e-as-abas",
-   "short-name": "a-fita-o-cabecalho-e-as-abas",
-   "round": "0.48.0",
-   "closed-at": "2026-12-02",
-   "note": "a fita marcando SO' o que o cliente arrasta, as abas funcionando com o player aberto e o cabecalho do player como o print. Publicada na 0.48.0: prova vermelha 14 falhas -> TUDO VERDE, regressao 91/91, release v0.48.0 (id 466626020), VPS 0.48.0 `active`. A 016 (0.49.0) mostrou que esta prova era refem da HORA do dia e que o link do baixar dela media o pedido, nao o arquivo — as duas coisas foram corrigidas na 016."
-  },
-  {
-   "feature-dir": "_reversa_forward/016-a-tela-fixa-o-clique-na-fita-e-o-baixar",
-   "short-name": "a-tela-fixa-o-clique-na-fita-e-o-baixar",
-   "round": "0.49.0",
-   "closed-at": "2026-12-02",
-   "note": "a tela de Gravacoes fixa, o clique na fita que nao troca o trecho por uma tela vazia nem apaga o trecho marcado, e o 'baixar o trecho' que so' oferece o link com o arquivo em terra. Publicada na 0.49.0: prova vermelha 5 falhas -> TUDO VERDE, regressao 91 -> 92 provas (92/92), release v0.49.0 (id 466745737), VPS 0.49.0 `active`. A 017 (0.50.0) mostrou que tres provas mediam a barra de reproducao e o cabecalho do player — que a 017 removeu do rodape — e as alinhou."
-  },
-  {
-   "feature-dir": "_reversa_forward/017-o-player-no-palco-da-tela-de-gravacoes",
-   "short-name": "o-player-no-palco-da-tela-de-gravacoes",
-   "round": "0.50.0",
-   "closed-at": "2026-12-03",
-   "note": "o player passa a dominar a tela de Gravacoes: a imagem do radar mais que DOBRA (8,2% -> 52,6% da altura em 1366x768), o topo cai de 160 para 115 px, a fita de 168 para 136 px, a barra de reproducao e a linha da nota saem do cartao e os mesmos comandos voltam nas LATERAIS PRETAS (cada um UMA vez, nenhum sobre a imagem). Publicada na 0.50.0: prova vermelha 14 falhas -> TUDO VERDE, regressao 92 -> 93 provas (93/93), release v0.50.0 (id 467725575), VPS 0.50.0 `active`. A 018 (0.51.0) nao mexeu nessa geometria — acrescentou a presenca (batimento) e a banda medida ao pedido do trecho do HD."
-  },
-  {
-   "feature-dir": "_reversa_forward/018-a-banda-e-o-ninguem-acompanhando-no-hd",
-   "short-name": "a-banda-e-o-ninguem-acompanhando-no-hd",
-   "round": "0.51.0",
-   "closed-at": "2026-12-03",
-   "note": "o pedido do trecho do HD passa a ter PRESENCA e VAZAO: a tela de Gravacoes bate ponto enquanto aberta (rota nova `/api/hd/pedido/<id>/batimento`, so' o dono — 403 para outro cliente) e sem batimento por 60 s (a MESMA janela do ao vivo) o pedido vira `cancelado` com o motivo e o PARCIAL que ja' chegou a terra sai; a BANDA MEDIDA (`bytes x 8 / segundos`) e' publicada no catalogo e escrita na tela por `textoDaBanda(p)`. O bordo para sem o app de captura mudar uma linha (`pedidos_de_hd()` so' oferece `estado='pedido'`). Publicada na 0.51.0: prova vermelha 12 falhas -> TUDO VERDE (19/19), regressao 93 -> 94 provas (94/94), release v0.51.0 (id 467871170), VPS 0.51.0 `active`. A 019 (0.52.0) nao mexeu nessa presenca/banda — corrigiu a agulha e o recorte da fita."
-  },
-  {
-   "feature-dir": "_reversa_forward/019-a-agulha-e-a-selecao-da-fita",
-   "short-name": "a-agulha-e-a-selecao-da-fita",
-   "round": "0.52.0",
-   "closed-at": "2026-12-03",
-   "note": "a agulha e o recorte da fita caem ONDE o cliente clica, no segundo: o clique e o arraste deixam de arredondar ao minuto (`S.cursor = a.base`; o `minutoDoEvento` ao segundo), o limiar do arrasto vira `min(1 min, 4 px)`, o `minutosDaSelecao` passa a cobrir a marcacao pelo bloco (`ceil(ate)-floor(de)`) e o palco do player NUNCA mais some (a fita nao desce 475 px). Publicada na 0.52.0: prova vermelha 19 falhas -> TUDO VERDE, regressao 94 -> 95 provas (95/95), release v0.52.0 (id 468016802). A 020 (0.53.0) nao mexeu nisso — levou a agulha ao trecho, prendeu o player ao trecho e pos o marcador do 'agora' para andar."
-  }
- ]
+  "round": "0.59.0",
+  "note": "Fuso BRT/UTC, cota sempre visivel e cameras que gravam (admin). Nada publicado: aguarda o teste do dono. Parte C (bordo) em aberto.",
+  "feature": "a-agulha-no-trecho-e-o-marcador-do-agora",
+  "closed-features": [
+    {
+      "feature-dir": "_reversa_forward/012-tela-de-gravacoes-os-seis-ajustes",
+      "short-name": "tela-de-gravacoes-os-seis-ajustes",
+      "round": "0.45.0",
+      "closed-at": "2026-12-02",
+      "note": "os seis ajustes da tela de Gravacoes (as abas, o seletor, os controles, a tela cheia da janela e o cancelar do HD): publicada na 0.45.0, regressao 88/88 e release v0.45.0 (id 466349722)."
+    },
+    {
+      "feature-dir": "_reversa_forward/013-a-aba-linha-do-tempo-e-as-duas-listas",
+      "short-name": "a-aba-linha-do-tempo-e-as-duas-listas",
+      "round": "0.46.0",
+      "closed-at": "2026-12-02",
+      "note": "a tela de Gravacoes igual ao mockup congelado (a aba 'Linha do tempo' como inicial, as duas listas em cartao, o cabecalho e a barra do player): publicada na 0.46.0, prova 44/44, regressao 89/89 e release v0.46.0 (id 466419034)."
+    },
+    {
+      "feature-dir": "_reversa_forward/014-a-tela-como-o-dono-pediu",
+      "short-name": "a-tela-como-o-dono-pediu",
+      "round": "0.47.0",
+      "closed-at": "2026-12-02",
+      "note": "a tela de Gravacoes com os componentes do mockup NO LUGAR (a pausa na barra, 'tela cheia' com rotulo, o seletor de camera a' vista, o 'baixar o trecho' do trecho marcado, o trecho sem SPS/PPS fora da fita e o nome da camera na lista): publicada na 0.47.0, prova vermelha 00611f7 (13 falhas) -> 22-25 OK, regressao 90/90 e release v0.47.0 (id 466542353)."
+    },
+    {
+      "feature-dir": "_reversa_forward/015-a-fita-o-cabecalho-e-as-abas",
+      "short-name": "a-fita-o-cabecalho-e-as-abas",
+      "round": "0.48.0",
+      "closed-at": "2026-12-02",
+      "note": "a fita marcando SO' o que o cliente arrasta, as abas funcionando com o player aberto e o cabecalho do player como o print. Publicada na 0.48.0: prova vermelha 14 falhas -> TUDO VERDE, regressao 91/91, release v0.48.0 (id 466626020), VPS 0.48.0 `active`. A 016 (0.49.0) mostrou que esta prova era refem da HORA do dia e que o link do baixar dela media o pedido, nao o arquivo — as duas coisas foram corrigidas na 016."
+    },
+    {
+      "feature-dir": "_reversa_forward/016-a-tela-fixa-o-clique-na-fita-e-o-baixar",
+      "short-name": "a-tela-fixa-o-clique-na-fita-e-o-baixar",
+      "round": "0.49.0",
+      "closed-at": "2026-12-02",
+      "note": "a tela de Gravacoes fixa, o clique na fita que nao troca o trecho por uma tela vazia nem apaga o trecho marcado, e o 'baixar o trecho' que so' oferece o link com o arquivo em terra. Publicada na 0.49.0: prova vermelha 5 falhas -> TUDO VERDE, regressao 91 -> 92 provas (92/92), release v0.49.0 (id 466745737), VPS 0.49.0 `active`. A 017 (0.50.0) mostrou que tres provas mediam a barra de reproducao e o cabecalho do player — que a 017 removeu do rodape — e as alinhou."
+    },
+    {
+      "feature-dir": "_reversa_forward/017-o-player-no-palco-da-tela-de-gravacoes",
+      "short-name": "o-player-no-palco-da-tela-de-gravacoes",
+      "round": "0.50.0",
+      "closed-at": "2026-12-03",
+      "note": "o player passa a dominar a tela de Gravacoes: a imagem do radar mais que DOBRA (8,2% -> 52,6% da altura em 1366x768), o topo cai de 160 para 115 px, a fita de 168 para 136 px, a barra de reproducao e a linha da nota saem do cartao e os mesmos comandos voltam nas LATERAIS PRETAS (cada um UMA vez, nenhum sobre a imagem). Publicada na 0.50.0: prova vermelha 14 falhas -> TUDO VERDE, regressao 92 -> 93 provas (93/93), release v0.50.0 (id 467725575), VPS 0.50.0 `active`. A 018 (0.51.0) nao mexeu nessa geometria — acrescentou a presenca (batimento) e a banda medida ao pedido do trecho do HD."
+    },
+    {
+      "feature-dir": "_reversa_forward/018-a-banda-e-o-ninguem-acompanhando-no-hd",
+      "short-name": "a-banda-e-o-ninguem-acompanhando-no-hd",
+      "round": "0.51.0",
+      "closed-at": "2026-12-03",
+      "note": "o pedido do trecho do HD passa a ter PRESENCA e VAZAO: a tela de Gravacoes bate ponto enquanto aberta (rota nova `/api/hd/pedido/<id>/batimento`, so' o dono — 403 para outro cliente) e sem batimento por 60 s (a MESMA janela do ao vivo) o pedido vira `cancelado` com o motivo e o PARCIAL que ja' chegou a terra sai; a BANDA MEDIDA (`bytes x 8 / segundos`) e' publicada no catalogo e escrita na tela por `textoDaBanda(p)`. O bordo para sem o app de captura mudar uma linha (`pedidos_de_hd()` so' oferece `estado='pedido'`). Publicada na 0.51.0: prova vermelha 12 falhas -> TUDO VERDE (19/19), regressao 93 -> 94 provas (94/94), release v0.51.0 (id 467871170), VPS 0.51.0 `active`. A 019 (0.52.0) nao mexeu nessa presenca/banda — corrigiu a agulha e o recorte da fita."
+    },
+    {
+      "feature-dir": "_reversa_forward/019-a-agulha-e-a-selecao-da-fita",
+      "short-name": "a-agulha-e-a-selecao-da-fita",
+      "round": "0.52.0",
+      "closed-at": "2026-12-03",
+      "note": "a agulha e o recorte da fita caem ONDE o cliente clica, no segundo: o clique e o arraste deixam de arredondar ao minuto (`S.cursor = a.base`; o `minutoDoEvento` ao segundo), o limiar do arrasto vira `min(1 min, 4 px)`, o `minutosDaSelecao` passa a cobrir a marcacao pelo bloco (`ceil(ate)-floor(de)`) e o palco do player NUNCA mais some (a fita nao desce 475 px). Publicada na 0.52.0: prova vermelha 19 falhas -> TUDO VERDE, regressao 94 -> 95 provas (95/95), release v0.52.0 (id 468016802). A 020 (0.53.0) nao mexeu nisso — levou a agulha ao trecho, prendeu o player ao trecho e pos o marcador do 'agora' para andar."
+    },
+    {
+      "feature-dir": "_reversa_forward/020-a-agulha-no-trecho-e-o-marcador-do-agora",
+      "short-name": "a-agulha-no-trecho-e-o-marcador-do-agora",
+      "round": "0.53.0",
+      "closed-at": "2026-12-07",
+      "note": "release v0.53.0"
+    },
+    {
+      "feature-dir": "_reversa_forward/021-a-agulha-onde-eu-clico",
+      "short-name": "a-agulha-onde-eu-clico",
+      "round": "0.54.0",
+      "closed-at": "2026-12-07",
+      "note": "commit cf24c4c; release id 468322595"
+    },
+    {
+      "feature-dir": "_reversa_forward/022-a-agulha-volta-no-ate",
+      "short-name": "a-agulha-volta-no-ate",
+      "round": "0.55.0",
+      "closed-at": "2026-12-07",
+      "note": "commit 9c720bd; release id 469368443"
+    },
+    {
+      "feature-dir": "_reversa_forward/023-a-camera-que-dorme",
+      "short-name": "a-camera-que-dorme",
+      "round": "0.56.0",
+      "closed-at": "2026-12-07",
+      "note": "commit 0b80b2e; release id 469426957"
+    },
+    {
+      "feature-dir": "_reversa_forward/024-a-tela-de-gravacoes",
+      "short-name": "a-tela-de-gravacoes",
+      "round": "0.57.0",
+      "closed-at": "2026-12-07",
+      "note": "commit 0f877c3; release id 469499161"
+    },
+    {
+      "feature-dir": "_reversa_forward/025-a-agulha-no-inicio-do-trecho",
+      "short-name": "a-agulha-no-inicio-do-trecho",
+      "round": "0.58.0",
+      "closed-at": "2026-12-07",
+      "note": "commit 3d28eba; release id 469589091"
+    }
+  ]
 }

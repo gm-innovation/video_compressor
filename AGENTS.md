@@ -2,6 +2,14 @@
 
 > Framework de Engenharia Reversa instalado neste projeto.
 
+## REGRA DE OURO (dono, 07/12/2026) — "tudo passa pelo reversa antes de qualquer coisa"
+
+**Nenhum pedido de mudança neste repo começa sem o pipeline forward do Reversa**, seja plano, spec ou código:
+`requirements → clarify → plan → to-do` fecham **antes da primeira linha de código**; `coding` só depois;
+`audit` só **depois de medir**. Vale para o dono, para qualquer sessão e para qualquer agente (inclusive
+codificação terceirizada: o briefing SAI dos artefatos do Reversa). O plano do Hermes
+(`.hermes/plans/<data>-<slug>.md`) é o **apontador**, não substitui o artefato em `_reversa_forward/<NNN>-<slug>/`.
+
 ## Como usar
 
 Use o fluxo adequado no chat:

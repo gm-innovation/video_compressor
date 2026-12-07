@@ -194,22 +194,32 @@ def _ultimo_ts(itens: list[dict]) -> float:
     return sum(float(i.get("segundos") or 0.0) for i in itens)
 
 
+def _com_fuso(v) -> dt.datetime:
+    """ISO com ou sem fuso como datetime NO FUSO LOCAL — o eixo do tempo e' UM so' (0.59.0).
+
+    O nome do bloco passou a carregar o fuso (o erro de 3h do dono, 07/12/2026); o indice do acervo
+    tem trechos de antes e de depois. Ler os dois lados com o MESMO eixo evita comparar naive com aware.
+    """
+    t = dt.datetime.fromisoformat(str(v))
+    return t if t.tzinfo else t.astimezone()
+
+
 def achar(acervo, camera: str, quando: str) -> dict | None:
     """O trecho que contem o instante ISO pedido (o que a fita/linha do tempo pergunta)."""
     try:
-        alvo = dt.datetime.fromisoformat(quando)
+        alvo = _com_fuso(quando)
     except Exception:
         return None
     itens = ler_indice(acervo, camera)
     for i, it in enumerate(itens):
         try:
-            ini = dt.datetime.fromisoformat(it["inicio"])
+            ini = _com_fuso(it["inicio"])
         except Exception:
             continue
         fim = ini + dt.timedelta(seconds=float(it.get("segundos") or 0.0))
         if i + 1 < len(itens):
             try:
-                fim = dt.datetime.fromisoformat(itens[i + 1]["inicio"])
+                fim = _com_fuso(itens[i + 1]["inicio"])
             except Exception:
                 pass
         if ini <= alvo < fim:

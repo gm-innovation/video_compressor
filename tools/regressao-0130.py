@@ -286,6 +286,9 @@ PROVAS = (
     # captura mediu; o cliente escolhe o período clicando (calendário + hora + minuto + atalhos) e toca o
     # trecho com linha do tempo — o bloco sai MP4 FRAGMENTADO, então o play toca o que já chegou (D4).
     "tests/test-escolha-do-disco-e-cota-do-hd.py",
+    "tests/test-o-fuso-do-bloco-e-do-dono.py",
+    "tests/test-as-cameras-que-gravam-e-o-admin.py",
+    "tests/e2e-o-painel-do-hd-e-das-cameras.py",
     # (o `e2e-play-do-trecho-e-seletor-sem-digitar.py` da 0.28.0 foi REESCRITO na 0.34.0 e esta' na lista
     #  no topo, com as outras duas provas daquela rodada — sem filtro `de…ate'`, so' o DIA)
     "tests/e2e-saude-do-bordo-no-admin.py",

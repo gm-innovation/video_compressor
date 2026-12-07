@@ -42,6 +42,35 @@
   #ao-vivo .acoes-da-janela { display: flex; gap: 8px; align-items: center; padding: 0 10px 6px; }
   #ao-vivo .selo-gravacao { display: block; padding: 0 10px 8px; font-size: 12px; }
   #ao-vivo .selo-gravacao.no-ar { color: #7ee2a8; font-weight: 600; }
+
+  /* -------- PAINEL DO HD E DAS CÂMERAS QUE GRAVAM (dono, 07/12/2026: "UI horrível! está tudo muito
+     bagunçado, precisa melhorar esse design"). O painel vivia dentro de uma `.linha-form` — um grid
+     auto-fit de 190px — então CADA rótulo, CADA checkbox e CADA nota virava uma coluna, e o caminho
+     longo do disco vazava por cima do rótulo vizinho. Agora são DOIS cartões (o disco/cota e as
+     câmeras) lado a lado, cada um com o conteúdo empilhado, e a ação numa linha própria embaixo. */
+  .hd-painel { display: grid; gap: 12px; margin: 12px 0 10px; }
+  .hd-cartao { border: 1px solid var(--borda); border-radius: 10px; background: var(--painel2); padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .hd-cab { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .hd-cab strong { font-size: 12px; letter-spacing: .6px; text-transform: uppercase; color: var(--texto); }
+  .hd-conta { font-size: 11px; color: var(--texto2); }
+  .hd-linha { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; }
+  .hd-caminho { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; color: var(--texto); background: rgba(0,0,0,.28); border: 1px solid var(--borda); border-radius: 6px; padding: 6px 8px; overflow-wrap: anywhere; }
+  .hd-meta { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12px; color: var(--texto2); }
+  .hd-meta > span { display: inline-flex; align-items: baseline; gap: 6px; }
+  .hd-meta > span > span, .hd-meta i { color: var(--texto2); font-style: normal; }
+  .hd-meta b { color: var(--texto); font-weight: 600; }
+  .hd-campo { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: var(--texto2); margin: 0; }
+  .hd-campo .campo { width: 96px; }
+  .hd-dica { font-size: 12px; line-height: 1.5; color: var(--texto2); }
+  .hd-cams { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 2px 14px; margin-left: -8px; }
+  .hd-cam { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px; padding: 7px 8px; border: 1px solid transparent; border-radius: 6px; cursor: pointer; margin: 0; }
+  .hd-cam:hover { background: rgba(255,255,255,.04); }
+  .hd-cam:has(input:checked) { border-color: var(--borda2); background: rgba(226,96,74,.07); }
+  .hd-cam input { accent-color: var(--marca); margin: 0; }
+  .hd-cam .hd-nome { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: var(--texto); }
+  .hd-cam .hd-radar { font-size: 11px; color: var(--texto2); white-space: nowrap; }
+  .hd-acoes { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+  .hd-acoes .hd-pub { font-size: 12px; color: var(--texto2); }
 </style>
 </head><body>
 

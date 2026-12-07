@@ -3228,6 +3228,12 @@ function cartaoDaEmbarcacao(emb) {
        mais escolhe"). O PC de captura MEDE os discos e manda no retrato; aqui o admin ESCOLHE. Com UM
        disco só não há o que escolher (a tela diz isso). A escolha viaja pela config publicada — o mesmo
        caminho da gravação contínua: o bordo olha, aplica e reinicia o gravador. Nada gravado é movido. */
+    /* QUAL DISCO, QUANTO DELE E QUAIS CÂMERAS GRAVAM (dono, 27/11/2026 e 07/12/2026)
+       O PC de captura MEDE os discos e manda no retrato; aqui o admin ESCOLHE o disco, a cota e as
+       câmeras que gravam. A escolha viaja pela config publicada (o bordo olha, aplica e reinicia o
+       gravador); nada do que já foi gravado é movido. DESENHO EM DOIS CARTÕES (dono, 07/12/2026:
+       "está tudo muito bagunçado, precisa melhorar esse design"): antes tudo caía numa `.linha-form`
+       (um grid auto-fit de 190px) e o caminho longo do disco vazava por cima do rótulo vizinho. */
     const sHd = emb.saude || {};
     const discosDoBordo = (sHd.discos || []).filter((d) => d && d.caminho);
     const cfgHd = (A.teto || {})[emb.id] || { chaves: [], aplicadas: [] };
@@ -3236,60 +3242,155 @@ function cartaoDaEmbarcacao(emb) {
     const aplicHd = (cfgHd.aplicadas || []).filter((x) => x.camera_id === '' && x.chave === 'hd_disco').pop();
     const aplicCota = (cfgHd.aplicadas || []).filter((x) => x.camera_id === '' && x.chave === 'hd_cota_gb').pop();
     const emUso = discosDoBordo.find((d) => d.gravando) || discosDoBordo[0] || null;
-    const cd = document.createElement('div'); cd.className = 'linha-form';
-    const rotHd = document.createElement('span'); rotHd.className = 'nota';
-    rotHd.textContent = discosDoBordo.length
-      ? ('HD do radar: ' + (emUso ? (emUso.caminho + ' (' + numeroDaFrota(emUso.livre_gb) + ' GB livres de '
-            + numeroDaFrota(emUso.total_gb) + ' GB)') : '—')
-         + (sHd.hd_escolha_cota_gb ? ' · cota ' + numeroDaFrota(sHd.hd_escolha_cota_gb, ' GB', 0) : ' · sem cota escolhida')
-         + ' · ' + (sHd.hd_escolha_origem === 'admin' ? 'escolha do admin' : 'padrão da instalação'))
-      : 'HD do radar: o PC de captura ainda não mediu os discos desta máquina (sem retrato de saúde).';
-    cd.appendChild(rotHd);
-    if (discosDoBordo.length <= 1) {
-      cd.appendChild(notaDe(discosDoBordo.length === 1
-        ? 'esta máquina tem um disco só: a gravação fica nele — não há disco para escolher.'
-        : 'o seletor de disco aparece quando o PC de captura medir os discos (retrato de saúde).'));
-    } else if (A.usuario.papel === 'admin') {
-      const sel = document.createElement('select'); sel.className = 'campo'; sel.id = 'hd-disco-' + emb.id;
-      sel.title = 'os discos abaixo foram MEDIDOS pelo próprio PC de captura';
-      for (const d of discosDoBordo) {
-        const o = document.createElement('option'); o.value = d.caminho;
-        o.textContent = d.caminho + ' — ' + numeroDaFrota(d.livre_gb) + '/' + numeroDaFrota(d.total_gb)
-          + ' GB livres' + (d.gravando ? ' (gravando agora)' : '');
-        sel.appendChild(o);
+    const ehAdmin = A.usuario.papel === 'admin';
+    const desejadoDe = (chave) => ((cfgHd.chaves || []).filter((x) => x.camera_id === '' && x.chave === chave).pop() || null);
+    const desejouCams = desejadoDe('hd_cameras');
+    const aplicCams = ((cfgHd.aplicadas || []).filter((x) => x.camera_id === '' && x.chave === 'hd_cameras').pop() || null);
+
+    /* "número + rótulo" numa linha só — o cabeçalho do cartão não vira um parágrafo corrido. */
+    const dado = (rotulo, valor) => {
+      const s = document.createElement('span');
+      const r = document.createElement('span'); r.textContent = rotulo;
+      const b = document.createElement('b'); b.textContent = valor;
+      s.appendChild(r); s.appendChild(b);
+      return s;
+    };
+    const cartaoHd = () => {
+      const c = document.createElement('div'); c.className = 'hd-cartao';
+      const cab = document.createElement('div'); cab.className = 'hd-cab';
+      c.appendChild(cab); return { c, cab };
+    };
+    const tituloDo = (cab, texto, selo) => {
+      const t = document.createElement('strong'); t.textContent = texto; cab.appendChild(t);
+      if (selo) cab.appendChild(selo);
+    };
+
+    const painel = document.createElement('div'); painel.className = 'hd-painel';
+    const acoes = document.createElement('div'); acoes.className = 'hd-acoes';
+
+    /* ---------- cartão 1 — o disco e a cota ---------- */
+    const c1 = cartaoHd();
+    tituloDo(c1.cab, 'HD do radar', discosDoBordo.length ? (() => {
+      const s = document.createElement('span');
+      s.className = 'tag ' + (emUso && emUso.gravando ? 'ok' : 'off');
+      s.textContent = emUso && emUso.gravando ? 'gravando' : 'parado';
+      return s;
+    })() : null);
+    if (!discosDoBordo.length) {
+      c1.c.appendChild(notaDe('o PC de captura ainda não mediu os discos desta máquina (sem retrato de saúde).'));
+    } else {
+      const caminho = document.createElement('div');
+      caminho.className = 'hd-caminho';
+      caminho.textContent = emUso ? emUso.caminho : '—';
+      c1.c.appendChild(caminho);
+      const meta = document.createElement('div'); meta.className = 'hd-meta';
+      if (emUso) meta.appendChild(dado('livre', numeroDaFrota(emUso.livre_gb) + ' de ' + numeroDaFrota(emUso.total_gb) + ' GB'));
+      meta.appendChild(dado('cota', sHd.hd_escolha_cota_gb ? numeroDaFrota(sHd.hd_escolha_cota_gb, ' GB', 0) : 'sem cota'));
+      meta.appendChild(dado('origem', sHd.hd_escolha_origem === 'admin' ? 'escolha do admin' : 'padrão da instalação'));
+      c1.c.appendChild(meta);
+    }
+    if (discosDoBordo.length === 1) {
+      c1.c.appendChild(notaDe('esta máquina tem um disco só: a gravação fica nele — não há disco para escolher.'));
+    }
+    painel.appendChild(c1.c);
+
+    /* ---------- cartão 2 — as câmeras que gravam (o admin escolhe) ---------- */
+    if (ehAdmin) {
+      const c2 = cartaoHd();
+      const escolhidas = String((desejouCams && desejouCams.valor) || '')
+        .split(',').map((s) => s.trim()).filter(Boolean);
+      const camsDaEmb = (A.cameras || []).filter((c) => c.embarcacao_id === emb.id);
+      const marcadasAgora = camsDaEmb.filter((c) => (escolhidas.length ? escolhidas.includes(c.id) : c.tipo === 'radar'));
+      const seloCam = document.createElement('span');
+      seloCam.className = 'hd-conta';
+      seloCam.textContent = camsDaEmb.length ? (marcadasAgora.length + ' de ' + camsDaEmb.length + ' marcadas') : '';
+      tituloDo(c2.cab, 'Quais câmeras gravam', camsDaEmb.length ? seloCam : null);
+      const dica = document.createElement('div'); dica.className = 'hd-dica';
+      dica.textContent = camsDaEmb.length
+        ? 'o radar de óleo é sempre gravado. marque as outras câmeras que o PC de captura deve gravar no HD.'
+        : 'esta embarcação ainda não tem câmeras no cadastro para escolher.';
+      c2.c.appendChild(dica);
+      const wrapCams = document.createElement('div'); wrapCams.className = 'hd-cams';
+      for (const c of camsDaEmb) {
+        const lab = document.createElement('label'); lab.className = 'hd-cam';
+        const cb = document.createElement('input'); cb.type = 'checkbox'; cb.value = c.id;
+        cb.className = 'hd-cam-' + emb.id;
+        cb.checked = marcadasAgora.includes(c);
+        const nome = document.createElement('span'); nome.className = 'hd-nome'; nome.textContent = c.rotulo || c.id;
+        lab.appendChild(cb); lab.appendChild(nome);
+        if (c.tipo === 'radar') {
+          const r = document.createElement('span'); r.className = 'hd-radar'; r.textContent = 'radar de óleo';
+          lab.appendChild(r);
+        }
+        wrapCams.appendChild(lab);
       }
-      const oPadrao = document.createElement('option'); oPadrao.value = '';
-      oPadrao.textContent = 'padrão da instalação (pasta do aplicativo)';
-      sel.appendChild(oPadrao);
-      sel.value = (desejaHd && String(desejaHd.valor || '')) || (emUso ? emUso.caminho : '');
-      const cota = document.createElement('input'); cota.className = 'campo'; cota.type = 'number';
+      c2.c.appendChild(wrapCams);
+      /* a cota e o disco (este só quando há mais de um) moram no cartão 1 */
+      const cota = document.createElement('input');
+      cota.className = 'campo'; cota.type = 'number';
       cota.min = '0.1'; cota.step = '0.1'; cota.id = 'hd-cota-' + emb.id;
-      cota.placeholder = 'cota em GB (vazio = sem cota)';
+      cota.placeholder = 'vazio';
       cota.title = 'quanto do disco a gravação pode usar; ao bater, o trecho mais antigo sai';
       cota.value = (desejaCota && String(desejaCota.valor || '')) || (sHd.hd_escolha_cota_gb || '');
+      const linhaCota = document.createElement('label');
+      linhaCota.className = 'hd-campo';
+      linhaCota.appendChild(document.createTextNode('cota de gravação'));
+      linhaCota.appendChild(cota);
+      const unid = document.createElement('span'); unid.textContent = 'GB (vazio = sem cota)';
+      linhaCota.appendChild(unid);
+      const linhaAjustes = document.createElement('div'); linhaAjustes.className = 'hd-linha';
+      linhaAjustes.appendChild(linhaCota);
+      let sel = null;
+      if (discosDoBordo.length > 1) {
+        sel = document.createElement('select'); sel.className = 'campo'; sel.id = 'hd-disco-' + emb.id;
+        sel.title = 'os discos abaixo foram medidos pelo próprio PC de captura';
+        for (const d of discosDoBordo) {
+          const o = document.createElement('option'); o.value = d.caminho;
+          o.textContent = d.caminho + ' — ' + numeroDaFrota(d.livre_gb) + '/' + numeroDaFrota(d.total_gb)
+            + ' GB livres' + (d.gravando ? ' (gravando agora)' : '');
+          sel.appendChild(o);
+        }
+        const oPadrao = document.createElement('option'); oPadrao.value = '';
+        oPadrao.textContent = 'padrão da instalação (pasta do aplicativo)';
+        sel.appendChild(oPadrao);
+        sel.value = (desejaHd && String(desejaHd.valor || '')) || (emUso ? emUso.caminho : '');
+        const linhaDisco = document.createElement('label');
+        linhaDisco.className = 'hd-campo';
+        linhaDisco.appendChild(document.createTextNode('disco'));
+        linhaDisco.appendChild(sel);
+        linhaAjustes.appendChild(linhaDisco);
+      }
+      c1.c.appendChild(linhaAjustes);
       const btHd = botao('aplicar no PC de captura', 'mini', async () => {
-        const rr = await api('/api/hd/escolher', { method: 'POST', body: JSON.stringify({
-          embarcacao_id: emb.id, disco: sel.value, cota_gb: cota.value }) });
+        const marcadas = [];
+        for (const cb of wrapCams.querySelectorAll('input[type=checkbox]')) if (cb.checked) marcadas.push(cb.value);
+        const corpo = { embarcacao_id: emb.id, cota_gb: cota.value, cameras: marcadas };
+        corpo.disco = sel ? sel.value : ((desejaHd && String(desejaHd.valor || '')) || '');
+        const rr = await api('/api/hd/escolher', { method: 'POST', body: JSON.stringify(corpo) });
         await refazerCartaoDaEmbarcacao(emb.id);
         mostrarRecado(rr.ok ? ('escolha do HD publicada (v' + (((rr.corpo || {}).versao) || '?')
           + '): o PC de captura aplica e reinicia a gravação')
           : 'recusado: ' + (((rr.corpo || {}).erro) || JSON.stringify(rr.corpo)), !rr.ok);
       });
-      btHd.title = 'o PC grava no disco escolhido usando no máximo a cota; o que já foi gravado não é movido nem apagado';
-      cd.append(sel, cota, btHd);
-      const notaHd = document.createElement('span'); notaHd.className = 'nota';
-      notaHd.textContent = desejaHd
-        ? ('escolha publicada: ' + (desejaHd.valor || 'padrão')
+      btHd.title = 'o PC grava no disco escolhido usando no máximo a cota, e só das câmeras marcadas; o que já foi gravado não é movido nem apagado';
+      const notaHd = document.createElement('span');
+      notaHd.className = 'hd-pub';
+      notaHd.textContent = (desejaHd || desejouCams)
+        ? ('escolha publicada: ' + ((desejaHd && desejaHd.valor) || 'padrão')
            + (desejaCota && desejaCota.valor ? ' · ' + desejaCota.valor + ' GB' : ' · sem cota')
-           + (aplicHd && aplicHd.versao >= desejaHd.versao
+           + ' · câmeras: ' + ((desejouCams && desejouCams.valor) || 'padrão da instalação')
+           + (aplicHd && desejaHd && aplicHd.versao >= desejaHd.versao
                ? ' — o bordo aplicou' + (aplicHd.motivo ? ' (' + aplicHd.motivo + ')' : '')
-                 + (aplicCota && aplicCota.motivo ? ' [' + aplicCota.motivo + ']' : '')
+                 + (aplicCams && aplicCams.motivo ? ' [' + aplicCams.motivo + ']' : '')
                : ' — aguardando o bordo')
            + avisoDeVersao(cfgHd))
-        : 'o disco da gravação ainda não foi escolhido: vale o padrão da instalação (pasta do aplicativo).';
-      cd.appendChild(notaHd);
+        : 'a gravação ainda não foi escolhida: vale o padrão da instalação (pasta do aplicativo, só o radar de óleo).';
+      acoes.appendChild(btHd);
+      acoes.appendChild(notaHd);
+      painel.appendChild(c2.c);
     }
-    caixa.appendChild(cd);
+    caixa.appendChild(painel);
+    if (ehAdmin) caixa.appendChild(acoes);
   }
   caixa.appendChild(notaDe('Câmeras: ' + emb.resumo.cameras + ' · no ar: ' + emb.resumo.no_ar
     + ' · ativas: ' + emb.resumo.ativas

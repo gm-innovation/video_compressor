@@ -1165,7 +1165,10 @@ def _banda_do_pedido(p: dict) -> dict:
 # `versao`), o bordo OLHA, aplica SO' a diferenca e CONFIRMA o que aplicou.
 # --------------------------------------------------------------------------------------------
 CHAVES_DE_CONFIG = ("alvo_kbps", "teto_s", "gravacao_continua", "transmitir", "rotulo", "varrer",
-                    "hd_disco", "hd_cota_gb")
+                    "hd_disco", "hd_cota_gb", "hd_cameras")
+# `hd_cameras` (dono, 07/12/2026): "eu solicitei já há muito tempo essa alteração, o admin pode
+# selecionar as câmeras que serão gravadas além do radar de óleo". Ate' aqui a lista vinha SO' da
+# INSTALACAO (`LECSOR_HD_CAMERAS`) — agora o admin publica e o bordo obedece (`cameras_de_gravacao`).
 # `varrer` (dono, 26/11/2026): "nesta tela preciso também de um botão para refazer varredura... o app de
 # captura precisa refazer a varredura das câmeras, mas apenas inclui as que não estão aparecendo".
 # O pedido viaja pela configuracao publicada (o terra NAO abre conexao para o bordo, o bordo OLHA),
@@ -1318,6 +1321,14 @@ def publicar_config(embarcacao_id: str, camera_id: str, chave: str, valor: str, 
             if not 0.1 <= cota <= 100000:
                 return {"erro": "hd_cota_gb fora da faixa do produto (0,1 a 100000 GB)"}
             valor = f"{cota:g}"
+    if chave == "hd_cameras":
+        # QUAIS CAMERAS GRAVAM (dono, 07/12/2026): "o admin pode selecionar as câmeras que serão gravadas
+        # além do radar de óleo". E' da EMBARCACAO e vem numa linha, ids separados por virgula — vazio =
+        # a instalacao decide (o padrao do produto). NUNCA passa IP, senha, caminho ou credencial: so' id.
+        if cam:
+            return {"erro": "hd_cameras e' da embarcacao: quem grava e' o PC de captura (sem camera_id)"}
+        if any(ch in valor for ch in (chr(10), chr(13))) or len(valor) > 500:
+            return {"erro": "as cameras vem em uma linha de ate 500 caracteres"}
     if chave == "transmitir":
         # Ligar/desligar a transmissao de UMA camera: e' o que o dono chama de "quais cameras transmitem".
         if not cam:
@@ -1549,6 +1560,26 @@ def aplicar_hd_escolhido(chave: str, valor: str) -> dict:
             "reiniciou": reiniciou, "gravando": gravando}
 
 
+def aplicar_hd_cameras(valor: str) -> dict:
+    """O ADMIN escolhe QUAIS cameras GRAVAM (dono, 07/12/2026).
+
+    "eu solicitei já há muito tempo essa alteração, o admin pode selecionar as câmeras que serão gravadas
+    além do radar de óleo". Chega pela MESMA rota local das outras chaves (o bordo OLHA a config publicada
+    e aplica aqui — o terra nunca abre conexao para o bordo). A lista vira a escolha do HD desta maquina
+    (`gravacao_continua.definir_cameras`) e `cameras_de_gravacao()` passa a obedece-la; lista vazia = o
+    que a instalacao diz (`LECSOR_HD_CAMERAS`).
+    """
+    g = _modulo_da_gravacao_continua()
+    if not g:
+        return {"ok": False, "motivo": "este pacote nao tem o modulo de gravacao continua (ground/gravacao_continua.py)"}
+    ids = [x.strip() for x in str(valor or "").split(",") if x.strip()]
+    r = g.definir_cameras(ids)
+    if not r.get("ok"):
+        return {"ok": False, "motivo": r.get("motivo") or "nao consegui aplicar as cameras que gravam"}
+    return {"ok": True, "chave": "hd_cameras", "valor": ",".join(ids),
+            "cameras": r.get("cameras") or [], "motivo": r.get("motivo") or ""}
+
+
 def aplicar_config_local(camera_id: str, chave: str, valor: str) -> dict:
     """Aplica UMA chave no banco DESTA maquina (rota local, o agente do bordo chama).
 
@@ -1648,6 +1679,10 @@ def aplicar_config_local(camera_id: str, chave: str, valor: str) -> dict:
         # O BOTAO DO ADMIN chega por aqui (o agente chama esta rota local): a gravacao continua do radar
         # liga/desliga NA MAQUINA DE CAPTURA — o HD, o dispositivo e o anel sao locais (dono, 26/11/2026).
         return aplicar_gravacao_continua(valor)
+    if chave == "hd_cameras":
+        # QUAIS CAMERAS GRAVAM (dono, 07/12/2026): a lista publicada pelo admin vira a escolha DESTA
+        # maquina e a gravacao passa a obedece-la; lista vazia = a instalacao decide.
+        return aplicar_hd_cameras(valor)
     if chave in ("hd_disco", "hd_cota_gb"):
         # QUAL DISCO E QUANTO DELE (dono, 27/11/2026): a escolha do admin, aplicada NA MAQUINA (e' ela que
         # tem os discos). Trocar de disco reinicia o gravador; nada gravado e' movido.
@@ -2321,11 +2356,31 @@ def guardar_trecho_do_hd(pid: str, caminho: Path, bytes_recebidos: int, motivo: 
 INTERVALO_MAX_MINUTOS = 120
 
 
+def _fuso_do_bordo() -> dt.tzinfo:
+    """O fuso do BORDO — o nome do bloco e' a hora LOCAL da maquina de captura (dono, 07/12/2026).
+
+    "a hora que ele esta' fornecendo tem um erro de 3h, um deve estar em utc e outro em brt". O bordo
+    carimba o fuso no `inicio` (0.59.0); o dado VELHO, sem fuso, e' hora do BORDO — nunca da TERRA.
+    Instalacao em outro fuso corrige por `LECSOR_FUSO_BORDO` (formato `-03:00`).
+    """
+    bruto = (os.environ.get("LECSOR_FUSO_BORDO") or "").strip() or "-03:00"
+    m = re.match(r"^([+-])(\d{1,2}):?(\d{2})$", bruto)
+    if not m:
+        return dt.timezone(dt.timedelta(hours=-3))
+    sinal = -1 if m.group(1) == "-" else 1
+    return dt.timezone(sinal * dt.timedelta(hours=int(m.group(2)), minutes=int(m.group(3))))
+
+
 def _hora_do_bloco(v) -> "dt.datetime | None":
-    """Le' o `inicio` do bloco (ISO com fuso) sem estourar em dado velho/estranho."""
+    """Le' o `inicio` do bloco (ISO com fuso) sem estourar em dado velho/estranho.
+
+    Com fuso (o bordo passou a carimbar na 0.59.0) vale o fuso do proprio dado. Sem fuso (catalogo
+    antigo) vale o fuso do BORDO: era aqui que nascia o erro de 3h — o valor sem fuso era lido com o
+    fuso da TERRA (UTC), e o bloco "de agora" caia 3h fora.
+    """
     try:
         t = dt.datetime.fromisoformat(str(v or "").replace("Z", "+00:00"))
-        return t if t.tzinfo else t.replace(tzinfo=dt.datetime.now().astimezone().tzinfo)
+        return t if t.tzinfo else t.replace(tzinfo=_fuso_do_bordo())
     except Exception:  # noqa: BLE001
         return None
 
@@ -6351,12 +6406,31 @@ class Handler(SimpleHTTPRequestHandler):
             r2 = publicar_config(emb, "", "hd_cota_gb", cota, origem=(u["email"] if u else ""))
             if r2.get("erro"):
                 return self._json(422, r2)
-            auditar(u, "hd_escolhido", f"{emb} disco={disco or 'padrao'} cota={cota or 'sem cota'} (v{r2['versao']})",
+            # AS CAMERAS QUE GRAVAM (dono, 07/12/2026): "o admin pode selecionar as câmeras que serão
+            # gravadas além do radar de óleo". Viajam na MESMA escolha (o admin ve' as tres coisas juntas)
+            # — so' entram quando o corpo as manda, para nao apagar em cliente antigo.
+            cams = d.get("cameras")
+            r3 = None
+            if cams is not None:
+                if not isinstance(cams, (list, tuple)):
+                    cams = [cams]
+                lista = ",".join(str(x).strip() for x in cams if str(x).strip())
+                r3 = publicar_config(emb, "", "hd_cameras", lista, origem=(u["email"] if u else ""))
+                if r3.get("erro"):
+                    return self._json(422, r3)
+            auditar(u, "hd_escolhido",
+                    f"{emb} disco={disco or 'padrao'} cota={cota or 'sem cota'} "
+                    f"cameras={r3['valor'] if r3 else '-'} (v{r2['versao']})",
                     self.client_address[0])
-            return self._json(201, {"ok": True, "embarcacao_id": emb, "disco": r1["valor"],
-                                    "cota_gb": r2["valor"], "versao": r2["versao"],
-                                    "chaves": [{"chave": "hd_disco", "versao": r1["versao"]},
-                                               {"chave": "hd_cota_gb", "versao": r2["versao"]}]})
+            saida = {"ok": True, "embarcacao_id": emb, "disco": r1["valor"],
+                     "cota_gb": r2["valor"], "versao": r2["versao"],
+                     "chaves": [{"chave": "hd_disco", "versao": r1["versao"]},
+                                {"chave": "hd_cota_gb", "versao": r2["versao"]}]}
+            if r3:
+                saida["hd_cameras"] = r3["valor"]
+                saida["versao"] = max(int(r2["versao"]), int(r3["versao"]))
+                saida["chaves"].append({"chave": "hd_cameras", "versao": r3["versao"]})
+            return self._json(201, saida)
         if rota == "/api/config/aplicar":
             # ROTA LOCAL: quem chama e' o agente do bordo, nesta maquina. Aplica UMA chave aqui e diz
             # na cara quando nao aplica (nada de "achei que apliquei").

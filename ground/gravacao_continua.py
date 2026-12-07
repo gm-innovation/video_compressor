@@ -422,7 +422,10 @@ def gravando_agora(nome: str = "") -> bool:
         ultimo = dt.datetime.fromisoformat(bs[-1]["inicio"])
     except Exception:
         return False
-    return (dt.datetime.now() - ultimo).total_seconds() <= 2 * bloco_segundos() + 30
+    # `ultimo` vem do NOME do bloco e agora carrega o fuso (0.59.0): o "agora" tambem tem de ser aware,
+    # senao a conta explode (`can't subtract offset-naive and offset-aware datetimes`) — medido na prova
+    # `test-gravador-com-mais-de-uma-camera.py`.
+    return (dt.datetime.now().astimezone() - ultimo).total_seconds() <= 2 * bloco_segundos() + 30
 
 
 # ---------------------------------------------------------------- ESCOLHA DO DISCO E DA COTA (dono, 27/11/2026)
@@ -472,10 +475,37 @@ def escolha() -> dict:
         cota = float(bruto) if bruto not in (None, "") else None
     except (TypeError, ValueError):
         cota = None
+    cams = [str(x).strip() for x in (d.get("cameras") or []) if str(x).strip()]
     if not pasta and not cota:
-        return {"disco": "", "pasta": "", "cota_gb": None, "origem": "padrao", "em": ""}
+        return {"disco": "", "pasta": "", "cota_gb": None, "origem": "padrao", "em": "", "cameras": cams}
     return {"disco": str(d.get("disco") or ""), "pasta": pasta, "cota_gb": cota,
-            "origem": str(d.get("origem") or "admin"), "em": str(d.get("em") or "")}
+            "origem": str(d.get("origem") or "admin"), "em": str(d.get("em") or ""), "cameras": cams}
+
+
+def definir_cameras(lista) -> dict:
+    """O ADMIN escolhe QUAIS cameras gravam (dono, 07/12/2026).
+
+    "eu solicitei já há muito tempo essa alteração, o admin pode selecionar as câmeras que serão gravadas
+    além do radar de óleo". A lista mora na MESMA escolha do HD (`config.json`) e vence a instalacao
+    (`LECSOR_HD_CAMERAS`) na hora de gravar. Lista vazia = a instalacao decide (o padrao do produto).
+    """
+    cam: list[str] = []
+    for x in (lista or []):
+        c = str(x).strip()
+        if c and c not in cam:
+            cam.append(c)
+    d = _ler_escolha()
+    d["cameras"] = cam
+    d["cameras_em"] = dt.datetime.now().astimezone().isoformat(timespec="seconds")
+    d["cameras_origem"] = "admin"
+    try:
+        CONFIG_DO_HD.parent.mkdir(parents=True, exist_ok=True)
+        CONFIG_DO_HD.write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding="utf-8")
+    except Exception as e:  # noqa: BLE001
+        return {"ok": False, "motivo": f"nao consegui gravar as cameras da gravacao ({type(e).__name__}: {e})"}
+    return {"ok": True, "cameras": cam, "origem": "admin",
+            "motivo": (f"gravacao das cameras do admin: {', '.join(cam)}" if cam
+                       else "sem escolha do admin: as cameras que gravam sao as da instalacao")}
 
 
 def cota_bytes() -> int | None:
@@ -513,10 +543,11 @@ def definir_escolha(disco: str, cota_gb) -> dict:
     try:
         pasta.mkdir(parents=True, exist_ok=True)
         CONFIG_DO_HD.parent.mkdir(parents=True, exist_ok=True)
-        CONFIG_DO_HD.write_text(json.dumps(
-            {"disco": disco, "pasta": str(pasta), "cota_gb": cota, "origem": "admin",
-             "em": dt.datetime.now().astimezone().isoformat(timespec="seconds")},
-            ensure_ascii=False, indent=1), encoding="utf-8")
+        # a escolha do DISCO nao apaga a lista de CAMERAS que gravam (sao o mesmo arquivo)
+        conjunto = _ler_escolha()
+        conjunto.update({"disco": disco, "pasta": str(pasta), "cota_gb": cota, "origem": "admin",
+                         "em": dt.datetime.now().astimezone().isoformat(timespec="seconds")})
+        CONFIG_DO_HD.write_text(json.dumps(conjunto, ensure_ascii=False, indent=1), encoding="utf-8")
     except Exception as e:  # noqa: BLE001
         return {"ok": False, "motivo": f"nao consegui gravar a escolha ({type(e).__name__}: {e})"}
     if desejo_antes in ("0", "1") and pasta != antes:
@@ -822,10 +853,17 @@ def pasta_dos_blocos(nome: str = "") -> pathlib.Path:
 def cameras_de_gravacao() -> list[str]:
     """As cameras que ESTA instalacao grava (feature 010, F4).
 
-    A lista vem da INSTALACAO (`LECSOR_HD_CAMERAS=radar,flir`), sempre com o ADMIN por tras — a D-03 diz
-    que quais cameras gravam e o teto sao do admin, e o produto NAO fixa 2, 4 ou 8. Sem a lista, a
-    camera unica de sempre (`LECSOR_HD_CAMERA`): o bordo instalado nao muda em nada.
+    A escolha do ADMIN na TELA manda (0.59.0 — dono, 07/12/2026: "o admin pode selecionar as câmeras que
+    serão gravadas além do radar de óleo"): ela mora na escolha do HD (`config.json`) e vence tudo. Sem
+    escolha do admin, vale a INSTALACAO (`LECSOR_HD_CAMERAS=radar,flir`); sem nenhuma das duas, a camera
+    unica de sempre: o bordo instalado nao muda em nada.
     """
+    try:
+        do_admin = [str(x).strip() for x in (escolha().get("cameras") or []) if str(x).strip()]
+    except Exception:  # noqa: BLE001 — a falta da escolha nunca pode impedir a gravacao
+        do_admin = []
+    if do_admin:
+        return do_admin
     v = (os.environ.get("LECSOR_HD_CAMERAS") or "").strip()
     if v:
         vistas: list[str] = []
@@ -893,12 +931,18 @@ def _log(linha: str) -> None:
 
 # ------------------------------------------------------------------------------------- blocos no disco
 def _quando(nome: str):
-    """Inicio do bloco pelo NOME (o nome e' o relogio). Devolve datetime ou None."""
+    """Inicio do bloco pelo NOME (o nome e' o relogio). Devolve datetime ou None.
+
+    O nome carrega a hora LOCAL da maquina de captura e o fuso vai CARIMBADO (`.astimezone()`): o dono
+    (07/12/2026) viu "a hora que ele esta' fornecendo tem um erro de 3h, um deve estar em utc e outro em
+    brt, o bloco selecionado e' de minutos atras, nao de horas" — sem o fuso no `inicio`, o lado terra
+    (UTC) lia 08:12 como 08:12 UTC e o bloco "de agora" aparecia 3h fora do lugar.
+    """
     m = NOME_BLOCO.match(nome)
     if not m:
         return None
     try:
-        return dt.datetime.strptime(m.group(1) + m.group(2), "%Y%m%d%H%M%S")
+        return dt.datetime.strptime(m.group(1) + m.group(2), "%Y%m%d%H%M%S").astimezone()
     except Exception:
         return None
 
@@ -1006,20 +1050,30 @@ def bloco_fechado(nome: str) -> bool:
     return pathlib.Path(str(bs[-1].get("arquivo") or "")).name != alvo
 
 
+def _com_fuso(v) -> dt.datetime:
+    """ISO (com ou sem fuso) como datetime NO FUSO LOCAL — o eixo do tempo do bordo e' UM so' (0.59.0).
+
+    O nome do bloco carrega o fuso; carimbo VELHO nao. Ler os dois lados com o MESMO eixo evita o
+    `TypeError: can't subtract offset-naive and offset-aware datetimes` e o erro de 3h do dono.
+    """
+    t = dt.datetime.fromisoformat(str(v))
+    return t if t.tzinfo else t.astimezone()
+
+
 def blocos_no_intervalo(de: str, ate: str) -> list[dict]:
     """O que existe entre dois horarios (ISO). E' o que a LINHA DO TEMPO do cliente pergunta."""
     try:
-        d0 = dt.datetime.fromisoformat(de)
-        d1 = dt.datetime.fromisoformat(ate)
+        d0 = _com_fuso(de)
+        d1 = _com_fuso(ate)
     except Exception:
         return []
-    return [b for b in blocos() if d0 <= dt.datetime.fromisoformat(b["inicio"]) <= d1]
+    return [b for b in blocos() if d0 <= _com_fuso(b["inicio"]) <= d1]
 
 
 def _segundos_desde(iso: str) -> float:
     """Segundos inteiros desde um carimbo ISO local; -1.0 se nao der para ler (nunca explode a tela)."""
     try:
-        return max(0.0, (dt.datetime.now() - dt.datetime.fromisoformat(iso)).total_seconds())
+        return max(0.0, (dt.datetime.now().astimezone() - _com_fuso(iso)).total_seconds())
     except Exception:
         return -1.0
 
