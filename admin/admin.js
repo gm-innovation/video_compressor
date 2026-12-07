@@ -507,16 +507,20 @@ function telaEmbarcacoes(t) {
     const cli = campo(linha, 'e-cliente', 'Cliente (identificador)', '');
     const nome = campo(linha, 'e-nome', 'Nome da embarcação', '');
     const imo = campo(linha, 'e-imo', 'IMO', '');
+    /* O ENDERECO DO LADO TERRA (dono, 07/12/2026 — rodada 030): o lado terra pode ser a nossa VPS, um
+       servidor ou um NAS do cliente. Vazio = o endereco que a instalacao ja usa (comportamento de antes). */
+    const terra = campo(linha, 'e-terra', 'Endereço do lado terra da embarcação (https://… — vazio = a nossa VPS)', '');
     const onde = document.createElement('div'); caixa.appendChild(onde);
     caixa.appendChild(botao('Cadastrar embarcação', 'marca', async () => {
-      const r = await api('/api/embarcacoes', { method: 'POST', body: JSON.stringify({ id: id.value.trim(), cliente_id: cli.value.trim(), nome: nome.value, imo: imo.value }) });
+      const r = await api('/api/embarcacoes', { method: 'POST', body: JSON.stringify({ id: id.value.trim(), cliente_id: cli.value.trim(), nome: nome.value, imo: imo.value, terra_url: terra.value.trim() }) });
       await atualizar();
       mostrarRecado(r.ok ? 'embarcação cadastrada: ' + r.corpo.id : 'recusado: ' + JSON.stringify(r.corpo), !r.ok);
     }));
     t.appendChild(caixa);
   }
   t.appendChild(tabela([{ rotulo: 'Embarcação', campo: 'nome' }, { rotulo: 'Identificador', campo: 'id' },
-    { rotulo: 'Cliente', campo: 'cliente_id' }, { rotulo: 'IMO', campo: 'imo' }, { rotulo: 'Estado', campo: 'estado' }],
+    { rotulo: 'Cliente', campo: 'cliente_id' }, { rotulo: 'IMO', campo: 'imo' }, { rotulo: 'Estado', campo: 'estado' },
+    { rotulo: 'Lado terra (endereço)', campo: 'terra_url' }],
     A.embarcacoes, 'nenhuma embarcação'));
 }
 
@@ -3130,6 +3134,8 @@ function cartaoDaEmbarcacao(emb) {
     ae.appendChild(botao('editar embarcação', 'mini', () => formularioDeEdicao(caixa, [
       { chave: 'nome', rotulo: 'Nome da embarcação', valor: emb.nome, max: 120 },
       { chave: 'id_novo', rotulo: 'Identificador (renomeável)', valor: emb.id, max: 64 },
+      { chave: 'terra_url', rotulo: 'Endereço do lado terra (https://… — vazio = o da instalação)',
+        valor: emb.terra_url || '', max: 200 },
     ], async (corpo) => {
       const r = await api('/api/embarcacoes/' + encodeURIComponent(emb.id) + '/editar',
                           { method: 'POST', body: JSON.stringify(corpo) });
