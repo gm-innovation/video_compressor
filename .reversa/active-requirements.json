@@ -1,8 +1,8 @@
 {
   "schema-version": 1,
-  "feature-dir": "_reversa_forward/029-o-painel-sem-elementos-duplicados",
-  "feature-id": "029-o-painel-sem-elementos-duplicados",
-  "short-name": "o-painel-sem-elementos-duplicados",
+  "feature-dir": "_reversa_forward/030-o-terra-do-cliente-e-o-destino",
+  "feature-id": "030-o-terra-do-cliente-e-o-destino",
+  "short-name": "o-terra-do-cliente-e-o-destino",
   "started-at": "2026-12-07T00:00:00-03:00",
   "updated-at": "2026-12-07T00:00:00-03:00",
   "current-stage": "requirements",
@@ -10,15 +10,15 @@
     "requirements"
   ],
   "artifacts": {
-    "requirements": "_reversa_forward/029-o-painel-sem-elementos-duplicados/requirements.md"
+    "requirements": "_reversa_forward/030-o-terra-do-cliente-e-o-destino/requirements.md"
   },
-  "hermes-plan": ".hermes/plans/2026-12-07-o-painel-sem-elementos-duplicados.md",
+  "hermes-plan": ".hermes/plans/2026-12-07-o-terra-do-cliente-e-o-destino.md",
   "feature-anterior": {
-    "feature-dir": "_reversa_forward/027-a-janela-de-console-no-bordo",
-    "short-name": "a-janela-de-console-no-bordo"
+    "feature-dir": "_reversa_forward/029-o-painel-sem-elementos-duplicados",
+    "short-name": "o-painel-sem-elementos-duplicados"
   },
   "round": "0.59.0",
-  "note": "O painel do HD sem elementos duplicados (o mesmo fato repetido: cota, disco, origem, 'sem câmeras', 'sem retorno', versao do app). SEM bump e SEM release. A rodada 028 (a resposta do bordo por maquina) foi codificada fora do reversa-coding: registro em _reversa_forward/028-a-resposta-e-por-maquina/.",
+  "note": "O terra do cliente: o instalavel (Linux) do lado terra + o destino configuravel. Hoje o unico instalador e o Windows NSIS e o destino so existe como env no bordo. SEM bump e SEM release.",
   "feature": "a-agulha-no-trecho-e-o-marcador-do-agora",
   "closed-features": [
     {
@@ -118,6 +118,21 @@
       "round": "0.58.0",
       "closed-at": "2026-12-07",
       "note": "commit 3d28eba; release id 469589091"
+    }
+  ],
+  "paused-features": [
+    {
+      "feature-dir": "_reversa_forward/029-o-painel-sem-elementos-duplicados",
+      "feature-id": "029",
+      "short-name": "o-painel-sem-elementos-duplicados",
+      "started-at": "2026-12-07T00:00:00-03:00",
+      "current-stage": "requirements",
+      "stages-completed": [
+        "requirements"
+      ],
+      "paused-at": "2026-12-07T00:00:00-03:00",
+      "paused-from-stage": "requirements",
+      "note": "3 [DUVIDA] abertas (D1-D3 no plano). Pausada a pedido do dono para abrir a 030."
     }
   ]
 }
