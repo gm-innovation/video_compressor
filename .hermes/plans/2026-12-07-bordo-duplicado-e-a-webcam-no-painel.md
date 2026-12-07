@@ -119,3 +119,33 @@ notebook está rodando como bordo da mesma embarcação**.
   novo build reaplicando tudo — é o que devolve ao PC de captura.
 - **D-01, D-02** e as lacunas da seção 2 (a rota da webcam, o `189.1.136.122`, a terceira origem
   `juao31`) seguem em aberto.
+
+
+## 6. Fases 2/3/4 — EXECUTADAS e MEDIDAS (07/12/2026, 15:4x–15:5x UTC)
+
+**A prova (Reversa):** `tests/test-a-resposta-e-por-maquina.py` (7 checagens).
+
+- **VERMELHA** com o codigo antigo (`git stash push -- ground/api.py db/schema-transmissao.sql`):
+  `TypeError: guardar_config_aplicada() takes 4 positional arguments but 5 were given` — o codigo
+  antigo nao tem "maquina" nenhuma, entao nao existe resposta por maquina.
+- **VERDE** com o codigo novo: A) vale a resposta do PC DE CAPTURA mesmo o notebook respondendo
+  DEPOIS; B) o bordo que nao se identifica (app antigo) continua preenchendo as chaves que o PC nao
+  respondeu; C) sem licenca ativa, o painel e' o de sempre; D) a tabela antiga migra sozinha no boot
+  e preserva as linhas.
+
+**Fase 2/3 (no repo):** `db/schema-transmissao.sql` (DDL: `maquina` + PK), 
+`db/migracao-config-aplicada-maquina.sql` (nova), `ground/api.py` (`_maquina_licenciada()` + o
+filtro por chave em `config_publicada`), `admin/admin.js` (o painel mostra a maquina). Entrou em
+`tools/regressao-0130.py`.
+
+**Fase 4 (no ar, VPS — SEM release):** `scratch/deploy-fase2.sh` -> backup
+`db/pipeline.db.bak-20261207-154059` -> os arquivos -> `systemctl restart pipeline-api` ->
+**`active`**, `admin=200 app=200`. A tabela no VPS: `[..., 'maquina']`, 12 linhas; a licenca ativa da
+`bancada` e' `DESKTOP-78DSH57-dd02cbca`.
+
+**Tropeço e correcao (MEDIDO):** o 1o restart subiu com `pipeline-api` em `activating`
+(crash-loop) porque `ground/sem_janela.py` (do 027) **nunca tinha sido levado ao VPS** — o `api.py`
+novo importa `sem_janela` e o VPS nao tinha o modulo. O servico ficou fora ~8 min (15:41:15 ->
+15:53). Corrigido enviando `ground/*.py` + `ground/sem_janela.py`. **Licao:** o deploy nao pode
+mandar um arquivo de dentro de `ground/` sem mandar o `ground/` inteiro — o 027 estava so' no GitHub,
+nunca no VPS.

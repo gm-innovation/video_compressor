@@ -656,7 +656,10 @@ def aplicar_config(cfg, local: str, base: str, token: str, emb: str) -> dict:
         try:
             _http("POST", f"{base}/api/config-aplicada",
                   {"embarcacao_id": emb, "versao": cfg.get("versao"),
-                   "aplicadas": aplicadas, "recusadas": recusadas}, token=token)
+                   "aplicadas": aplicadas, "recusadas": recusadas,
+                   # A RESPOSTA E POR MAQUINA (dono, 07/12/2026): o mesmo id da licenca, para a
+                   # resposta de OUTRA maquina nao passar por cima da do PC de captura.
+                   "maquina": licenca.maquina()}, token=token)
         except Exception as e:  # noqa: BLE001
             _log(f"aviso: nao consegui contar ao lado terra o que apliquei ({type(e).__name__}: {e})")
     return {"aplicadas": aplicadas, "recusadas": recusadas}

@@ -3375,13 +3375,19 @@ function cartaoDaEmbarcacao(emb) {
       btHd.title = 'o PC grava no disco escolhido usando no máximo a cota, e só das câmeras marcadas; o que já foi gravado não é movido nem apagado';
       const notaHd = document.createElement('span');
       notaHd.className = 'hd-pub';
+      // "chave desconhecida" NAO e' defeito da configuracao: e' o app do bordo ANTIGO (nao conhece a
+      // chave publicada). Diz o que fazer em vez de mostrar o erro cru (dono, 07/12/2026).
+      const motivoDoAplicado = (m) => (!m ? '' : (/^chave desconhecida/.test(m)
+        ? 'o app do PC de captura não conhece esta chave — atualize o app do bordo'
+        : m));
       notaHd.textContent = (desejaHd || desejouCams)
         ? ('escolha publicada: ' + ((desejaHd && desejaHd.valor) || 'padrão')
            + (desejaCota && desejaCota.valor ? ' · ' + desejaCota.valor + ' GB' : ' · sem cota')
            + ' · câmeras: ' + ((desejouCams && desejouCams.valor) || 'padrão da instalação')
            + (aplicHd && desejaHd && aplicHd.versao >= desejaHd.versao
-               ? ' — o bordo aplicou' + (aplicHd.motivo ? ' (' + aplicHd.motivo + ')' : '')
-                 + (aplicCams && aplicCams.motivo ? ' [' + aplicCams.motivo + ']' : '')
+               ? ' — o bordo aplicou'
+                 + (aplicHd.motivo ? ' (' + motivoDoAplicado(aplicHd.motivo) + ')' : '')
+                 + (aplicCams && aplicCams.motivo ? ' [' + motivoDoAplicado(aplicCams.motivo) + ']' : '')
                : ' — aguardando o bordo')
            + avisoDeVersao(cfgHd))
         : 'a gravação ainda não foi escolhida: vale o padrão da instalação (pasta do aplicativo, só o radar de óleo).';

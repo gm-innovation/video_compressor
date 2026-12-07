@@ -203,7 +203,11 @@ CREATE TABLE IF NOT EXISTS config_aplicada_bordo (
   versao         INTEGER NOT NULL DEFAULT 0,
   motivo         TEXT DEFAULT '',
   atualizado_em  TEXT NOT NULL,
-  PRIMARY KEY (embarcacao_id, camera_id, chave)
+  -- A RESPOSTA E POR MAQUINA (dono, 07/12/2026): duas maquinas na mesma embarcacao (um notebook de
+  -- teste com app antigo) faziam a resposta de uma sobrescrever a do PC de captura. `maquina` e' o
+  -- mesmo id da licenca (`nome-hash`) que o bordo manda em `/api/config-aplicada`.
+  maquina        TEXT NOT NULL DEFAULT '',
+  PRIMARY KEY (embarcacao_id, camera_id, chave, maquina)
 );
 
 -- A copia LOCAL (no bordo) do que ja' foi aplicado: e' o que permite aplicar SO' a diferenca e manter

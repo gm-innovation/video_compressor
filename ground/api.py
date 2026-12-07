@@ -1252,6 +1252,20 @@ def _versao_do_bordo(embarcacao_id: str) -> str:
     return str((linha["versao_app"] if linha else "") or "").strip()
 
 
+def _maquina_licenciada(embarcacao_id: str) -> str:
+    """A maquina de captura que a licenca ATIVA desta embarcacao registrou (o produto permite 1 PC).
+
+    Serve para o painel nao mostrar a resposta de OUTRA maquina (dono, 07/12/2026: um notebook de teste
+    com app antigo anunciava como bordo da mesma embarcacao e a resposta dele sobrescrevia a do PC de
+    captura). O id e' o mesmo que o bordo manda em `/api/config-aplicada` (`licenca.maquina()`).
+    """
+    with conexao() as c:
+        x = c.execute("""SELECT u.maquina FROM licenca_usos u JOIN licencas l ON l.id=u.licenca_id
+                          WHERE l.embarcacao_id=? AND l.status='ativa'
+                          ORDER BY u.ultimo_em DESC LIMIT 1""", (embarcacao_id,)).fetchone()
+    return str(x["maquina"] or "") if x else ""
+
+
 def config_publicada(embarcacao_id: str) -> dict:
     """O que TERRA quer (com a versao maxima) + o que o BORDO ja' contou que aplicou.
 
@@ -1263,9 +1277,20 @@ def config_publicada(embarcacao_id: str) -> dict:
         chaves = [dict(x) for x in c.execute(
             """SELECT camera_id,chave,valor,versao,origem,atualizado_em FROM config_bordo
                WHERE embarcacao_id=? ORDER BY camera_id,chave""", (embarcacao_id,)).fetchall()]
-        aplicadas = [dict(x) for x in c.execute(
-            """SELECT camera_id,chave,valor,versao,motivo,atualizado_em FROM config_aplicada_bordo
+        linhas_aplicadas = [dict(x) for x in c.execute(
+            """SELECT camera_id,chave,valor,versao,motivo,atualizado_em,maquina FROM config_aplicada_bordo
                WHERE embarcacao_id=? ORDER BY camera_id,chave""", (embarcacao_id,)).fetchall()]
+    # A RESPOSTA E POR MAQUINA (dono, 07/12/2026): vale a maquina da licenca (1 PC por embarcacao). O
+    # que nao se identifica (app antigo, sem `maquina`) so' entra se a maquina licenciada nao respondeu
+    # — e' o que mantem o painel dos bordos que ainda nao atualizaram.
+    maq_lic = _maquina_licenciada(embarcacao_id)
+    if maq_lic:
+        do_pc = {(x["camera_id"], x["chave"]) for x in linhas_aplicadas if x["maquina"] == maq_lic}
+        aplicadas = [x for x in linhas_aplicadas
+                     if x["maquina"] == maq_lic
+                     or (not x["maquina"] and (x["camera_id"], x["chave"]) not in do_pc)]
+    else:
+        aplicadas = linhas_aplicadas
     local = (os.environ.get("LECSOR_EMBARCACAO_BORDO") or "").strip() == (embarcacao_id or "").strip()
     do_bordo = _versao_do_bordo(embarcacao_id)
     publicada = versao_do_app() if not local else ""
@@ -1695,8 +1720,13 @@ def aplicar_config_local(camera_id: str, chave: str, valor: str) -> dict:
     return {"ok": False, "motivo": f"chave desconhecida: {chave}"}
 
 
-def guardar_config_aplicada(embarcacao_id: str, versao, aplicadas: list, recusadas: list) -> dict:
-    """O que o BORDO conta que aplicou (ou recusou): fecha o ciclo desejo -> realidade."""
+def guardar_config_aplicada(embarcacao_id: str, versao, aplicadas: list, recusadas: list,
+                            maquina: str = "") -> dict:
+    """O que o BORDO conta que aplicou (ou recusou): fecha o ciclo desejo -> realidade.
+
+    `maquina` e' o id da maquina de captura (o mesmo da licenca): a resposta e POR MAQUINA, senao a
+    resposta de OUTRA maquina passa por cima da do PC de captura (dono, 07/12/2026).
+    """
     emb = (embarcacao_id or "").strip()
     if not emb:
         return {"erro": "informe a embarcacao"}
@@ -1704,6 +1734,7 @@ def guardar_config_aplicada(embarcacao_id: str, versao, aplicadas: list, recusad
         v = int(versao or 0)
     except (TypeError, ValueError):
         v = 0
+    maq = (maquina or "").strip()
     gravadas = 0
     with conexao() as c:
         for item in (aplicadas or []) + (recusadas or []):
@@ -1712,13 +1743,13 @@ def guardar_config_aplicada(embarcacao_id: str, versao, aplicadas: list, recusad
             if not chk:
                 continue
             c.execute("""INSERT INTO config_aplicada_bordo
-                           (embarcacao_id,camera_id,chave,valor,versao,motivo,atualizado_em)
-                         VALUES (?,?,?,?,?,?,?)
-                         ON CONFLICT(embarcacao_id,camera_id,chave) DO UPDATE SET valor=excluded.valor,
-                           versao=excluded.versao, motivo=excluded.motivo,
+                           (embarcacao_id,camera_id,chave,valor,versao,motivo,atualizado_em,maquina)
+                         VALUES (?,?,?,?,?,?,?,?)
+                         ON CONFLICT(embarcacao_id,camera_id,chave,maquina) DO UPDATE SET
+                           valor=excluded.valor, versao=excluded.versao, motivo=excluded.motivo,
                            atualizado_em=excluded.atualizado_em""",
                       (emb, cand, chk, str(item.get("valor") or ""), v,
-                       str(item.get("motivo") or ""), em_iso()))
+                       str(item.get("motivo") or ""), em_iso(), maq))
             gravadas += 1
     return {"ok": True, "gravadas": gravadas, "versao": v}
 
@@ -1792,9 +1823,28 @@ def arvore_do_painel(usuario) -> dict:
         for x in c.execute("""SELECT embarcacao_id,camera_id,chave,valor,versao,origem,atualizado_em
                               FROM config_bordo"""):
             desejada.setdefault((x["embarcacao_id"], x["camera_id"]), []).append(dict(x))
+        # A RESPOSTA E POR MAQUINA (dono, 07/12/2026): so' a resposta do PC de captura da embarcacao
+        # entra no painel; a de outra maquina (notebook de teste com app antigo) e' DESCARTADA. O que
+        # nao se identifica (bordo que ainda nao atualizou) so' vale quando a maquina licenciada nao
+        # respondeu aquela chave.
+        licenciadas = {r["embarcacao_id"]: (r["maquina"] or "") for r in c.execute(
+            """SELECT l.embarcacao_id AS embarcacao_id, u.maquina AS maquina
+                 FROM licenca_usos u JOIN licencas l ON l.id=u.licenca_id
+                WHERE l.status='ativa' ORDER BY u.ultimo_em ASC""")}
+        do_pc_de_captura = {(x["embarcacao_id"], x["camera_id"], x["chave"])
+                            for x in c.execute("""SELECT embarcacao_id,camera_id,chave,maquina
+                                                    FROM config_aplicada_bordo""")
+                            if licenciadas.get(x["embarcacao_id"])
+                            and x["maquina"] == licenciadas.get(x["embarcacao_id"])}
         aplicada: dict = {}
-        for x in c.execute("""SELECT embarcacao_id,camera_id,chave,valor,versao,motivo,atualizado_em
+        for x in c.execute("""SELECT embarcacao_id,camera_id,chave,valor,versao,motivo,atualizado_em,maquina
                               FROM config_aplicada_bordo"""):
+            lic = licenciadas.get(x["embarcacao_id"])
+            if lic and x["maquina"] and x["maquina"] != lic:
+                continue                                              # resposta de OUTRA maquina
+            if (not x["maquina"]
+                    and (x["embarcacao_id"], x["camera_id"], x["chave"]) in do_pc_de_captura):
+                continue                                              # legado nao sobre o PC de captura
             aplicada.setdefault((x["embarcacao_id"], x["camera_id"]), []).append(dict(x))
 
     por_embarcacao: dict = {}
@@ -2951,6 +3001,19 @@ def inicializar(semear_demo: bool = False) -> None:
         if colunas_ped and "batimento_em" not in colunas_ped:
             c.execute("ALTER TABLE hd_pedidos ADD COLUMN batimento_em TEXT DEFAULT ''")
             print("[api] migracao aplicada: batimento_em em hd_pedidos", flush=True)
+        # A RESPOSTA DO BORDO E POR MAQUINA (dono, 07/12/2026). Duas maquinas na mesma embarcacao (um
+        # notebook com app antigo rodando como bordo) faziam a resposta de uma sobrescrever a do PC de
+        # captura e o painel do HD mostrava o disco do notebook. SQLite nao altera a PK no lugar: a
+        # tabela e' recriada pelo `db/migracao-config-aplicada-maquina.sql`, preservando as linhas.
+        colunas_ca = {r["name"] for r in c.execute("PRAGMA table_info(config_aplicada_bordo)")}
+        if colunas_ca and "maquina" not in colunas_ca:
+            import sqlite3 as _sqlite3
+            script = (RAIZ / "db" / "migracao-config-aplicada-maquina.sql").read_text(encoding="utf-8")
+            try:
+                c.executescript(script)
+                print("[api] migracao aplicada: maquina em config_aplicada_bordo", flush=True)
+            except _sqlite3.Error as e:
+                print("[api] aviso: nao apliquei a migracao da maquina do bordo:", e, flush=True)
         # Papel `tecnico` (bordo) precisa do CHECK novo. SQLite nao altera CHECK no lugar: o
         # `db/migracao-tecnico.sql` recria a tabela preservando as linhas, e roda aqui para a
         # instalacao que ATUALIZA se consertar sozinha (o dono nao faz passo manual no cliente).
@@ -6366,7 +6429,8 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._json(401, {"erro": "token de ingestao invalido"})
             d = self._corpo()
             r = guardar_config_aplicada(str(d.get("embarcacao_id") or "").strip(), d.get("versao"),
-                                        d.get("aplicadas") or [], d.get("recusadas") or [])
+                                        d.get("aplicadas") or [], d.get("recusadas") or [],
+                                        str(d.get("maquina") or ""))
             if r.get("erro"):
                 return self._json(422, r)
             auditar(None, "config_aplicada_pelo_bordo",

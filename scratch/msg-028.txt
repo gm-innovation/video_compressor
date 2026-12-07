@@ -1,0 +1,33 @@
+fix(admin): a resposta do bordo e por maquina (Fases 2/3/4)
+
+O painel do HD da `bancada` mostrava "chave desconhecida: hd_disco /
+hd_cota_gb / hd_cameras" DEPOIS de o admin escolher a cota e as cameras:
+um notebook de teste com app antigo (Engenharia01) anunciava como bordo da
+MESMA embarcacao e a resposta dele sobrescrevia a do PC de captura. As
+linhas de `config_aplicada_bordo` eram UMA por embarcacao.
+
+- db/schema-transmissao.sql: `maquina TEXT NOT NULL DEFAULT ''` e a PK
+  passa a (embarcacao_id, camera_id, chave, maquina).
+- db/migracao-config-aplicada-maquina.sql: a migracao (a tabela antiga
+  vira a nova preservando as linhas).
+- ground/api.py: `_maquina_licenciada(embarcacao_id)` (a maquina da
+  licenca ATIVA) e `config_publicada()` mostra a resposta do PC de
+  captura; quem nao se identifica (app antigo) so' entra onde o PC nao
+  respondeu (por chave).
+- admin/admin.js: o painel diz de que maquina e' a resposta.
+- tests/test-a-resposta-e-por-maquina.py: a prova (VERMELHA com o codigo
+  antigo: TypeError guardar_config_aplicada() takes 4 positional
+  arguments but 5 were given; VERDE com o novo: 7/7).
+- tools/regressao-0130.py: a prova entra na regressao.
+
+No VPS: scratch/deploy-fase2.sh (backup do banco ANTES da migracao:
+db/pipeline.db.bak-20261207-154059; systemctl restart pipeline-api;
+`active`, admin=200 app=200). A tabela no VPS ganhou a coluna `maquina`
+com as 12 linhas preservadas.
+
+Tropeço medido: o 1o restart subiu em crash-loop porque
+ground/sem_janela.py (do 027) nunca tinha sido levado ao VPS e o api.py
+novo importa sem_janela; corrido em ~8 min enviando ground/*.py +
+ground/sem_janela.py.
+
+Sem bump e sem release: VERSION segue 0.58.0, aguardando o teste do dono.

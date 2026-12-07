@@ -65,6 +65,12 @@ PROVAS = (
     # A CAMERA DA VEZ NA FITA (feature Reversa 010/F4, item 4 — a tela do cliente): a tela mostra
     # UMA camera por vez (a escolhida), sem misturar os blocos; com uma so' e' a de sempre. 9 provas.
     "tests/test-camera-na-fita.py",
+    # A RESPOSTA DO BORDO E POR MAQUINA (dono, 07/12/2026): o painel do HD da `bancada` mostrava o
+    # "chave desconhecida" de um notebook com app antigo que anunciava como bordo da MESMA embarcacao,
+    # por cima da resposta do PC de captura. As linhas de `config_aplicada_bordo` eram uma por
+    # embarcacao; agora sao uma por MAQUINA (a da licenca manda, o bordo que nao se identifica so'
+    # entra onde o PC de captura nao respondeu), e a tabela antiga migra sozinha no boot.
+    "tests/test-a-resposta-e-por-maquina.py",
     # RODADA 0.42.0 — A TELA DE GRAVACOES CABE NA JANELA (feature Reversa 009). Dono, 01/12/2026, com o
     # player aberto: *"precisa ajustar ao tamanho da tela, com o player tocando, nao tenho acesso ao
     # controle, nem consigo ver a linha do tempo, o scroll nao funciona, mas o ideal e' que nem precisasse
