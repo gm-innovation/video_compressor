@@ -1,6 +1,0 @@
-docs(020): a auditoria e os artefatos do Reversa da 020
-
-_reversa_forward/020-a-agulha-no-trecho-e-o-marcador-do-agora/: requirements, roadmap, actions e audit.
-.hermes/plans/2026-12-03-a-agulha-no-trecho-e-o-marcador-do-agora.md.
-scratch/deploy-0.53.0.sh, scratch/sync-020.py, scratch/vault-0530.py, scratch/0530-nota.md,
-scratch/0530-bullet.txt.

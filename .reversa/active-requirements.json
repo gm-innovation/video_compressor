@@ -1,31 +1,24 @@
 {
   "schema-version": 1,
-  "feature-dir": "_reversa_forward/026-o-fuso-a-cota-e-as-cameras-que-gravam",
-  "feature-id": "026-o-fuso-a-cota-e-as-cameras-que-gravam",
-  "short-name": "o-fuso-a-cota-e-as-cameras-que-gravam",
-  "started-at": "2026-12-03T22:00:00-03:00",
-  "updated-at": "2026-12-04T02:00:00-03:00",
-  "current-stage": "audit",
+  "feature-dir": "_reversa_forward/029-o-painel-sem-elementos-duplicados",
+  "feature-id": "029-o-painel-sem-elementos-duplicados",
+  "short-name": "o-painel-sem-elementos-duplicados",
+  "started-at": "2026-12-07T00:00:00-03:00",
+  "updated-at": "2026-12-07T00:00:00-03:00",
+  "current-stage": "requirements",
   "stages-completed": [
-    "requirements",
-    "clarify",
-    "plan",
-    "to-do",
-    "coding",
-    "audit"
+    "requirements"
   ],
   "artifacts": {
-    "requirements": "_reversa_forward/026-o-fuso-a-cota-e-as-cameras-que-gravam/requirements.md",
-    "actions": "_reversa_forward/026-o-fuso-a-cota-e-as-cameras-que-gravam/actions.md",
-    "audit": "_reversa_forward/026-o-fuso-a-cota-e-as-cameras-que-gravam/audit.md"
+    "requirements": "_reversa_forward/029-o-painel-sem-elementos-duplicados/requirements.md"
   },
-  "hermes-plan": ".hermes/plans/2026-12-07-correcao-hd-fuso-cota-cameras.md",
+  "hermes-plan": ".hermes/plans/2026-12-07-o-painel-sem-elementos-duplicados.md",
   "feature-anterior": {
-    "feature-dir": "_reversa_forward/025-a-agulha-no-inicio-do-trecho",
-    "short-name": "a-agulha-no-inicio-do-trecho"
+    "feature-dir": "_reversa_forward/027-a-janela-de-console-no-bordo",
+    "short-name": "a-janela-de-console-no-bordo"
   },
   "round": "0.59.0",
-  "note": "Fuso BRT/UTC, cota sempre visivel e cameras que gravam (admin). Nada publicado: aguarda o teste do dono. Parte C (bordo) em aberto.",
+  "note": "O painel do HD sem elementos duplicados (o mesmo fato repetido: cota, disco, origem, 'sem câmeras', 'sem retorno', versao do app). SEM bump e SEM release. A rodada 028 (a resposta do bordo por maquina) foi codificada fora do reversa-coding: registro em _reversa_forward/028-a-resposta-e-por-maquina/.",
   "feature": "a-agulha-no-trecho-e-o-marcador-do-agora",
   "closed-features": [
     {

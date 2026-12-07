@@ -1,3 +1,0 @@
-chore(020): sync do Reversa — a 020 fechada, a 019 em closed-features
-
-.reversa/active-requirements.json: feature 020, stage=sync, round=0.53.0.

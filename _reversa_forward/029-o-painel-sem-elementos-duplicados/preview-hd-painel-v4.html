@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<title>Prévia 029 — o painel do HD SEM elementos duplicados</title>
+<link rel="stylesheet" href="../fronts/vms.css">
+<link rel="stylesheet" href="../fronts/admin.css">
+<link rel="stylesheet" href="../fronts/dashboard.css">
+<style>
+  body { background: var(--fundo); color: var(--texto); margin: 0; padding: 18px 20px; overflow: auto; }
+  .hd-painel { display: grid; gap: 12px; margin: 12px 0 10px; }
+  .hd-cartao { border: 1px solid var(--borda); border-radius: 10px; background: var(--painel2); padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .hd-cab { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .hd-cab strong { font-size: 12px; letter-spacing: .6px; text-transform: uppercase; color: var(--texto); }
+  .hd-conta { font-size: 11px; color: var(--texto2); }
+  .hd-linha { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; }
+  .hd-caminho { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; color: var(--texto); background: rgba(0,0,0,.28); border: 1px solid var(--borda); border-radius: 6px; padding: 6px 8px; overflow-wrap: anywhere; }
+  .hd-campo { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: var(--texto2); margin: 0; }
+  .hd-campo .campo { width: 96px; }
+  .hd-dica { font-size: 12px; line-height: 1.5; color: var(--texto2); }
+  .hd-cams { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 2px 14px; margin-left: -8px; }
+  .hd-cam { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px; padding: 7px 8px; border: 1px solid transparent; border-radius: 6px; cursor: pointer; margin: 0; }
+  .hd-cam:has(input:checked) { border-color: var(--borda2); background: rgba(226,96,74,.07); }
+  .hd-cam input { accent-color: var(--marca); margin: 0; }
+  .hd-cam .hd-nome { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: var(--texto); }
+  .hd-cam .hd-radar { font-size: 11px; color: var(--texto2); white-space: nowrap; }
+  .hd-acoes { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+  .hd-acoes .hd-pub { font-size: 12px; color: var(--texto2); }
+  .marca-029 { display:inline-block; margin-bottom:10px; font-size:11px; letter-spacing:.5px; text-transform:uppercase; color: var(--texto2); }
+  .saude-final { font-size: 12px; line-height: 1.7; color: var(--texto2); border-top: 1px dashed var(--borda); margin-top: 12px; padding-top: 10px; }
+  .saude-final b { color: var(--texto); font-weight: 600; }
+</style>
+</head><body>
+<div class="marca-029">Prévia 029 — o painel do HD com UM lugar por fato (a v4 do desenho)</div>
+<div class="cartao">
+  <div class="cartao-cab">
+    <strong>Bancada de testes (própria) — bancada</strong>
+    <span class="tag ok">saúde ok</span>
+  </div>
+
+  <div class="hd-painel">
+    <!-- CARTÃO 1: A ESCOLHA (o disco e a cota). O medido (livre/cota aplicada/origem) saiu daqui:
+         ele tem UMA dona, a linha do painel de saúde, no fim. -->
+    <div class="hd-cartao">
+      <div class="hd-cab"><strong>HD do radar</strong><span class="tag off">parado</span></div>
+      <div class="hd-caminho">C:\Users\HAVOX\AppData\Local\Programs\LECSOR\resources\servidor\ground\hd</div>
+      <div class="hd-linha">
+        <label class="hd-campo">cota de gravação<input class="campo" type="number" value="50"><span>GB (vazio = sem cota)</span></label>
+        <span class="nota">esta máquina tem um disco só: a gravação fica nele — não há disco para escolher.</span>
+      </div>
+    </div>
+
+    <!-- CARTÃO 2: as câmeras. (Só aparece quando há câmera para escolher.) -->
+    <div class="hd-cartao">
+      <div class="hd-cab"><strong>Quais câmeras gravam</strong><span class="hd-conta">2 de 6 marcadas</span></div>
+      <div class="hd-dica">o radar de óleo é sempre gravado. marque as outras câmeras que o PC de captura deve gravar no HD.</div>
+      <div class="hd-cams">
+        <label class="hd-cam"><input type="checkbox" checked><span class="hd-nome">USB Video (1)</span></label>
+        <label class="hd-cam"><input type="checkbox" checked><span class="hd-nome">Radar de Óleo</span><span class="hd-radar">radar de óleo</span></label>
+        <label class="hd-cam"><input type="checkbox"><span class="hd-nome">USB Video (2)</span></label>
+        <label class="hd-cam"><input type="checkbox"><span class="hd-nome">AFN-USB</span></label>
+        <label class="hd-cam"><input type="checkbox"><span class="hd-nome">gravador-cam-radar-de-teste</span><span class="hd-radar">radar de óleo</span></label>
+        <label class="hd-cam"><input type="checkbox"><span class="hd-nome">vivo-flag-1901</span></label>
+      </div>
+    </div>
+  </div>
+
+  <!-- A LINHA DA AÇÃO: o botão + o ESTADO (sem repetir o conteúdo: a cota está no campo, as câmeras
+       nos marcadores, e a medição está na linha do painel de saúde). -->
+  <div class="hd-acoes">
+    <button class="acao mini">aplicar no PC de captura</button>
+    <span class="hd-pub">escolha publicada — aguardando o bordo</span>
+  </div>
+
+  <p class="nota">Câmeras: 7 · no ar: 0 · ativas: 6 · achadas pela varredura: 5</p>
+
+  <!-- A DONA ÚNICA DO MEDIDO (o painel de saúde, como já é hoje, sem repetição em outro bloco). -->
+  <div class="saude-final">
+    <div><span class="tag ok">saúde: ok</span> &nbsp;CPU 23.5% &nbsp;·&nbsp; memória 51.6% &nbsp;·&nbsp; HD do radar 55.5% usado &nbsp;·&nbsp; <span class="tag ok">ffmpeg presente</span> &nbsp;·&nbsp; <span class="tag ok">mediamtx ativo</span></div>
+    <div><b>disco do radar</b> 112,9 GB livres de 254,0 GB (55,5% usado) · <b>cota</b> 50 GB (escolha do admin) · rede 10,0 / 10,0 Mbps agora</div>
+    <div>PC DESKTOP-78DSH57 · app do PC de captura v0.58.0 (em dia) · Windows 11 · 4 h no ar · último retrato 2026-12-07T15:55:14+00:00</div>
+  </div>
+</div>
+<p class="nota" style="margin-top:14px">
+  O que mudou da v3 para esta v4 — <b>um lugar por fato</b>: (1) a <b>cota</b> aparece 1× (o campo) e a
+  cota aplicada 1× (na linha de saúde) — antes eram 4; (2) o <b>disco livre</b> 1× (saúde) — antes 2;
+  (3) a <b>origem</b> ("escolha do admin") 1× (saúde) — antes 2; (4) o <b>"sem câmeras"</b> 1× — antes 2;
+  (5) o <b>"sem retorno"</b> 1× — antes 2; (6) a <b>versão do app do bordo</b> 1× — antes 3;
+  (7) a linha de publicação virou <b>estado</b> e não mostra mais id cru de câmera.
+</p>
+</body></html>
