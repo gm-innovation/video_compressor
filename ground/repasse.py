@@ -77,6 +77,20 @@ def _estado(fluxo: str, ok: bool, motivo: str = "") -> None:
         pass
 
 
+def _base_do_terra_efetiva() -> str:
+    """O endereco do lado terra que VALE: o DA CHAVE manda (D3, rodada 030).
+
+    A chave de licenca carrega o endereco da embarcacao (pode ser a nossa VPS, um servidor ou um NAS do
+    cliente). Quando ela trouxe um endereco, e' ele que vale em TODO envio do bordo; o endereco da
+    instalacao (`LECSOR_LADO_TERRA_API`) fica so' para a chave antiga, sem endereco.
+    """
+    try:
+        da_chave = licenca.endereco_do_terra()   # noqa: F821 (licenca e' importado no topo)
+    except Exception:  # noqa: BLE001
+        da_chave = ""
+    return (da_chave or os.environ.get("LECSOR_LADO_TERRA_API") or "").strip()
+
+
 def sou_o_lado_terra() -> bool:
     """Esta maquina E' o lado terra? (o `ambiente.json` do pacote traz o endereco dele proprio).
 
@@ -84,7 +98,7 @@ def sou_o_lado_terra() -> bool:
     no banco que as telas leem. Sem esta checagem a tela mostrava TODA camera como "nao publicada" com
     o motivo "sem lado terra ou sem token" — falso e assustador (medido na VPS, 18/11/2026).
     """
-    base = (os.environ.get("LECSOR_LADO_TERRA_API") or "").strip()
+    base = _base_do_terra_efetiva()
     if not base:
         return False
     try:
@@ -190,8 +204,10 @@ def _api_lado_terra(destino: str) -> str:
 
     Endereco que aponta para ESTA maquina vale vazio: e' o caso do proprio lado terra (o
     `ambiente.json` do pacote traz o endereco dele) tentando publicar para si mesmo.
+
+    O endereco vem de `_base_do_terra_efetiva()`: a CHAVE MANDA quando ela trouxe um (D3, rodada 030).
     """
-    base = (os.environ.get("LECSOR_LADO_TERRA_API") or "").strip().rstrip("/")
+    base = _base_do_terra_efetiva().rstrip("/")
     if base:
         try:
             from ferramentas import eh_esta_maquina

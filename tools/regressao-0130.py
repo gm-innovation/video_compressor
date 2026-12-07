@@ -82,6 +82,11 @@ PROVAS = (
     # cartao da embarcacao o mostra, a chave gerada o leva DENTRO (o bordo o le sem rede) e um endereco
     # fora do http(s) e' recusado com 422 na criacao e no editar. 7 provas, servidor e navegador de verdade.
     "tests/test-a-embarcacao-e-o-endereco.py",
+    # QUEM ENVIA DO BORDO USA O ENDERECO DA CHAVE (dono, 07/12/2026 — rodada 030, T003). A chave levar o
+    # endereco nao bastava: o `repasse.py` (anuncio da camera + telemetria) e o `agente_de_ordens.py`
+    # liam `LECSOR_LADO_TERRA_API` por conta propria e ignoravam a chave. Agora ha' UMA fonte
+    # (`_base_do_terra_efetiva` no repasse; `licenca.base_do_terra` no agente) e a chave vence.
+    "tests/test-o-bordo-envia-para-o-endereco-da-chave.py",
     # RODADA 0.42.0 — A TELA DE GRAVACOES CABE NA JANELA (feature Reversa 009). Dono, 01/12/2026, com o
     # player aberto: *"precisa ajustar ao tamanho da tela, com o player tocando, nao tenho acesso ao
     # controle, nem consigo ver a linha do tempo, o scroll nao funciona, mas o ideal e' que nem precisasse

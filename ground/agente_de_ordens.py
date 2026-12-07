@@ -126,12 +126,21 @@ def _log(linha: str) -> None:
 
 
 def base_do_lado_terra() -> str:
-    base = (os.environ.get("LECSOR_LADO_TERRA_API") or "").strip().rstrip("/")
-    if base:
-        return base
-    host = (os.environ.get("LECSOR_DESTINO_SRT") or "").split(":")[0].strip()
-    porta = (os.environ.get("LECSOR_PORTA_API") or "8085").strip() or "8085"
-    return f"http://{host}:{porta}" if host else ""
+    """Onde fica o lado terra desta embarcacao — a CHAVE MANDA quando ela trouxe o endereco (D3/030).
+
+    Fonte unica: `licenca.base_do_terra()` (a chave vence o `LECSOR_LADO_TERRA_API`/`LECSOR_DESTINO_SRT`,
+    que ficam so' para a chave antiga). Era a duplicata do repasse aqui que deixava a chave sem efeito
+    em quem de fato ENVIA do bordo.
+    """
+    try:
+        return licenca.base_do_terra()
+    except Exception:  # noqa: BLE001
+        base = (os.environ.get("LECSOR_LADO_TERRA_API") or "").strip().rstrip("/")
+        if base:
+            return base
+        host = (os.environ.get("LECSOR_DESTINO_SRT") or "").split(":")[0].strip()
+        porta = (os.environ.get("LECSOR_PORTA_API") or "8085").strip() or "8085"
+        return f"http://{host}:{porta}" if host else ""
 
 
 def base_local() -> str:
