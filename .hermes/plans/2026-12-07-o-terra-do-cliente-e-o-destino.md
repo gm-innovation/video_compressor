@@ -54,7 +54,9 @@
 - **Dívida declarada:** a rodada **028** (a resposta do bordo por máquina) foi codificada fora do `reversa-coding`; registro em `_reversa_forward/028-a-resposta-e-por-maquina/`.
 
 ## Decisões (cada uma com a recomendação)
-- **D1 — o terra é por cliente ou por embarcação?** (a) por cliente, com as embarcações herdando — **recomendo (a)**; (b) por embarcação.
-- **D2 — o alvo do instalável:** (a) Linux x86_64 (VPS/servidor) agora, e o NAS depois, quando se souber a arquitetura — **recomendo (a)**; (b) já incluir NAS (é preciso medir a arquitetura dele antes).
-- **D3 — como o endereço do terra chega ao bordo:** (a) na **chave de licença** (um token assinado que o bordo lê sem rede — respeita "o bordo não abre porta") — **recomendo (a)**; (b) só no instalador do bordo; (c) digitado no app de captura.
-- **D4 — o isolamento:** (a) o terra do cliente é independente e a nossa VPS não o enxerga — **recomendo (a)**; (b) a nossa operação continua vendo as embarcações dele.
+## Decisões — RESPONDIDAS pelo dono (07/12/2026, verbatim)
+- **D1 — "D1 - embarcação"** → o terra é **por embarcação**.
+- **D2 — "D2- prepara para linux e windows"** → o instalável sai para **Linux e Windows**.
+- **D3 — "D3- sim, chave de licença, configuro a embarcação com o endereço e a chave já leva o endereço"**.
+- **D4 — "D4- sim, mas nós precisamos continuar podendo acessar através do admin"**.
+- **Lembrete:** *"me lembre depois de continuar com o 029"* — a 029 fica pausada e volta quando esta fechar.

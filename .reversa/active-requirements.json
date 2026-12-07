@@ -5,12 +5,18 @@
   "short-name": "o-terra-do-cliente-e-o-destino",
   "started-at": "2026-12-07T00:00:00-03:00",
   "updated-at": "2026-12-07T00:00:00-03:00",
-  "current-stage": "requirements",
+  "current-stage": "plan",
   "stages-completed": [
-    "requirements"
+    "requirements",
+    "clarify"
   ],
   "artifacts": {
-    "requirements": "_reversa_forward/030-o-terra-do-cliente-e-o-destino/requirements.md"
+    "requirements": "_reversa_forward/030-o-terra-do-cliente-e-o-destino/requirements.md",
+    "roadmap": "_reversa_forward/030-o-terra-do-cliente-e-o-destino/roadmap.md",
+    "investigation": "_reversa_forward/030-o-terra-do-cliente-e-o-destino/investigation.md",
+    "data-delta": "_reversa_forward/030-o-terra-do-cliente-e-o-destino/data-delta.md",
+    "onboarding": "_reversa_forward/030-o-terra-do-cliente-e-o-destino/onboarding.md",
+    "interfaces": "_reversa_forward/030-o-terra-do-cliente-e-o-destino/interfaces/chave-de-licenca.md"
   },
   "hermes-plan": ".hermes/plans/2026-12-07-o-terra-do-cliente-e-o-destino.md",
   "feature-anterior": {
@@ -18,7 +24,7 @@
     "short-name": "o-painel-sem-elementos-duplicados"
   },
   "round": "0.59.0",
-  "note": "O terra do cliente: o instalavel (Linux) do lado terra + o destino configuravel. Hoje o unico instalador e o Windows NSIS e o destino so existe como env no bordo. SEM bump e SEM release.",
+  "note": "O terra do cliente: o instalavel (Linux+Windows) + o endereco por embarcacao via chave de licenca. Clarify fechado em 07/12/2026 (D1 embarcacao, D2 linux+windows, D3 chave leva o endereco, D4 nosso admin continua acessando). LEMBRETE DO DONO: retomar a 029 quando esta fechar.",
   "feature": "a-agulha-no-trecho-e-o-marcador-do-agora",
   "closed-features": [
     {
@@ -132,7 +138,7 @@
       ],
       "paused-at": "2026-12-07T00:00:00-03:00",
       "paused-from-stage": "requirements",
-      "note": "3 [DUVIDA] abertas (D1-D3 no plano). Pausada a pedido do dono para abrir a 030."
+      "note": "3 [DUVIDA] abertas (D1-D3 no plano). Pausada a pedido do dono para abrir a 030. RETOMAR depois que a 030 fechar (pedido verbatim: 'me lembre depois de continuar com o 029')."
     }
   ]
 }

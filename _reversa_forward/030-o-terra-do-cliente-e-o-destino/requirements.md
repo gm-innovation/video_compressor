@@ -45,13 +45,14 @@ configuração**, para o bordo entregar nesse terra e o admin/cliente olharem pa
 
 ## 4. Regras de negócio novas ou alteradas
 
-1. **RN-01:** o lado terra é um **instalável** — o mesmo app do produto, num Linux do cliente (VPS, servidor ou NAS). 🟢
+1. **RN-01:** o lado terra é um **instalável** — o mesmo app do produto, **para Linux e Windows** (D2), na máquina do cliente (VPS, servidor ou NAS). 🟢
    - Origem no legado: hoje só existe o deploy manual nosso (`scratch/deploy-*.sh`) e o pacote Windows
    - Tipo: nova
-2. **RN-02:** o **destino é configuração** (não da instalação): o bordo entrega no terra DAQUELE cliente e por ele é atendido. 🟢
-3. **RN-03:** a arquitetura não muda: o bordo **não abre porta** e o terra **nunca inicia conexão** para o bordo — logo o endereço tem de chegar ao bordo no **provisionamento** (instalação ou ativação da licença). 🟢 → [a decisão D3]
+2. **RN-02:** o **destino é configuração POR EMBARCAÇÃO** (D1): o bordo entrega no terra daquela embarcação e por ele é atendido. 🟢
+3. **RN-03:** a arquitetura não muda: o bordo **não abre porta** e o terra **nunca inicia conexão** para o bordo. O endereço é configurado **na embarcação** e viaja na **chave de licença** (D3): o bordo o lê sem depender de rede. 🟢
 4. **RN-04:** nada de token/credencial no repositório — só em arquivo de ambiente do serviço (`docs/instalacao-transmissao-a-pedido.md:88-94`). 🟢
 5. **RN-05:** a nossa VPS de hoje não pode quebrar: a instalação que existe continua no ar e vira só mais um terra. 🟢
+6. **RN-06:** o terra do cliente é **independente, mas não cego para nós** (D4): a nossa administração continua acessando aquela instalação. 🟢
 
 ## 5. Requisitos Funcionais
 
@@ -97,13 +98,19 @@ Cenário: a instalação não quebra a minha VPS
 
 ## 9. Esclarecimentos
 
-> Nenhuma sessão de dúvidas registrada ainda. Rode `/reversa-clarify` quando houver `[DÚVIDA]` pendente.
+> Respostas do dono em 07/12/2026, **verbatim** — fecham o estágio `clarify`.
+
+- **D1 — "D1 - embarcação"** → o terra é **por embarcação** (não por cliente).
+- **D2 — "D2- prepara para linux e windows"** → o instalável sai para **Linux e Windows**.
+- **D3 — "D3- sim, chave de licença, configuro a embarcação com o endereço e a chave já leva o endereço"** → o endereço é configurado **na embarcação** e a **chave de licença carrega o endereço**.
+- **D4 — "D4- sim, mas nós precisamos continuar podendo acessar através do admin"** → o terra do cliente é independente, **mas a nossa administração continua acessando**.
+- **Lembrete do dono:** *"me lembre depois de continuar com o 029"* → a rodada 029 (o painel sem duplicados) está pausada e deve ser **retomada quando esta fechar**.
 
 ## 10. Lacunas
 
-- 🔴 [DÚVIDA] O terra é **por cliente** ou **por embarcação** (e quem escolhe: o admin da nossa VPS ou o admin daquele terra)?
-- 🔴 [DÚVIDA] O alvo do instalável: só Linux x86_64 (VPS/servidor) ou também um NAS (qual? precisa de `mediamtx` e Python na arquitetura dele)?
-- 🔴 [DÚVIDA] O cliente com terra próprio: fica **100% isolado** da nossa VPS, ou a nossa operação continua enxergando (e administrando) as embarcações dele?
+Nenhuma `[DÚVIDA]` aberta: as quatro decisões foram respondidas pelo dono (§9). As escolhas técnicas que
+decorrem delas (serviço por sistema operacional, empacotamento do `mediamtx`, forma do vínculo de
+administração) vivem no `roadmap.md`, como decisão técnica marcada 🟢/🟡.
 
 ## 11. Histórico de alterações
 
