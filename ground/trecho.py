@@ -33,6 +33,7 @@ from pathlib import Path
 sys.path.insert(0, str(os.path.dirname(os.path.abspath(__file__))))
 from ferramentas import caminho_ffmpeg, caminho_ffprobe  # noqa: E402
 from producao import agora, conexao_banco  # noqa: E402
+import sem_janela  # noqa: E402  (nenhuma janela de console no Windows; ver ground/sem_janela.py)
 
 RAIZ = Path(__file__).resolve().parent.parent
 SEGUNDOS_PADRAO, SEGUNDOS_MIN, SEGUNDOS_MAX = 60, 10, 60

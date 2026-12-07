@@ -2,6 +2,10 @@
 """Relatório Cenário 2 (TV de terra para bordo) — PDF na marca LECSOR. v2: acentuação e tabela 4.1 corrigidas."""
 import base64, pathlib, re, subprocess
 import markdown
+import os as _os, sys as _sys  # noqa: E402  (a pasta do ground no caminho — ver ground/sem_janela.py)
+if _os.path.dirname(_os.path.abspath(__file__)) not in _sys.path:
+    _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
+import sem_janela  # noqa: E402  (nenhuma janela de console no Windows; ver ground/sem_janela.py)
 
 BASE = pathlib.Path(r"C:\Users\EngenhariaGoogleMari\lecsor-pipeline-video\ground\relatorio-cenario2")
 BASE.mkdir(parents=True, exist_ok=True)

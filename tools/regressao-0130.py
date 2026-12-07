@@ -289,6 +289,7 @@ PROVAS = (
     "tests/test-o-fuso-do-bloco-e-do-dono.py",
     "tests/test-as-cameras-que-gravam-e-o-admin.py",
     "tests/e2e-o-painel-do-hd-e-das-cameras.py",
+    "tests/test-ffmpeg-sem-janela-no-bordo.py",
     # (o `e2e-play-do-trecho-e-seletor-sem-digitar.py` da 0.28.0 foi REESCRITO na 0.34.0 e esta' na lista
     #  no topo, com as outras duas provas daquela rodada — sem filtro `de…ate'`, so' o DIA)
     "tests/e2e-saude-do-bordo-no-admin.py",

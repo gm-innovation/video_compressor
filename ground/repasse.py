@@ -27,6 +27,7 @@ from pathlib import Path
 RAIZ = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RAIZ / "ground"))
 import licenca  # noqa: E402  (a embarcacao vem da LICENCA quando existe; senao, do ambiente)
+import sem_janela  # noqa: E402  (nenhuma janela de console no Windows; ver ground/sem_janela.py)
 
 LOG_DIR = RAIZ / "ground" / "envios" / "log"
 TRAVA_DIR = RAIZ / "ground" / ".repasse"

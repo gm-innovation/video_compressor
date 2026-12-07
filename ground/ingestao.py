@@ -15,6 +15,10 @@ _sys.path.insert(0, str(Path(__file__).resolve().parent))
 from ferramentas import caminho_banco, caminho_ffmpeg, caminho_ffprobe  # noqa: E402  (embutidos no app)
 import segredo_camera  # noqa: E402  (segredo da camera de rede: vive SO' no PC de captura)
 import processos  # noqa: E402  (identidade de processo: um pid sozinho NAO e' identidade)
+import os as _os, sys as _sys  # noqa: E402  (a pasta do ground no caminho — ver ground/sem_janela.py)
+if _os.path.dirname(_os.path.abspath(__file__)) not in _sys.path:
+    _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
+import sem_janela  # noqa: E402  (nenhuma janela de console no Windows; ver ground/sem_janela.py)
 
 
 RAIZ = Path(__file__).resolve().parent.parent

@@ -39,6 +39,10 @@ import sys
 import time
 import zlib
 from pathlib import Path
+import os as _os, sys as _sys  # noqa: E402  (a pasta do ground no caminho — ver ground/sem_janela.py)
+if _os.path.dirname(_os.path.abspath(__file__)) not in _sys.path:
+    _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
+import sem_janela  # noqa: E402  (nenhuma janela de console no Windows; ver ground/sem_janela.py)
 
 CABECALHO = 1024
 QUADRO = 2240

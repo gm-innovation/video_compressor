@@ -29,6 +29,7 @@ import time
 RAIZ = pathlib.Path(__file__).resolve().parents[1]
 if str(RAIZ / "ground") not in sys.path:
     sys.path.insert(0, str(RAIZ / "ground"))
+import sem_janela  # noqa: E402  (nenhuma janela de console no Windows; ver ground/sem_janela.py)
 
 LIMITE_ERROS = 20            # a partir daqui o sinal de erros vira amarelo no painel
 

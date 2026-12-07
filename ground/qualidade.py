@@ -67,6 +67,7 @@ def _fonte_args(d: dict) -> list[str]:
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from ferramentas import caminho_ffmpeg  # noqa: E402
+import sem_janela  # noqa: E402  (nenhuma janela de console no Windows; ver ground/sem_janela.py)
 
 
 def _comando(d: dict, segundos: float, alvo_arq: Path, original_arq: Path,

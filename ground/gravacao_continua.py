@@ -67,6 +67,7 @@ import time
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import processos  # noqa: E402  (identidade de processo: um pid sozinho NAO e' identidade)
+import sem_janela  # noqa: E402  (nenhuma janela de console no Windows; ver ground/sem_janela.py)
 
 RAIZ = pathlib.Path(__file__).resolve().parent.parent
 

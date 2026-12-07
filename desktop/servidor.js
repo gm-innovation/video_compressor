@@ -134,8 +134,11 @@ function amb(env, config, python) {
 
 // A analise local (detector ONNX) precisa de numpy/onnxruntime, que o Python embutido NAO traz.
 // Sem eles o agente morre no import — melhor nao subir e dizer, do que reiniciar em loop.
+// `windowsHide` (dono, 07/12/2026: "o terminal fica abrindo e fechando"): sem ele, esta chamada
+// abria uma janela de console a cada subida do servico, junto com os 45 pontos do `ground/`.
 function temAnalise(python) {
-  const r = spawnSync(python, ['-c', 'import numpy, onnxruntime'], { encoding: 'utf8', timeout: 60000 });
+  const r = spawnSync(python, ['-c', 'import numpy, onnxruntime'],
+                      { encoding: 'utf8', timeout: 60000, windowsHide: true });
   return !r.error && r.status === 0;
 }
 
@@ -265,7 +268,8 @@ function subir(config) {
 function ffmpegInfo() {
   const embutido = ffmpegDe();
   const comando = embutido || 'ffmpeg';
-  const r = spawnSync(comando, ['-hide_banner', '-version'], { encoding: 'utf8', timeout: 15000 });
+  const r = spawnSync(comando, ['-hide_banner', '-version'],
+                      { encoding: 'utf8', timeout: 15000, windowsHide: true });
   if (r.error || r.status !== 0) {
     return 'ffmpeg: NAO ENCONTRADO' + (embutido ? ' (o embutido nao executou)' : ' — nem embutido, nem no PATH') +
       ': sem ele a lista de cameras fica vazia e a captura nao roda';

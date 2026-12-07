@@ -97,11 +97,14 @@ def main() -> int:
     # A JANELA PRETA (follow-up de 01/12/2026): os filhos do servidor (mediamtx, api, gravador) sao
     # `spawn` sem console. Sem `windowsHide: true` o Windows abre uma janela de console por filho — e a
     # REABRE a cada reinicio automatico — num PC de bordo, sem ninguem olhando. Os DOIS spawns (a subida
-    # e o reinicio) tem de ter o flag; `spawn(` e `windowsHide: true` tem de casar.
+    # e o reinicio) e o `spawnSync` da analise local (dono, 07/12/2026: "o terminal fica abrindo e
+    # fechando") tem de ter o flag.
     fonte = SERVIDOR.read_text(encoding="utf-8", errors="replace")
-    checar("os dois spawns escondem a janela (windowsHide: true)",
-           fonte.count("spawn(") == 2 and fonte.count("windowsHide: true") == fonte.count("spawn("),
-           "spawn()=%d, windowsHide=%d" % (fonte.count("spawn("), fonte.count("windowsHide: true")))
+    checar("os dois spawns e os dois spawnSync escondem a janela (windowsHide: true)",
+           fonte.count("spawn(") == 2 and fonte.count("spawnSync(") == 2
+           and fonte.count("windowsHide: true") == 4,
+           "spawn()=%d, spawnSync()=%d, windowsHide=%d"
+           % (fonte.count("spawn("), fonte.count("spawnSync("), fonte.count("windowsHide: true")))
 
     with tempfile.TemporaryDirectory(prefix="lecsor-repo-fake-") as tmpdir:
         repo = repositorio_de_mentira(pathlib.Path(tmpdir))

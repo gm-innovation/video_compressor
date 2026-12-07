@@ -27,6 +27,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(os.path.dirname(os.path.abspath(__file__))))
 from ferramentas import caminho_ffmpeg  # noqa: E402
+import sem_janela  # noqa: E402  (nenhuma janela de console no Windows; ver ground/sem_janela.py)
 
 RAIZ = Path(__file__).resolve().parent.parent
 PORTA_RTSP_PADRAO = 8554

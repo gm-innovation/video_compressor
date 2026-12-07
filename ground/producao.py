@@ -31,6 +31,8 @@ from entrada import entrada_teorica_kbps, origem_da_entrada  # noqa: E402
 from etapas import (RAIZ, PISO_QUALIDADE_ACEITO, PISO_QUALIDADE_SSIM,  # reaproveita a base da bancada
                     _agora as agora, conexao_banco, envio)
 
+import sem_janela  # noqa: E402  (nenhuma janela de console no Windows; ver ground/sem_janela.py)
+
 MEDIAMTX_API = os.environ.get("LECSOR_MEDIAMTX_API", "http://127.0.0.1:9997")
 PING_ALVO = os.environ.get("LECSOR_PING_ALVO", "8.8.8.8")
 RETENCAO_DIAS = int(os.environ.get("LECSOR_RETENCAO_DIAS", "30"))

@@ -25,6 +25,7 @@ from entrada import entrada_teorica_kbps as _entrada_teorica_kbps, origem_da_ent
 from ferramentas import caminho_banco, caminho_ffmpeg  # noqa: E402  (embutidos no app)
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import sem_janela  # noqa: E402  (nenhuma janela de console no Windows; ver ground/sem_janela.py)
 RAIZ = Path(__file__).resolve().parent.parent
 COMPRIMIDOS = RAIZ / "ground" / "envios" / "comprimido"
 MEDIAMTX_API = "http://127.0.0.1:9997"

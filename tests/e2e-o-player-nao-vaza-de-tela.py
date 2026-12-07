@@ -230,9 +230,16 @@ def main() -> int:  # noqa: C901
             print("== 5. a AGULHA anda junto com o video (`currentTime` -> cursor da fita)")
             pag.evaluate("() => { const v=document.querySelector('.video-trecho.na-tela'); if (v) v.pause(); }")
             pag.wait_for_timeout(300)
+            # 07/12/2026: a medida encostava no limiar (0,0005% do dia) quando o video ja' tinha
+            # tocado perto do alvo — o salto ficava minusculo e o teste falhava de vez em quando
+            # ("agulha: 47.9196% -> 47.9201%", mesma corrida com e sem a correcao). Pondo o video no
+            # INICIO do trecho antes de medir, o salto passa a ser grande e deterministico.
+            pag.evaluate("() => { const v=document.querySelector('.video-trecho.na-tela');"
+                         " if (v) v.currentTime = 0; }")
+            pag.wait_for_timeout(600)
             antes = pag.evaluate("() => parseFloat(document.querySelector('#ldd-cursor').style.left)")
             pag.evaluate("() => { const v=document.querySelector('.video-trecho.na-tela');"
-                         " if (v) v.currentTime = Math.min(3, Math.max(0.5, (v.duration || 4) - 0.5)); }")
+                         " if (v) v.currentTime = Math.max(3, (v.duration || 4) - 0.5); }")
             try:
                 pag.wait_for_function(
                     "(a) => parseFloat(document.querySelector('#ldd-cursor').style.left) > a + 0.0005",

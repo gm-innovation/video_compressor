@@ -29,6 +29,10 @@ import os
 import pathlib
 import re
 import shutil
+import os as _os, sys as _sys  # noqa: E402  (a pasta do ground no caminho — ver ground/sem_janela.py)
+if _os.path.dirname(_os.path.abspath(__file__)) not in _sys.path:
+    _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
+import sem_janela  # noqa: E402  (nenhuma janela de console no Windows; ver ground/sem_janela.py)
 
 # o que sai do nome da camera vira pasta (nada de `:`/`\` nem acento)
 _NAO_SEGURO = re.compile(r"[^A-Za-z0-9._-]+")

@@ -142,6 +142,7 @@ import producao as producao_pipeline  # noqa: E402
 import licenca as licenca_modulo  # noqa: E402
 import segredo_camera  # noqa: E402  (segredo da camera de rede: vive SO' no PC de captura)
 from urllib.parse import parse_qs, unquote, urlparse
+import sem_janela  # noqa: E402  (nenhuma janela de console no Windows; ver ground/sem_janela.py)
 
 RAIZ = Path(__file__).resolve().parent.parent
 COMPRIMIDOS = RAIZ / "ground" / "envios" / "comprimido"
