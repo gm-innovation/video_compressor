@@ -87,6 +87,11 @@ PROVAS = (
     # liam `LECSOR_LADO_TERRA_API` por conta propria e ignoravam a chave. Agora ha' UMA fonte
     # (`_base_do_terra_efetiva` no repasse; `licenca.base_do_terra` no agente) e a chave vence.
     "tests/test-o-bordo-envia-para-o-endereco-da-chave.py",
+    # O INSTALADOR DO LADO TERRA (dono, 07/12/2026 — rodada 030, T009/T010/T011). D2: *"prepara para linux e
+    # windows"*. Cobra o `desktop/servidor-linux/instalar-terra.sh` rodando DE VERDADE (modo ensaio): copia o
+    # servidor, grava o endereco e o TLS no `ambiente` (fora do codigo), embute o mediamtx (T005, fora do
+    # Docker) e monta as unidades systemd com os caminhos certos; endereco que nao e' http(s) e' RECUSADO.
+    "tests/test-o-instalador-do-terra.py",
     # RODADA 0.42.0 — A TELA DE GRAVACOES CABE NA JANELA (feature Reversa 009). Dono, 01/12/2026, com o
     # player aberto: *"precisa ajustar ao tamanho da tela, com o player tocando, nao tenho acesso ao
     # controle, nem consigo ver a linha do tempo, o scroll nao funciona, mas o ideal e' que nem precisasse

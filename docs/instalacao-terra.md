@@ -1,0 +1,110 @@
+# Instalar o LADO TERRA do LECSOR Pipeline de Vídeo (Linux)
+
+Este é o passo a passo para instalar **a ponta que recebe o vídeo do barco e serve as telas** (admin e
+cliente) num servidor, VPS ou NAS Linux do cliente. Quem instala é o cliente ou o técnico — não precisa
+saber programar.
+
+O pacote é um único arquivo `.tar.gz` (`lecsor-terra-<versão>-linux-amd64.tar.gz`) e já traz tudo: o
+servidor e o **mediamtx** (a parte que recebe o vídeo) embutidos.
+
+## Antes de começar
+
+- Uma máquina Linux com **systemd** (Ubuntu/Debian e similares), **python3 ≥ 3.10** e acesso à internet.
+- Um **endereço** para este lado terra — por exemplo `https://terra.suaempresa.com.br`. É por ele que o
+  barco entrega o vídeo e o cliente abre a tela. Você precisa apontar o DNS desse endereço para este
+  servidor (ou usar o IP/hostname interno, se for só na sua rede).
+- Portas liberadas (a maioria são para o vídeo):
+  - **8085/tcp** — a API e as telas
+  - **8890/udp** — entrada do vídeo (SRT)
+  - **8889/tcp+udp** e **8189/udp** — vídeo ao vivo (WebRTC)
+  - **8888/tcp** — vídeo ao vivo (HLS)
+  - **443/tcp** — só se você escolher o HTTPS embutido
+
+## Instalar (5 passos)
+
+1. Copie o arquivo `.tar.gz` para o servidor (por `scp`, pendrive ou o gerenciador de arquivos).
+
+2. Descompacte:
+   ```
+   tar -xzf lecsor-terra-<versão>-linux-amd64.tar.gz
+   cd lecsor-terra-<versão>-linux-amd64
+   ```
+
+3. Rode o instalador com `sudo`:
+   ```
+   sudo bash instalar-terra.sh
+   ```
+   Ele **pergunta duas coisas**:
+   - o **endereço público** (ex.: `https://terra.suaempresa.com.br`);
+   - o **modo de TLS**: `declarado` (você já tem um proxy/HTTPS próprio) ou `embutido` (o instalador
+     gera um certificado auto-assinado e põe o HTTPS na frente).
+
+   Para instalar sem perguntas (útil em script), passe por variável:
+   ```
+   sudo LECSOR_ENDERECO=https://terra.suaempresa.com.br LECSOR_TLS=declarado bash instalar-terra.sh
+   ```
+   Quer só conferir o que ele faria, sem mexer em nada?
+   ```
+   bash instalar-terra.sh --ensaio     # não cria usuário nem sobe serviço
+   ```
+
+4. No fim ele mostra o resultado e testa a API sozinho. Se aparecer
+   `OK: a API respondeu em http://127.0.0.1:8085/api/saude`, está no ar.
+
+5. No **app do admin** (na tela da embarcação), ponha **este mesmo endereço** no campo **“Lado terra”**.
+   É ele que viaja dentro da chave de licença até o PC de captura do barco.
+
+## O que ele instala, e onde
+
+| O quê | Onde |
+|---|---|
+| O código (servidor) | `/opt/lecsor-terra/app` |
+| O **ambiente** (endereço, TLS, porta) | `/opt/lecsor-terra/ambiente` |
+| Certificado (modo embutido) | `/opt/lecsor-terra/tls/` |
+| As unidades systemd | `lecsor-mediamtx`, `lecsor-terra` (+ `lecsor-terra-tls` no modo embutido) |
+| Os logs | `/var/log/lecsor-terra.log`, `/var/log/lecsor-mediamtx.log` |
+
+Detalhe importante: o **endereço e o TLS ficam no `ambiente`, fora do código**. Por isso, atualizar o app
+não mexe nas suas configurações.
+
+## Atualizar a versão depois
+
+1. Baixe o pacote novo e descompacte.
+2. Copie o código novo por cima:
+   ```
+   sudo cp -a lecsor-terra-<versão-nova>/servidor/. /opt/lecsor-terra/app/
+   ```
+3. Reinicie:
+   ```
+   sudo systemctl restart lecsor-terra lecsor-mediamtx
+   ```
+   (No modo embutido, reinicie também `lecsor-terra-tls`.)
+
+O `/opt/lecsor-terra/ambiente` **não se perde** — o endereço continua o mesmo.
+
+## Comandos úteis
+
+```
+sudo systemctl status lecsor-terra lecsor-mediamtx    # está rodando?
+sudo journalctl -u lecsor-terra -n 50                 # o que aconteceu de errado
+curl -s http://127.0.0.1:8085/api/saude               # a API responde?
+```
+
+## Perguntas comuns
+
+**Preciso de Docker?** Não. O mediamtx vai embutido e roda como serviço comum.
+
+**Preciso de nginx?** Não. Se você já tem um proxy/HTTPS, escolha o modo `declarado`; se não tem, escolha
+`embutido` e o próprio instalador põe um HTTPS simples na frente.
+
+**O navegador avisa que o certificado não é confiável.** Normal no modo `embutido` (auto-assinado): é seu
+próprio servidor. Se quiser um certificado “de verdade” (Let’s Encrypt, por exemplo), use o modo
+`declarado` com o proxy que você já tem.
+
+**Como desinstalar?**
+```
+sudo systemctl disable --now lecsor-terra lecsor-mediamtx lecsor-terra-tls
+sudo rm /etc/systemd/system/lecsor-terra*.service /etc/systemd/system/lecsor-mediamtx.service
+sudo systemctl daemon-reload
+sudo rm -rf /opt/lecsor-terra
+```

@@ -1,0 +1,22 @@
+[Unit]
+Description=LECSOR Pipeline de Video - API e telas (lado terra)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=__USUARIO__
+WorkingDirectory=__DESTINO__/app
+# O ambiente (endereco publico, token de ingestao, chaves) mora fora do codigo, aqui:
+EnvironmentFile=-__DESTINO__/ambiente
+Environment=LECSOR_SRT_HOST=127.0.0.1
+Environment=LECSOR_SRT_PORT=8890
+Environment=LECSOR_BIND=0.0.0.0
+ExecStart=/bin/bash -lc 'exec python3 ground/api.py __PORTA__'
+Restart=always
+RestartSec=3
+StandardOutput=append:/var/log/lecsor-terra.log
+StandardError=append:/var/log/lecsor-terra.log
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,18 @@
+[Unit]
+Description=LECSOR Pipeline de Video - mediamtx (SRT de entrada, WebRTC/HLS de saida)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=__USUARIO__
+WorkingDirectory=__DESTINO__/app
+# O mediamtx vem DENTRO do pacote (fora do Docker): e' o T005 da rodada 030.
+ExecStart=__DESTINO__/app/tools/mediamtx/mediamtx __DESTINO__/app/ground/mediamtx.yml
+Restart=always
+RestartSec=3
+StandardOutput=append:/var/log/lecsor-mediamtx.log
+StandardError=append:/var/log/lecsor-mediamtx.log
+
+[Install]
+WantedBy=multi-user.target
