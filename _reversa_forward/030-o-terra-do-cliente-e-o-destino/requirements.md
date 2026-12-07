@@ -52,7 +52,8 @@ configuração**, para o bordo entregar nesse terra e o admin/cliente olharem pa
 3. **RN-03:** a arquitetura não muda: o bordo **não abre porta** e o terra **nunca inicia conexão** para o bordo. O endereço é configurado **na embarcação** e viaja na **chave de licença** (D3): o bordo o lê sem depender de rede. 🟢
 4. **RN-04:** nada de token/credencial no repositório — só em arquivo de ambiente do serviço (`docs/instalacao-transmissao-a-pedido.md:88-94`). 🟢
 5. **RN-05:** a nossa VPS de hoje não pode quebrar: a instalação que existe continua no ar e vira só mais um terra. 🟢
-6. **RN-06:** o terra do cliente é **independente, mas não cego para nós** (D4): a nossa administração continua acessando aquela instalação. 🟢
+6. **RN-06:** o terra do cliente é **independente, mas não cego para nós** (D4): a nossa administração acessa **o terra e o bordo**, e **sempre sabe se os dois estão funcionando**. 🟢
+7. **RN-07:** **atualização do terra**: nós **enviamos** a atualização e o **app do cliente autoriza** — nenhuma atualização entra sem a autorização dele. 🟢
 
 ## 5. Requisitos Funcionais
 
@@ -104,6 +105,7 @@ Cenário: a instalação não quebra a minha VPS
 - **D2 — "D2- prepara para linux e windows"** → o instalável sai para **Linux e Windows**.
 - **D3 — "D3- sim, chave de licença, configuro a embarcação com o endereço e a chave já leva o endereço"** → o endereço é configurado **na embarcação** e a **chave de licença carrega o endereço**.
 - **D4 — "D4- sim, mas nós precisamos continuar podendo acessar através do admin"** → o terra do cliente é independente, **mas a nossa administração continua acessando**.
+- **D4 (ampliada, 07/12/2026) — "D4- nós podemos acessar tanto o terra quanto o bordo, precisamos sempre saber se está tudo funcionando corretamente, no caso do terra, devemos poder enviar atualizações e o app cliente autorizar"** → a nossa operação acessa **o terra e o bordo**; o **estado dos dois** tem de estar sempre visível para nós; e **enviamos atualização ao terra**, com o **app do cliente autorizando**.
 - **Lembrete do dono:** *"me lembre depois de continuar com o 029"* → a rodada 029 (o painel sem duplicados) está pausada e deve ser **retomada quando esta fechar**.
 
 ## 10. Lacunas

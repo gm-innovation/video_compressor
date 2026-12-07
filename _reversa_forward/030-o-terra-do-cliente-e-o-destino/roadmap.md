@@ -27,6 +27,8 @@ administração** (D4), para a nossa operação continuar entrando no terra do c
 | D-c | O `mediamtx` vai **dentro** do pacote e é subido pelo serviço (na VPS de hoje ele roda em Docker — medido; o pacote não depende disso). | 🟡 |
 | D-d | A chave de licença passa a ser um **token assinado que carrega o endereço do terra** daquela embarcação; o bordo lê sem rede. | 🟢 |
 | D-e | O vínculo de administração (D4): o terra do cliente **publica o vínculo no nosso** (o nosso admin guarda a URL dele e o acesso é redirecionado), sem que o nosso VPS precise alcançar a rede do cliente. | 🟡 |
+| D-g | **Estado (D4 ampliada):** pelo mesmo vínculo o terra publica **o estado dele e o do bordo** (o bordo continua só enviando); a nossa operação vê os dois sem abrir porta na rede do cliente. | 🟡 |
+| D-h | **Atualização do terra (D4 ampliada):** nós **enviamos** a atualização; o **app do cliente autoriza** antes de instalar — sem autorização, não instala e o terra segue como está. | 🟢 |
 | D-f | TLS: como não há proxy na VPS de hoje (medido), o instalador pergunta o domínio e sobe com HTTPS (proxy embutido) — ou aceita HTTP declarando o risco. | 🟡 |
 
 ## 4. Delta arquitetural
@@ -54,6 +56,8 @@ Ver `interfaces/chave-de-licenca.md`: a chave deixa de ser opaca e passa a carre
 - **O vínculo de administração é a peça mais frágil** (D-e): depende de o terra do cliente poder alcançar o nosso.
 - **Empacotar o `mediamtx`** para Windows e Linux tem de sair do Docker (medido na VPS) — risco de diferença de comportamento.
 - **A nossa VPS não pode ser ponto único** para o cliente: se ele cai, o cliente dele tem de continuar (RF-07).
+- **A atualização do terra é um caminho de escrita na máquina do cliente**: se a autorização do app do cliente falhar, o estado é o de antes (nada pela metade) e a tentativa fica registrada na trilha.
+- **"Sempre saber se está tudo funcionando"** sem a nossa VPS no caminho exige o terra publicar o estado e o nosso lado aceitar isso como último-sinal-conhecido (a mesma regra do bordo).
 
 ## 9. Dependências e ordem de execução
 
@@ -64,6 +68,7 @@ depende do instalável e pode andar em paralelo; o `vínculo de administração`
 
 - [ ] Máquina limpa (Linux **e** Windows) → `/app`, `/admin` e o SRT no ar; reiniciar a máquina traz tudo.
 - [ ] Bordo apontado por chave entrega no terra do cliente; o admin daquele terra o vê.
-- [ ] A nossa administração continua acessando o terra do cliente (D4).
+- [ ] A nossa administração acessa o terra **e o bordo** e vê o estado dos dois (D4 ampliada).
+- [ ] Nós enviamos uma atualização ao terra e ela **só instala após o app do cliente autorizar** (D4 ampliada).
 - [ ] A prova roda com a nossa VPS fora do caminho.
 - [ ] Regressão do repo sem vermelho novo e a prova nova dentro do harness.
