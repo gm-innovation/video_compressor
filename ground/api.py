@@ -1880,6 +1880,8 @@ def arvore_do_painel(usuario) -> dict:
         return {
             "id": emb["id"], "nome": emb["nome"], "cliente_id": emb["cliente_id"],
             "imo": emb.get("imo") or "", "estado": emb.get("estado") or "",
+            # O ENDERECO DO LADO TERRA desta embarcacao (rodada 030): a tela mostra o que esta' guardado.
+            "terra_url": emb.get("terra_url") or "",
             "radar": {"fonte": emb.get("radar_fonte") or "", "modo": emb.get("radar_modo") or "",
                       "taxa": emb.get("radar_taxa") or "", "alvo": emb.get("radar_alvo") or ""},
             "licenca": _licenca_da_embarcacao(emb["id"]),

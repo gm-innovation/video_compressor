@@ -77,6 +77,11 @@ PROVAS = (
     # recusa uma copia com um caractere trocado), o vinculo guarda chave+endereco, o destino passa a ser
     # o da CHAVE e a chave antiga continua valendo pelo endereco da instalacao. 13 provas.
     "tests/test-a-chave-carrega-o-endereco.py",
+    # O ENDERECO VAI DA TELA VIVA DO ADMIN ATE A CHAVE — ponta a ponta (dono, 07/12/2026 — rodada 030). O
+    # campo do endereco e' do formulario VIVO ("Nova embarcacao nesta empresa", na area da empresa), o
+    # cartao da embarcacao o mostra, a chave gerada o leva DENTRO (o bordo o le sem rede) e um endereco
+    # fora do http(s) e' recusado com 422 na criacao e no editar. 7 provas, servidor e navegador de verdade.
+    "tests/test-a-embarcacao-e-o-endereco.py",
     # RODADA 0.42.0 — A TELA DE GRAVACOES CABE NA JANELA (feature Reversa 009). Dono, 01/12/2026, com o
     # player aberto: *"precisa ajustar ao tamanho da tela, com o player tocando, nao tenho acesso ao
     # controle, nem consigo ver a linha do tempo, o scroll nao funciona, mas o ideal e' que nem precisasse

@@ -507,20 +507,16 @@ function telaEmbarcacoes(t) {
     const cli = campo(linha, 'e-cliente', 'Cliente (identificador)', '');
     const nome = campo(linha, 'e-nome', 'Nome da embarcação', '');
     const imo = campo(linha, 'e-imo', 'IMO', '');
-    /* O ENDERECO DO LADO TERRA (dono, 07/12/2026 — rodada 030): o lado terra pode ser a nossa VPS, um
-       servidor ou um NAS do cliente. Vazio = o endereco que a instalacao ja usa (comportamento de antes). */
-    const terra = campo(linha, 'e-terra', 'Endereço do lado terra da embarcação (https://… — vazio = a nossa VPS)', '');
     const onde = document.createElement('div'); caixa.appendChild(onde);
     caixa.appendChild(botao('Cadastrar embarcação', 'marca', async () => {
-      const r = await api('/api/embarcacoes', { method: 'POST', body: JSON.stringify({ id: id.value.trim(), cliente_id: cli.value.trim(), nome: nome.value, imo: imo.value, terra_url: terra.value.trim() }) });
+      const r = await api('/api/embarcacoes', { method: 'POST', body: JSON.stringify({ id: id.value.trim(), cliente_id: cli.value.trim(), nome: nome.value, imo: imo.value }) });
       await atualizar();
       mostrarRecado(r.ok ? 'embarcação cadastrada: ' + r.corpo.id : 'recusado: ' + JSON.stringify(r.corpo), !r.ok);
     }));
     t.appendChild(caixa);
   }
   t.appendChild(tabela([{ rotulo: 'Embarcação', campo: 'nome' }, { rotulo: 'Identificador', campo: 'id' },
-    { rotulo: 'Cliente', campo: 'cliente_id' }, { rotulo: 'IMO', campo: 'imo' }, { rotulo: 'Estado', campo: 'estado' },
-    { rotulo: 'Lado terra (endereço)', campo: 'terra_url' }],
+    { rotulo: 'Cliente', campo: 'cliente_id' }, { rotulo: 'IMO', campo: 'imo' }, { rotulo: 'Estado', campo: 'estado' }],
     A.embarcacoes, 'nenhuma embarcação'));
 }
 
@@ -3020,9 +3016,13 @@ async function areaDaEmpresa(t, empresa) {
     const id = campo(linha, 'eb-id', 'Identificador (ex.: psv-01)', '');
     const nome = campo(linha, 'eb-nome', 'Nome da embarcação', '');
     const imo = campo(linha, 'eb-imo', 'IMO (opcional)', '');
+    /* O ENDERECO DO LADO TERRA (dono, 07/12/2026 — rodada 030): a nossa VPS, um servidor ou um NAS do
+       cliente. Vazio = o endereco que a instalacao ja usa. E' ele que a CHAVE leva para o bordo (D3). */
+    const terra = campo(linha, 'eb-terra', 'Endereço do lado terra (https://… — vazio = a nossa VPS)', '');
     caixa.appendChild(botao('Cadastrar embarcação', 'marca', async () => {
       const r = await api('/api/embarcacoes', { method: 'POST',
-        body: JSON.stringify({ id: id.value.trim(), cliente_id: empresa.id, nome: nome.value, imo: imo.value }) });
+        body: JSON.stringify({ id: id.value.trim(), cliente_id: empresa.id, nome: nome.value, imo: imo.value,
+                               terra_url: terra.value.trim() }) });
       await atualizar();
       mostrarRecado(r.ok ? 'embarcação cadastrada: ' + r.corpo.id : 'recusado: ' + JSON.stringify(r.corpo), !r.ok);
     }));
@@ -3128,6 +3128,10 @@ function cartaoDaEmbarcacao(emb) {
   h.appendChild(seloDe(tomDaSaude(se), se === 'ok' ? 'saúde ok' : (se === 'atencao' ? 'atenção'
     : (se ? 'problema' : 'sem retorno do bordo'))));
   caixa.appendChild(h);
+  if (emb.terra_url) {
+    caixa.appendChild(notaDe('Lado terra desta embarcação: ' + emb.terra_url
+      + ' — é este endereço que a chave leva para o PC de captura.'));
+  }
   /* EDITAR a embarcação (dono, 25/11/2026): nome e IDENTIFICADOR (D3, renomeável). D4: só admin. */
   if (A.usuario.papel === 'admin') {
     const ae = document.createElement('div'); ae.className = 'linha-form';
