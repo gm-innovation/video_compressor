@@ -73,3 +73,8 @@ desktop/ambiente.json
 /saude/
 # provas visuais geradas na bancada
 .hermes/*.png
+
+# NUNCA versionar: logs, sondas e mensagens de depuracao. Em 07/12/2026 um `git add -A`
+# levou o log do proxy espiao (com chave de API dentro) para um commit — a protecao do GitHub
+# pegou no push. Este diretorio fica fora do repositorio, sempre.
+scratch/
