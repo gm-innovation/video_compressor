@@ -65,6 +65,13 @@ PROVAS = (
     # A CAMERA DA VEZ NA FITA (feature Reversa 010/F4, item 4 — a tela do cliente): a tela mostra
     # UMA camera por vez (a escolhida), sem misturar os blocos; com uma so' e' a de sempre. 9 provas.
     "tests/test-camera-na-fita.py",
+    # A SEGUNDA CAMERA QUE GRAVA (Reversa 032): o interruptor do admin e' UM so' e vale para todas as
+    # cameras que gravam — o id do cadastro da camera do radar volta a ser o nome `radar`, ligar escreve
+    # o desejo de todas e o desligar nao deixa nenhuma orfa. 16 provas.
+    "tests/test-a-segunda-camera-que-grava.py",
+    # A VERDADE DO "NO AR" (Reversa 031): o medidor do bordo nao conta mais `estado='erro'` como no ar,
+    # a telemetria individual e' so' a do agora e a queda grava o motivo. 13 provas.
+    "tests/test-a-verdade-do-no-ar.py",
     # A RESPOSTA DO BORDO E POR MAQUINA (dono, 07/12/2026): o painel do HD da `bancada` mostrava o
     # "chave desconhecida" de um notebook com app antigo que anunciava como bordo da MESMA embarcacao,
     # por cima da resposta do PC de captura. As linhas de `config_aplicada_bordo` eram uma por

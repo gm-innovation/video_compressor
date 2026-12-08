@@ -388,24 +388,60 @@ def _parar_gravador() -> bool:
     return True
 
 
-def ligar() -> str:
-    """LIGA a gravacao continua: escreve o desejo e garante o gravador de pe'. Devolve o motivo REAL."""
+def _ligar_uma(nome: str = "") -> str:
+    """LIGA a gravacao DESTA camera: escreve o desejo DELA e garante o laco DELA. O motivo e' o REAL."""
     diretorio().mkdir(parents=True, exist_ok=True)
-    _arquivo_do_desejo().write_text("1", encoding="utf-8")
+    _arquivo_do_desejo(nome).write_text("1", encoding="utf-8")
     if not dispositivo():
         r = resolucao(recarregar=True)
-        _log(f"gravacao continua LIGADA mas SEM dispositivo de video: {r.get('motivo')}")
+        _log(f"gravacao continua LIGADA mas SEM dispositivo de video ({nome or camera()}): {r.get('motivo')}")
         return f"ligada, mas nada sera' gravado: {r.get('motivo') or 'sem dispositivo de video'}"
     pid = _subir_gravador()
     return (f"gravacao continua ligada (gravador no ar, pid {pid})" if pid
             else "gravacao continua ligada (o gravador ja' estava de pe')")
 
 
-def desligar() -> str:
-    """DESLIGA: o desejo vira 0 (o laco vivo sai sozinho) e o gravador e' parado agora."""
-    _arquivo_do_desejo().write_text("0", encoding="utf-8")
+def _desligar_uma(nome: str = "") -> str:
+    """DESLIGA ESTA camera: o desejo DELA vira 0 (o laco vivo sai sozinho) e o gravador e' parado agora."""
+    _arquivo_do_desejo(nome).write_text("0", encoding="utf-8")
     parado = _parar_gravador()
     return "gravacao continua desligada" + (" e gravador parado" if parado else "")
+
+
+def _para_as_cameras(fn, padrao: str) -> str:
+    """Roda `fn` para CADA camera que grava, com `LECSOR_HD_CAMERA` apontando para ela.
+
+    O INTERRUPTOR DO ADMIN E' UM SO' (a tela tem um botao) e vale para todas as cameras que gravam — cada
+    uma e' uma instancia do gravador, com o seu desejo, o seu carimbo de pid e a sua pasta. Era isto que
+    faltava (dono, 08/12/2026: *"marquei tambem 'USB Video (1)', mas no bordo so' esta' gravando o radar
+    de oleo"*): o desejo ia so' para a camera de sempre e a segunda camera nunca subia o laco.
+    """
+    cams = [c for c in (cameras_de_gravacao() or [CAMERA_PADRAO]) if c]
+    antes = os.environ.get("LECSOR_HD_CAMERA")
+    motivos: list[str] = []
+    try:
+        for cam in cams:
+            os.environ["LECSOR_HD_CAMERA"] = cam
+            try:
+                motivos.append(str(fn(cam)))
+            except Exception as e:  # noqa: BLE001 — uma camera nao pode derrubar as outras
+                motivos.append(f"{cam}: {type(e).__name__}: {e}")
+    finally:
+        if antes is None:
+            os.environ.pop("LECSOR_HD_CAMERA", None)
+        else:
+            os.environ["LECSOR_HD_CAMERA"] = antes
+    return "; ".join(motivos) if motivos else padrao
+
+
+def ligar() -> str:
+    """LIGA a gravacao continua em TODAS as cameras que gravam (o botao do admin e' um so')."""
+    return _para_as_cameras(_ligar_uma, "gravacao continua ligada")
+
+
+def desligar() -> str:
+    """DESLIGA a gravacao continua em TODAS as cameras (nenhuma fica gravando orfa)."""
+    return _para_as_cameras(_desligar_uma, "gravacao continua desligada")
 
 
 def gravando_agora(nome: str = "") -> bool:
@@ -726,7 +762,10 @@ def reserva_bytes() -> int:
 
 
 RESOLUCAO_SEGUNDOS = 60.0
-_RESOLUCAO: dict = {"em": 0.0, "valor": None}
+# O cache e' POR CAMERA (rodada 032): `resolucao()` pergunta pelo dispositivo da camera do
+# ambiente (`camera()`), e um cache unico devolvia o dispositivo do RADAR para a segunda camera —
+# o dispositivo de video e' exclusivo, entao a segunda instancia tentava a MESMA camera fisica.
+_RESOLUCAO: dict = {}
 
 
 def _modulo_da_api():
@@ -788,9 +827,10 @@ def resolucao(recarregar: bool = False) -> dict:
     Fica em cache por 60 s: o laço do gravador pergunta a cada 2 s e a lista de dispositivos custa ~1 s.
     """
     agora = time.time()
-    guardada = _RESOLUCAO.get("valor")
-    if not recarregar and guardada is not None and agora - float(_RESOLUCAO.get("em") or 0) < RESOLUCAO_SEGUNDOS:
-        return dict(guardada)
+    chave = camera()
+    guardada = _RESOLUCAO.get(chave) or {}
+    if not recarregar and guardada.get("valor") is not None and agora - float(guardada.get("em") or 0) < RESOLUCAO_SEGUNDOS:
+        return dict(guardada["valor"])
     ambiente = (os.environ.get("LECSOR_HD_DISPOSITIVO") or "").strip()
     if ambiente:
         r = {"dispositivo": ambiente, "origem": "env", "motivo": "", "camera": "", "rotulo": "", "nome": ""}
@@ -804,7 +844,7 @@ def resolucao(recarregar: bool = False) -> dict:
             r = {"dispositivo": "", "origem": "", "camera": cadastro.get("camera") or "",
                  "rotulo": cadastro.get("rotulo") or "", "nome": "",
                  "motivo": cadastro.get("motivo") or "nao ha dispositivo: nenhuma camera de radar no cadastro"}
-    _RESOLUCAO.update(em=agora, valor=dict(r))
+    _RESOLUCAO[chave] = {"em": agora, "valor": dict(r)}
     return r
 
 
@@ -851,6 +891,26 @@ def pasta_dos_blocos(nome: str = "") -> pathlib.Path:
     return diretorio() if c == CAMERA_PADRAO else diretorio() / "blocos" / _slug_da_camera(c)
 
 
+def _nome_interno(cam: str) -> str:
+    """O nome com que ESTE modulo conhece a camera: a camera do radar e' a de sempre ("radar").
+
+    A lista do admin chega do terra pelos IDs do CADASTRO (`cam-device-...`) e um deles E' a camera do
+    radar (a que o `resolucao()` devolve). Quem grava de verdade chama essa camera de "radar": e' o nome
+    dos arquivos de estado DELA (`ligada.txt`, `gravador.pid` — sem sufixo) e da pasta PLANA dos blocos.
+    Sem esta traducao o radar entra na lista como um id qualquer (fica com DUAS identidades: o laco de
+    verdade e a linha do catalogo) e o interruptor nunca acha o radar — medido no bordo em 08/12/2026:
+    o catalogo do radar subia com `ligada: false` enquanto o laco dele gravava.
+    """
+    c = str(cam or "").strip()
+    if not c:
+        return ""
+    try:
+        alvo = str(resolucao().get("camera") or "").strip()
+    except Exception:  # noqa: BLE001 — sem cadastro, a lista vale como veio
+        alvo = ""
+    return CAMERA_PADRAO if (alvo and c == alvo) else c
+
+
 def cameras_de_gravacao() -> list[str]:
     """As cameras que ESTA instalacao grava (feature 010, F4).
 
@@ -864,7 +924,9 @@ def cameras_de_gravacao() -> list[str]:
     except Exception:  # noqa: BLE001 — a falta da escolha nunca pode impedir a gravacao
         do_admin = []
     if do_admin:
-        return do_admin
+        # A escolha do admin vem em IDs: cada um passa pela traducao da camera de sempre (ver
+        # `_nome_interno`) — o radar tem de ser o `radar`, nunca um id com o mesmo dispositivo.
+        return [x for x in (_nome_interno(c) for c in do_admin) if x]
     v = (os.environ.get("LECSOR_HD_CAMERAS") or "").strip()
     if v:
         vistas: list[str] = []

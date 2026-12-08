@@ -1604,8 +1604,18 @@ def aplicar_hd_cameras(valor: str) -> dict:
     r = g.definir_cameras(ids)
     if not r.get("ok"):
         return {"ok": False, "motivo": r.get("motivo") or "nao consegui aplicar as cameras que gravam"}
+    # A CAMERA QUE ENTROU NA LISTA RECEBE O DESEJO E SOBE O LACO AGORA (rodada 032). Dono, 08/12/2026:
+    # *"marquei tambem 'USB Video (1)', mas no bordo so' esta' gravando o radar de oleo"* — a lista valia
+    # e o dispositivo era resolvido, mas o desejo da camera recem-chegada nunca era escrito (o interruptor
+    # so' escrevia o da camera de sempre). Com a gravacao LIGADA, `ligar()` percorre a lista inteira.
+    gravacao = ""
+    try:
+        if g.ligada():
+            gravacao = str(g.ligar())
+    except Exception as e:  # noqa: BLE001 — a lista ja' valeu; o supervisor reergue na proxima rodada
+        gravacao = f"aviso: {type(e).__name__}: {e}"
     return {"ok": True, "chave": "hd_cameras", "valor": ",".join(ids),
-            "cameras": r.get("cameras") or [], "motivo": r.get("motivo") or ""}
+            "cameras": r.get("cameras") or [], "motivo": r.get("motivo") or "", "gravacao": gravacao}
 
 
 def aplicar_config_local(camera_id: str, chave: str, valor: str) -> dict:
