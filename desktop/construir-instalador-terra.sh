@@ -33,6 +33,11 @@ done
 cp -a "$RAIZ/VERSION" "$SAIDA/servidor/VERSION"
 [ -f "$RAIZ/AGENTS.md" ] && cp -a "$RAIZ/AGENTS.md" "$SAIDA/servidor/AGENTS.md"
 
+# fora o que e' de RUNTIME: o banco local (leva credencial de usuario!), os clipes de medicao e o cache
+for lixo in ground/envios ground/medicoes-hd; do rm -rf "$SAIDA/servidor/$lixo"; done
+find "$SAIDA/servidor" -type d -name __pycache__ -prune -exec rm -rf {} + 2>/dev/null || true
+find "$SAIDA/servidor" -type f \( -name '*.db' -o -name '*.db-wal' -o -name '*.db-shm' \) -delete 2>/dev/null || true
+
 # o mediamtx do sistema certo, dentro do pacote
 TMP="$(mktemp -d)"
 URL="https://github.com/bluenviron/mediamtx/releases/download/$MMTX/mediamtx_${MMTX#v}_linux_${ARQ}.tar.gz"
@@ -81,6 +86,10 @@ FIM
 
 echo "[terra] empacotando"
 ( cd "$BASE" && tar -czf "$NOME.tar.gz" "$NOME" )
+TAMANHO_MB=$(( $(stat -c%s "$BASE/$NOME.tar.gz") / 1048576 ))
+echo "[terra] tamanho: ${TAMANHO_MB} MB"
+# build que nao mede e' build quebrado: o pacote tem de ficar na casa das centenas de MB, nao GB
+[ "$TAMANHO_MB" -lt 400 ] || { echo "FALHA: o pacote saiu com ${TAMANHO_MB} MB — artefato de runtime vazou." >&2; exit 4; }
 echo "[terra] pronto: $BASE/$NOME.tar.gz"
 echo "[terra] conteudo:"
 ( cd "$SAIDA" && ls -1 && echo "servidor/: $(ls servidor | tr '\n' ' ')" )

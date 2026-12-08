@@ -35,7 +35,7 @@
 | ID | Descrição | Dependências | Paralelismo | Arquivo alvo | Confidência | Status |
 |----|-----------|--------------|-------------|--------------|-------------|--------|
 | T009 | Instalador do terra para Linux: script + unidades `systemd` (API e `mediamtx`) + arquivos de configuração a partir do que o repo já embute. | T005 | - | `desktop/construir-instalador-terra.sh`, `desktop/servidor-linux/` | 🟢 | `[x]` |
-| T010 | Instalador do terra para Windows: o serviço do Windows equivalente (sem console abrindo e fechando). | T005 | `[//]` | `desktop/construir-instaladores.sh` | 🟡 | `[ ]` |
+| T010 | Instalador do terra para Windows: o serviço do Windows equivalente (sem console abrindo e fechando). | T005 | `[//]` | `desktop/servidor-windows/`, `desktop/construir-instalador-terra-windows.sh` | 🟢 | `[x]` |
 | T011 | O instalador pergunta/grava o endereço e o domínio do terra e o modo de TLS (HTTPS embutido ou HTTP declarado). | T009 | - | `desktop/servidor-linux/` | 🟢 | `[x]` |
 
 ## Fase 4, Integração
@@ -66,9 +66,20 @@
   binário Linux certo (amd64/arm64), fora do Docker; o Windows já tinha o `mediamtx.exe` por
   `tools/baixar-mediamtx.sh`. Instalador Linux provado no ensaio: `lecsor-mediamtx.service` executa o
   binário embutido em `<destino>/app/tools/mediamtx/mediamtx`.
-- **T010 (Windows, serviço):** ainda NÃO feito nesta rodada. O terra no Windows usa hoje o instalador NSIS
-  único (papel `terra` gravado no pacote) com o `ground/sem_janela.py` da 027 (sem console piscando); falta
-  a variante que registra o serviço e grava o endereço, como o instalador Linux faz.
+- **T010 — FEITO E MEDIDO (08/12/2026).** Espelho Windows do instalador Linux, com o equivalente ao
+  `systemd` do Windows: **Tarefas Agendadas no BOOT** (`desktop/servidor-windows/instalar-terra.ps1`), no
+  nome do SISTEMA (`S-1-5-18`), com `HighestAvailable` e **sem janela** (`pythonw.exe` para a API e o
+  `proxy-tls.py`, o `mediamtx.exe` direto). Grava o `ambiente.json` (endereço e TLS **fora do código**) e
+  monta as TRÊS tarefas — API, `mediamtx` e o TLS **só** no modo `embutido`. O modo `-Ensaio` não registra
+  nada (escreve as tarefas em `unidades/` e para). Prova: `test-o-instalador-do-terra-windows.py`
+  (**14 provas**, o `.ps1` rodando de verdade, `-Ensaio`). Pacote: `construir-instalador-terra-windows.sh`
+  (o `.zip` com o python embutido + o `mediamtx.exe`).
+- **DEFEITO MEDIDO E CORRIGIDO (08/12/2026):** os dois builders do terra montavam `servidor/` com `cp -a`
+  do diretório inteiro e levavam junto **1,2 GB** de artefato de runtime (`ground/medicoes-hd/` com 575 MB,
+  `ground/envios/` com 591 MB) e — pior — o **banco local `db/pipeline.db`**, que carrega credencial de
+  usuário de teste. Agora os dois excluem o runtime e o banco, e **medem o tamanho** (falha acima de
+  400 MB): o pacote do Windows caiu de **1,26 GB para 61,6 MB**. Prova:
+  `test-o-pacote-do-terra-nao-leva-o-runtime.py` (**26 provas**).
 - **T012/T013 — FEITOS E MEDIDOS (07/12/2026).** A regra do bordo, do lado do terra: **o terra do cliente
   NÃO abre porta — ele PUBLICA.** `ground/vinculo.py` monta o retrato (`retrato()`) e o empurra
   (`empurrar()`) para a nossa operação na rota `POST /api/vinculo/terra`; a nossa operação guarda
@@ -95,4 +106,7 @@
 | 2026-12-07 | Versão inicial gerada por `/reversa-to-do` | reversa |
 | 2026-12-07 | T001–T009, T011, T016 marcados como feitos (T008 coberto por outras provas); T010/T012–T015 em aberto | reversa |
 | 2026-12-07 | T012/T013 feitos e medidos (vínculo do terra do cliente: publica estado dele + último sinal do bordo; 14 provas) | reversa |
+| 2026-12-07 | T014/T015 feitos e medidos (canal de atualização com autorização do app do cliente + trilha encadeada; 14 provas) | reversa |
+| 2026-12-08 | T010 fechado (instalador do terra Windows: Tarefas Agendadas no boot, sem janela; 14 provas) — **as 16 ações da 030 estão fechadas** | reversa |
+| 2026-12-08 | Defeito medido e corrigido: os builders do terra levavam 1,2 GB de runtime e o banco local; agora excluem e medem o tamanho (26 provas) | reversa |
 

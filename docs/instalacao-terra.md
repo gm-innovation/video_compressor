@@ -90,6 +90,36 @@ sudo journalctl -u lecsor-terra -n 50                 # o que aconteceu de errad
 curl -s http://127.0.0.1:8085/api/saude               # a API responde?
 ```
 
+## No Windows (quem tem servidor Windows)
+
+O mesmo lado terra existe para Windows, com o equivalente ao serviço do Linux: **Tarefas Agendadas no
+BOOT**, rodando **sem janela nenhuma** (nenhum console piscando). O pacote é um `.zip`
+(`lecsor-terra-<versão>-windows.zip`) e já traz o **Python** e o **mediamtx** dentro — não precisa
+instalar nada.
+
+1. Descompacte o `.zip` inteiro numa pasta (ex.: `C:\lecsor-terra-pacote`).
+2. Abra o **PowerShell como Administrador** nessa pasta e rode:
+   ```
+   powershell -ExecutionPolicy Bypass -File instalar-terra.ps1
+   ```
+   Ele pergunta as mesmas duas coisas do Linux (**endereço público** e **modo de TLS**).
+   Para só conferir, sem registrar nada:
+   ```
+   powershell -ExecutionPolicy Bypass -File instalar-terra.ps1 -Ensaio
+   ```
+3. No fim ele mostra o resultado e testa a API sozinho.
+4. No **app do admin**, ponha o mesmo endereço no campo **“Lado terra”** da embarcação.
+
+| O quê | Onde |
+|---|---|
+| O código (servidor) | `C:\lecsor-terra\app` |
+| O **ambiente** (`ambiente.json`: endereço, TLS, porta) | `C:\lecsor-terra\app\ambiente.json` |
+| Certificado (modo embutido) | `C:\lecsor-terra\tls\` |
+| As tarefas agendadas | `LECSOR-Terra`, `LECSOR-Mediamtx` (+ `LECSOR-Terra-TLS` no modo embutido) |
+| Os arquivos das tarefas | `C:\lecsor-terra\unidades\` |
+
+Para ver se está rodando: `schtasks /Query /TN LECSOR-Terra /V /FO LIST`.
+
 ## Perguntas comuns
 
 **Preciso de Docker?** Não. O mediamtx vai embutido e roda como serviço comum.

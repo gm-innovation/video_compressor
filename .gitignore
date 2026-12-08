@@ -38,6 +38,9 @@ auto.key
 
 desktop/node_modules/
 desktop/dist/
+# os pacotes do lado terra (construir-instalador-terra*.sh) saem AQUI: 60-130 MB de binario montado.
+# Na mesma linha do `scratch/`: e' artefato de build, nunca codigo.
+/dist/
 desktop-logs/
 # midia de bancada (clipes enviados, comprimidos e logs de envio): nao versionar
 ground/envios/originais/

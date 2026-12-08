@@ -104,6 +104,19 @@ PROVAS = (
     # append-only e ENCADEADA — mexer no banco direto quebra a corrente. Servidor e navegador de verdade.
     # 14 provas.
     "tests/test-o-canal-de-atualizacao-do-terra.py",
+    # O INSTALADOR DO LADO TERRA NO WINDOWS (dono, 07/12/2026 — rodada 030, T010). D2: *\"prepara para linux
+    # e windows\"*. Roda o `desktop/servidor-windows/instalar-terra.ps1` DE VERDADE (modo `-Ensaio`) sobre um
+    # pacote montado na hora: copia o servidor, grava o `ambiente.json` (endereco e TLS fora do codigo),
+    # monta as TRES tarefas agendadas (API, mediamtx e o TLS quando embutido) no nome do SISTEMA e sem
+    # janela, e RECUSA endereco que nao e' http(s). 14 provas.
+    "tests/test-o-instalador-do-terra-windows.py",
+    # O PACOTE DO TERRA NAO LEVA O RUNTIME DA BANCADA (defeito medido, 08/12/2026 — rodada 030, T010).
+    # Achado: os builders montavam `servidor/` com `cp -a` do diretorio inteiro e iam junto 1,2 GB de
+    # clipes de medicao (`ground/medicoes-hd/`, `ground/envios/`) e o BANCO LOCAL `db/pipeline.db` — que
+    # carrega credencial de usuario de teste. Pacote de instalacao nunca leva isso. O teste roda o
+    # builder do Windows e olha o .zip: 0 clipe, 0 banco, 61,6 MB (era 1,26 GB); e confere que o builder
+    # do Linux exclui o MESMO runtime. 26 provas.
+    "tests/test-o-pacote-do-terra-nao-leva-o-runtime.py",
     # RODADA 0.42.0 — A TELA DE GRAVACOES CABE NA JANELA (feature Reversa 009). Dono, 01/12/2026, com o
     # player aberto: *"precisa ajustar ao tamanho da tela, com o player tocando, nao tenho acesso ao
     # controle, nem consigo ver a linha do tempo, o scroll nao funciona, mas o ideal e' que nem precisasse
