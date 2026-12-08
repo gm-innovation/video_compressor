@@ -834,8 +834,10 @@ def main() -> int:
         return 2
     for versao in VERSOES_PUBLICADAS:
         s, j = pedir(f"{API}/releases/tags/v{versao}")
+        no_ar: dict = {}
         if s == 200:
             rid, existentes = j["id"], {a["name"] for a in j["assets"]}
+            no_ar = {a["name"]: a for a in j["assets"]}
             print(f"[{versao}] release ja existia (id {rid}), {len(existentes)} asset(s)")
         else:
             s, j = pedir(f"{API}/releases", {"tag_name": f"v{versao}", "name": f"v{versao}",
@@ -853,8 +855,17 @@ def main() -> int:
                 print(f"[{versao}] FALTA o instalador {arquivo}")
                 continue
             if arquivo.name in existentes:
-                print(f"[{versao}] {arquivo.name} ja' estava no ar")
-                continue
+                # MESMO NOME, OUTRO TAMANHO = o pacote foi reconstruido com o mesmo numero de versao
+                # (aconteceu na 0.60.0: o `admin.js` do rotulo por camera entrou depois do primeiro
+                # build). Antes o script PULAVA pelo nome e o arquivo no ar continuava o antigo — o dono
+                # baixaria o pacote de antes do conserto. Mesmo tamanho: nada a fazer.
+                velho = no_ar.get(arquivo.name) or {}
+                if velho.get("size") == arquivo.stat().st_size:
+                    print(f"[{versao}] {arquivo.name} ja' estava no ar (mesmo tamanho)")
+                    continue
+                cod, _ = pedir(f"{API}/releases/assets/{velho.get('id')}", None, "DELETE")
+                print(f"[{versao}] {arquivo.name} TROCADO: o do ar tinha {velho.get('size')} B, o novo tem "
+                      f"{arquivo.stat().st_size} B (DELETE {cod})")
             t0 = time.time()
             r = subir_asset(rid, arquivo)
             print(f"[{versao}] {arquivo.name} ({arquivo.stat().st_size // 1048576} MB) -> {r} "
