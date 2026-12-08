@@ -98,6 +98,12 @@ PROVAS = (
     # `LECSOR_VINCULO_TOKEN` do nosso lado a rota fica FECHADA; token errado recusa; publicar de novo
     # atualiza (nao duplica). Servidor de verdade. 14 provas.
     "tests/test-o-vinculo-do-terra-do-cliente.py",
+    # O CANAL DE ATUALIZACAO DO TERRA + A TRILHA IMUTAVEL (dono, 07/12/2026 — rodada 030, T014/T015).
+    # Nada abre porta: a operacao REGISTRA o pedido; o terra do cliente o recebe na resposta da publicacao
+    # do vinculo e o app do cliente AUTORIZA (devolvendo a decisao na publicacao seguinte). A trilha e'
+    # append-only e ENCADEADA — mexer no banco direto quebra a corrente. Servidor e navegador de verdade.
+    # 14 provas.
+    "tests/test-o-canal-de-atualizacao-do-terra.py",
     # RODADA 0.42.0 — A TELA DE GRAVACOES CABE NA JANELA (feature Reversa 009). Dono, 01/12/2026, com o
     # player aberto: *"precisa ajustar ao tamanho da tela, com o player tocando, nao tenho acesso ao
     # controle, nem consigo ver a linha do tempo, o scroll nao funciona, mas o ideal e' que nem precisasse

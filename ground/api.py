@@ -142,6 +142,7 @@ import producao as producao_pipeline  # noqa: E402
 import licenca as licenca_modulo  # noqa: E402
 import segredo_camera  # noqa: E402  (segredo da camera de rede: vive SO' no PC de captura)
 import vinculo as vinculo_modulo  # noqa: E402  (o vinculo do terra do cliente: T012/T013)
+import atualizacao as atualizacao_modulo  # noqa: E402  (o canal de atualizacao + a trilha: T014/T015)
 from urllib.parse import parse_qs, unquote, urlparse
 import sem_janela  # noqa: E402  (nenhuma janela de console no Windows; ver ground/sem_janela.py)
 
@@ -3656,6 +3657,17 @@ class Handler(SimpleHTTPRequestHandler):
         r = vinculo_modulo.registrar(dados)
         if not r.get("ok"):
             return self._json(422, r)
+        # T014: a publicacao pode trazer a DECISAO do app do cliente sobre um pedido de atualizacao.
+        aviso = dados.get("atualizacao") if isinstance(dados.get("atualizacao"), dict) else None
+        if aviso and aviso.get("pedido_id"):
+            at = atualizacao_modulo.decidir(aviso.get("pedido_id"), str(aviso.get("estado") or ""),
+                                            str(aviso.get("quem") or ""), str(aviso.get("detalhe") or ""))
+            if not at.get("ok"):
+                return self._json(422, at)
+            r["decisao"] = at
+        # ... e a RESPOSTA leva o proximo pedido pendente (o terra nunca abre porta: ele descobre aqui).
+        r["atualizacao"] = atualizacao_modulo.pendente(str(dados.get("terra_url") or ""),
+                                                       str(dados.get("embarcacao") or ""))
         return self._json(200, {"ok": True, **r})
 
     # ---- transmissao a pedido do cliente (17/11/2026)
@@ -4823,6 +4835,13 @@ class Handler(SimpleHTTPRequestHandler):
             except Exception as e:  # noqa: BLE001
                 return self._json(500, {"erro": f"nao consegui montar a area do cliente "
                                                 f"({type(e).__name__}: {e})"})
+        if rota == "/api/atualizacoes":
+            # T015: a trilha imutavel (quem pediu, a versao, a autorizacao) + a conferencia da corrente.
+            if not (u and u["papel"] in PAPEL_ADMIN):
+                return self._json(401, {"erro": "entre no sistema"})
+            return self._json(200, {"trilha": atualizacao_modulo.trilha(),
+                                    "corrente": atualizacao_modulo.verificar()},
+                              {"Cache-Control": "no-store"})
         if rota == "/api/vinculos":
             # T013: a nossa operacao enxerga o vinculo publicado por cada terra do cliente (o estado do
             # terra e o ULTIMO SINAL CONHECIDO do bordo). So' a operacao ve' — o cliente nao tem a rota.
@@ -5031,6 +5050,19 @@ class Handler(SimpleHTTPRequestHandler):
             # T012/T013 (rodada 030): o TERRA DO CLIENTE publica aqui o vinculo dele. Sem sessao de
             # proposito — a credencial e' o TOKEN do vinculo. O cliente NUNCA abre porta: so' empurra.
             return self._receber_vinculo()
+        if rota == "/api/atualizacao/terra":
+            # T014 (rodada 030): NOS registramos o PEDIDO de atualizacao para o terra de um cliente. Nao
+            # enviamos nada: o terra o recebe na resposta da proxima publicacao do vinculo e o app do
+            # cliente AUTORIZA. So' a operacao pede.
+            if not (u and u["papel"] in PAPEL_ADMIN):
+                return self._json(403, {"erro": "so' a operacao pede atualizacao"})
+            d = self._corpo()
+            r = atualizacao_modulo.pedir(d.get("terra_url"), d.get("embarcacao"),
+                                         d.get("versao_alvo"), d.get("pacote_url"),
+                                         pedido_por=(u["email"] or u["nome"] or "operacao"))
+            if not r.get("ok"):
+                return self._json(422, r)
+            return self._json(200, r)
         if rota == "/api/licencas":
             # GERAR licenca: so' o admin (dono, 19/11/2026: quem cadastra e configura e' o admin).
             if not (u and u["papel"] in PAPEL_ADMIN):

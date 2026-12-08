@@ -44,13 +44,13 @@
 |----|-----------|--------------|-------------|--------------|-------------|--------|
 | T012 | O terra do cliente publica o vínculo de administração no nosso (URL + identificação), sem abrir porta na rede dele. | T009 | - | `ground/api.py`, `ground/vinculo.py` | 🟢 | `[x]` |
 | T013 | O vínculo leva o estado do terra **e o do bordo** (último-sinal-conhecido) para a nossa operação. | T012 | - | `ground/api.py`, `ground/vinculo.py` | 🟢 | `[x]` |
-| T014 | Canal de atualização do terra: nós **enviamos** e o **app do cliente autoriza** antes de instalar. | T012 | - | `ground/api.py`, `admin/admin.js` | 🟢 | `[ ]` |
+| T014 | Canal de atualização do terra: nós **enviamos** e o **app do cliente autoriza** antes de instalar. | T012 | - | `ground/api.py`, `ground/atualizacao.py` | 🟢 | `[x]` |
 
 ## Fase 5, Polimento
 
 | ID | Descrição | Dependências | Paralelismo | Arquivo alvo | Confidência | Status |
 |----|-----------|--------------|-------------|--------------|-------------|--------|
-| T015 | Registrar na trilha imutável quem pediu a atualização, a versão e a autorização do app do cliente. | T014 | - | `ground/api.py` | 🟢 | `[ ]` |
+| T015 | Registrar na trilha imutável quem pediu a atualização, a versão e a autorização do app do cliente. | T014 | - | `ground/api.py`, `ground/atualizacao.py`, `db/schema-atualizacao-terra.sql` | 🟢 | `[x]` |
 | T016 | Curta documentação do instalador do terra (o passo a passo que o cliente executa). | T011 | `[//]` | `docs/instalacao-terra.md` | 🟢 | `[x]` |
 
 ## Notas de execução
@@ -79,9 +79,14 @@
   publica. Prova: `test-o-vinculo-do-terra-do-cliente.py` (**14 provas**, servidor e navegador de verdade;
   vermelho confirmado ao desligar o portão de token). Tabela `vinculos_terra` (chave `terra_url +
   embarcacao`, publicação repetida ATUALIZA). Schema: `db/schema-vinculo-terra.sql` (aplicado no boot).
-- **T014/T015 (canal de atualização + trilha imutável):** ainda NÃO feitos. Falta o canal em que nós
-  enviamos a atualização e o app do cliente autoriza antes de instalar, e o registro na trilha imutável
-  (quem pediu, a versão, a autorização).
+- **T014/T015 — FEITOS E MEDIDOS (07/12/2026).** O canal respeita a regra de nunca abrir porta: a operação
+  **registra o pedido** (`atualizacao.pedir`, rota `POST /api/atualizacao/terra`, só admin); o terra do
+  cliente o **recebe na resposta** da publicação do vínculo (T012) e o app do cliente **AUTORIZA**,
+  devolvendo a decisão na publicação seguinte (`atualizacao.decidir`). A **trilha** `atualizacoes_terra` é
+  append-only e **encadeada** (cada evento carrega o `sha` do anterior): `atualizacao.verificar()` confere a
+  corrente e a leitura fica em `GET /api/atualizacoes`. Prova:
+  `test-o-canal-de-atualizacao-do-terra.py` (**14 provas**; inclui o caso de mexer no banco direto e a
+  corrente acusar). Schema: `db/schema-atualizacao-terra.sql` (aplicado no boot).
 
 ## Histórico de alterações
 

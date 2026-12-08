@@ -124,8 +124,12 @@ def retrato() -> dict:
             "quando": em_iso()}
 
 
-def empurrar(base: str = "", token: str = "", segundos: int = 10) -> dict:
+def empurrar(base: str = "", token: str = "", segundos: int = 10, decisao: dict | None = None) -> dict:
     """(Terra do cliente) Empurra o retrato para a nossa operacao. Nunca abre porta: so' SAI.
+
+    `decisao` (opcional, T014) leva a resposta do app do cliente sobre um pedido de atualizacao
+    (`{"pedido_id":N,"estado":"autorizada|recusada|aplicada","quem":"...","detalhe":"..."}`); a RESPOSTA
+    desta publicacao traz o proximo pedido pendente em `resposta["atualizacao"]`.
 
     Sem `LECSOR_VINCULO_URL`/`LECSOR_VINCULO_TOKEN` devolve o MOTIVO sem inventar destino — a tela do terra
     explica por que o vinculo nao esta' de pe', em vez de falhar em silencio.
@@ -136,7 +140,10 @@ def empurrar(base: str = "", token: str = "", segundos: int = 10) -> dict:
         return {"ok": False, "motivo": f"sem {VAR_URL}: o vinculo nao sabe para onde ir"}
     if not token:
         return {"ok": False, "motivo": f"sem {VAR_TOKEN}: o vinculo precisa do token"}
-    corpo = json.dumps(retrato(), ensure_ascii=False).encode("utf-8")
+    dados = retrato()
+    if decisao:
+        dados["atualizacao"] = decisao
+    corpo = json.dumps(dados, ensure_ascii=False).encode("utf-8")
     req = urllib.request.Request(base + ROTA, data=corpo, method="POST",
                                  headers={"Content-Type": "application/json",
                                           "Authorization": "Bearer " + token})
