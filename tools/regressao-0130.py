@@ -85,6 +85,11 @@ PROVAS = (
     # procurava na pasta PLANA (a do radar) e mandava o bloco do radar. Agora a pasta e' a MESMA que
     # escreve o bloco (`pasta_dos_blocos(camera)`), com o id do cadastro traduzido. 11 provas.
     "tests/test-o-trecho-vem-da-camera-certa.py",
+    # O ENVIO QUE CAIU VOLTA SOZINHO (Reversa 035): o reinicio do app marcava o fluxo como parado
+    # (`limpar_vivos_mortos`) e nao religava — o dono via "a cam 1 nao transmite mais". Agora o mesmo
+    # fluxo e' retomado pela receita da linha (fonte/alvo/rotulo), e o que o usuario PAROU fica
+    # parado. 16 provas.
+    "tests/test-o-envio-que-volta-sozinho.py",
     # A RESPOSTA DO BORDO E POR MAQUINA (dono, 07/12/2026): o painel do HD da `bancada` mostrava o
     # "chave desconhecida" de um notebook com app antigo que anunciava como bordo da MESMA embarcacao,
     # por cima da resposta do PC de captura. As linhas de `config_aplicada_bordo` eram uma por

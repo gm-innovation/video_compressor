@@ -7846,12 +7846,20 @@ def principal() -> int:
         print(f"[api] aviso: ambiente incompleto no pacote ({', '.join(faltando)}): "
               f"o anuncio do cadastro pode nao sair sem ele", flush=True)
     inicializar(semear)
-    try:
-        ing_limpar_vivos()      # envio que ficou 'no_ar' com processo morto
-    except Exception as e:
-        # limpeza e higiene: se o banco estiver ocupado nesse instante, a API sobe de todo jeito.
-        # Antes isso derrubava o servico no boot e o aplicativo abria em branco, sem tela de login.
-        print(f"[api] aviso: limpeza de envios vivos falhou ({type(e).__name__}: {e}); seguindo", flush=True)
+    def _limpar_e_retomar_vivos() -> None:
+        """Marca o envio morto E religa o que estava no ar (dono, 08/12/2026: *"a cam 1 nao
+        transmite mais no player de transmissao ao vivo"*): marcar e' so' metade — sem a retomada,
+        o que o admin tinha no ar nao volta sozinho. Em segundo plano porque a retomada mede a
+        qualidade (SSIM) de cada fluxo e no boot isso nao pode atrasar a tela de login."""
+        try:
+            ing_limpar_vivos()
+        except Exception as e:  # noqa: BLE001
+            # limpeza e higiene: se o banco estiver ocupado nesse instante, a API sobe de todo jeito.
+            # Antes isso derrubava o servico no boot e o aplicativo abria em branco, sem login.
+            print(f"[api] aviso: limpeza/retomada de envios vivos falhou ({type(e).__name__}: {e}); seguindo",
+                  flush=True)
+
+    threading.Thread(target=_limpar_e_retomar_vivos, daemon=True).start()
     threading.Thread(target=_fechar_minutos_em_loop, daemon=True).start()
     # Publica o cadastro das cameras desta maquina no lado terra (best-effort, em segundo plano: nao
     # pode atrasar o boot da API).

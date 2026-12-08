@@ -1548,13 +1548,22 @@ def limpar_vivos_mortos() -> int:
     """Marca como parado o envio que ficou 'no_ar' mas cujo ffmpeg morreu (ex.: reinicio da API).
 
     Sem isso a camera parecia ocupada para sempre e o proximo envio era recusado sem motivo real.
+
+    RETOMA (dono, 08/12/2026: *"a cam 1 nao transmite mais no player de transmissao ao vivo"*):
+    depois de marcar, o MESMO envio e' RELIGADO pela propria receita guardada na linha — o que o
+    admin tinha no ar volta sozinho. Marcar e' certo (o registro ficava 'no_ar' com o ffmpeg morto,
+    e a camera parecia ocupada), mas so' marcar deixava o fluxo parado para sempre: era preciso
+    caca-lo na tela e subir de novo na mao. Quem o usuario PAROU nao entra aqui — o `parar()` grava
+    'parado', e esta passada so' olha o que estava 'no_ar'/'iniciando' com o processo ja' morto.
     """
     n = 0
+    mortos: list = []
     with conexao() as c:
         # .fetchall() ANTES de escrever: ler e escrever na MESMA conexao com o cursor aberto
         # faz o SQLite tentar subir de leitura para escrita e devolver 'database is locked'
         # na hora, sem respeitar o busy_timeout — era isso que derrubava a API no boot.
-        linhas = c.execute("""SELECT id, pid, rotulo FROM ingestoes
+        linhas = c.execute("""SELECT id, pid, rotulo, fonte, tipo, resolucao, fps_nativo, bitrate_alvo,
+                                     srt_host, camera_id, fluxo_id FROM ingestoes
                                WHERE estado IN ('no_ar','no ar','iniciando')""").fetchall()
         for r in linhas:
             if not _processo_vivo(r["pid"]):
@@ -1562,9 +1571,53 @@ def limpar_vivos_mortos() -> int:
                              erro=COALESCE(NULLIF(erro,''),'o envio caiu quando o servico foi reiniciado'),
                              atualizado_em=? WHERE id=?""", (agora(), r["id"]))
                 n += 1
+                mortos.append(dict(r))
     if n:
         print(f"[envios] {n} envio(s) vivo(s) marcados como parados no inicio (processo morto)", flush=True)
+    for d in mortos:
+        _retomar_envio(d)
     return n
+
+
+def _retomar_envio(d: dict) -> dict:
+    """Religa UM envio que o reinicio derrubou, pela receita da propria linha (fonte, alvo, rotulo).
+
+    Nao inventa: linha sem receita (tipo desconhecido, ou `fonte` fora dos formatos que o `ao_vivo`
+    grava) so' avisa no log. A `fonte` ja' vem no formato da origem: `dshow:<dispositivo>` (camera),
+    `rtsp:<endereco>` (camera de rede), `radar:<arquivo>:<modo>:<taxa>` — e o resto e' a MESMA
+    chamada do `ao_vivo`, com o mesmo alvo e o mesmo rotulo. Devolve o registro do `ao_vivo`
+    (com `erro` quando nao subiu).
+    """
+    tipo = str(d.get("tipo") or "")
+    fonte = str(d.get("fonte") or "")
+    try:
+        comuns = dict(rotulo=d.get("rotulo"), fluxo_id=d.get("fluxo_id"),
+                      bitrate=str(d.get("bitrate_alvo") or "auto"),
+                      srt_host=str(d.get("srt_host") or "127.0.0.1"),
+                      camera_id=str(d.get("camera_id") or ""),
+                      resolucao=str(d.get("resolucao") or "1920x1080"),
+                      fps=int(d.get("fps_nativo") or 30))
+        if tipo == "camera" and fonte.startswith("dshow:"):
+            res = ao_vivo(tipo="camera", dispositivo=fonte[len("dshow:"):], **comuns)
+        elif tipo == "rede" and fonte.startswith("rtsp:"):
+            res = ao_vivo(tipo="rede", dispositivo=fonte[len("rtsp:"):], **comuns)
+        elif tipo == "radar" and fonte.startswith("radar:"):
+            partes = fonte[len("radar:"):].rsplit(":", 2)
+            res = ao_vivo(tipo="radar", radar_fonte=partes[0], radar_modo=partes[1], radar_taxa=partes[2], **comuns)
+        elif tipo == "sintetica":
+            res = ao_vivo(tipo="sintetica", **comuns)
+        else:
+            print(f"[envios] nao retomei {d.get('rotulo')!r}: tipo {tipo!r} nao tem receita de retomada",
+                  flush=True)
+            return {"erro": f"tipo {tipo!r} sem receita de retomada"}
+    except Exception as e:  # noqa: BLE001
+        print(f"[envios] nao retomei {d.get('rotulo')!r}: {type(e).__name__}: {e}", flush=True)
+        return {"erro": f"{type(e).__name__}: {e}"}
+    if res.get("erro"):
+        print(f"[envios] nao retomei {d.get('rotulo')!r}: {res['erro']}", flush=True)
+    else:
+        print(f"[envios] retomei {d.get('rotulo')!r} (id {res.get('id')})", flush=True)
+    return res
 
 
 def _sondar_publicado(ident: int, fluxo_id: str) -> None:
