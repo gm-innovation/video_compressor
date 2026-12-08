@@ -278,6 +278,16 @@ def _discos() -> list:
                     esc = {}
                 linha["cota_gb"] = esc.get("cota_gb")
                 linha["origem_da_escolha"] = esc.get("origem") or "padrao"
+                # O SELO DO CARTAO DO ADMIN DIZIA "parado" COM A GRAVACAO EM CURSO (rodada 032). Medido no
+                # bordo em 08/12/2026: o disco com 33 blocos e o ultimo escrito SEGUNDOS antes, e o cartao
+                # "HD do radar" com o selo vermelho "parado". A causa: a linha do disco nao levava o
+                # `gravando`, e o cartao do admin le exatamente esse campo para escolher o selo
+                # (`emUso = discos.find(d => d.gravando)`). O selo e' a MEDIDA do gravador (desejo + laco
+                # de pe' + bloco recente) — o desejo sozinho ja' fez a tela mentir uma vez (029).
+                try:
+                    linha["gravando"] = bool(g and any(g.gravando_agora(c) for c in (g.cameras_de_gravacao() or [])))
+                except Exception:  # noqa: BLE001 — sem a medida, o selo e' "parado" (nunca inventado)
+                    linha["gravando"] = False
             saida.append(linha)
         except Exception as e:  # noqa: BLE001
             saida.append({"nome": nome, "caminho": str(p), "erro": f"{type(e).__name__}: {e}"})

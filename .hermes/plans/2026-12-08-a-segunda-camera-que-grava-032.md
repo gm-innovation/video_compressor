@@ -60,6 +60,20 @@ O `hd_catalogo` já carrega as duas linhas; o cartão do HD no admin (e a tela d
 `gravando` / `desligada` **por câmera**, para o defeito não voltar invisível (`ligada: false` não
 aparecia em lugar nenhum).
 
+**Fase 4 — P0 · o selo do HD parou de mentir ("parado" com a gravação em curso).**
+2ª queixa do dono, no mesmo dia, com a tela do admin na frente: *"as imagens do radar estão sendo
+gravadas no hd, mas no painel admin está como 'parado'"*. Medido no retrato do bordo (`DESKTOP-78DSH57`,
+16:37:49): o disco `C:\` com **33 blocos** e o último escrito às 13:37:47, **segundos** antes do retrato
+— a gravação estava acontecendo, e o selo dizia "parado". A causa: o cartão escolhe o selo pelo campo
+`gravando` da linha do disco (`emUso = discosDoBordo.find(d => d.gravando)`), e a linha que o bordo
+publica no retrato (`saude_do_bordo._discos()`) **não levava esse campo** — o `find` cai no primeiro
+disco e o selo escreve "parado" sempre, com gravador ou sem. Conserto: a linha passa a publicar
+`gravando` com a **medida** do gravador (`gravacao_continua.gravando_agora()` por câmera: desejo + laço
+de pé + bloco recente) e `False` quando não há medida (nunca inventado). Prova:
+`tests/test-o-selo-do-hd-diz-a-verdade.py` — VERMELHO antes (5 falhas: o campo não existia), VERDE
+depois (8 provas). O retrato é **gerado pelo bordo**: o selo só fica certo no PC de captura com o app
+que tem este conserto.
+
 ## Prova e entrega
 
 - Regressão: `python tools/regressao-0130.py --rapido` (0 falhas) + o teste novo.

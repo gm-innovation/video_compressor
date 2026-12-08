@@ -72,6 +72,9 @@ PROVAS = (
     # A VERDADE DO "NO AR" (Reversa 031): o medidor do bordo nao conta mais `estado='erro'` como no ar,
     # a telemetria individual e' so' a do agora e a queda grava o motivo. 13 provas.
     "tests/test-a-verdade-do-no-ar.py",
+    # O SELO DO HD (Reversa 032): o retrato leva o `gravando` MEDIDO do disco da gravacao — o cartao do
+    # admin dizia "parado" com o disco recebendo bloco. 8 provas.
+    "tests/test-o-selo-do-hd-diz-a-verdade.py",
     # A RESPOSTA DO BORDO E POR MAQUINA (dono, 07/12/2026): o painel do HD da `bancada` mostrava o
     # "chave desconhecida" de um notebook com app antigo que anunciava como bordo da MESMA embarcacao,
     # por cima da resposta do PC de captura. As linhas de `config_aplicada_bordo` eram uma por
