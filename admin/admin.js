@@ -2146,10 +2146,10 @@ function linhaDoDisco(e) {
   if (livre === null || livre === undefined || total === null || total === undefined) {
     return 'disco do radar: não medido';
   }
+  /* 029/2 (dono, 08/12/2026: "cota de gravação continua duplicada"): a cota ESCOLHIDA não se repete
+     aqui — ela é o campo "cota de gravação" no cartão do HD. Nesta linha fica só o MEDIDO (o disco). */
   return 'disco do radar ' + nome + numeroDaFrota(livre) + ' GB livres de ' + numeroDaFrota(total) +
-    ' GB' + (pct === null || pct === undefined ? '' : ' (' + numeroDaFrota(pct) + '% usado)') +
-    (e.hd_escolha_cota_gb ? ' · cota ' + numeroDaFrota(e.hd_escolha_cota_gb, ' GB', 0) +
-      (e.hd_escolha_origem === 'admin' ? ' (escolha do admin)' : ' (padrão)') : '');
+    ' GB' + (pct === null || pct === undefined ? '' : ' (' + numeroDaFrota(pct) + '% usado)');
 }
 
 function linhaDaRede(e) {
@@ -3158,7 +3158,7 @@ function cartaoDaEmbarcacao(emb) {
     const tetoAplic = (cfgTeto.aplicadas || []).find((x) => x.camera_id === '' && x.chave === 'teto_s');
     const inpTeto = campo(ct, 'cfg-teto-' + emb.id, 'Teto de transmissão (minutos)',
       tetoDesejado ? String(Math.round(Number(tetoDesejado.valor) / 60)) : '');
-    ct.appendChild(botao('Publicar teto', 'mini', async () => {
+    ct.appendChild(botao('Publicar', 'mini', async () => {
       const r = await api('/api/config', { method: 'POST', body: JSON.stringify({
         embarcacao_id: emb.id, camera_id: '', chave: 'teto_s', valor: String(Math.round(Number(inpTeto.value) * 60)) }) });
       await atualizar();
@@ -3166,9 +3166,11 @@ function cartaoDaEmbarcacao(emb) {
         : 'recusado: ' + JSON.stringify(r.corpo), !r.ok);
     }));
     const notaTeto = document.createElement('span'); notaTeto.className = 'nota';
+    /* 029/2 (dono, 08/12/2026: "teto de transmissão também" duplicado): o aviso diz o ESTADO, sem
+       repetir o valor — o valor (e o que significa) está no campo "Teto de transmissão (minutos)". */
     notaTeto.textContent = tetoDesejado
-      ? ('publicado: ' + Math.round(Number(tetoDesejado.valor) / 60) + ' min — '
-         + (tetoAplic && tetoAplic.versao >= tetoDesejado.versao ? 'aplicado (v' + tetoAplic.versao + ')' : 'aguardando o bordo'))
+      ? ('publicado — ' + (tetoAplic && tetoAplic.versao >= tetoDesejado.versao
+          ? 'aplicado (v' + tetoAplic.versao + ')' : 'aguardando o bordo'))
       : 'nada publicado';
     ct.appendChild(notaTeto);
     caixa.appendChild(ct);
@@ -3337,7 +3339,7 @@ function cartaoDaEmbarcacao(emb) {
       linhaCota.className = 'hd-campo';
       linhaCota.appendChild(document.createTextNode('cota de gravação'));
       linhaCota.appendChild(cota);
-      const unid = document.createElement('span'); unid.textContent = 'GB (vazio = sem cota)';
+      const unid = document.createElement('span'); unid.textContent = 'GB (vazio = sem limite)';
       linhaCota.appendChild(unid);
       const linhaAjustes = document.createElement('div'); linhaAjustes.className = 'hd-linha';
       linhaAjustes.appendChild(linhaCota);
@@ -3381,15 +3383,21 @@ function cartaoDaEmbarcacao(emb) {
       const motivoDoAplicado = (m) => (!m ? '' : (/^chave desconhecida/.test(m)
         ? 'o app do PC de captura não conhece esta chave — atualize o app do bordo'
         : m));
+      const avisoAppVelho = [aplicHd && aplicHd.motivo, aplicCams && aplicCams.motivo]
+        .filter((m) => m && /^chave desconhecida/.test(m)).map((m) => motivoDoAplicado(m))[0] || '';
       notaHd.textContent = (desejaHd || desejouCams)
         /* 029/RN-03: a linha de publicação diz o ESTADO — não repete o conteúdo da escolha (a cota já
            está no campo acima, as câmeras na lista) nem imprime id cru. */
+        /* o aviso ACIONÁVEL (o app do bordo velho) NÃO se esconde — ele fica no TEXTO; o resto do
+           detalhe cru (o caminho do disco e os ids das câmeras) vai para o título do aviso. */
         ? ('escolha publicada — ' + (aplicHd && desejaHd && aplicHd.versao >= desejaHd.versao
-            ? 'o bordo aplicou'
-              + (aplicHd.motivo ? ' (' + motivoDoAplicado(aplicHd.motivo) + ')' : '')
-              + (aplicCams && aplicCams.motivo ? ' [' + motivoDoAplicado(aplicCams.motivo) + ']' : '')
-            : 'aguardando o bordo'))
+            ? 'o bordo aplicou' + (avisoAppVelho ? ' — ' + avisoAppVelho : '') : 'aguardando o bordo'))
         : 'a gravação ainda não foi escolhida: vale o padrão da instalação (pasta do aplicativo, só o radar de óleo).';
+      /* 029/2 (dono, 08/12/2026): o detalhe CRU do bordo (o caminho do disco e os ids das câmeras) não
+         vira texto na tela — ele vive no TÍTULO do aviso (passar o mouse mostra). */
+      const detalheHd = [aplicHd && motivoDoAplicado(aplicHd.motivo),
+                         aplicCams && motivoDoAplicado(aplicCams.motivo)].filter(Boolean).join(' · ');
+      if (detalheHd) notaHd.title = detalheHd;
       acoes.appendChild(btHd);
       acoes.appendChild(notaHd);
       /* 029/RN-05: sem câmera para escolher, o cartão "Quais câmeras gravam" não aparece — a mensagem

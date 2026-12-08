@@ -87,3 +87,21 @@ o e2e acusar.
 |------|-----------|-------|
 | 2026-12-08 | Fase 1 medida (a sonda roda verde no "antes"); achado novo no RF-07 (o id cru também na nota do `fluxo`) | reversa |
 | 2026-12-08 | Fases 2–5: a correção no `admin.js` + a régua verde no "depois" + a contagem travada no e2e | reversa |
+
+## 7. A reabertura (029/2, 08/12/2026) — "cota de gravação continua duplicada e teto de transmissão também"
+
+Medido com a sonda (`FATOS_A` estendido às duas palavras), no **antes** e no **depois**:
+
+| embarcação | fato | antes | depois | meta |
+|---|---|---|---|---|
+| bancada | a palavra `cota` no cartão | **3** | **1** | 1 |
+| bancada | a palavra `teto` no cartão | **2** | **1** | 1 |
+| bancada | o detalhe cru na linha de publicação (caminho + `usando no máximo … GB` + ids) | **2** | **0** | 0 |
+
+O **vermelho** foi capturado com a sonda rodando contra o `admin.js` de hoje (`git stash` da correção):
+"2 fato(s) FORA DA META — a palavra cota: 3 (meta 1); a palavra teto: 2 (meta 1)". O aviso do teto repetindo
+o valor tem como prova o **print do dono** (a sonda não publica teto — 🟡 INFERRED no cenário, 🟢 no código).
+
+**O e2e** passou de 19 para **24 provas**: a seção 5 ganhou 5 checagens (as duas palavras 1×, 0 valores no
+aviso, 0 detalhe cru na publicação, a versão do app presente) — e a checagem antiga da versão, que era
+**vacua** (uma regex com escape errado devolvia 0 e passava por `<= 1`), virou contagem por substring.

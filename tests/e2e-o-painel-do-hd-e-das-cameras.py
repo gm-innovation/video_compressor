@@ -155,7 +155,8 @@ def main() -> int:
         admin = sessao_de(con, "adm-hd", "admin@lecsor.test", "admin")
         con.close()
         # o retrato de saude do bordo e' quem DIZ os discos ao admin (sem ele, o painel so' tem o aviso)
-        retrato = {"maquina": "pc-de-teste", "versao_app": "0.58.0",
+        retrato = {"maquina": "pc-de-teste",
+                   "versao_app": (RAIZ / "VERSION").read_text(encoding="utf-8").strip(),
                    "discos": [{"nome": "hd do radar",
                                "caminho": "C:\\Users\\EngenhariaGoogleMari\\AppData\\Local\\Programs\\LECSOR\\resources\\servidor\\ground\\gravacoes\\hd",
                                "usado_pct": 72.3, "livre_gb": 141.7, "total_gb": 510.9, "gravando": False}],
@@ -229,23 +230,30 @@ def main() -> int:
             exigir(any("aplicar no PC de captura" in t for t in pag.locator(".hd-acoes button").all_inner_texts()),
                    "a acao de aplicar fica numa linha propria (nao no meio dos campos)")
 
-            # ---- 5. UM lugar por FATO (029): nada repetido no cartao ------------------------------
+            # ---- 5. UM lugar por FATO (029 + 029/2): nada repetido no cartao ----------------------
             cont = pag.evaluate("""() => {
               const cx = document.querySelector('.cartao-embarcacao[data-emb="%s"]');
-              const txt = (cx ? cx.innerText : '').replace(/\\u00a0/g, ' ');
-              const em = (sel, re) => { const e = cx ? cx.querySelector(sel) : null;
-                return e ? ((e.innerText || '').match(new RegExp(re, 'g')) || []).length : 0; };
-              const conta = (re) => (txt.match(new RegExp(re, 'g')) || []).length;
-              return { campo: em('.hd-campo', 'cota de gravação'), meta: em('.hd-meta', '\\\\bcota\\\\b'),
+              const txt = (cx ? cx.innerText : '').replace(/\u00a0/g, ' ');
+              const em = (sel, sub) => { const e = cx ? cx.querySelector(sel) : null;
+                return e ? ((e.innerText || '').toLowerCase().split(sub.toLowerCase()).length - 1) : 0; };
+              const conta = (sub) => (txt.toLowerCase().split(sub.toLowerCase()).length - 1);
+              return { campo: em('.hd-campo', 'cota de grava\u00e7\u00e3o'), meta: em('.hd-meta', 'cota'),
                        pub: cx ? cx.querySelectorAll('.hd-pub').length : 0, pubIds: em('.hd-pub', 'cam-'),
-                       livres: em('.saude-emb', 'livres'), versao: conta('app do PC de captura v0\\\\.58\\\\.0') };
+                       pubDetalhe: em('.hd-pub', 'usando no m\u00e1ximo'), cotaPalavra: conta('cota'),
+                       tetoPalavra: conta('teto'), avisoValor: conta('publicado: '),
+                       livres: em('.saude-emb', 'livres'), versao: conta('app do pc de captura v') };
             }""" % EMB)
             exigir(cont["campo"] == 1, f"a cota tem UM campo (veio {cont['campo']})")
             exigir(cont["meta"] == 0, f"o cartao do disco NAO repete a cota no meta (veio {cont['meta']})")
             exigir(cont["pub"] == 1, f"a escolha tem UMA linha de publicacao (veio {cont['pub']})")
             exigir(cont["pubIds"] == 0, f"a linha de publicacao NAO imprime id cru (veio {cont['pubIds']})")
+            exigir(cont["pubDetalhe"] == 0,
+                   f"a linha de publicacao NAO repete o caminho/a cota do bordo (veio {cont['pubDetalhe']})")
+            exigir(cont["cotaPalavra"] == 1, f"a palavra 'cota' aparece UMA vez no cartao (veio {cont['cotaPalavra']})")
+            exigir(cont["tetoPalavra"] == 1, f"a palavra 'teto' aparece UMA vez no cartao (veio {cont['tetoPalavra']})")
+            exigir(cont["avisoValor"] == 0, f"o aviso do teto NAO repete o valor (veio {cont['avisoValor']})")
             exigir(cont["livres"] == 1, f"o disco livre aparece UMA vez (veio {cont['livres']})")
-            exigir(cont["versao"] <= 1, f"a versao do app aparece no maximo UMA vez (veio {cont['versao']})")
+            exigir(cont["versao"] == 1, f"a versao do app do bordo aparece no cartao (veio {cont['versao']})")
 
             exigir(not erros, "sem erro de javascript na tela: " + "; ".join(erros[:2]))
             nav.close()

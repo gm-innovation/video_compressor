@@ -80,3 +80,21 @@ contagem virou trava no `e2e`. Falta só o seu teste na tela.
 - **D1 — o que a imagem aponta:** (a) a repetição DENTRO dos blocos (o que medi) — **recomendo (a)**; (b) a mesma embarcação aparecer 2×.
 - **D2 — o cartão "HD do radar" perde o meta `livre`/`cota`/`origem`** (o medido fica só no painel de saúde) — **recomendo sim**.
 - **D3 — a lista de câmeras na linha de publicação:** (a) sem lista, só o estado — **recomendo (a)**; (b) com os nomes.
+
+## Fase 6 (029/2) — a reabertura do dono (08/12/2026)
+
+Com um print da tela do admin: *"cota de gravação continua duplicada e teto de transmissão também"*.
+**Régua vermelha medida na sonda** (o código de hoje, sem a correção): a palavra `cota` **3×** e a palavra
+`teto` **2×** no cartão da embarcação. O print mostra também o aviso do teto repetindo o valor
+(`publicado: 15 min — aplicado (v7)`) e a linha de publicação despejando o detalhe cru do bordo
+(`usando no máximo 50 GB deste disco` + os ids `cam-device-…`).
+
+**Correção (um fato, um lugar):**
+- **P0** a cota sai da linha de saúde — o campo `cota de gravação` passa a ser o único lugar dela.
+- **P0** o aviso do teto diz o ESTADO, sem o valor: `publicado — aplicado (v7)` / `publicado — aguardando o bordo`.
+- **P1** a palavra `teto` fica 1× no cartão (o botão vira `Publicar`) e a dica do campo não repete `cota`
+  (`GB (vazio = sem limite)`).
+- **P1** o detalhe cru do bordo (o caminho do disco + os ids) sai do TEXTO da linha de publicação e vai para
+  o TÍTULO do aviso; o recado acionável ("atualize o app do bordo") continua visível.
+- **Critério de aceite:** `cota` 1×, `teto` 1×, 0 valores repetidos no aviso, 0 ids/caminhos crus na linha
+  de publicação — medido pela sonda e travado no e2e.

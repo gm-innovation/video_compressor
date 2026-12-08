@@ -15,6 +15,8 @@ RAIZ = pathlib.Path(__file__).resolve().parents[1]
 if not (RAIZ / "ground" / "api.py").exists():
     RAIZ = RAIZ.parent
 TOKEN, EMB, EMB_VAZIA, SENHA = "token-de-ingestao-do-teste", "bancada", "vazia", "senha-do-admin-de-teste"
+# a versao do proprio repo: o retrato do bordo tem de casar com ela, senao a tela acusa "desatualizado"
+VER_APP = (RAIZ / "VERSION").read_text(encoding="utf-8").strip() if (RAIZ / "VERSION").exists() else "0.0.0"
 DISCO = r"C:\Users\EngenhariaGoogleMari\AppData\Local\Programs\LECSOR\resources\servidor\ground\gravacoes\hd"
 CAMS = [("cam-device-1", "USB Video (1)", "camera"), ("cam-device-2", "Radar de Óleo", "radar"),
         ("cam-device-3", "USB Video (2)", "camera"), ("cam-device-4", "AFN-USB", "camera"),
@@ -22,11 +24,12 @@ CAMS = [("cam-device-1", "USB Video (1)", "camera"), ("cam-device-2", "Radar de 
         ("cam-device-7", "ACER HD User Facing", "camera")]
 # A REGUA: um fato por linha, com a contagem-alvo. Cada fato tem UM lugar na tela.
 FATOS_A = [("cota de gravacao (campo da escolha)", 1),
-           ("cota APLICADA (linha de saude)", 1),
+           ("a palavra cota no cartao", 1),
+           ("a palavra teto no cartao", 1),
+           ("o VALOR no aviso do teto (publicado N)", 0),
            ("cota no META do cartao (saiu)", 0),
-           ("disco livre (medido)", 1),
-           ("origem da escolha", 1),
            ("id CRU na linha de publicacao", 0),
+           ("disco livre (medido)", 1),
            ("versao do app do bordo", 1)]
 FATOS_B = [("sem retorno (estado do bordo)", 1),
            ("sem cameras (mensagem)", 1)]
@@ -49,12 +52,13 @@ CONTAR = r"""(emb) => {
          + ' saude=' + em('.saude-emb', 'sem retorno') + '] semCameras[lista=' + em('.cartes-cameras', 'Nenhuma câmera')
          + ']',
     'cota de gravacao (campo da escolha)': em('.hd-campo', 'cota de gravação'),
-    'cota APLICADA (linha de saude)': em('.saude-emb', '\\bcota\\b'),
+    'a palavra cota no cartao': conta('[Cc]ota'),
+    'a palavra teto no cartao': conta('[Tt]eto'),
+    'o VALOR no aviso do teto (publicado N)': conta('publicado: '),
     'cota no META do cartao (saiu)': em('.hd-meta', '\\bcota\\b'),
     'disco livre (medido)': em('.saude-emb', 'livres'),
-    'origem da escolha': conta('escolha do admin'),
     'id CRU na linha de publicacao': em('.hd-pub', 'cam-device'),
-    'versao do app do bordo': conta('app do PC de captura v0\\.58\\.0'),
+    'versao do app do bordo': conta('app do PC de captura v'),
     'sem retorno (estado do bordo)': conta('sem retorno'),
     'sem cameras (mensagem)': conta('Nenhuma câmera'),
     'id CRU em qualquer lugar (informativo)': conta('cam-device') };
@@ -150,7 +154,7 @@ def main():
             executa(terra_db, """INSERT OR REPLACE INTO cameras (id,embarcacao_id,rotulo,fluxo_id,local,ativo,tipo)
                                  VALUES (?,?,?,?, '',1,?)""", (cid, EMB, rot, cid, tipo))
         con = sqlite3.connect(str(terra_db)); admin = sessao_de(con, "adm-hd", "admin@lecsor.test", "admin"); con.close()
-        retrato = {"maquina": "pc-de-teste", "versao_app": "0.58.0",
+        retrato = {"maquina": "pc-de-teste", "versao_app": VER_APP,
                    "discos": [{"nome": "hd do radar", "caminho": DISCO, "usado_pct": 72.3, "livre_gb": 141.7,
                                "total_gb": 510.9, "gravando": False, "cota_gb": 50, "origem_da_escolha": "admin"}],
                    "ffmpeg": {"presente": True}, "agente": {"laco_vivo": True, "idade_s": 3},

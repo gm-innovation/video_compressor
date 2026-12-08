@@ -374,8 +374,11 @@ def main() -> int:
                    "o cartão mostra o DISCO da gravação: livre de total e % usado (era 'HD do radar —')")
             exigir("rede ↑3.1 / ↓0.4 Mbps agora" in t9,
                    "o cartão mostra a REDE medida agora (o dono: 'não tem disco e nem rede')")
-            exigir("cota 50 GB (escolha do admin)" in t9,
-                   "e a COTA escolhida, dita como escolha do admin")
+            # 029/2 (dono, 08/12/2026: "cota de gravacao continua duplicada"): a cota NAO se repete na
+            # linha de saude — ela vive 1x, no campo "cota de gravacao" do cartao do disco.
+            exigir(t9.lower().count("cota") == 1,
+                   "e a cota NAO se repete no cartao (vive 1x, no campo da escolha); veio %dx"
+                   % t9.lower().count("cota"))
 
             # ---- 10. QUAL DISCO E QUANTO DELE: o admin escolhe da lista MEDIDA pelo próprio PC ---------
             sel9 = f"#hd-disco-{EMB}"
