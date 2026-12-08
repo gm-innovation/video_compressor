@@ -76,7 +76,7 @@ echo "psutil no Python portatil (CPU, memoria e rede do retrato de saude)"
 if [ ! -f "$RAIZ/tools/mediamtx/mediamtx.exe" ]; then
   echo "baixando o mediamtx (v1.21.3)"
   WORK="$RAIZ/tools/.baixando"; mkdir -p "$WORK"
-  MTX_URL="https://github.com/bluenviron/mediamtx/releases/download/v1.21.3/mediamtx_1.21.3_windows_amd64.zip"
+  MTX_URL="https://github.com/bluenviron/mediamtx/releases/download/v1.21.3/mediamtx_v1.21.3_windows_amd64.zip"
   baixar "$MTX_URL" "$WORK/mediamtx.zip" || { echo "ERRO: nao consegui baixar $MTX_URL"; exit 1; }
   rm -rf "$RAIZ/tools/mediamtx"; mkdir -p "$RAIZ/tools/mediamtx"
   "$PY" - "$(nativo "$WORK/mediamtx.zip")" "$(nativo "$RAIZ/tools/mediamtx")" <<'PYF'

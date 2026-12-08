@@ -2639,7 +2639,8 @@ function dashItemDaEmbarcacao(e, linhas) {
     gaveta = document.createElement('details');
     gaveta.className = 'dash-gaveta';
     const resumo = document.createElement('summary');
-    resumo.textContent = 'Telemetria por câmera/encoder (' + individuais.length + ')';
+    resumo.textContent = 'Telemetria por câmera/encoder (' + individuais.length + ')'
+      + (e.envios_mortos ? ' · envios mortos: ' + e.envios_mortos : '');
     gaveta.appendChild(resumo);
     gaveta.appendChild(tabela([
       { rotulo: 'Câmera/encoder', valor: (l) => l.rotulo || l.camera_id || 'fluxo' },
@@ -3158,13 +3159,15 @@ function cartaoDaEmbarcacao(emb) {
     const tetoAplic = (cfgTeto.aplicadas || []).find((x) => x.camera_id === '' && x.chave === 'teto_s');
     const inpTeto = campo(ct, 'cfg-teto-' + emb.id, 'Teto de transmissão (minutos)',
       tetoDesejado ? String(Math.round(Number(tetoDesejado.valor) / 60)) : '');
-    ct.appendChild(botao('Publicar', 'mini', async () => {
+    const btTeto = botao('Publicar', 'mini', async () => {
       const r = await api('/api/config', { method: 'POST', body: JSON.stringify({
         embarcacao_id: emb.id, camera_id: '', chave: 'teto_s', valor: String(Math.round(Number(inpTeto.value) * 60)) }) });
       await atualizar();
       mostrarRecado(r.ok ? ('teto publicado (v' + (((r.corpo || {}).versao) || '?') + '): o bordo corta sozinho depois disso')
         : 'recusado: ' + JSON.stringify(r.corpo), !r.ok);
-    }));
+    });
+    btTeto.id = 'cfg-teto-btn-' + emb.id;   /* alvo estavel para as provas (o rotulo nao repete "teto") */
+    ct.appendChild(btTeto);
     const notaTeto = document.createElement('span'); notaTeto.className = 'nota';
     /* 029/2 (dono, 08/12/2026: "teto de transmissão também" duplicado): o aviso diz o ESTADO, sem
        repetir o valor — o valor (e o que significa) está no campo "Teto de transmissão (minutos)". */
@@ -3409,6 +3412,7 @@ function cartaoDaEmbarcacao(emb) {
   }
   caixa.appendChild(notaDe('Câmeras: ' + emb.resumo.cameras + ' · no ar: ' + emb.resumo.no_ar
     + ' · ativas: ' + emb.resumo.ativas
+    + (emb.resumo.envios_mortos ? ' · envios mortos: ' + emb.resumo.envios_mortos + ' (motivo na telemetria)' : '')
     + (emb.resumo.achadas_pela_varredura ? ' · achadas pela varredura: ' + emb.resumo.achadas_pela_varredura : '')));
   /* A config publicada desta embarcação (a MESMA que o bloco da gravação contínua leu lá dentro): o painel
      de saúde usa ela para ACUSAR o app de captura velho (o dono, 26/11/2026). `cfgGrav` nasce dentro do

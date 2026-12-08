@@ -40,9 +40,14 @@ find "$SAIDA/servidor" -type f \( -name '*.db' -o -name '*.db-wal' -o -name '*.d
 
 # o mediamtx do sistema certo, dentro do pacote
 TMP="$(mktemp -d)"
-URL="https://github.com/bluenviron/mediamtx/releases/download/$MMTX/mediamtx_${MMTX#v}_linux_${ARQ}.tar.gz"
+# O CURL E' NATIVO e nao entende o caminho no estilo do bash do Windows (`/tmp/...`): MEDIDO em
+# 08/12/2026 — a build do Linux morria em "Failed to open the file /tmp/tmp.XXXX/..." (o pacote de terra
+# Linux nunca existia por isso). `cygpath -w` traduz quando ele existe (git-bash/MSYS); no Linux, fica.
+TMP_NATIVO="$TMP"
+if command -v cygpath >/dev/null 2>&1; then TMP_NATIVO="$(cygpath -w "$TMP")"; fi
+URL="https://github.com/bluenviron/mediamtx/releases/download/$MMTX/mediamtx_${MMTX}_linux_${ARQ}.tar.gz"
 echo "[terra] baixando o mediamtx $MMTX ($ARQ)"
-curl -fL "$URL" -o "$TMP/mediamtx.tgz" || { echo "FALHA ao baixar o mediamtx ($URL)" >&2; exit 3; }
+curl -fL "$URL" -o "$TMP_NATIVO/mediamtx.tgz" || { echo "FALHA ao baixar o mediamtx ($URL)" >&2; exit 3; }
 tar -xzf "$TMP/mediamtx.tgz" -C "$TMP"
 [ -s "$TMP/mediamtx" ] || { echo "o pacote do mediamtx nao trouxe o binario" >&2; exit 3; }
 cp -a "$TMP/mediamtx" "$SAIDA/servidor/tools/mediamtx/mediamtx"

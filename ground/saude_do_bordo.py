@@ -152,6 +152,9 @@ def _rede() -> tuple[list, dict, str]:
     return interfaces, total, ""
 
 
+ESTADOS_NO_AR = "('no_ar','no ar','iniciando')"
+
+
 def _individual() -> list:
     """A camada POR CAMERA/encoder: o que cada fluxo desta maquina esta' consumindo agora.
 
@@ -167,7 +170,7 @@ def _individual() -> list:
         con.row_factory = sqlite3.Row
         try:
             regs = con.execute("SELECT id, camera_id, rotulo, estado, bitrate_saida_kbps, fps, pid, codec "
-                               "FROM ingestoes WHERE estado NOT IN ('parado','fim') ORDER BY id").fetchall()
+                               "FROM ingestoes WHERE estado IN " + ESTADOS_NO_AR + " ORDER BY id").fetchall()
         finally:
             con.close()
     except Exception as e:  # noqa: BLE001
@@ -188,6 +191,27 @@ def _individual() -> list:
             linha["processo"] = "sem psutil"
         saida.append(linha)
     return saida
+
+
+def _envios_mortos() -> list:
+    """Os envios que CAIRAM (`estado='erro'`) — com o motivo, para a queda nunca ser um zero mudo.
+
+    Medido em 08/12/2026 (rodada 031): 25 linhas em 'erro' com o processo morto, `erros_24h` = 0 e o painel
+    dizendo 25 "no ar" — ninguem sabia que o envio tinha caido. Aqui a queda vira camera + motivo + quando.
+    """
+    try:
+        con = sqlite3.connect(str(_banco()), timeout=10)
+        con.row_factory = sqlite3.Row
+        try:
+            regs = con.execute("SELECT id, camera_id, rotulo, erro, atualizado_em FROM ingestoes "
+                               "WHERE estado='erro' ORDER BY atualizado_em DESC LIMIT 50").fetchall()
+        finally:
+            con.close()
+    except Exception as e:  # noqa: BLE001
+        return [{"erro": f"{type(e).__name__}: {e}"}]
+    return [{"ingestao_id": r["id"], "camera_id": r["camera_id"], "rotulo": r["rotulo"],
+             "motivo": r["erro"] or "sem motivo registrado (o envio caiu)",
+             "quando": r["atualizado_em"] or ""} for r in regs]
 
 
 def _gravacao_continua():
@@ -387,7 +411,10 @@ def _banco_resumo() -> dict:
             return {
                 "ok": True,
                 "cameras": contar("SELECT count(*) FROM cameras WHERE ativo=1"),
-                "ingestoes_no_ar": contar("SELECT count(*) FROM ingestoes WHERE estado NOT IN ('parado','fim')"),
+                "ingestoes_no_ar": contar("SELECT count(*) FROM ingestoes WHERE estado IN " + ESTADOS_NO_AR),
+                # ENVIOS MORTOS (rodada 031, 08/12/2026): a linha em 'erro' NAO e' "no ar" e nao pode
+                # sumir da conta. O dono leu 25 "no ar" na tela com zero fluxo vivo — o numero mentia.
+                "envios_mortos": contar("SELECT count(*) FROM ingestoes WHERE estado='erro'"),
                 "pedidos_pendentes": contar("SELECT count(*) FROM hd_pedidos WHERE estado NOT IN ('enviado','entregue','erro','sem_resposta')"),
                 "erros_24h": contar("SELECT count(*) FROM ingestoes WHERE erro != '' AND atualizado_em >= ?", (corte,)),
                 "ultima_saida": (lambda r: str(r["atualizado_em"]) if r else "")(
@@ -459,6 +486,7 @@ def retrato() -> dict:
         "agente": _agente(),
         "mediamtx": _mediamtx(),
         "banco": _banco_resumo(),
+        "envios_mortos": _envios_mortos(),
         # VARREDURA DO BORDO (Fase 2, 19/11/2026): o que o app achou nesta maquina sozinho — quantos
         # dispositivos viu, o que cadastrou e o que ficou sem publicar. Sem segredo: so' contagem e id.
         "varredura": _varredura(),

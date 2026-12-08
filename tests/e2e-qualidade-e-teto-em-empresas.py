@@ -127,7 +127,7 @@ def main() -> int:
             checar("o cartão da embarcação tem o campo do TETO (cfg-teto)",
                    adm.locator("input[id^=cfg-teto-]").count() >= 1)
             checar("...com o botão de publicar o teto junto",
-                   adm.locator("button:has-text('Publicar teto')").count() >= 1)
+                   adm.locator("button[id^=cfg-teto-btn-]").count() >= 1)
 
             # ---- 3) a lista da qualidade no cartão da CÂMERA --------------------------------------
             cartoes = adm.locator("select[data-papel=alvo]").count()
@@ -176,7 +176,7 @@ def main() -> int:
 
             # ---- 5) publicar o TETO pelo CARTÃO DA EMBARCAÇÃO ------------------------------------
             adm.fill("input[id^=cfg-teto-]", "50")
-            adm.locator("button:has-text('Publicar teto')").first.click()
+            adm.locator("button[id^=cfg-teto-btn-]").first.click()
             do_teto = False
             for _ in range(40):
                 con = sqlite3.connect(str(banco))

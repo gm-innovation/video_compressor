@@ -40,8 +40,22 @@ def instaladores(versao: str) -> list:
         return tuple(int(p) for p in re.findall(r"\d+", v)[:3]) or (0,)
 
     if _numeros(versao) >= (0, 6, 0):
-        return [a for a in sorted((DIST / "unico").glob(f"*{versao}*.exe")) if "ninstaller" not in a.name]
-    return [DIST / papel.lower() / f"LECSOR-{papel}-{versao}-x64.exe" for papel in PAPEIS]
+        achados = [a for a in sorted((DIST / "unico").glob(f"*{versao}*.exe")) if "ninstaller" not in a.name]
+    else:
+        achados = [DIST / papel.lower() / f"LECSOR-{papel}-{versao}-x64.exe" for papel in PAPEIS]
+    # OS PACOTES DO LADO TERRA (rodada 031, 08/12/2026): o lado que RECEBE o video (admin e cliente) —
+    # VPS, servidor local ou NAS. Ate' aqui a release so' tinha o app do BORDO, e o dono perguntou, com
+    # razao, "onde esta' o app de terra que vou instalar". Linux vai de `.tar.gz` (systemd) e o Windows
+    # de `.zip` (Python e mediamtx embutidos). Entra so' o que existe: versao antiga nao ganha linha.
+    # ATENCAO a' pasta: o `.exe` do bordo nasce em `desktop/dist/unico`, mas o pacote de terra nasce na
+    # RAIZ do repo (`<repo>/dist/terra-*`, onde os builders escrevem). MEDIDO em 08/12/2026: procurando
+    # so' em `desktop/dist`, a publicacao nao achava o pacote e a release ficava so' com o app do bordo.
+    raiz = DIST.parent.parent
+    for base in (raiz / "dist", DIST):
+        for padrao in (f"terra-linux-*/lecsor-terra-{versao}-linux-*.tar.gz",
+                       f"terra-windows/lecsor-terra-{versao}-windows.zip"):
+            achados += [p for p in sorted(base.glob(padrao)) if p.is_file()]
+    return achados
 
 NOTAS = {
     "0.59.0": "**As CINCO rodadas que estavam no codigo e ainda nao tinham virado pacote (026, 027, 028, 029 e 030).** A 0.58.0 foi a ultima release; desde ela o codigo andou em cinco frentes e nenhuma chegou ao instalador. Este e' o pacote para o PC de captura.\n\n**1) 026 — o fuso, a cota e as cameras que gravam.** O eixo do tempo passa a ser UM so': o horario GRAVADO chega em BRT e o RECEBIDO em UTC (medidos 3 h de diferenca: `gerado_em 08:37:18-03:00` x `recebido_em 11:37:19+00:00`). O admin escolhe a COTA do HD e QUAIS CAMERAS gravam (`hd_cameras`) na tela viva — *o bordo propoe, o admin decide*. Antes o campo nao existia no bordo instalado (o PC respondia *\"chave desconhecida: hd_cameras\"*).\n\n**2) 027 — a janela de console no bordo.** O app de captura nao abre mais janela preta de console a cada processo filho (`ground/sem_janela.py`): o `mediamtx`, a API e o gravador sobem escondidos.\n\n**3) 028 — a resposta por MAQUINA.** A resposta do `config_aplicada_bordo` passou a ser POR MAQUINA: duas maquinas com a mesma licenca nao se confundem mais no painel (a escolha de uma nao aparece \"aplicada\" na outra).\n\n**4) 029 — o painel do HD sem elementos duplicados.** Cada FATO aparece UMA vez: o meta do cartao do disco (livre/cota/origem) saiu (mora no painel de saude), o cartao \"Quais cameras gravam\" so' aparece quando ha' camera para escolher, o aviso sem retrato vira acao e a linha de publicacao vira estado, sem imprimir id cru. Medido com sonda (API real + navegador real): **7 fatos acima da meta -> 0**.\n\n**5) 030 — o terra do cliente e o destino por EMBARCACAO.** O instalavel do lado terra (Linux `.tar.gz` e Windows `.zip`), a CHAVE que carrega o endereco (o bordo nao abre porta: ele so' PUBLICa), o vinculo por token (rota fechada, comparacao em tempo constante) e o canal de atualizacao ENCADEADO (`sha` do anterior). O pacote do terra saiu de 1,26 GB para 61,6 MB (nao leva mais o runtime de bancada nem o banco local).\n\n**O que a prova mede.** A regressao inteira: **TUDO VERDE (115 provas), rc=0** — inclui as provas novas da 026 (`test-a-resposta-e-por-maquina.py`), da 029 (`tests/e2e-o-painel-do-hd-e-das-cameras.py`, secao 5) e as 8 da 030 (`test-a-chave-carrega-o-endereco.py` 17/17, `test-o-instalador-do-terra.py` 21, `test-o-vinculo-do-terra-do-cliente.py` 14, `test-o-canal-de-atualizacao-do-terra.py` 14, `test-o-instalador-do-terra-windows.py` 14, `test-o-pacote-do-terra-nao-leva-o-runtime.py` 26).\n\n**O que NAO muda.** O bordo continua gravando em blocos de 60 s e o acervo segue em `%LOCALAPPDATA%\\LECSOR\\hd`. O sistema NAO usa LLM. Nada de camera/DVR entra no admin: IP e senha de camera IP so' existem no app de captura (o lado terra nunca ve nem o IP nem a senha).\n\n**Fonte:** features Reversa `026-o-fuso-a-cota-e-as-cameras-que-gravam`, `027-a-janela-de-console-no-bordo`, `028-a-resposta-e-por-maquina`, `029-o-painel-sem-elementos-duplicados` e `030-o-terra-do-cliente-e-o-destino`.",

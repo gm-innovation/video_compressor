@@ -1559,7 +1559,7 @@ def limpar_vivos_mortos() -> int:
         for r in linhas:
             if not _processo_vivo(r["pid"]):
                 c.execute("""UPDATE ingestoes SET estado='erro',
-                             erro=COALESCE(erro,'o envio caiu quando o servico foi reiniciado'),
+                             erro=COALESCE(NULLIF(erro,''),'o envio caiu quando o servico foi reiniciado'),
                              atualizado_em=? WHERE id=?""", (agora(), r["id"]))
                 n += 1
     if n:

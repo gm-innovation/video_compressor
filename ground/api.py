@@ -1879,6 +1879,7 @@ def arvore_do_painel(usuario) -> dict:
     def embarcacao_completa(emb: dict) -> dict:
         cams = por_embarcacao.get(emb["id"], [])
         achadas = [x for x in cams if x["achada_pela_varredura"]]
+        saude_emb = _saude_resumida(emb["id"])
         return {
             "id": emb["id"], "nome": emb["nome"], "cliente_id": emb["cliente_id"],
             "imo": emb.get("imo") or "", "estado": emb.get("estado") or "",
@@ -1888,10 +1889,11 @@ def arvore_do_painel(usuario) -> dict:
                       "taxa": emb.get("radar_taxa") or "", "alvo": emb.get("radar_alvo") or ""},
             "licenca": _licenca_da_embarcacao(emb["id"]),
             "maquinas": _maquinas_da_embarcacao(emb["id"]),
-            "saude": _saude_resumida(emb["id"]),
+            "saude": saude_emb,
             "cameras": cams,
             "resumo": {"cameras": len(cams), "no_ar": len([x for x in cams if x["no_ar"]]),
                        "ativas": len([x for x in cams if x["ativo"]]),
+                       "envios_mortos": int(saude_emb.get("envios_mortos_n") or 0),
                        "achadas_pela_varredura": len(achadas),
                        "com_config_desejada": len([x for x in cams if x["config"]["desejada"]])},
         }
@@ -1965,6 +1967,10 @@ def _saude_resumida(embarcacao_id: str) -> dict:
         "memoria_total_mb": (r.get("global") or {}).get("memoria_total_mb"),
         "rede": (r.get("rede") or {}).get("total") or (r.get("global") or {}).get("rede") or {},
         "individual": r.get("individual") or [],
+        # ENVIOS MORTOS (rodada 031): a lista com motivo + a contagem — o painel para de fingir que a
+        # linha caida esta' "no ar" e passa a dizer quantos envios morreram e por que.
+        "envios_mortos": r.get("envios_mortos") or [],
+        "envios_mortos_n": (r.get("banco") or {}).get("envios_mortos") or 0,
         "nao_medido": r.get("nao_medido") or {},
         "sinais": at.get("sinais") or [],
     }
@@ -2093,6 +2099,7 @@ def resumo_da_frota(usuario) -> dict:
                     # "informações de telemetria do computador", 24/11/2026) — agora na gaveta de cada
                     # embarcação, ao lado do KPI, em vez de uma tabela solta.
                     "individual": s.get("individual") or [],
+                    "envios_mortos": s.get("envios_mortos_n") or 0,
                     "disponibilidade": disp}
             # GRAVANDO A BORDO (dono, 26/11/2026): "so' preciso no monitoramento saber se esta' sendo
             # gravado a bordo, nao preciso ver as imagens". A fonte e' o que o BORDO conta (estado_bordo)
