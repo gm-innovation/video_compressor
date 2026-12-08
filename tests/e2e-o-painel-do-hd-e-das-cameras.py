@@ -229,6 +229,24 @@ def main() -> int:
             exigir(any("aplicar no PC de captura" in t for t in pag.locator(".hd-acoes button").all_inner_texts()),
                    "a acao de aplicar fica numa linha propria (nao no meio dos campos)")
 
+            # ---- 5. UM lugar por FATO (029): nada repetido no cartao ------------------------------
+            cont = pag.evaluate("""() => {
+              const cx = document.querySelector('.cartao-embarcacao[data-emb="%s"]');
+              const txt = (cx ? cx.innerText : '').replace(/\\u00a0/g, ' ');
+              const em = (sel, re) => { const e = cx ? cx.querySelector(sel) : null;
+                return e ? ((e.innerText || '').match(new RegExp(re, 'g')) || []).length : 0; };
+              const conta = (re) => (txt.match(new RegExp(re, 'g')) || []).length;
+              return { campo: em('.hd-campo', 'cota de gravação'), meta: em('.hd-meta', '\\\\bcota\\\\b'),
+                       pub: cx ? cx.querySelectorAll('.hd-pub').length : 0, pubIds: em('.hd-pub', 'cam-'),
+                       livres: em('.saude-emb', 'livres'), versao: conta('app do PC de captura v0\\\\.58\\\\.0') };
+            }""" % EMB)
+            exigir(cont["campo"] == 1, f"a cota tem UM campo (veio {cont['campo']})")
+            exigir(cont["meta"] == 0, f"o cartao do disco NAO repete a cota no meta (veio {cont['meta']})")
+            exigir(cont["pub"] == 1, f"a escolha tem UMA linha de publicacao (veio {cont['pub']})")
+            exigir(cont["pubIds"] == 0, f"a linha de publicacao NAO imprime id cru (veio {cont['pubIds']})")
+            exigir(cont["livres"] == 1, f"o disco livre aparece UMA vez (veio {cont['livres']})")
+            exigir(cont["versao"] <= 1, f"a versao do app aparece no maximo UMA vez (veio {cont['versao']})")
+
             exigir(not erros, "sem erro de javascript na tela: " + "; ".join(erros[:2]))
             nav.close()
     finally:

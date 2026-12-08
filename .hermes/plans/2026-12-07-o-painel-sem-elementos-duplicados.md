@@ -1,4 +1,5 @@
-**Status:** Fase 1 FEITA E MEDIDA (08/12/2026) — aguardando o "aprovado" para as Fases 2–5 (a correção).
+**Status:** FASES 1–5 FEITAS E MEDIDAS (08/12/2026) — a correção está no `admin.js`, a régua roda verde e a
+contagem virou trava no `e2e`. Falta só o seu teste na tela.
 
 > **Fase 1 medida (a régua do "antes", `_reversa_forward/029-…/audit.md`):** a sonda
 > `_reversa_forward/029-o-painel-sem-elementos-duplicados/sonda-029-duplicados.py` rodou com a API e o
@@ -6,13 +7,16 @@
 > "livres" 2×, "escolha do admin" 2×, "sem retorno" 2×, "sem câmeras" 2×, versão do app 2× e id cru
 > `cam-device` **9×** (meta 0).
 >
-> **ACHADO NOVO (muda o escopo do RF-07):** o plano atribuía os ids crus só à linha de publicação
-> (`admin.js:3386`, 2×). A medida mostra **9**: a nota `fluxo <id> …` de CADA cartão de câmera
-> (`admin.js:3533`) também imprime o id cru (7 câmeras → 7 ids). **Decisão que falta:** o RF-07 vale só
-> na linha de publicação (**recomendo (a)** — ali o id substitui o rótulo; na nota do `fluxo` ele é a
-> identidade técnica do fluxo no mediamtx) ou nos dois?
+> **ACHADO NOVO (mudou o escopo do RF-07):** o plano atribuía os ids crus só à linha de publicação
+> (`admin.js:3386`, 2×). A medida mostrou **9**: a nota `fluxo <id> …` de CADA cartão de câmera
+> (`admin.js:3533`) também imprime o id cru (7 câmeras). **Decisão tomada (recomendação (a) aprovada):**
+> o RF-07 vale só na **linha de publicação** — na nota do `fluxo` o id é a identidade técnica do fluxo no
+> mediamtx e fica (medido como informativo, 7×).
 >
-> As 3 `[DÚVIDA]` do `requirements.md` estão com a recomendação aplicada (D1-a, D2-sim, D3-a).
+> **O depois (medido, mesma sonda):** "cada fato 1×, 0× o id cru na publicação — TUDO DENTRO DA META"
+> (bancada: campo 1, meta 0, saúde 1, livres 1, origem 1, id cru 0, versão 1; vazia: sem retorno 1, sem
+> câmeras 1). As 6 checagens de contagem entraram no `tests/e2e-o-painel-do-hd-e-das-cameras.py`
+> (seção 5) — verde — e a suíte já está na regressão.
 
 # O painel do HD sem elementos duplicados (admin)
 

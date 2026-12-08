@@ -3053,8 +3053,9 @@ function painelDeSaude(emb, cfg) {
   const s = emb.saude || {};
   const cx = document.createElement('div'); cx.className = 'saude-emb';
   if (!s.estado) {
-    cx.appendChild(notaDe('Este PC de captura ainda não reportou saúde (sem retrato). Sem dado fresco o '
-      + 'estado é "sem retorno" — confira o app aberto no barco e a conexão.'));
+    /* 029/RN-04: o estado "sem retorno" fica no selo do cabeçalho (uma vez). Aqui vai a AÇÃO. */
+    cx.appendChild(notaDe('Este PC de captura ainda não reportou saúde (sem retrato). '
+      + 'Confira o app aberto no barco e a conexão.'));
     return cx;
   }
   const num = (v, suf) => (v === null || v === undefined || v === '') ? 'sem medida' : (v + (suf || ''));
@@ -3258,13 +3259,6 @@ function cartaoDaEmbarcacao(emb) {
     const aplicCams = ((cfgHd.aplicadas || []).filter((x) => x.camera_id === '' && x.chave === 'hd_cameras').pop() || null);
 
     /* "número + rótulo" numa linha só — o cabeçalho do cartão não vira um parágrafo corrido. */
-    const dado = (rotulo, valor) => {
-      const s = document.createElement('span');
-      const r = document.createElement('span'); r.textContent = rotulo;
-      const b = document.createElement('b'); b.textContent = valor;
-      s.appendChild(r); s.appendChild(b);
-      return s;
-    };
     const cartaoHd = () => {
       const c = document.createElement('div'); c.className = 'hd-cartao';
       const cab = document.createElement('div'); cab.className = 'hd-cab';
@@ -3293,11 +3287,8 @@ function cartaoDaEmbarcacao(emb) {
       caminho.className = 'hd-caminho';
       caminho.textContent = emUso ? emUso.caminho : '—';
       c1.c.appendChild(caminho);
-      const meta = document.createElement('div'); meta.className = 'hd-meta';
-      if (emUso) meta.appendChild(dado('livre', numeroDaFrota(emUso.livre_gb) + ' de ' + numeroDaFrota(emUso.total_gb) + ' GB'));
-      meta.appendChild(dado('cota', sHd.hd_escolha_cota_gb ? numeroDaFrota(sHd.hd_escolha_cota_gb, ' GB', 0) : 'sem cota'));
-      meta.appendChild(dado('origem', sHd.hd_escolha_origem === 'admin' ? 'escolha do admin' : 'padrão da instalação'));
-      c1.c.appendChild(meta);
+      /* 029/RF-03: o disco livre, a cota APLICADA e a origem da escolha aparecem UMA vez — no painel de
+         saúde do bordo, logo abaixo. Aqui fica só o caminho (o de-para do disco com o papel dele). */
     }
     if (discosDoBordo.length === 1) {
       c1.c.appendChild(notaDe('esta máquina tem um disco só: a gravação fica nele — não há disco para escolher.'));
@@ -3391,19 +3382,19 @@ function cartaoDaEmbarcacao(emb) {
         ? 'o app do PC de captura não conhece esta chave — atualize o app do bordo'
         : m));
       notaHd.textContent = (desejaHd || desejouCams)
-        ? ('escolha publicada: ' + ((desejaHd && desejaHd.valor) || 'padrão')
-           + (desejaCota && desejaCota.valor ? ' · ' + desejaCota.valor + ' GB' : ' · sem cota')
-           + ' · câmeras: ' + ((desejouCams && desejouCams.valor) || 'padrão da instalação')
-           + (aplicHd && desejaHd && aplicHd.versao >= desejaHd.versao
-               ? ' — o bordo aplicou'
-                 + (aplicHd.motivo ? ' (' + motivoDoAplicado(aplicHd.motivo) + ')' : '')
-                 + (aplicCams && aplicCams.motivo ? ' [' + motivoDoAplicado(aplicCams.motivo) + ']' : '')
-               : ' — aguardando o bordo')
-           + avisoDeVersao(cfgHd))
+        /* 029/RN-03: a linha de publicação diz o ESTADO — não repete o conteúdo da escolha (a cota já
+           está no campo acima, as câmeras na lista) nem imprime id cru. */
+        ? ('escolha publicada — ' + (aplicHd && desejaHd && aplicHd.versao >= desejaHd.versao
+            ? 'o bordo aplicou'
+              + (aplicHd.motivo ? ' (' + motivoDoAplicado(aplicHd.motivo) + ')' : '')
+              + (aplicCams && aplicCams.motivo ? ' [' + motivoDoAplicado(aplicCams.motivo) + ']' : '')
+            : 'aguardando o bordo'))
         : 'a gravação ainda não foi escolhida: vale o padrão da instalação (pasta do aplicativo, só o radar de óleo).';
       acoes.appendChild(btHd);
       acoes.appendChild(notaHd);
-      painel.appendChild(c2.c);
+      /* 029/RN-05: sem câmera para escolher, o cartão "Quais câmeras gravam" não aparece — a mensagem
+         de "sem câmeras" fica UMA vez, na lista de câmeras abaixo. */
+      if (camsDaEmb.length) painel.appendChild(c2.c);
     }
     caixa.appendChild(painel);
     if (ehAdmin) caixa.appendChild(acoes);

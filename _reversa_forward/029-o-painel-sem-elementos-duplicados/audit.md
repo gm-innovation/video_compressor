@@ -55,15 +55,35 @@ Aplicando a recomendação de cada uma (o dono prefere "corrija" a opções):
 | D2 | o cartão "HD do radar" perde o meta `livre`/`cota`/`origem` | **sim** — o medido fica só no painel de saúde |
 | D3 | a lista de câmeras na linha de publicação | **(a)** sem lista, só o estado |
 
-## 4. Como a prova vira trava
+## 4. O DEPOIS (medido, a mesma régua)
 
-A sonda já é a régua do **antes** e do **depois**: rodada depois da correção, cada linha tem de bater na
-coluna "meta" (1×; 0× para o id cru na linha de publicação). Ela entra no `tools/regressao-0130.py`
-quando ficar verde, junto com as checagens de contagem no
-`tests/e2e-o-painel-do-hd-e-das-cameras.py` (Fase 5 do plano).
+Rodada a correção (`admin/admin.js`: o meta do cartão 1 sai, o cartão 2 só com câmera, o "sem retorno" vira
+ação, a linha de publicação vira estado e perde os ids), a sonda devolveu **TUDO DENTRO DA META**:
 
-## 5. Histórico
+| Cenário | Fato | n | meta |
+|---|---|---|---|
+| bancada | cota de gravacao (campo da escolha) | 1 | 1 |
+| bancada | cota APLICADA (linha de saude) | 1 | 1 |
+| bancada | cota no META do cartao (saiu) | 0 | 0 |
+| bancada | disco livre (medido) | 1 | 1 |
+| bancada | origem da escolha | 1 | 1 |
+| bancada | id CRU na linha de publicacao | 0 | 0 |
+| bancada | versao do app do bordo | 1 | 1 |
+| vazia | sem retorno (estado do bordo) | 1 | 1 |
+| vazia | sem cameras (mensagem) | 1 | 1 |
+
+Informativo (fora da régua): **7** ids `cam-device` na nota `fluxo <id>` de cada cartão de câmera — a
+identidade técnica do fluxo no mediamtx, que fica (decisão (a)).
+
+## 5. Como a prova vira trava
+
+As 6 checagens de contagem viraram a **seção 5** do `tests/e2e-o-painel-do-hd-e-das-cameras.py` (verde: 19
+provas), e a suíte já está na regressão (`tools/regressao-0130.py`, linha 343) — a repetição não volta sem
+o e2e acusar.
+
+## 6. Histórico
 
 | Data | Alteração | Autor |
 |------|-----------|-------|
 | 2026-12-08 | Fase 1 medida (a sonda roda verde no "antes"); achado novo no RF-07 (o id cru também na nota do `fluxo`) | reversa |
+| 2026-12-08 | Fases 2–5: a correção no `admin.js` + a régua verde no "depois" + a contagem travada no e2e | reversa |

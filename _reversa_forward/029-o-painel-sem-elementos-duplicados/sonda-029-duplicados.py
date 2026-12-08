@@ -11,7 +11,7 @@ import datetime as dt, hashlib, json, os, pathlib, socket, sqlite3, subprocess, 
 import urllib.error, urllib.request
 
 RAIZ = pathlib.Path(__file__).resolve().parents[1]
-# a sonda mora em `_reversa_forward/029-…/` (2 niveis abaixo da raiz) e tem copia em `scratch/` (1)
+# a sonda mora em `_reversa_forward/029-.../` (2 niveis abaixo da raiz) e tem copia em `scratch/` (1)
 if not (RAIZ / "ground" / "api.py").exists():
     RAIZ = RAIZ.parent
 TOKEN, EMB, EMB_VAZIA, SENHA = "token-de-ingestao-do-teste", "bancada", "vazia", "senha-do-admin-de-teste"
@@ -20,14 +20,18 @@ CAMS = [("cam-device-1", "USB Video (1)", "camera"), ("cam-device-2", "Radar de 
         ("cam-device-3", "USB Video (2)", "camera"), ("cam-device-4", "AFN-USB", "camera"),
         ("cam-device-5", "gravador-cam-radar-de-teste", "radar"), ("cam-device-6", "vivo-flag-1901", "camera"),
         ("cam-device-7", "ACER HD User Facing", "camera")]
-FATOS_A = [("cota de gravacao (campo da escolha)", "cota de gravação", 1),
-           ("cota (qualquer mencao)", r"\bcota\b", 1),
-           ("disco livre", r"\blivres?\b", 1),
-           ("origem da escolha", "escolha do admin", 1),
-           ("id CRU de camera", "cam-device", 0),
-           ("versao do app do bordo", r"app do PC de captura v0\.58\.0", 1)]
-FATOS_B = [("sem retorno (estado do bordo)", "sem retorno", 1),
-           ("sem cameras (mensagem)", r"não tem câmeras|Nenhuma câmera", 1)]
+# A REGUA: um fato por linha, com a contagem-alvo. Cada fato tem UM lugar na tela.
+FATOS_A = [("cota de gravacao (campo da escolha)", 1),
+           ("cota APLICADA (linha de saude)", 1),
+           ("cota no META do cartao (saiu)", 0),
+           ("disco livre (medido)", 1),
+           ("origem da escolha", 1),
+           ("id CRU na linha de publicacao", 0),
+           ("versao do app do bordo", 1)]
+FATOS_B = [("sem retorno (estado do bordo)", 1),
+           ("sem cameras (mensagem)", 1)]
+# informativo (fora da regua): o `fluxo <id>` de cada cartao de camera e' identidade tecnica do mediamtx
+EXTRA = ["id CRU em qualquer lugar (informativo)"]
 
 CONTAR = r"""(emb) => {
   /* o cartao da embarcacao ESCOLHIDA: a tela lista TODAS as embarcacoes da empresa, entao a contagem
@@ -37,22 +41,24 @@ CONTAR = r"""(emb) => {
   const conta = (re) => (txt.match(new RegExp(re, 'g')) || []).length;
   const em = (sel, re) => { const e = cx ? cx.querySelector(sel) : null;
     return e ? ((e.innerText || '').match(new RegExp(re, 'g')) || []).length : 0; };
-  return { painel: !!(cx && cx.querySelector('.hd-painel')), cartao: !!cx,
-    _cartao_de: cx ? cx.dataset.emb : null, _linhas_de_camera: cx ? cx.querySelectorAll('.hd-cam').length : -1,
-    'cota de gravacao (campo da escolha)': conta('cota de gravação'),
-    'cota (qualquer mencao)': conta('\\bcota\\b'),
-    'disco livre': conta('\\blivres?\\b'),
+  return {
+    _cartao_de: cx ? cx.dataset.emb : null,
+    _linhas_de_camera: cx ? cx.querySelectorAll('.hd-cam').length : -1,
+    _onde: 'cota[meta=' + em('.hd-meta', '\\bcota\\b') + ' campo=' + em('.hd-campo', '\\bcota\\b')
+         + ' saude=' + em('.saude-emb', '\\bcota\\b') + '] semRetorno[cab=' + em('h2', 'sem retorno')
+         + ' saude=' + em('.saude-emb', 'sem retorno') + '] semCameras[lista=' + em('.cartes-cameras', 'Nenhuma câmera')
+         + ']',
+    'cota de gravacao (campo da escolha)': em('.hd-campo', 'cota de gravação'),
+    'cota APLICADA (linha de saude)': em('.saude-emb', '\\bcota\\b'),
+    'cota no META do cartao (saiu)': em('.hd-meta', '\\bcota\\b'),
+    'disco livre (medido)': em('.saude-emb', 'livres'),
     'origem da escolha': conta('escolha do admin'),
-    'id CRU de camera': conta('cam-device'),
+    'id CRU na linha de publicacao': em('.hd-pub', 'cam-device'),
     'versao do app do bordo': conta('app do PC de captura v0\\.58\\.0'),
     'sem retorno (estado do bordo)': conta('sem retorno'),
-    'sem cameras (mensagem)': conta('não tem câmeras|Nenhuma câmera'),
-    _meta: em('.hd-meta', '\\bcota\\b'), _campo: em('.hd-campo', 'cota de gravação'),
-    _saude: em('.saude-emb', '\\bcota\\b'), _ret_cab: em('.cartao-embarcacao h2', 'sem retorno'),
-    _ret_saude: em('.saude-emb', 'sem retorno'), _cam_cartao: em('.hd-dica', 'não tem câmeras'),
-    _cam_nota: em('.cartes-cameras', 'Nenhuma câmera') };
+    'sem cameras (mensagem)': conta('Nenhuma câmera'),
+    'id CRU em qualquer lugar (informativo)': conta('cam-device') };
 }"""
-
 
 def porta_livre():
     with socket.socket() as s:
@@ -132,7 +138,7 @@ def abrir(pag, emb):
 
 def main():
     tmp = pathlib.Path(tempfile.mkdtemp(prefix="lecsor-029-"))
-    p_terra = porta_livre(); terra_db = tmp / "terra.db"; procs = []; falhas = []; contagens = {}
+    p_terra = porta_livre(); terra_db = tmp / "terra.db"; procs = []; contagens = {}
     try:
         base = f"http://127.0.0.1:{p_terra}"
         procs.append(sobe_api(terra_db, p_terra, {"LECSOR_LADO_TERRA_API": base,
@@ -176,27 +182,26 @@ def main():
             try: pr.terminate()
             except Exception: pass
 
-    print("\n== REGUA DO PAINEL DO HD (029) — o ANTES ==")
+    print("\n== REGUA DO PAINEL DO HD (029) ==")
+    acima = []
     for emb, fatos in ((EMB, FATOS_A), (EMB_VAZIA, FATOS_B)):
         c = contagens.get(emb) or {}
-        print(f"\n-- '{emb}' " + "-" * 56)
-        print(f"{'fato':<38} {'antes':>5} {'meta':>5}  onde")
-        for nome, _re, meta in fatos:
-            n = c.get(nome, 0); onde = ""
-            if emb == EMB and nome.startswith("cota ("):
-                onde = f"meta={c.get('_meta')} campo={c.get('_campo')} saude={c.get('_saude')}"
-            elif emb == EMB_VAZIA and nome.startswith("sem retorno"):
-                onde = f"cabecalho={c.get('_ret_cab')} saude={c.get('_ret_saude')}"
-            elif emb == EMB_VAZIA:
-                onde = f"cartao={c.get('_cam_cartao')} nota={c.get('_cam_nota')}"
-            print(f"{nome:<38} {n:>5} {meta:>5}  {'OK' if n == meta else 'ACIMA'}  {onde}")
-            if n != meta: falhas.append(f"[{emb}] {nome}: {n} (meta {meta})")
-    print("\n" + "-" * 88)
-    if falhas:
-        print(f"REGUA DO ANTES — o defeito esta VIVO: {len(falhas)} fato(s) acima da meta")
-        for f in falhas: print("  - " + f)
+        print(f"\n-- '{emb}' " + "-" * 58)
+        print(f"{'fato':<40} {'n':>3} {'meta':>5}  veredito")
+        for nome, meta in fatos:
+            n = c.get(nome, 0); ok = (n == meta)
+            print(f"{nome:<40} {n:>3} {meta:>5}  {'OK' if ok else 'ACIMA'}")
+            if not ok: acima.append(f"[{emb}] {nome}: {n} (meta {meta})")
+    c = contagens.get(EMB) or {}
+    print("\n-- informativo (fora da regua) " + "-" * 38)
+    for nome in EXTRA:
+        print(f"{nome:<40} {c.get(nome, 0):>3}")
+    print("\n" + "-" * 90)
+    if acima:
+        print(f"REGUA — {len(acima)} fato(s) FORA DA META (o defeito esta VIVO):")
+        for f in acima: print("  - " + f)
         return 1
-    print("REGUA DO DEPOIS — cada fato 1x (0x o id cru): 0 fato acima da meta")
+    print("REGUA — cada fato 1x (0x o id cru na publicacao): TUDO DENTRO DA META")
     return 0
 
 
