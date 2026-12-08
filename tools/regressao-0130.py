@@ -90,6 +90,12 @@ PROVAS = (
     # fluxo e' retomado pela receita da linha (fonte/alvo/rotulo), e o que o usuario PAROU fica
     # parado. 16 provas.
     "tests/test-o-envio-que-volta-sozinho.py",
+    # O RELE' DO GRAVADOR E' POR CAMERA (Reversa 035/D4, medido no bordo em 08/12/2026): com DUAS
+    # cameras no `hd_cameras` (032), o rele' — escrito para UMA — nao reconhecia a segunda; o vivo
+    # dela abria o `dshow` e morria com "a camera nao abriu: pode estar em uso" (`envios_mortos` 457,
+    # USB Video (1), 17:12:16). Agora cada camera gravada tem o SEU caminho de rele' e o vivo le' o
+    # dele. 5 blocos de provas (A-E), incluindo a compatibilidade do bordo de UMA camera.
+    "tests/test-o-do-gravador-e-por-camera.py",
     # A RESPOSTA DO BORDO E POR MAQUINA (dono, 07/12/2026): o painel do HD da `bancada` mostrava o
     # "chave desconhecida" de um notebook com app antigo que anunciava como bordo da MESMA embarcacao,
     # por cima da resposta do PC de captura. As linhas de `config_aplicada_bordo` eram uma por

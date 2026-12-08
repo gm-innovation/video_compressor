@@ -1,10 +1,10 @@
 {
   "schema-version": 1,
-  "feature-dir": "_reversa_forward/030-o-terra-do-cliente-e-o-destino",
-  "feature-id": "030-o-terra-do-cliente-e-o-destino",
-  "short-name": "o-terra-do-cliente-e-o-destino",
-  "started-at": "2026-12-07T00:00:00-03:00",
-  "updated-at": "2026-12-07T00:00:00-03:00",
+  "feature-dir": "_reversa_forward/035-o-envio-que-volta-sozinho",
+  "feature-id": "035-o-envio-que-volta-sozinho",
+  "short-name": "o-envio-que-volta-sozinho",
+  "started-at": "2026-12-08T00:00:00-03:00",
+  "updated-at": "2026-12-08T17:40:00-03:00",
   "current-stage": "to-do",
   "stages-completed": [
     "requirements",
@@ -13,21 +13,17 @@
     "to-do"
   ],
   "artifacts": {
-    "requirements": "_reversa_forward/030-o-terra-do-cliente-e-o-destino/requirements.md",
-    "roadmap": "_reversa_forward/030-o-terra-do-cliente-e-o-destino/roadmap.md",
-    "investigation": "_reversa_forward/030-o-terra-do-cliente-e-o-destino/investigation.md",
-    "data-delta": "_reversa_forward/030-o-terra-do-cliente-e-o-destino/data-delta.md",
-    "onboarding": "_reversa_forward/030-o-terra-do-cliente-e-o-destino/onboarding.md",
-    "interfaces": "_reversa_forward/030-o-terra-do-cliente-e-o-destino/interfaces/chave-de-licenca.md",
-    "actions": "_reversa_forward/030-o-terra-do-cliente-e-o-destino/actions.md"
+    "requirements": "_reversa_forward/035-o-envio-que-volta-sozinho/requirements.md",
+    "roadmap": "_reversa_forward/035-o-envio-que-volta-sozinho/roadmap.md",
+    "actions": "_reversa_forward/035-o-envio-que-volta-sozinho/actions.md"
   },
-  "hermes-plan": ".hermes/plans/2026-12-07-o-terra-do-cliente-e-o-destino.md",
+  "hermes-plan": ".hermes/plans/2026-12-08-o-envio-que-nao-volta-e-a-agulha-035.md",
   "feature-anterior": {
-    "feature-dir": "_reversa_forward/029-o-painel-sem-elementos-duplicados",
-    "short-name": "o-painel-sem-elementos-duplicados"
+    "feature-dir": "_reversa_forward/030-o-terra-do-cliente-e-o-destino",
+    "short-name": "o-terra-do-cliente-e-o-destino"
   },
-  "round": "0.59.0",
-  "note": "O terra do cliente: o instalavel (Linux+Windows) + o endereco por embarcacao via chave de licenca. Clarify fechado em 07/12/2026 (D1 embarcacao, D2 linux+windows, D3 chave leva o endereco, D4 nosso admin continua acessando). LEMBRETE DO DONO: retomar a 029 quando esta fechar. To-do fechado: 16 acoes (5 [//], cadeia 5). Proximo: coding.",
+  "round": "0.64.0",
+  "note": "REVISAO 08/12/2026 (dono: 'voce nao esta utilizando o reversa para corrigir o problema'). A medicao do bordo (saude_bordo 40734, 17:26) mostrou que a retomada da 0.63.0 FUNCIONOU (2 dos 4 fluxos voltaram) e que a USB Video (1) cai por CONFLITO DE DISPOSITIVO: o rele do gravador (gravacao_continua.fluxo_do_relay/dono_da_camera) e SINGULAR e nao reconhece a 2a camera gravada (hd_cameras tem duas desde a 032) -> o vivo abre o dshow e morre com 'a camera nao abriu: pode estar em uso' (envios_mortos[0], 17:12:16). D4 = RF-04 (rele POR CAMERA) e o P0 desta rodada. D5 (a agulha) segue sem medicao (a sonda parou no login do app). Clarify fechado (3 respostas na secao 7). Plano e to-do fechados: 12 acoes (4 [//], cadeia 5). Proximo: coding.",
   "feature": "a-agulha-no-trecho-e-o-marcador-do-agora",
   "closed-features": [
     {

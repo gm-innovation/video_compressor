@@ -126,35 +126,88 @@ def _endereco_do_mediamtx(qual: str) -> str:
     return (os.environ.get("LECSOR_MEDIAMTX_RTSP") or "").strip() or MEDIAMTX_RTSP
 
 
-def fluxo_do_relay() -> str:
-    """O nome do caminho no mediamtx local: `gravador-<fluxo_id da camera do radar>`.
+def _id_do_cadastro(cam: str) -> str:
+    """O ID do cadastro (`cam-device-...`) de uma camera, dada pelo ID ou pelo `fluxo_id`. "" sem cadastro."""
+    alvo = str(cam or "").strip()
+    if not alvo:
+        return ""
+    try:
+        db = _modulo_da_api()
+        if db:
+            with db.conexao() as c:
+                r = c.execute("SELECT id FROM cameras WHERE id=? OR fluxo_id=?", (alvo, alvo)).fetchone()
+                if r:
+                    return str(r["id"] or "").strip()
+    except Exception:  # noqa: BLE001 — sem cadastro a comparacao cai nos nomes
+        return ""
+    return ""
 
-    Usa o `fluxo_id` do cadastro (o mesmo nome que o vivo publica) para a tela e o mediamtx falarem a
-    mesma lingua; sem cadastro, cai no `camera_id` e, em ultimo caso, no rotulo do perfil.
+
+def _da_camera_de_sempre(cam: str) -> bool:
+    """Esta camera e' a de SEMPRE (a que o `resolucao()` devolve e que os blocos planos chamam "radar")?"""
+    try:
+        return bool(cam) and cam == str(resolucao().get("camera") or "").strip()
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def _apelidos(cam: str) -> set:
+    """Todas as formas de falar DESTA camera: nome interno, id do cadastro e o caminho do rele'.
+
+    A tela do cliente e o agente do bordo falam por id do cadastro; o gravador fala pelo nome interno
+    ("radar" para a camera de sempre); o mediamtx fala pelo caminho do rele' ("gravador-..."). O vivo
+    pode receber qualquer um dos tres.
     """
-    cam = camera_id()
+    v = {str(cam or "").strip()}
+    if cam and _da_camera_de_sempre(cam):
+        v.add(CAMERA_PADRAO)
+    if str(cam or "").strip() == CAMERA_PADRAO:
+        try:
+            v.add(str(resolucao().get("camera") or "").strip())
+        except Exception:  # noqa: BLE001
+            pass
+    i = _id_do_cadastro(cam)
+    if i:
+        v.add(i)
+        if _da_camera_de_sempre(i):
+            v.add(CAMERA_PADRAO)
+    v.discard("")
+    v |= {PREFIXO_DO_RELAY + x for x in list(v)}
+    return v
+
+
+def fluxo_do_relay(cam: str = "") -> str:
+    """O nome do caminho no mediamtx local: `gravador-<fluxo_id>` DA CAMERA `cam`.
+
+    Sem `cam`, e' a camera desta instancia (`camera_id()`) — o gravador de CADA camera publica o SEU
+    caminho (a instancia recebe a camera em `LECSOR_HD_CAMERA`). Usa o `fluxo_id` do cadastro (o mesmo
+    nome que o vivo publica) para a tela e o mediamtx falarem a mesma lingua; sem cadastro, cai no id
+    e, em ultimo caso, no rotulo do perfil.
+    """
+    alvo = str(cam or "").strip() or camera_id()
     fluxo = ""
     try:
         db = _modulo_da_api()
         if db:
             with db.conexao() as c:
-                r = c.execute("SELECT fluxo_id FROM cameras WHERE id=?", (cam,)).fetchone()
+                r = c.execute("SELECT fluxo_id FROM cameras WHERE id=? OR fluxo_id=?",
+                              (alvo, alvo)).fetchone()
                 if r:
                     fluxo = str(r["fluxo_id"] or "").strip()
-    except Exception:
+    except Exception:  # noqa: BLE001
         fluxo = ""
-    return PREFIXO_DO_RELAY + (fluxo or cam or "radar")
+    return PREFIXO_DO_RELAY + (fluxo or alvo or "radar")
 
 
-def url_do_relay() -> str:
-    """Onde o vivo LE' o fluxo do gravador (RTSP no mediamtx desta maquina)."""
-    return f"rtsp://{_endereco_do_mediamtx('rtsp')}/{fluxo_do_relay()}"
+def url_do_relay(cam: str = "") -> str:
+    """Onde o vivo LE' o fluxo do gravador DA CAMERA `cam` (RTSP no mediamtx desta maquina)."""
+    return f"rtsp://{_endereco_do_mediamtx('rtsp')}/{fluxo_do_relay(cam)}"
 
 
-def destino_do_relay() -> str:
-    """Para onde o gravador PUBLICA (SRT no mediamtx desta maquina, mesma forma do envio do vivo)."""
+def destino_do_relay(cam: str = "") -> str:
+    """Para onde o gravador PUBLICA o rele' DA CAMERA `cam` (SRT no mediamtx desta maquina)."""
     return (f"srt://{_endereco_do_mediamtx('srt')}?mode=caller&latency=200&pkt_size=1316"
-            f"&streamid=publish:{fluxo_do_relay()}")
+            f"&streamid=publish:{fluxo_do_relay(cam)}")
 
 
 def camera_do_gravador() -> str:
@@ -162,32 +215,36 @@ def camera_do_gravador() -> str:
     return camera_id()
 
 
-def gravador_de_pe() -> bool:
-    """O laco do gravador esta' VIVO agora (a medida, nao o desejo)."""
-    return _laco_vivo()
+def gravador_de_pe(nome: str = "") -> bool:
+    """O laco do gravador DESSA camera esta' VIVO agora (a medida, nao o desejo)."""
+    return _laco_vivo(nome)
 
 
 def dono_da_camera(camera_id_ou_fluxo: str) -> bool:
-    """Esta camera e' a do gravador E o gravador esta' de pe'? (o vivo tem de ler o rele').
+    """Esta camera e' de ALGUM gravador DESTA maquina E o gravador DELA esta' de pe'? (o vivo le' o rele').
 
-    Compara por id e por `fluxo_id`: a tela do cliente e o agente do bordo falam dos dois jeitos.
+    POR CAMERA (dono, 08/12/2026): a feature 032 pos DUAS cameras gravando (`hd_cameras`) e esta funcao,
+    escrita para UMA so', nao reconhecia a segunda — o vivo abria o `dshow` direto e morria com "a camera
+    nao abriu: pode estar em uso por outro envio". Medido no bordo do dono: `envios_mortos` ingestao 457,
+    "USB Video (1)", 17:12:16. Compara por id do cadastro, por `fluxo_id`, pelo nome interno e pelo
+    caminho do rele' — a tela, o agente do bordo e o vivo falam dos tres jeitos.
     """
     alvo = str(camera_id_ou_fluxo or "").strip()
-    if not alvo or not relay_ligado() or not gravador_de_pe():
+    if not alvo or not relay_ligado():
         return False
-    meu = camera_do_gravador()
-    if alvo in (meu, fluxo_do_relay(), PREFIXO_DO_RELAY + meu):
-        return True
+    alvo = _id_do_cadastro(alvo) or alvo
+    candidatas = [c for c in (cameras_de_gravacao() or []) if c]
+    # A camera DESTA instancia entra sempre na lista: e' por ela que o gravador de UMA camera responde
+    # (a compatibilidade do bordo instalado nao pode depender de a escolha do admin estar preenchida).
     try:
-        db = _modulo_da_api()
-        if db:
-            with db.conexao() as c:
-                r = c.execute("SELECT id, fluxo_id FROM cameras WHERE id=? OR fluxo_id=?",
-                              (alvo, alvo)).fetchone()
-                if r and str(r["id"]) == meu:
-                    return True
-    except Exception:
-        return False
+        atual = camera_id()
+    except Exception:  # noqa: BLE001
+        atual = ""
+    if atual and atual not in candidatas:
+        candidatas.append(atual)
+    for cam in candidatas:
+        if alvo in _apelidos(cam):
+            return gravador_de_pe(cam)
     return False
 
 

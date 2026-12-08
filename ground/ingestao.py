@@ -1004,8 +1004,12 @@ def _args_fonte_viva(tipo: str, dispositivo: str | None, resolucao: str, fps: in
         try:
             import gravacao_continua as _gc
             if _gc.dono_da_camera(camera_id):
+                # O RELE' DESSA camera (08/12/2026): com DUAS cameras gravando, o rele' de uma so'
+                # mandava o vivo da segunda ler o fluxo da primeira. Medido no bordo do dono:
+                # `envios_mortos` 457 ("USB Video (1)", 17:12:16) — "a camera nao abriu: pode estar
+                # em uso". Aqui o vivo passa a receber o rele' do caminho DELA.
                 return ["-rtsp_transport", "tcp", "-rtbufsize", "256M", "-fflags", "nobuffer",
-                        "-i", _gc.url_do_relay()]
+                        "-i", _gc.url_do_relay(camera_id)]
         except Exception:
             pass
     # -video_size EXPLICITO quando a camera ACEITA o tamanho pedido: sem ele a webcam entrega o que
@@ -1358,7 +1362,10 @@ def _rele_do_gravador(camera_id: str | None) -> str:
     try:
         import gravacao_continua as gc
         if gc.dono_da_camera(camera_id or ""):
-            return gc.url_do_relay()
+            # O RELE' DESSA CAMERA (08/12/2026): com duas cameras gravando (`hd_cameras` desde a 032),
+            # o rele' de uma so' fazia o vivo abrir o `dshow` da segunda — e essa estava com o
+            # gravador ("a camera nao abriu: pode estar em uso").
+            return gc.url_do_relay(camera_id or "")
     except Exception:
         pass
     return ""
