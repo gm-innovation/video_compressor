@@ -69,6 +69,10 @@
   .hd-cam input { accent-color: var(--marca); margin: 0; }
   .hd-cam .hd-nome { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: var(--texto); }
   .hd-cam .hd-radar { font-size: 11px; color: var(--texto2); white-space: nowrap; }
+  /* O estado REAL da câmera no HD (o que o bordo mediu), ao lado do desejo (a caixa marcada). */
+  .hd-cam .hd-estado { font-size: 11px; color: var(--texto2); white-space: nowrap; }
+  .hd-cam .hd-estado.ok { color: var(--ok, #2e7d32); }
+  .hd-cam .hd-estado.off { color: var(--texto2); }
   .hd-acoes { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
   .hd-acoes .hd-pub { font-size: 12px; color: var(--texto2); }
 </style>

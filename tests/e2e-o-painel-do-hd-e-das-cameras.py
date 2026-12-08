@@ -151,6 +151,16 @@ def main() -> int:
         for cid, rotulo, tipo in CAMS:
             executa(terra_db, """INSERT OR REPLACE INTO cameras (id,embarcacao_id,rotulo,fluxo_id,local,ativo,tipo)
                                  VALUES (?,?,?,?, '',1,?)""", (cid, EMB, rotulo, cid, tipo))
+        # O CATALOGO DO HD (032/Fase 3): o cartao do admin dizia so' o DESEJO (a caixa marcada). O bordo
+        # publica o catalogo POR CAMERA; aqui a `cam-1` esta' gravando e o radar (`cam-2`) esta' ligado
+        # mas sem bloco — as outras nao tem medida, e o rotulo tem de dizer exatamente isso.
+        agora = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
+        executa(terra_db, """INSERT OR REPLACE INTO hd_catalogo (embarcacao_id,camera_id,resumo,blocos,indice,atualizado_em)
+                             VALUES (?,?,?, '[]','',?)""",
+                (EMB, "cam-1", json.dumps({"ligada": True, "gravando": True}), agora))
+        executa(terra_db, """INSERT OR REPLACE INTO hd_catalogo (embarcacao_id,camera_id,resumo,blocos,indice,atualizado_em)
+                             VALUES (?,?,?, '[]','',?)""",
+                (EMB, "cam-2", json.dumps({"ligada": True, "gravando": False}), agora))
         con = sqlite3.connect(str(terra_db))
         admin = sessao_de(con, "adm-hd", "admin@lecsor.test", "admin")
         con.close()
@@ -224,6 +234,27 @@ def main() -> int:
             exigir(all(any(n["t"] == rotulo for n in nomes) for _, rotulo, _ in CAMS),
                    "cada camera cadastrada aparece na lista pelo nome")
             exigir(sum(1 for n in nomes if n["t"] == "Radar de Óleo") == 1, "o radar aparece na lista")
+
+            # ---- 3b. o ESTADO REAL de cada camera no HD (032/Fase 3) --------------------------------
+            #      O cartao dizia so' o DESEJO (a caixa marcada). Agora cada camera diz o que o BORDO
+            #      publicou no catalogo do HD — e o rotulo do radar pode chegar pelo id OU pelo nome
+            #      interno `radar`. Aqui: cam-1 gravando, cam-2 (o radar) ligada sem bloco, o resto sem
+            #      medida — e' a medida, nao o desejo.
+            pag.wait_for_timeout(900)
+            est = pag.evaluate("""() => [...document.querySelectorAll('.hd-cam')].map((e) => {
+              const el = e.querySelector('.hd-estado');
+              return { rot: ((e.querySelector('.hd-nome') || {}).textContent || '').trim(),
+                       est: el ? el.textContent.trim() : null };
+            })""")
+            porRotulo = {x["rot"]: x["est"] for x in est}
+            exigir(len(est) == len(qtd_db) and all(x["est"] for x in est),
+                   f"toda camera tem o rotulo do HD ({len(est)}/{len(qtd_db)})")
+            exigir(porRotulo.get("USB Video (1)") == "HD: gravando",
+                   f"a camera que grava diz 'HD: gravando' (veio {porRotulo.get('USB Video (1)')!r})")
+            exigir(porRotulo.get("Radar de Óleo") == "HD: ligada, sem bloco",
+                   f"o radar ligado sem bloco diz isso (veio {porRotulo.get('Radar de Óleo')!r})")
+            exigir(porRotulo.get("USB Video (2)") == "HD: sem medição",
+                   f"a camera sem catalogo diz 'HD: sem medição' (veio {porRotulo.get('USB Video (2)')!r})")
 
             # ---- 4. a cota tem o seu campo, e o botao de aplicar existe ---------------------------
             exigir(pag.locator("#hd-cota-" + EMB).count() == 1, "o campo da cota aparece no cartao do disco")

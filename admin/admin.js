@@ -3317,6 +3317,7 @@ function cartaoDaEmbarcacao(emb) {
         : 'esta embarcação ainda não tem câmeras no cadastro para escolher.';
       c2.c.appendChild(dica);
       const wrapCams = document.createElement('div'); wrapCams.className = 'hd-cams';
+      const estadoDasCams = new Map();
       for (const c of camsDaEmb) {
         const lab = document.createElement('label'); lab.className = 'hd-cam';
         const cb = document.createElement('input'); cb.type = 'checkbox'; cb.value = c.id;
@@ -3328,9 +3329,37 @@ function cartaoDaEmbarcacao(emb) {
           const r = document.createElement('span'); r.className = 'hd-radar'; r.textContent = 'radar de óleo';
           lab.appendChild(r);
         }
+        /* O ESTADO REAL, ao lado do desejo (rodada 032, Fase 3 — o defeito "marcada no admin e parada no
+           bordo" não pode voltar invisível). O catálogo do HD é publicado pelo BORDO câmera a câmera
+           (`ligada`/`gravando`); a caixa marcada aqui é só o PEDIDO. O rótulo é preenchido abaixo. */
+        const est = document.createElement('span');
+        est.className = 'hd-estado'; est.textContent = 'HD: …';
+        lab.appendChild(est);
+        estadoDasCams.set(c, est);
         wrapCams.appendChild(lab);
       }
       c2.c.appendChild(wrapCams);
+      if (estadoDasCams.size) {
+        void (async () => {
+          let porCamera = new Map();
+          try {
+            const rr = await api('/api/hd/catalogo?embarcacao_id=' + encodeURIComponent(emb.id));
+            const catalogos = (rr && rr.corpo && rr.corpo.catalogos) || [];
+            porCamera = new Map(catalogos.map((x) => [String(x.camera_id), x]));
+          } catch (e) { /* sem o catálogo, cada linha diz "sem medição" */ }
+          for (const [cam, el] of estadoDasCams) {
+            /* o radar pode vir no catálogo pelo id do cadastro OU pelo nome interno `radar` (032/D3) */
+            const cat = porCamera.get(String(cam.id))
+              || (cam.tipo === 'radar' ? porCamera.get('radar') : null);
+            if (!cat) { el.textContent = 'HD: sem medição'; el.classList.add('off'); continue; }
+            const res = cat.resumo || {};
+            const gravando = !!res.gravando;
+            el.textContent = gravando ? 'HD: gravando'
+              : (res.ligada ? 'HD: ligada, sem bloco' : 'HD: desligada');
+            el.classList.add(gravando ? 'ok' : 'off');
+          }
+        })();
+      }
       /* a cota e o disco (este só quando há mais de um) moram no cartão 1 */
       const cota = document.createElement('input');
       cota.className = 'campo'; cota.type = 'number';
