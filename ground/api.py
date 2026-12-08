@@ -7341,7 +7341,7 @@ class Handler(SimpleHTTPRequestHandler):
 
         def _pega(fluxo: str, camera: str) -> dict:
             chave = (fluxo or camera or "fluxo").strip() or "fluxo"
-            return processos.setdefault(chave, {"fluxo": fluxo, "camera_id": camera,
+            return processos.setdefault(chave, {"fluxo": fluxo, "camera_id": camera, "rotulo": "",
                                                 "transmitindo": False, "gravando": False,
                                                 "desde": "", "ordem": "", "desde_gravacao": "",
                                                 "hd": None, "observacao": ""})
@@ -7353,10 +7353,12 @@ class Handler(SimpleHTTPRequestHandler):
             p["ordem"] = x.get("ordem") or ""
 
         try:
-            import gravacao_continua
-            g = dict(gravacao_continua.resumo() or {})
-            if g.get("ligada"):
-                p = _pega(str(g.get("camera") or "radar"), "")
+            # UMA entrada por camera que grava (dono, 08/12/2026: *"o dashboard do app de captura mostra
+            # apenas o radar de óleo gerando blocos no hd e apenas 1 processo ativo"*). Com a 032 as DUAS
+            # cameras gravam, mas aqui se lia um resumo so' — o painel do app escrevia "1 processo ativo".
+            for g in self._gravacoes_do_bordo():
+                p = _pega(str(g.get("camera") or "radar"), str(g.get("camera_id") or ""))
+                p["rotulo"] = str(g.get("camera_rotulo") or "")
                 # A MEDIDA, nao o desejo (dono, 27/11/2026): o HD passou dias com 0 blocos e a tela
                 # escrevia "radar — gravando · 0 bloco(s) no HD" porque aqui bastava o desejo ligado.
                 p["gravando"] = bool(g.get("gravando"))
@@ -7381,6 +7383,35 @@ class Handler(SimpleHTTPRequestHandler):
             if not p["transmitindo"] and not p["gravando"] and not p.get("observacao"):
                 p["observacao"] = "sem ordem do cliente/admin (e a gravacao full-time nao esta ligada)"
         return sorted(processos.values(), key=lambda p: (p["estado"] == "parado", p["fluxo"]))
+
+    def _gravacoes_do_bordo(self) -> list:
+        """O estado do gravador full-time POR CAMERA — nao so' o do radar.
+
+        A queixa do dono (08/12/2026): *"o dashboard do app de captura mostra apenas o radar de óleo
+        gerando blocos no hd e apenas 1 processo ativo"*. Com a 032 (o interruptor vale para TODAS as
+        cameras) as duas gravam — o painel e' que lia UM `gravacao_continua.resumo()`. Aqui saem todas as
+        cameras de `cameras_de_gravacao()` (o radar + as que o admin marcou), cada uma com a medida do
+        proprio gravador (`resumo(nome).gravando`, nunca o desejo). Sem modulo da gravacao, lista vazia:
+        "sem medida" a tela diz que nao ha gravacao — nunca inventa uma.
+        """
+        try:
+            import gravacao_continua
+        except Exception:  # noqa: BLE001 — sem o modulo, nao ha medida nenhuma
+            return []
+        try:
+            nomes = [str(x) for x in (gravacao_continua.cameras_de_gravacao() or []) if str(x).strip()]
+        except Exception:  # noqa: BLE001 — a falta da lista nao pode derrubar o painel
+            nomes = []
+        saida: list = []
+        for nome in nomes:
+            try:
+                g = dict(gravacao_continua.resumo(nome) or {})
+            except Exception as e:  # noqa: BLE001 — uma camera que nao responde nao some da lista
+                g = {"camera": nome, "ligada": True, "gravando": False,
+                     "motivo": f"nao consegui ler o gravador desta camera ({type(e).__name__})"}
+            if g.get("ligada"):
+                saida.append(g)
+        return saida
 
     def _gravacao_do_bordo(self) -> dict:
         """O estado do gravador full-time do radar — o que o admin liga (`LECSOR_GRAVACAO_CONTINUA`)."""
@@ -7521,6 +7552,9 @@ class Handler(SimpleHTTPRequestHandler):
             # configuracao local que ela mesma fez depois da chave (dono, 23/11/2026).
             "processos": self._processos_do_bordo(),
             "gravacao": self._gravacao_do_bordo(),
+            # AS DUAS (ou N) GRAVACOES — o painel do bordo le' daqui (dono, 08/12/2026: a tela mostrava
+            # "1 processo ativo" porque so' existia o `gravacao`, de UMA camera).
+            "gravacoes": self._gravacoes_do_bordo(),
             "desempenho": self._desempenho_do_bordo(),
             "configuracao": self._configuracao_do_bordo(),
         }

@@ -75,6 +75,11 @@ PROVAS = (
     # O SELO DO HD (Reversa 032): o retrato leva o `gravando` MEDIDO do disco da gravacao — o cartao do
     # admin dizia "parado" com o disco recebendo bloco. 8 provas.
     "tests/test-o-selo-do-hd-diz-a-verdade.py",
+    # O PAINEL DO BORDO POR CAMERA (Reversa 033): o dono viu "apenas o radar gravando e 1 processo
+    # ativo" no dashboard do app — a 032 ja' fazia as DUAS gravarem, mas o painel lia um
+    # `gravacao_continua.resumo()` so'. Agora `_processos_do_bordo`/`gravacoes` saem POR CAMERA (com o
+    # `gravando` medido e os blocos do HD de cada uma) e a tela escreve uma linha por camera. 15 provas.
+    "tests/e2e-o-painel-do-bordo-mostra-as-duas-cameras.py",
     # A RESPOSTA DO BORDO E POR MAQUINA (dono, 07/12/2026): o painel do HD da `bancada` mostrava o
     # "chave desconhecida" de um notebook com app antigo que anunciava como bordo da MESMA embarcacao,
     # por cima da resposta do PC de captura. As linhas de `config_aplicada_bordo` eram uma por

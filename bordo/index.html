@@ -497,7 +497,24 @@ async function carregar() {
 
   // ----- o que está acontecendo agora (os processos) -------------------------------------------
   const proc = d.processos || [];
-  const grav = d.gravacao || {};
+  /* TODAS as gravacoes full-time (dono, 08/12/2026: "o dashboard do app de captura mostra apenas o radar
+     de óleo gerando blocos no hd e apenas 1 processo ativo"). Com a 032 o radar E a camera que o admin
+     marcou gravam; ler so' o `d.gravacao` (uma camera) escondia a segunda da tela. */
+  const gravs = (Array.isArray(d.gravacoes) && d.gravacoes.length) ? d.gravacoes
+    : (d.gravacao ? [d.gravacao] : []);
+  const grav = gravs[0] || {};
+  const linhaDaGravacao = (g) => {
+    const nome = g.camera_rotulo || g.camera || 'radar';
+    if (g.erro) return nome + ' — não consegui ler: ' + g.erro;
+    if (g.ligada === false) return nome + ' — desligada';
+    if (g.gravando === false) return nome + ' — ligada, mas NADA está sendo gravado'
+      + ' (o gravador não está de pé' + (g.motivo ? ': ' + g.motivo : '') + ')';
+    return nome + ' — ' + (g.blocos ?? 0) + ' bloco(s)'
+      + (g.ultimo ? ' · o último começou ' + String(g.ultimo).replace('T', ' ').slice(0, 16)
+                  : ' · nenhum bloco ainda');
+  };
+  const gravacoesLigadas = gravs.filter(g => g.ligada || g.erro);
+  const bytesGravados = gravs.reduce((s, g) => s + (Number(g.bytes) || 0), 0);
   const estados = proc.map(p => p.estado);
   const agora = estados.indexOf('transmitindo e gravando') >= 0 ? 'transmitindo e gravando'
               : estados.indexOf('transmitindo') >= 0 ? 'transmitindo'
@@ -508,14 +525,10 @@ async function carregar() {
     /* LIGADA != GRAVANDO (dono, 27/11/2026): o HD passou dias com 0 blocos e esta linha escrevia
        "ligada" (o DESEJO). Agora, com a medida do gravador em maos, a tela diz que NADA esta' sendo
        gravado — e por que^. */
-    ['Gravação full-time', grav.erro ? ('não consegui ler: ' + grav.erro)
-        : (grav.ligada ? (grav.gravando === false
-            ? ('ligada, mas NADA está sendo gravado — o gravador não está de pé'
-               + (grav.motivo ? ' (' + grav.motivo + ')' : ''))
-            : ('ligada — ' + (grav.camera_rotulo || grav.camera || 'radar') + ', ' + (grav.blocos ?? 0) + ' bloco(s)'
-                         + (grav.ultimo ? ' · o último começou ' + String(grav.ultimo).replace('T', ' ').slice(0, 16)
-                                        : ' · nenhum bloco ainda')))
-                       : 'desligada (quem liga é o admin)')],
+    /* UMA LINHA POR CÂMERA: com duas câmeras marcadas o texto antigo (de um gravador só) escondia a
+       segunda e era o que o dono via como "só o radar gravando" (08/12/2026). */
+    ['Gravação full-time', gravacoesLigadas.length ? gravs.map(linhaDaGravacao).join('  ·  ')
+                                                   : 'desligada (quem liga é o admin)'],
     /* QUAL dispositivo e POR QUÊ (dono, 26/11/2026): o tipo que o admin escolheu em terra manda; sem
        casar, a tela diz o motivo em vez de mostrar "ligada" como se estivesse gravando. */
     ['Dispositivo do HD', grav.dispositivo
@@ -530,12 +543,13 @@ async function carregar() {
        "em dia": a versao velha e' justamente a que nao se anuncia. */
     ['App deste PC', (d.app && d.app.versao_app ? ('v' + d.app.versao_app) : 'versão não informada — se a tela do admin acusar app antigo, é este o caso')
         + ((d.app && d.app.texto) ? '  ·  ' + d.app.texto : '')],
+    /* A SOMA das câmeras (antes era o `bytes` de uma só): o disco é o mesmo, o gravado não. */
     ['HD da gravação', grav.diretorio
-        ? (grav.diretorio + '  ·  ' + (mb(grav.bytes) || '0 KB') + ' gravados  ·  ' +
+        ? (grav.diretorio + '  ·  ' + (mb(bytesGravados) || '0 KB') + ' gravados  ·  ' +
            (mb(grav.livre_bytes) || '?') + ' livre(s) de ' + (mb(grav.total_bytes) || '?')) : '—'],
   ]);
   lista($('processos'), proc.map(p => {
-    const partes = [(p.fluxo || p.camera_id || 'fluxo') + ' — ' + p.estado];
+    const partes = [(p.rotulo || p.fluxo || p.camera_id || 'fluxo') + ' — ' + p.estado];
     if (p.transmitindo && p.desde) partes.push('transmitindo desde ' + hora(p.desde));
     if (p.ordem) partes.push('ordem: ' + p.ordem);
     if (p.gravando && p.desde_gravacao) partes.push('gravando desde ' + p.desde_gravacao);
