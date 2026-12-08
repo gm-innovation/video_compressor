@@ -1,4 +1,18 @@
-**Status:** aguardando aprovação
+**Status:** Fase 1 FEITA E MEDIDA (08/12/2026) — aguardando o "aprovado" para as Fases 2–5 (a correção).
+
+> **Fase 1 medida (a régua do "antes", `_reversa_forward/029-…/audit.md`):** a sonda
+> `_reversa_forward/029-o-painel-sem-elementos-duplicados/sonda-029-duplicados.py` rodou com a API e o
+> navegador de verdade e contou, no DOM renderizado, **7 fatos acima da meta** — "cota" 4× (meta 1),
+> "livres" 2×, "escolha do admin" 2×, "sem retorno" 2×, "sem câmeras" 2×, versão do app 2× e id cru
+> `cam-device` **9×** (meta 0).
+>
+> **ACHADO NOVO (muda o escopo do RF-07):** o plano atribuía os ids crus só à linha de publicação
+> (`admin.js:3386`, 2×). A medida mostra **9**: a nota `fluxo <id> …` de CADA cartão de câmera
+> (`admin.js:3533`) também imprime o id cru (7 câmeras → 7 ids). **Decisão que falta:** o RF-07 vale só
+> na linha de publicação (**recomendo (a)** — ali o id substitui o rótulo; na nota do `fluxo` ele é a
+> identidade técnica do fluxo no mediamtx) ou nos dois?
+>
+> As 3 `[DÚVIDA]` do `requirements.md` estão com a recomendação aplicada (D1-a, D2-sim, D3-a).
 
 # O painel do HD sem elementos duplicados (admin)
 
