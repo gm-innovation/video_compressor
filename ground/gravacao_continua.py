@@ -879,6 +879,17 @@ def _sufixo_do_estado(nome: str = "") -> str:
     return "" if c == CAMERA_PADRAO else "-" + _slug_da_camera(c)
 
 
+def nome_da_camera_do_cadastro(camera_id: str) -> str:
+    """O nome INTERNO da camera a partir do ID do CADASTRO — o que o pedido do cliente traz.
+
+    O pedido do HD chega com o `camera_id` do cadastro (o mesmo que o catalogo publicou). Quem escreve
+    o bloco conhece a camera pelo nome interno (o radar e' "radar"); sem esta traducao um pedido do
+    radar cairia em `blocos/<id>` e um pedido das outras ficaria com o id — e a pasta tem de ser a
+    MESMA nos dois lados (dono, 08/12/2026: *"selecionei a outra câmera ... e abre o radar de óleo"*).
+    """
+    return _nome_interno(camera_id or "")
+
+
 def pasta_dos_blocos(nome: str = "") -> pathlib.Path:
     """Onde os BLOCOS desta camera nascem (feature 010, F4).
 
@@ -1040,18 +1051,22 @@ def trechos_do_acervo(nome: str = "") -> list[dict]:
     return saida
 
 
-def pedaco_do_acervo(nome: str) -> bytes | None:
+def pedaco_do_acervo(nome: str, camera_: str = "") -> bytes | None:
     """Os BYTES de um trecho do arquivo unico — os MESMOS que o bloco tinha (o bloco foi copiado para la').
 
     `None` quando o acervo esta' desligado ou o trecho nao esta' no indice: o chamador cai no arquivo
     do bloco, como hoje. E' o que deixa o bordo atender um pedido depois que o bloco saiu do disco.
+
+    `camera_` (dono, 08/12/2026 — o trecho tem de sair da CAMERA do pedido): sem ela o acervo lido e' o
+    do radar e um pedido da 2a camera recebia o trecho do radar (o nome do bloco e' o relogio e existe
+    nas duas). Vazio = a camera de sempre, como antes.
     """
     if not acervo_ligado():
         return None
     alvo = pathlib.Path(nome).name
     try:
         ac = _acervo()
-        cam = camera()
+        cam = camera_ or camera()
         it = next((i for i in ac.ler_indice(diretorio(), cam)
                    if pathlib.Path(str(i.get("bloco") or "")).name == alvo), None)
         if not it:
@@ -1092,22 +1107,25 @@ def blocos(nome: str = "") -> list[dict]:
     return saida
 
 
-def bloco_fechado(nome: str) -> bool:
+def bloco_fechado(nome: str, camera_: str = "") -> bool:
     """O bloco JA' FECHOU? O bloco da hora ainda esta' ABERTO — o ffmpeg esta' escrevendo nele.
 
     Enviar o bloco aberto e' o que entregava ao cliente um mp4 CORTADO (medido em 30/11/2026: chegaram
     2.621.468 B de um bloco que o bordo dizia ter 11.136.572 B) e o player abria preto. Bloco fechado =
     existe um bloco mais NOVO que ele (o `-segment_atclocktime` fecha no minuto cheio) — e, com o
     acervo ligado, o trecho que JA' ENTROU no arquivo unico tambem esta' fechado por definicao.
+
+    `camera_` (dono, 08/12/2026): a checagem e' da PASTA do pedido — sem ela a lista de blocos lida e' a
+    da pasta plana (a do radar) e o bloco da 2a camera nunca aparece nela. Vazio = a camera de sempre.
     """
     alvo = pathlib.Path(nome).name
     if acervo_ligado():
         try:
-            if _acervo().ja_entrou(diretorio(), camera(), alvo):
+            if _acervo().ja_entrou(diretorio(), camera_ or camera(), alvo):
                 return True
         except Exception as e:  # noqa: BLE001
             _log(f"aviso: nao consegui checar o acervo p/ o bloco {alvo} ({type(e).__name__}: {e})")
-    bs = blocos()
+    bs = blocos(camera_)
     if not bs:
         return False
     return pathlib.Path(str(bs[-1].get("arquivo") or "")).name != alvo

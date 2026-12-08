@@ -80,6 +80,11 @@ PROVAS = (
     # `gravacao_continua.resumo()` so'. Agora `_processos_do_bordo`/`gravacoes` saem POR CAMERA (com o
     # `gravando` medido e os blocos do HD de cada uma) e a tela escreve uma linha por camera. 15 provas.
     "tests/e2e-o-painel-do-bordo-mostra-as-duas-cameras.py",
+    # O TRECHO VEM DA CAMERA DO PEDIDO (Reversa 034): o dono selecionou a `USB Video (1)` na tela
+    # `app>Gravações` e abriu o radar. O NOME do bloco e' o relogio e existe nas duas cameras; o agente
+    # procurava na pasta PLANA (a do radar) e mandava o bloco do radar. Agora a pasta e' a MESMA que
+    # escreve o bloco (`pasta_dos_blocos(camera)`), com o id do cadastro traduzido. 11 provas.
+    "tests/test-o-trecho-vem-da-camera-certa.py",
     # A RESPOSTA DO BORDO E POR MAQUINA (dono, 07/12/2026): o painel do HD da `bancada` mostrava o
     # "chave desconhecida" de um notebook com app antigo que anunciava como bordo da MESMA embarcacao,
     # por cima da resposta do PC de captura. As linhas de `config_aplicada_bordo` eram uma por

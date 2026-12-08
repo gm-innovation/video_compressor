@@ -491,13 +491,20 @@ def atender_pedidos(base: str, token: str, emb: str, pedidos: list) -> int:
         pid, arquivo = str(p.get("id") or ""), str(p.get("arquivo") or "")
         if not pid or not arquivo:
             continue
-        caminho = g.diretorio() / Path(arquivo).name
+        # A CAMERA DO PEDIDO (dono, 08/12/2026: *"selecionei a outra câmera na tela app>Gravações e abre
+        # o radar de óleo, não a imagem da outra câmera"*). O NOME do bloco e' o relogio e existe nas
+        # duas cameras: procurar na pasta PLANA (`g.diretorio()`, a do radar) entregava o bloco do radar
+        # no pedido da 2a camera. A pasta agora e' a MESMA que ESCREVE o bloco
+        # (`pasta_dos_blocos(camera)`), com o id do cadastro do pedido traduzido para o nome interno
+        # (o radar e' "radar" — a pasta plana de sempre; as outras ficam em `blocos/<slug>`).
+        camera = g.nome_da_camera_do_cadastro(str(p.get("camera_id") or ""))
+        caminho = g.pasta_dos_blocos(camera) / Path(arquivo).name
         dados = None
         if not caminho.exists() or not caminho.is_file():
             # O ARQUIVO UNICO (010): o bloco pode ja' ter saido do disco e o trecho continuar no acervo
             # — os bytes sao os MESMOS (o bloco foi copiado para la' quando fechou), entao o cliente
             # recebe o trecho do arquivo unico e o lado terra nao precisa saber de nada.
-            dados = g.pedaco_do_acervo(arquivo)
+            dados = g.pedaco_do_acervo(arquivo, camera)
             if dados is None:
                 _log(f"pedido {pid}: o bloco {arquivo} ja' saiu do HD (anel de disco)")
                 _http("POST", f"{base}/api/hd/trecho?id={pid}&motivo=bloco+ja+saiu+do+HD+%28anel+de+disco%29",
@@ -508,7 +515,7 @@ def atender_pedidos(base: str, token: str, emb: str, pedidos: list) -> int:
         # sai dele e' um mp4 CORTADO — foi o que chegou ao cliente (2.621.468 B de 11.136.572 B) e virou
         # o "player preto". Fechado = existe bloco mais novo; o da hora espera o minuto virar.
         try:
-            if not g.bloco_fechado(arquivo):
+            if not g.bloco_fechado(arquivo, camera):
                 _log(f"pedido {pid}: o bloco {arquivo} ainda esta' gravando — nao envio pedaco")
                 _http("POST", f"{base}/api/hd/trecho?id={pid}&motivo=bloco+ainda+em+gravacao",
                       {}, token=token)
