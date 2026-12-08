@@ -5,12 +5,14 @@
   "short-name": "o-envio-que-volta-sozinho",
   "started-at": "2026-12-08T00:00:00-03:00",
   "updated-at": "2026-12-08T17:40:00-03:00",
-  "current-stage": "to-do",
+  "current-stage": "sync",
   "stages-completed": [
     "requirements",
     "clarify",
     "plan",
-    "to-do"
+    "to-do",
+    "coding",
+    "audit"
   ],
   "artifacts": {
     "requirements": "_reversa_forward/035-o-envio-que-volta-sozinho/requirements.md",
@@ -139,5 +141,6 @@
       "paused-from-stage": "requirements",
       "note": "3 [DUVIDA] abertas (D1-D3 no plano). Pausada a pedido do dono para abrir a 030. RETOMAR depois que a 030 fechar (pedido verbatim: 'me lembre depois de continuar com o 029')."
     }
-  ]
+  ],
+  "nota": "035/D4 publicada no commit 97ebbdf (v0.64.0): o rele do gravador e por camera. D1-D3 (a retomada) fechadas na 0.63.0. D5 (a agulha da fita) ABERTO — nao medido (a sonda no navegador real parou no login do app); vira a proxima rodada."
 }
