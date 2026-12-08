@@ -42,8 +42,8 @@
 
 | ID | Descrição | Dependências | Paralelismo | Arquivo alvo | Confidência | Status |
 |----|-----------|--------------|-------------|--------------|-------------|--------|
-| T012 | O terra do cliente publica o vínculo de administração no nosso (URL + identificação), sem abrir porta na rede dele. | T009 | - | `ground/api.py` | 🟡 | `[ ]` |
-| T013 | O vínculo leva o estado do terra **e o do bordo** (último-sinal-conhecido) para a nossa operação. | T012 | - | `ground/api.py` | 🟡 | `[ ]` |
+| T012 | O terra do cliente publica o vínculo de administração no nosso (URL + identificação), sem abrir porta na rede dele. | T009 | - | `ground/api.py`, `ground/vinculo.py` | 🟢 | `[x]` |
+| T013 | O vínculo leva o estado do terra **e o do bordo** (último-sinal-conhecido) para a nossa operação. | T012 | - | `ground/api.py`, `ground/vinculo.py` | 🟢 | `[x]` |
 | T014 | Canal de atualização do terra: nós **enviamos** e o **app do cliente autoriza** antes de instalar. | T012 | - | `ground/api.py`, `admin/admin.js` | 🟢 | `[ ]` |
 
 ## Fase 5, Polimento
@@ -69,9 +69,19 @@
 - **T010 (Windows, serviço):** ainda NÃO feito nesta rodada. O terra no Windows usa hoje o instalador NSIS
   único (papel `terra` gravado no pacote) com o `ground/sem_janela.py` da 027 (sem console piscando); falta
   a variante que registra o serviço e grava o endereço, como o instalador Linux faz.
-- **T012–T015 (vínculo de administração + canal de atualização):** ainda NÃO feitos. Faltam: o terra do
-  cliente publicar o próprio estado **e o do bordo** no nosso (`ground/api.py`), o canal de atualização em
-  que nós enviamos e o app do cliente autoriza, e o registro na trilha imutável.
+- **T012/T013 — FEITOS E MEDIDOS (07/12/2026).** A regra do bordo, do lado do terra: **o terra do cliente
+  NÃO abre porta — ele PUBLICA.** `ground/vinculo.py` monta o retrato (`retrato()`) e o empurra
+  (`empurrar()`) para a nossa operação na rota `POST /api/vinculo/terra`; a nossa operação guarda
+  (`registrar()`) em `vinculos_terra` e a operação lê em `GET /api/vinculos` (`listar()`). O retrato leva o
+  estado DELE (`estado_do_terra`) e o **último sinal conhecido do bordo** (`estado_do_bordo`, com a IDADE
+  em `ha_segundos` — quando o bordo cala, o último sinal continua visível em vez de sumir). A rota é
+  fechada por token (`LECSOR_VINCULO_TOKEN`, comparação em tempo constante): sem token do nosso lado nada
+  publica. Prova: `test-o-vinculo-do-terra-do-cliente.py` (**14 provas**, servidor e navegador de verdade;
+  vermelho confirmado ao desligar o portão de token). Tabela `vinculos_terra` (chave `terra_url +
+  embarcacao`, publicação repetida ATUALIZA). Schema: `db/schema-vinculo-terra.sql` (aplicado no boot).
+- **T014/T015 (canal de atualização + trilha imutável):** ainda NÃO feitos. Falta o canal em que nós
+  enviamos a atualização e o app do cliente autoriza antes de instalar, e o registro na trilha imutável
+  (quem pediu, a versão, a autorização).
 
 ## Histórico de alterações
 
@@ -79,4 +89,5 @@
 |------|-----------|-------|
 | 2026-12-07 | Versão inicial gerada por `/reversa-to-do` | reversa |
 | 2026-12-07 | T001–T009, T011, T016 marcados como feitos (T008 coberto por outras provas); T010/T012–T015 em aberto | reversa |
+| 2026-12-07 | T012/T013 feitos e medidos (vínculo do terra do cliente: publica estado dele + último sinal do bordo; 14 provas) | reversa |
 

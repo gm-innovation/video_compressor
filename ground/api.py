@@ -141,6 +141,7 @@ import trecho as trecho_modulo  # noqa: E402
 import producao as producao_pipeline  # noqa: E402
 import licenca as licenca_modulo  # noqa: E402
 import segredo_camera  # noqa: E402  (segredo da camera de rede: vive SO' no PC de captura)
+import vinculo as vinculo_modulo  # noqa: E402  (o vinculo do terra do cliente: T012/T013)
 from urllib.parse import parse_qs, unquote, urlparse
 import sem_janela  # noqa: E402  (nenhuma janela de console no Windows; ver ground/sem_janela.py)
 
@@ -3631,6 +3632,32 @@ class Handler(SimpleHTTPRequestHandler):
         declarada = (os.environ.get("LECSOR_CAPTURA_LOCAL") or "").strip() == "1"
         return self._local() and declarada and bool(licenca_modulo.embarcacao())
 
+    def _token_do_vinculo(self) -> bool:
+        """O token do VINCULO (T012): o terra do cliente publica com ele; nao ha sessao de usuario.
+
+        Do NOSSO lado sem `LECSOR_VINCULO_TOKEN` a rota fica FECHADA: um terra qualquer nao publica em
+        qualquer um. Comparacao em tempo constante — nao vaza o token por tempo de resposta.
+        """
+        esperado = (os.environ.get("LECSOR_VINCULO_TOKEN") or "").strip()
+        if not esperado:
+            return False
+        cabecalho = (self.headers.get("Authorization") or "").strip()
+        veio = cabecalho[7:].strip() if cabecalho.lower().startswith("bearer ") else cabecalho
+        return bool(veio) and hmac.compare_digest(veio, esperado)
+
+    def _receber_vinculo(self) -> None:
+        """(T013) Guarda o retrato que o terra do cliente publicou — estado DELE e do bordo."""
+        if not self._token_do_vinculo():
+            return self._json(403, {"erro": "token do vinculo ausente ou invalido"})
+        try:
+            dados = self._corpo()
+        except Exception as e:  # noqa: BLE001
+            return self._json(400, {"erro": f"corpo invalido ({type(e).__name__}: {e})"})
+        r = vinculo_modulo.registrar(dados)
+        if not r.get("ok"):
+            return self._json(422, r)
+        return self._json(200, {"ok": True, **r})
+
     # ---- transmissao a pedido do cliente (17/11/2026)
     def _papel_cliente(self, u) -> bool:
         """Quem INICIA transmissao e' o cliente (dono, 17/11/2026: "apenas o cliente")."""
@@ -4796,6 +4823,14 @@ class Handler(SimpleHTTPRequestHandler):
             except Exception as e:  # noqa: BLE001
                 return self._json(500, {"erro": f"nao consegui montar a area do cliente "
                                                 f"({type(e).__name__}: {e})"})
+        if rota == "/api/vinculos":
+            # T013: a nossa operacao enxerga o vinculo publicado por cada terra do cliente (o estado do
+            # terra e o ULTIMO SINAL CONHECIDO do bordo). So' a operacao ve' — o cliente nao tem a rota.
+            if not (u and u["papel"] in PAPEL_ADMIN):
+                return self._json(401, {"erro": "entre no sistema"})
+            emb = parse_qs(urlparse(self.path).query).get("embarcacao", [None])[0]
+            return self._json(200, {"vinculos": vinculo_modulo.listar(emb or "")},
+                              {"Cache-Control": "no-store"})
         if rota == "/api/frota-resumo":
             # O DASHBOARD DO ADMIN (plano único 0.20.0, 25/11/2026 — a linguagem do Dock Check): uma
             # leitura só com KPI, lista por embarcação, diagnóstico de conexões, disponibilidade MEDIDA
@@ -4992,6 +5027,10 @@ class Handler(SimpleHTTPRequestHandler):
         if self._base_do_lado_terra() and not eh_rota_de_captura(rota):
             return self._encaminhar("POST")
         u = self._sessao()
+        if rota == "/api/vinculo/terra":
+            # T012/T013 (rodada 030): o TERRA DO CLIENTE publica aqui o vinculo dele. Sem sessao de
+            # proposito — a credencial e' o TOKEN do vinculo. O cliente NUNCA abre porta: so' empurra.
+            return self._receber_vinculo()
         if rota == "/api/licencas":
             # GERAR licenca: so' o admin (dono, 19/11/2026: quem cadastra e configura e' o admin).
             if not (u and u["papel"] in PAPEL_ADMIN):

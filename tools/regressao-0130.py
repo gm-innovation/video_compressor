@@ -92,6 +92,12 @@ PROVAS = (
     # servidor, grava o endereco e o TLS no `ambiente` (fora do codigo), embute o mediamtx (T005, fora do
     # Docker) e monta as unidades systemd com os caminhos certos; endereco que nao e' http(s) e' RECUSADO.
     "tests/test-o-instalador-do-terra.py",
+    # O VINCULO DO TERRA DO CLIENTE COM A NOSSA OPERACAO (dono, 07/12/2026 — rodada 030, T012/T013). A
+    # regra do bordo, do outro lado: o terra do cliente NAO abre porta — ele PUBLICA o vinculo (URL +
+    # identificacao) na nossa operacao, levando o estado DELE e o ULTIMO SINAL CONHECIDO do bordo. Sem
+    # `LECSOR_VINCULO_TOKEN` do nosso lado a rota fica FECHADA; token errado recusa; publicar de novo
+    # atualiza (nao duplica). Servidor de verdade. 14 provas.
+    "tests/test-o-vinculo-do-terra-do-cliente.py",
     # RODADA 0.42.0 — A TELA DE GRAVACOES CABE NA JANELA (feature Reversa 009). Dono, 01/12/2026, com o
     # player aberto: *"precisa ajustar ao tamanho da tela, com o player tocando, nao tenho acesso ao
     # controle, nem consigo ver a linha do tempo, o scroll nao funciona, mas o ideal e' que nem precisasse
