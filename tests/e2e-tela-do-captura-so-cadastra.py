@@ -187,7 +187,7 @@ def main() -> int:
                 pag2.wait_for_selector("input[id^=cfg-teto-]", timeout=ESPERA)
             except Exception:  # noqa: BLE001 — se nao aparecer, a prova FALHA na checagem abaixo
                 pass
-            checar("o TETO da embarcação mora no cartão da embarcação (Empresas e configuração)",
+            checar("o TETO mora no cartão da CÂMERA, por câmera (Empresas e configuração) — rodada 042",
                    visivel(pag2, "input[id^=cfg-teto-]"))
             checar("a QUALIDADE de envio mora no cartão da câmera (dono do ajuste desde a 0.20.0)",
                    pag2.locator("select[data-papel=alvo]").count() >= 1,

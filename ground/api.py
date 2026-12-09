@@ -608,6 +608,9 @@ def em_iso(quando=None) -> str:
 
 
 def texto_do_tempo(segundos: int) -> str:
+    """O tempo como o produto fala (minutos). ZERO = sem limite (o teto da camera esta vazio)."""
+    if not segundos:
+        return "sem limite"
     return f"{max(1, int(segundos) // 60)} min"
 
 
@@ -671,53 +674,57 @@ def tempo_do_cliente(usuario_id: str) -> int:
     return int(r["tempo_maximo_s"]) if r else TEMPO_MAXIMO_PADRAO
 
 
-def teto_da_embarcacao(embarcacao_id: str) -> int:
-    """O teto de transmissao que o ADMIN publicou para a embarcacao (`teto_s`) — a FONTE UNICA do tempo.
+def teto_da_camera(embarcacao_id: str, camera_id: str) -> int:
+    """O teto de transmissao que o ADMIN publicou para ESTA camera (`teto_s`) — a FONTE UNICA do tempo.
 
-    Dono, 09/12/2026: *"nao tem tempo do proprio cliente, quem define o tempo e' o admin"*. E' o MESMO
-    valor que o bordo aplica (`config_aplicada_bordo`), entao a tela do cliente e o bordo passam a
-    concordar. ZERO = nada publicado (o tempo cai no pedido/cadastro do cliente).
+    Dono, 09/12/2026: *"nao tem tempo do proprio cliente, quem define o tempo e' o admin"* e *"isso
+    precisa ser definido por camera, nao por embarcacao e nem por empresa"*. E' o MESMO valor que o
+    bordo aplica, entao a tela do cliente e o bordo concordam. ZERO = SEM TETO — a transmissao segue
+    enquanto a tela do cliente estiver aberta; quem a encerra e' a regra do batimento (60 s fora da
+    tela) e o bordo mudo. Vale para a camera que NUNCA publicou e para a que publicou vazio (o campo
+    vazio do admin e' "sem limite").
     """
     try:
         with conexao() as c:
             r = c.execute("""SELECT valor FROM config_bordo
-                             WHERE embarcacao_id=? AND camera_id='' AND chave='teto_s'""",
-                          (embarcacao_id,)).fetchone()
+                             WHERE embarcacao_id=? AND camera_id=? AND chave='teto_s'""",
+                          (embarcacao_id, str(camera_id or "").strip())).fetchone()
         v = int(str(r["valor"]).strip()) if r else 0
     except Exception:
         return 0
     return v if 60 <= v <= 7200 else 0
 
 
-def duracao_da_transmissao(embarcacao_id: str, usuario_id: str, pedido=None) -> tuple[int, bool]:
+def duracao_da_transmissao(embarcacao_id: str, camera_id: str, usuario_id: str = "",
+                           pedido=None) -> tuple[int | None, bool]:
     """Quanto dura a sessao de transmissao, em UM lugar so'. Devolve (segundos, cortado_pelo_teto).
 
-    A ordem (dono, 09/12/2026 — "quem define o tempo e' o admin"): o `teto_s` publicado para a
-    embarcacao MANDA; sem ele, vale o pedido do cliente (ou o cadastro antigo dele); por cima de tudo, o
-    teto do PRODUTO corta. Pedido fora da lista do produto volta 0 — a borda recusa (422).
+    ZERO segundos = SEM LIMITE: o teto desta CAMERA esta vazio e a sessao vive enquanto a tela do
+    cliente estiver aberta (dono, 09/12/2026) — quem a encerra e' o batimento de 60 s fora da tela ou
+    o bordo mudo. `None` = o pedido veio fora da lista do produto (o chamador recusa com 422).
+
+    A ordem: o `teto_s` publicado para a CAMERA manda (dono, 09/12/2026 — "quem define o tempo e' o
+    admin"); por cima de tudo, o teto do PRODUTO corta (o produto nunca foi excecao). O pedido do
+    cliente NAO manda no tempo — so' e' conferido contra a lista fechada.
     """
-    if pedido in (None, ""):
-        seg = tempo_do_cliente(usuario_id) or TEMPO_MAXIMO_PADRAO
-    else:
+    pedido_n = None
+    if pedido not in (None, ""):
         try:
-            seg = int(pedido)
+            pedido_n = int(pedido)
         except Exception:
-            return 0, False
-        if seg not in TEMPOS_DE_TRANSMISSAO:
-            return 0, False
+            return None, False
+        if pedido_n not in TEMPOS_DE_TRANSMISSAO:
+            return None, False
+    seg = teto_da_camera(embarcacao_id, camera_id)      # 0 = sem teto para esta camera
     cortado = False
-    teto = teto_da_embarcacao(embarcacao_id)
-    if teto and teto != seg:
-        # O ADMIN MANDA: o tempo dele SUBSTITUI o que o cliente pediu/ tinha (nao e' so' um corte).
-        cortado = seg > teto
-        seg = teto
-    seg, cortado_pelo_produto = aplicar_teto_do_produto(seg)
     fixado = tempo_maximo_do_produto()
     if fixado:
-        if seg != fixado:
+        if seg and seg != fixado:
             cortado = True
         seg = fixado
-    return seg, bool(cortado or cortado_pelo_produto)
+    if pedido_n is not None and seg and pedido_n > seg:
+        cortado = True
+    return seg, bool(cortado)
 
 
 def enfileirar_ordem(embarcacao_id: str, camera_id: str, fluxo_id: str, acao: str,
@@ -1425,12 +1432,19 @@ def publicar_config(embarcacao_id: str, camera_id: str, chave: str, valor: str, 
         if valor not in ("0", "1"):
             return {"erro": f"transmitir aceita 0 ou 1 (veio {valor!r})"}
     if chave == "teto_s":
+        # O TETO DA TRANSMISSAO e' POR CAMERA (dono, 09/12/2026: "isso precisa ser definido por camera,
+        # nao por embarcacao e nem por empresa"). VAZIO = SEM LIMITE: a transmissao segue enquanto a
+        # tela do cliente estiver aberta — quem a encerra e' a regra do batimento de 60 s fora da tela
+        # e o bordo mudo.
+        if not cam:
+            return {"erro": "teto_s e' por camera: informe camera_id"}
+        valor = valor or "0"
         try:
             n = int(float(valor))
         except (TypeError, ValueError):
-            return {"erro": "teto_s precisa ser um numero de segundos"}
-        if not 60 <= n <= 7200:
-            return {"erro": "teto_s fora da faixa do produto (60 a 7200 s)"}
+            return {"erro": "teto_s precisa ser um numero de segundos (0 = sem limite)"}
+        if n and not 60 <= n <= 7200:
+            return {"erro": "teto_s fora da faixa do produto (0 = sem limite, ou 60 a 7200 s)"}
         valor = str(n)
     if chave == CHAVE_VARRER:
         # "REFAZER VARREDURA" (dono, 26/11/2026): a chave e' da EMBARCACAO (quem varre e' o PC de
@@ -1725,18 +1739,26 @@ def aplicar_config_local(camera_id: str, chave: str, valor: str) -> dict:
                            "nao estava de pe')"),
                 "camera_id": cam, "chave": chave, "valor": valor}
     if chave == "teto_s":
+        # O TETO DA TRANSMISSAO e' POR CAMERA (dono, 09/12/2026: "isso precisa ser definido por camera")
+        # e o bordo aplica NAQUELA camera. VAZIO = sem limite: a transmissao segue enquanto a tela do
+        # cliente estiver aberta. A rede de seguranca do bordo (envio orfao) e' outra coisa — ver
+        # `teto_do_bordo` em `agente_de_ordens`.
+        if not cam:
+            return {"ok": False, "motivo": "teto_s e' por camera"}
         try:
-            n = int(float(valor))
+            n = int(float(valor or 0))
         except (TypeError, ValueError):
             return {"ok": False, "motivo": "teto_s nao e' numero"}
-        if not 60 <= n <= 7200:
-            return {"ok": False, "motivo": "teto fora da faixa do produto (60 a 7200 s)"}
+        if n and not 60 <= n <= 7200:
+            return {"ok": False, "motivo": "teto fora da faixa do produto (0 = sem limite, 60 a 7200 s)"}
         with conexao() as c:
             c.execute("""INSERT INTO config_local (camera_id,chave,valor,versao,atualizado_em)
-                         VALUES ('',?,?,0,?)
+                         VALUES (?,?,?,0,?)
                          ON CONFLICT(camera_id,chave) DO UPDATE SET valor=excluded.valor,
-                           atualizado_em=excluded.atualizado_em""", (chave, str(n), em_iso()))
-        return {"ok": True, "motivo": f"teto local do bordo em {n} s", "chave": chave, "valor": str(n)}
+                           atualizado_em=excluded.atualizado_em""", (cam, chave, str(n), em_iso()))
+        motivo = (f"teto local da camera {cam} em {n} s" if n
+                  else f"camera {cam} sem teto (a transmissao segue enquanto a tela estiver aberta)")
+        return {"ok": True, "motivo": motivo, "camera_id": cam, "chave": chave, "valor": str(n)}
     if chave == CHAVE_VARRER:
         # "REFAZER VARREDURA" (dono, 26/11/2026): o pedido publicado em terra e' aplicado AQUI, na
         # propria maquina de captura (a dona das cameras). `varrer()` so' ACRESCENTA: o id nasce do
@@ -4472,12 +4494,11 @@ class Handler(SimpleHTTPRequestHandler):
                        ORDER BY criada_em DESC LIMIT 100""", (emb,)).fetchall()]
             teto = tempo_maximo_do_produto()
             oferecidos = [t for t in TEMPOS_DE_TRANSMISSAO if not teto or t <= teto] or [TEMPO_MAXIMO_PADRAO]
-            # O MESMO numero que a sessao vai usar: o `teto_s` publicado pelo ADMIN para a embarcacao
-            # manda (dono, 09/12/2026 — "quem define o tempo e' o admin"). O cronometro da tela do
-            # cliente abre no mesmo tempo do bordo. Ver `duracao_da_transmissao`.
-            meu_tempo, _ = duracao_da_transmissao(emb, u["id"], None)
-            if meu_tempo <= 0:
-                meu_tempo = TEMPO_MAXIMO_PADRAO
+            # O tempo NAO e' mais da embarcacao: e' por CAMERA (dono, 09/12/2026 — "isso precisa ser
+            # definido por camera, nao por embarcacao e nem por empresa"). O numero que sobra aqui (a
+            # embarcacao inteira nao tem um so') e' o teto do PRODUTO — 0 = sem limite. A tela le o
+            # tempo de cada sessao pelo `termina_em` dela. Ver `duracao_da_transmissao`.
+            meu_tempo, _ = duracao_da_transmissao(emb, "", u["id"], None)
             return self._json(200, {"agora": em_iso(), "embarcacao_id": emb,
                                     "tempos": oferecidos,
                                     "tempo_maximo_s": meu_tempo,
@@ -6267,14 +6288,13 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._json(422, {"erro": "esta camera esta desativada"})
             if not pode_ver_camera(u, cam):
                 return self._json(403, {"erro": "esta camera nao e' da sua empresa"})
-            # O TEMPO E' DO ADMIN (dono, 09/12/2026: "nao tem tempo do proprio cliente, quem define o
-            # tempo e' o admin"): o `teto_s` publicado para a EMBARCACAO manda — a mesma fonte que o
-            # cronometro da tela do cliente le. Antes esta linha lia o cadastro orfao do cliente (1800
-            # s) e o `teto_s` de 900 s nao era lido em lugar nenhum: a sessao durava 30 min e o bordo
-            # cortava em 15. Ver `duracao_da_transmissao`.
-            seg, cortado_pelo_teto = duracao_da_transmissao(cam["embarcacao_id"], u["id"],
+            # O TEMPO E' DO ADMIN E E' POR CAMERA (dono, 09/12/2026: "nao tem tempo do proprio cliente,
+            # quem define o tempo e' o admin" e "isso precisa ser definido por camera"). O `teto_s`
+            # publicado para ESTA camera manda; vazio = SEM LIMITE (a sessao vive enquanto a tela
+            # estiver aberta). Ver `duracao_da_transmissao`.
+            seg, cortado_pelo_teto = duracao_da_transmissao(cam["embarcacao_id"], cam_id, u["id"],
                                                             d.get("segundos_max"))
-            if seg <= 0:
+            if seg is None:
                 return self._json(422, {"erro": f"tempo invalido; escolha um de {list(TEMPOS_DE_TRANSMISSAO)}"})
             with conexao() as c:
                 _man = c.execute("SELECT manual FROM desejo_camera WHERE camera_id=?",
@@ -6295,7 +6315,11 @@ class Handler(SimpleHTTPRequestHandler):
                                   {"Cache-Control": "no-store"})
             agora = dt.datetime.now(dt.timezone.utc)
             tid = secrets.token_hex(8)
-            termina = (agora + dt.timedelta(seconds=seg)).isoformat(timespec="seconds")
+            # seg == 0 = SEM LIMITE (o teto desta camera esta vazio): a sessao NAO ganha prazo — ela
+            # vive enquanto a tela do cliente estiver aberta, e quem a encerra e' o batimento de 60 s
+            # (o vigia JA' ignora `termina_em = ''` na regra "por tempo"). Ver `duracao_da_transmissao`.
+            termina = ((agora + dt.timedelta(seconds=seg)).isoformat(timespec="seconds")
+                       if seg else "")
             carimbo = em_iso(agora)
             with conexao() as c:
                 seq = c.execute("SELECT COALESCE(MAX(seq),0)+1 AS s FROM transmissoes").fetchone()["s"]
@@ -6355,9 +6379,12 @@ class Handler(SimpleHTTPRequestHandler):
             if t["estado"] not in ("pedida", "no_ar"):
                 return self._json(409, {"erro": "esta transmissao ja' terminou — use Reconectar"})
             cancelar_saida(u["email"])   # o cliente esta' na tela e quer seguir: pedido pendente cai
-            seg = int(t["segundos_max"] or 0) or TEMPO_MAXIMO_PADRAO
+            # `segundos_max` 0 = a sessao nasceu SEM LIMITE (o teto daquela camera esta vazio):
+            # continuar NAO inventa prazo — a janela segue sendo a tela aberta (ver `/iniciar`).
+            seg = int(t["segundos_max"] or 0)
             agora = dt.datetime.now(dt.timezone.utc)
-            termina = (agora + dt.timedelta(seconds=seg)).isoformat(timespec="seconds")
+            termina = ((agora + dt.timedelta(seconds=seg)).isoformat(timespec="seconds")
+                       if seg else "")
             with conexao() as c:
                 c.execute("UPDATE transmissoes SET termina_em=?, batimento_em=? WHERE id=?",
                           (termina, em_iso(agora), tid))

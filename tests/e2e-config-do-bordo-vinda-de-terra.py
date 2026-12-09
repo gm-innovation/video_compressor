@@ -185,10 +185,11 @@ def main() -> int:
                       {"embarcacao_id": EMB, "camera_id": "cam-01", "chave": "alvo_kbps", "valor": "300"},
                       cookie=admin)
         exigir(st == 201 and r.get("versao") == 1, f"admin publica alvo_kbps=300 (v{r.get('versao')}, HTTP {st})")
+        # O TETO E' POR CAMERA (rodada 042, dono 09/12/2026): a chave viaja com o `camera_id` dela.
         st, r = pedir("POST", base_terra + "/api/config",
-                      {"embarcacao_id": EMB, "camera_id": "", "chave": "teto_s", "valor": "1800"},
+                      {"embarcacao_id": EMB, "camera_id": "cam-01", "chave": "teto_s", "valor": "1800"},
                       cookie=admin)
-        exigir(st == 201 and r.get("versao") == 1, "admin publica teto_s=1800 para a embarcacao")
+        exigir(st == 201 and r.get("versao") == 1, "admin publica teto_s=1800 para a camera cam-01")
         st, r = pedir("POST", base_terra + "/api/config",
                       {"embarcacao_id": EMB, "camera_id": "cam-01", "chave": "alvo_kbps", "valor": "99999"},
                       cookie=admin)
@@ -197,9 +198,13 @@ def main() -> int:
                       {"embarcacao_id": EMB, "camera_id": "cam-01", "chave": "nao_existe", "valor": "1"},
                       cookie=admin)
         exigir(st == 422, "chave desconhecida e' recusada em terra")
-        st, r = pedir("POST", base_terra + "/api/config", {"embarcacao_id": EMB, "chave": "teto_s", "valor": "10"},
+        st, r = pedir("POST", base_terra + "/api/config",
+                      {"embarcacao_id": EMB, "camera_id": "cam-01", "chave": "teto_s", "valor": "10"},
                       cookie=admin)
         exigir(st == 422, "teto fora da faixa do produto e' recusado em terra")
+        st, r = pedir("POST", base_terra + "/api/config", {"embarcacao_id": EMB, "chave": "teto_s", "valor": "900"},
+                      cookie=admin)
+        exigir(st == 422, "teto SEM camera e' recusado em terra (e' por camera — rodada 042)")
 
         _, cfg = pedir("GET", base_terra + f"/api/config?embarcacao_id={EMB}", cookie=admin)
         exigir(cfg.get("versao") == 1 and len(cfg.get("chaves") or []) == 2,
@@ -221,8 +226,9 @@ def main() -> int:
         # gravar so' "300": 300 BITS/s, video morto).
         exigir(alvo_bordo.get("alvo") == "300k",
                f"o bordo APLICOU o alvo no banco dele, no formato do ffmpeg (alvo={alvo_bordo.get('alvo')!r})")
-        teto_local = um(bordo_db, "SELECT valor FROM config_local WHERE camera_id='' AND chave='teto_s'")
-        exigir(teto_local.get("valor") == "1800", f"o bordo guardou o teto local ({teto_local.get('valor')!r})")
+        teto_local = um(bordo_db, "SELECT valor FROM config_local WHERE camera_id='cam-01' AND chave='teto_s'")
+        exigir(teto_local.get("valor") == "1800",
+               f"o bordo guardou o teto local NA CAMERA ({teto_local.get('valor')!r})")
 
         aplicadas = {x["chave"]: x for x in todos(terra_db, "SELECT * FROM config_aplicada_bordo")}
         exigir(aplicadas.get("alvo_kbps", {}).get("valor") == "300",
@@ -257,21 +263,25 @@ def main() -> int:
 
         # 5) publicacao NOVA (versao nova) e' aplicada na proxima rodada
         st, r = pedir("POST", base_terra + "/api/config",
-                      {"embarcacao_id": EMB, "camera_id": "", "chave": "teto_s", "valor": "3600"}, cookie=admin)
+                      {"embarcacao_id": EMB, "camera_id": "cam-01", "chave": "teto_s", "valor": "3600"},
+                      cookie=admin)
         exigir(st == 201 and r.get("versao") == 2, f"teto_s republicado sobe a versao (v{r.get('versao')})")
         rodar_agente(bordo_db, base_terra, p_bordo, tmp)
-        exigir(um(bordo_db, "SELECT valor FROM config_local WHERE camera_id='' AND chave='teto_s'").get("valor") == "3600",
-               "versao nova do teto foi aplicada no bordo")
+        exigir(um(bordo_db, "SELECT valor FROM config_local WHERE camera_id='cam-01' AND chave='teto_s'").get("valor")
+               == "3600", "versao nova do teto foi aplicada NA CAMERA no bordo")
 
-        # 6) o AGENTE passa a valer o teto publicado (nao o env)
+        # 6) o teto do bordo (a REDE DE SEGURANCA do envio ORFAO) NAO e' o teto da sessao: ele vem do env
+        #    `LECSOR_TETO_DO_BORDO`. O teto da sessao e' o `teto_s` publicado para a CAMERA, e quem o
+        #    aplica e' o lado terra (rodada 042) — assim a rede nunca corta uma sessao que o cliente
+        #    renovou ("Continuar conectado"), e a camera sem teto (vazio) nao ganha um teto escondido.
         env = dict(os.environ)
-        env.update({"LECSOR_BANCO": str(bordo_db), "LECSOR_TETO_DO_BORDO": "7200", "PYTHONIOENCODING": "utf-8"})
+        env.update({"LECSOR_BANCO": str(bordo_db), "LECSOR_TETO_DO_BORDO": "1111", "PYTHONIOENCODING": "utf-8"})
         saida = subprocess.run([sys.executable, "-c",
                                 "import sys; sys.path.insert(0, r'%s'); import agente_de_ordens as a; "
                                 "print(a.teto_do_bordo())" % str(RAIZ / "ground")],
                                cwd=str(RAIZ), env=env, capture_output=True, text=True, timeout=60)
-        exigir(saida.stdout.strip().startswith("3600"),
-               f"o teto PUBLICADO manda sobre o env (teto_do_bordo()={saida.stdout.strip()!r})")
+        exigir(saida.stdout.strip().startswith("1111"),
+               f"a rede do bordo e' o env, nao o teto publicado (teto_do_bordo()={saida.stdout.strip()!r})")
     finally:
         for p in procs:
             try:

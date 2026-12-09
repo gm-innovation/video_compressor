@@ -10,11 +10,12 @@ precisamos deixar tudo mais simples".
 Sobe a API de verdade e abre navegador de verdade (Chromium do Playwright):
 
   1) o menu do admin NÃO tem mais "Configuração do bordo" (a tela saiu nesta rodada);
-  2) o cartão da EMBARCAÇÃO (dentro de "Empresas e configuração" → "Abrir") tem o TETO de transmissão;
+  2) o cartão da CÂMERA (dentro de "Empresas e configuração" → "Abrir") tem o TETO de transmissão —
+     ele é POR CÂMERA desde a rodada 042 (dono, 09/12/2026), e vazio = sem limite;
   3) cada cartão de CÂMERA tem o seletor da qualidade de envio com os NOVE níveis, do maior para o
      menor, incluindo os três novos (3,0 / 2,5 / 2,0 Mbps);
   4) escolher 3,0 Mbps no cartão da câmera PUBLICA `alvo_kbps=3000` (o banco prova);
-  5) publicar o teto pelo cartão da embarcação grava `teto_s` (o banco prova);
+  5) publicar o teto pelo cartão da câmera grava `teto_s` NAQUELA câmera (o banco prova);
   6) a lista do servidor aceita 3000 e recusa 4000 (a lista continua fechada);
   7) sem erro de javascript na área de empresas.
 
@@ -116,7 +117,7 @@ def main() -> int:
             checar("o menu do admin NÃO tem mais 'Configuração do bordo'",
                    adm.locator('button.item[data-tela="config_bordo"]').count() == 0)
 
-            # ---- 2) o TETO no cartão da embarcação ------------------------------------------------
+            # ---- 2) o TETO no cartão da CÂMERA (por câmera desde a rodada 042) ---------------------
             adm.click('[data-tela="empresas"]')
             adm.wait_for_selector("button.marca:has-text('Abrir')", timeout=ESPERA)
             adm.locator("button.marca:has-text('Abrir')").first.click()
@@ -124,7 +125,7 @@ def main() -> int:
                 adm.wait_for_selector("input[id^=cfg-teto-]", timeout=ESPERA)
             except Exception:  # noqa: BLE001
                 pass
-            checar("o cartão da embarcação tem o campo do TETO (cfg-teto)",
+            checar("o cartão da CÂMERA tem o campo do TETO (cfg-teto)",
                    adm.locator("input[id^=cfg-teto-]").count() >= 1)
             checar("...com o botão de publicar o teto junto",
                    adm.locator("button[id^=cfg-teto-btn-]").count() >= 1)
@@ -174,19 +175,21 @@ def main() -> int:
             checar("publicar 3000 e o menu do cartão CONTINUA mostrando a qualidade publicada (o defeito era voltar ao valor velho)",
                    mostrado == "3000", "no menu: %r (publicado: 3000)" % mostrado)
 
-            # ---- 5) publicar o TETO pelo CARTÃO DA EMBARCAÇÃO ------------------------------------
+            # ---- 5) publicar o TETO pelo CARTÃO DA CÂMERA (rodada 042: o teto e' POR CÂMERA) -------
             adm.fill("input[id^=cfg-teto-]", "50")
             adm.locator("button[id^=cfg-teto-btn-]").first.click()
-            do_teto = False
+            do_teto, da_camera = False, ""
             for _ in range(40):
                 con = sqlite3.connect(str(banco))
-                linha = con.execute("SELECT valor FROM config_bordo WHERE chave='teto_s' AND camera_id=''").fetchone()
+                linha = con.execute("SELECT camera_id,valor FROM config_bordo WHERE chave='teto_s' "
+                                    "AND camera_id <> ''").fetchone()
                 con.close()
-                if linha and str(linha[0]) == "3000":
-                    do_teto = True
+                if linha and str(linha[1]) == "3000":
+                    do_teto, da_camera = True, str(linha[0])
                     break
                 time.sleep(0.5)
-            checar("publicar o teto pelo cartão da embarcação grava `teto_s=3000` (50 min)", do_teto)
+            checar("publicar o teto pelo cartão da CÂMERA grava `teto_s=3000` NAQUELA câmera (50 min, "
+                   "nunca na embarcação)", do_teto, "camera=%s" % da_camera)
 
             # ---- 6) a lista do SERVIDOR continua FECHADA (3,0 Mbps entra, 4,0 Mbps não) -----------
             def alvo_na_api(valor: str) -> int:

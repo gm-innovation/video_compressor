@@ -3174,33 +3174,11 @@ function cartaoDaEmbarcacao(emb) {
         : 'recusado: ' + ((r.corpo && r.corpo.erro) || JSON.stringify(r.corpo)), !r.ok);
     })));
     caixa.appendChild(ae);
-    /* TETO de transmissão da embarcação: veio da tela "Configuração do bordo" (dono, 26/11/2026:
-       "se eu consigo editar empresa, embarcação e câmeras em 'Empresas e configuração'... precisamos
-       deixar tudo mais simples"). Mesma chave (`teto_s`, `camera_id=''`) e mesma rota de antes. */
-    const ct = document.createElement('div'); ct.className = 'linha-form';
-    const cfgTeto = (A.teto || {})[emb.id] || { chaves: [], aplicadas: [] };
-    const tetoDesejado = (cfgTeto.chaves || []).find((x) => x.camera_id === '' && x.chave === 'teto_s');
-    const tetoAplic = (cfgTeto.aplicadas || []).find((x) => x.camera_id === '' && x.chave === 'teto_s');
-    const inpTeto = campo(ct, 'cfg-teto-' + emb.id, 'Teto de transmissão (minutos)',
-      tetoDesejado ? String(Math.round(Number(tetoDesejado.valor) / 60)) : '');
-    const btTeto = botao('Publicar', 'mini', async () => {
-      const r = await api('/api/config', { method: 'POST', body: JSON.stringify({
-        embarcacao_id: emb.id, camera_id: '', chave: 'teto_s', valor: String(Math.round(Number(inpTeto.value) * 60)) }) });
-      await atualizar();
-      mostrarRecado(r.ok ? ('teto publicado (v' + (((r.corpo || {}).versao) || '?') + '): o bordo corta sozinho depois disso')
-        : 'recusado: ' + JSON.stringify(r.corpo), !r.ok);
-    });
-    btTeto.id = 'cfg-teto-btn-' + emb.id;   /* alvo estavel para as provas (o rotulo nao repete "teto") */
-    ct.appendChild(btTeto);
-    const notaTeto = document.createElement('span'); notaTeto.className = 'nota';
-    /* 029/2 (dono, 08/12/2026: "teto de transmissão também" duplicado): o aviso diz o ESTADO, sem
-       repetir o valor — o valor (e o que significa) está no campo "Teto de transmissão (minutos)". */
-    notaTeto.textContent = tetoDesejado
-      ? ('publicado — ' + (tetoAplic && tetoAplic.versao >= tetoDesejado.versao
-          ? 'aplicado (v' + tetoAplic.versao + ')' : 'aguardando o bordo'))
-      : 'nada publicado';
-    ct.appendChild(notaTeto);
-    caixa.appendChild(ct);
+    /* O TETO DE TRANSMISSÃO SAIU DAQUI (dono, 09/12/2026: "isso precisa ser definido por câmera, não
+       por embarcação e nem por empresa"). O campo agora vive no CARTÃO DE CADA CÂMERA — a mesma chave
+       (`teto_s`), publicada com o `camera_id` da câmera — e vazio = sem limite (a transmissão segue
+       enquanto a tela do cliente estiver aberta). Ver `cartaoDaCamera`. */
+    caixa.appendChild(notaDe('o teto de transmissão é por câmera — veja o cartão de cada câmera abaixo'));
 
     /* REFAZER VARREDURA (dono, 26/11/2026): "nesta tela preciso também de um botão para refazer
        varredura, para que caso tenha sido removida uma câmera por engano, ou não estão aparecendo
@@ -3640,6 +3618,33 @@ function cartaoDaCamera(c, emb) {
     if (r.ok) mostrarRecado('qualidade publicada para o PC de captura: ' + sel.value + ' kbps', false);
     else mostrarRecado('recusado: ' + ((r.corpo && r.corpo.erro) || JSON.stringify(r.corpo)), true);
   }));
+  /* O TETO DESTA CÂMERA (dono, 09/12/2026 — "se deixar o teto de transmissão vazio, a câmera continua
+     transmitindo enquanto a tela estiver aberta, pausa a transmissão nas outras regras…" e "isso
+     precisa ser definido por câmera, não por embarcação e nem por empresa"). VAZIO = SEM LIMITE: a
+     sessão vive enquanto a tela do cliente estiver aberta, e quem a encerra é a regra do batimento de
+     60 s fora da tela (ou o bordo mudo). Mesma chave de sempre (`teto_s`), agora com o `camera_id`
+     DESTA câmera. O campo mora aqui porque o valor é dela. */
+  const tetoPublicado = ((c.config || {}).desejada || []).find((x) => x.chave === 'teto_s');
+  const inpTeto = campo(acoes, 'cfg-teto-' + c.id, 'Teto de transmissão (minutos) — vazio = sem limite',
+    tetoPublicado ? String(Math.round(Number(tetoPublicado.valor) / 60)) : '');
+  const btTeto = botao('publicar teto', 'mini', async () => {
+    const bruto = String(inpTeto.value || '').trim();
+    const minutos = bruto === '' ? 0 : Number(bruto);
+    if (Number.isNaN(minutos) || minutos < 0) { mostrarRecado('teto inválido: use minutos (vazio = sem limite)', true); return; }
+    const r = await api('/api/config', { method: 'POST', body: JSON.stringify({
+      embarcacao_id: emb.id, camera_id: c.id, chave: 'teto_s', valor: String(Math.round(minutos * 60)) }) });
+    await refazerCartao(c.id);
+    if (r.ok) mostrarRecado(minutos ? ('teto de ' + minutos + ' min publicado para esta câmera')
+      : 'teto publicado: sem limite (a transmissão segue enquanto a tela estiver aberta)', false);
+    else mostrarRecado('recusado: ' + ((r.corpo && r.corpo.erro) || JSON.stringify(r.corpo)), true);
+  });
+  btTeto.id = 'cfg-teto-btn-' + c.id;
+  acoes.appendChild(btTeto);
+  const notaTeto = document.createElement('span'); notaTeto.className = 'nota';
+  notaTeto.textContent = (tetoPublicado && Number(tetoPublicado.valor) > 0)
+    ? ('publicado — ' + (Number(tetoPublicado.valor) / 60) + ' min')
+    : 'sem limite — a transmissão segue enquanto a tela do cliente estiver aberta';
+  acoes.appendChild(notaTeto);
   /* TIPO da câmera (plano único, 25/11/2026 — "quando eu puder renomear, o sistema saberá qual imagem é
      do radar de óleo e/ou câmera flir para que petrobrás/ibama possam acessar"). É o que decide o que o
      observador vê de TODAS as empresas. O bordo PROPÕE o tipo no anúncio; escolher aqui faz o admin

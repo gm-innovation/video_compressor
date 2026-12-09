@@ -199,7 +199,8 @@ def main() -> int:
                                                        "chave": "alvo_kbps", "valor": "800"},
                      cookie=toks["admin"])
         exigir(c == 201 and j.get("versao") == 1, f"admin POST /api/config alvo -> 201 v1 (veio {c}: {j})")
-        c, j = pedir("POST", f"{externo}/api/config", {"embarcacao_id": EMB, "camera_id": "",
+        # O TETO E' POR CAMERA (rodada 042): publica com o `camera_id` da camera, nao com "".
+        c, j = pedir("POST", f"{externo}/api/config", {"embarcacao_id": EMB, "camera_id": "cam-do-bordo",
                                                        "chave": "teto_s", "valor": "900"}, cookie=toks["operador"])
         exigir(c == 201, f"operador POST /api/config teto -> 201 (veio {c}: {j})")
         c, j = pedir("GET", f"{externo}/api/config?embarcacao_id={EMB}", cookie=toks["admin"])

@@ -94,6 +94,12 @@ def semear(banco: pathlib.Path) -> None:
                 (EMB, EMPRESA, "PSV LECSOR I"))
     con.execute("""INSERT OR REPLACE INTO cameras (id,embarcacao_id,rotulo,fluxo_id,local,ativo,alvo)
                    VALUES (?,?,'Proa',?,'bordo',1,'800k')""", (CAM, EMB, CAM))
+    # O TETO E' POR CAMERA (rodada 042, dono 09/12/2026): a CONTAGEM so' existe quando o admin
+    # publicou um `teto_s` para ESTA camera. Sem ele a camera e' SEM LIMITE e a janela mostra
+    # "sem limite" — nao ha' mm:ss para contar. Aqui o admin "publicou" 900 s (15 min) na cam-01.
+    con.execute("""INSERT OR REPLACE INTO config_bordo
+                   (embarcacao_id,camera_id,chave,valor,versao,origem,atualizado_em)
+                   VALUES (?,?,'teto_s','900',1,'prova da contagem','')""", (EMB, CAM))
     con.commit(); con.close()
 
 

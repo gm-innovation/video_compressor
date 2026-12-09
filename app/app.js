@@ -2739,7 +2739,12 @@ function atualizarControle(c, el) {
   const est = q('estado'), cont = q('contagem');
   const bIni = q('iniciar'), bGrav = q('gravar'), bPar = q('parar');
   const avisoSeg = (S.transmissao && S.transmissao.aviso_segundos) || 60;
-  const restante = minha && minha.termina_em
+  /* O TETO DESTA CAMERA (dono, 09/12/2026 — "se deixar o teto de transmissão vazio, a câmera continua
+     transmitindo enquanto a tela estiver aberta"): quando o teto está VAZIO a sessão não ganha
+     `termina_em` — não há cronômetro nem aviso do último minuto; a transmissão segue enquanto a tela
+     estiver aberta e quem a encerra é a regra do batimento de 60 s fora da tela. */
+  const temTeto = !!(minha && minha.termina_em);
+  const restante = temTeto
     ? Math.round((new Date(minha.termina_em).getTime() - Date.now()) / 1000) : 0;
   est.textContent = ''; cont.textContent = '';
   aviso.classList.remove('mostra');
@@ -2775,7 +2780,7 @@ function atualizarControle(c, el) {
   est.className = 'st-estado ok';
   est.textContent = minha.estado === 'no_ar' ? 'no ar' : 'conectando…';
   if (quantos > 1) est.textContent += ' (' + quantos + ' assistindo)';
-  cont.textContent = vivo ? '· ' + mmss(Math.max(0, restante)) : '';
+  cont.textContent = vivo ? (temTeto ? '· ' + mmss(Math.max(0, restante)) : '· sem limite') : '';
   if (!vivo) { aviso.dataset.sig = ''; return; }
 
   const gravando = !!minha.gravando || !!(minha.gravacao && minha.gravacao.gravando);
@@ -2795,7 +2800,7 @@ function atualizarControle(c, el) {
   /* AVISO DO ULTIMO MINUTO (D1/D2): pergunta se quer continuar. Nao ha resposta "automatica": se o
      cliente nao clicar, a sessao expira no prazo sozinha e o botao vira "Reconectar" — que e' o que
      o dono pediu ("silencio desliga"). */
-  if (restante <= avisoSeg) {
+  if (temTeto && restante <= avisoSeg) {
     const sig = 'aviso|' + minha.id;
     if (aviso.dataset.sig !== sig) {
       aviso.dataset.sig = sig; aviso.innerHTML = '';

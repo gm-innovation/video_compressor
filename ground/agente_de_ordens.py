@@ -83,30 +83,19 @@ def _salvar_ligados() -> None:
 
 
 def teto_do_bordo() -> float:
-    """Teto LOCAL do bordo (segundos).
+    """Teto LOCAL do bordo (segundos): a REDE DE SEGURANCA do envio ORFAO.
 
-    A configuracao PUBLICADA por terra manda (0.8.0): o admin define o teto no painel e o bordo aplica
-    aqui (`config_local`). Sem config publicada, vale o env `LECSOR_TETO_DO_BORDO`; valor torto volta ao
-    padrao — o bordo nunca fica sem teto.
+    Isto NAO e' o teto da transmissao. O teto da transmissao e' do ADMIN e e' POR CAMERA (dono,
+    09/12/2026: "isso precisa ser definido por camera, nao por embarcacao e nem por empresa"): e' o
+    `teto_s` publicado em terra, aplicado pelo lado terra na sessao daquela camera (e vazio = SEM
+    LIMITE — a sessao segue enquanto a tela do cliente estiver aberta).
+
+    Aqui e' so' o que impede uma camera que ESTE agente ligou de ficar no ar para sempre quando o
+    `parar` nunca chega (a ordem foi atendida por outro caminho, ou o lado terra sumiu). O valor vem do
+    env `LECSOR_TETO_DO_BORDO` (a instalacao que quer apertar); sem ele, o padrao — e o padrao e'
+    DELIBERADAMENTE maior que o maior teto que o produto oferece (2 h), para NAO cortar a sessao que o
+    cliente renovou ("Continuar conectado"). Valor torto volta ao padrao: o bordo nunca fica sem rede.
     """
-    try:
-        import sqlite3
-        if str(RAIZ / "ground") not in sys.path:
-            sys.path.insert(0, str(RAIZ / "ground"))
-        from ferramentas import caminho_banco
-        c = sqlite3.connect(caminho_banco(), timeout=10)
-        c.row_factory = sqlite3.Row
-        try:
-            linha = c.execute("""SELECT valor FROM config_local WHERE camera_id='' AND chave='teto_s'"""
-                              ).fetchone()
-        finally:
-            c.close()
-        if linha and str(linha["valor"]).strip():
-            v = float(linha["valor"])
-            if v > 0:
-                return v
-    except Exception:  # noqa: BLE001  (banco ausente/torto: cai no env)
-        pass
     try:
         v = float(os.environ.get("LECSOR_TETO_DO_BORDO") or TETO_DO_BORDO_PADRAO)
     except Exception:

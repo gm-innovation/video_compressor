@@ -14,10 +14,10 @@ Dois pedidos do dono (09/12/2026):
 O que esta prova mede, com o `ground/api.py` de verdade (servidor + banco novos, o mesmo harness dos
 outros testes) e com a funcao do `admin/admin.js` rodada no `node`:
 
-  A) a fonte unica: `teto_da_embarcacao` le o `teto_s` publicada (o MESMO que o bordo aplica);
+  A) a fonte unica: `teto_da_camera` le o `teto_s` publicado para AQUELA camera;
   B) o ADMIN MANDA: o teto de 900 s vence o cadastro do cliente (1800 s), mesmo com o cliente pedindo
      1800 no corpo do pedido;
-  C) sem teto publicado, o pedido/cadastro do cliente vale (nada se perde);
+  C) sem teto publicado para a camera, a sessao fica SEM LIMITE (rodada 042);
   D) a saude do bordo passa o `bytes` da gravacao (o insumo do GB);
   E) a tela do admin escreve a gravacao em GB e a fracao da cota (a funcao de verdade, no node);
   F) HTTP: a sessao que o cliente abre termina em 900 s e o cronometro da tela dele abre em 15:00.
@@ -107,10 +107,10 @@ def semear(banco: Path) -> None:
         con.execute("INSERT OR REPLACE INTO usuarios (id,email,nome,papel,cliente_id,senha_hash,salt,"
                     "interacoes,ativo) VALUES (?,'cliente041@teste','Cliente 041','cliente','cli-041',"
                     "?,?,10000,1)", (USUARIO, senha, salt))
-        # O TETO DO ADMIN: 900 s (15 min) publicados para a EMBARCACAO — a fonte unica.
+        # O TETO DO ADMIN: 900 s (15 min) publicados para ESTA CAMERA (rodada 042) — a fonte unica.
         con.execute("INSERT OR REPLACE INTO config_bordo (embarcacao_id,camera_id,chave,valor,versao,"
-                    "origem,atualizado_em) VALUES (?,'','teto_s','900',1,'admin@lecsor.com.br',"
-                    "'2026-12-09T12:00:00')", (EMB,))
+                    "origem,atualizado_em) VALUES (?,?,'teto_s','900',1,'admin@lecsor.com.br',"
+                    "'2026-12-09T12:00:00')", (EMB, CAM))
         # O CADASTRO ORFAO DO CLIENTE: 1800 s (30 min) — o que o defeito lia.
         con.execute("INSERT OR REPLACE INTO configs_do_cliente (usuario_id,tempo_maximo_s,atualizado_em) "
                     "VALUES (?,1800,'2026-12-01T10:00:00')", (USUARIO,))
@@ -155,41 +155,43 @@ def principal() -> int:
         try:
             semear(Path(env["LECSOR_BANCO"]))
 
-            # ---- A) a fonte unica le o `teto_s` publicado para a embarcacao
+            # ---- A) a fonte unica le o `teto_s` publicado para AQUELA camera
             for k, v in env.items():
                 os.environ[k] = v
             sys.path.insert(0, str(RAIZ / "ground"))
             import api                                             # noqa: PLC0415
-            print("\nA) `teto_da_embarcacao` le o `teto_s` publicado (a fonte unica)")
-            checar(api.teto_da_embarcacao(EMB) == 900, "o teto da embarcacao e' 900 s (o que o admin escolheu)")
-            checar(api.teto_da_embarcacao("emb-que-nao-existe") == 0, "sem publicacao, o teto e' 0 (nada inventado)")
+            print("\nA) `teto_da_camera` le o `teto_s` publicado para aquela camera")
+            checar(api.teto_da_camera(EMB, CAM) == 900, "o teto DESTA camera e' 900 s (o que o admin escolheu)")
+            checar(api.teto_da_camera(EMB, "cam-que-nao-existe") == 0,
+                   "outra camera (nunca publicada) fica SEM TETO (0) — nada e' herdado da embarcacao")
+            checar(api.teto_da_camera("emb-que-nao-existe", CAM) == 0, "sem publicacao, o teto e' 0 (nada inventado)")
 
             # ---- B) o ADMIN manda: o teto vence o cadastro do cliente
             print("\nB) o teto do ADMIN vence o cadastro do cliente (900 x 1800)")
-            checar(api.duracao_da_transmissao(EMB, USUARIO, None) == (900, True),
+            checar(api.duracao_da_transmissao(EMB, CAM, USUARIO, None) == (900, False),
                    "sem pedido no corpo, a sessao dura 900 s (o admin), nao os 1800 do cadastro")
-            checar(api.duracao_da_transmissao(EMB, USUARIO, 1800) == (900, True),
+            checar(api.duracao_da_transmissao(EMB, CAM, USUARIO, 1800) == (900, True),
                    "mesmo o cliente pedindo 1800, a sessao dura 900 s")
-            checar(api.duracao_da_transmissao(EMB, USUARIO, 300) == (900, False),
+            checar(api.duracao_da_transmissao(EMB, CAM, USUARIO, 300) == (900, False),
                    "pedido MENOR que o teto tambem sobe para o teto do admin (quem define e' ele)")
 
-            # ---- C) sem teto publicado, o pedido/cadastro do cliente vale
-            print("\nC) sem teto publicado, o pedido do cliente vale (nada se perde)")
+            # ---- C) sem teto publicado para a camera, a sessao fica SEM LIMITE (rodada 042)
+            print("\nC) sem teto publicado para a camera, a sessao fica SEM LIMITE (rodada 042)")
             con = sqlite3.connect(env["LECSOR_BANCO"])
             try:
                 con.execute("DELETE FROM config_bordo WHERE embarcacao_id=? AND chave='teto_s'", (EMB,))
                 con.commit()
             finally:
                 con.close()
-            checar(api.duracao_da_transmissao(EMB, USUARIO, 1800) == (1800, False),
-                   "sem teto publicado, os 1800 s do pedido passam")
-            checar(api.duracao_da_transmissao(EMB, USUARIO, 700) == (0, False),
-                   "pedido fora da lista do produto e' recusado (0 = a borda responde 422)")
+            checar(api.duracao_da_transmissao(EMB, CAM, USUARIO, 1800) == (0, False),
+                   "sem teto publicado, a sessao e' ILIMITADA (0 = sem limite, nao o pedido do cliente)")
+            checar(api.duracao_da_transmissao(EMB, CAM, USUARIO, 700) == (None, False),
+                   "pedido fora da lista do produto e' recusado (None = a borda responde 422)")
             con = sqlite3.connect(env["LECSOR_BANCO"])
             try:
                 con.execute("INSERT OR REPLACE INTO config_bordo (embarcacao_id,camera_id,chave,valor,"
-                            "versao,origem,atualizado_em) VALUES (?,'','teto_s','900',2,'admin',"
-                            "'2026-12-09T12:05:00')", (EMB,))
+                            "versao,origem,atualizado_em) VALUES (?,?,'teto_s','900',2,'admin',"
+                            "'2026-12-09T12:05:00')", (EMB, CAM))
                 con.commit()
             finally:
                 con.close()
@@ -225,13 +227,15 @@ def principal() -> int:
             cod, corpo, cookie = pedir(f"{base}/api/entrar", {"email": "cliente041@teste", "senha": SENHA})
             checar(cod == 200, f"o cliente entrou (HTTP {cod})")
             cod, t, _ = pedir(f"{base}/api/transmissao?embarcacao={EMB}", None, cookie)
-            checar(cod == 200 and t.get("tempo_maximo_s") == 900,
-                   f"a tela do cliente recebe tempo_maximo_s=900 (HTTP {cod}, veio {t.get('tempo_maximo_s')}, {t})")
+            checar(cod == 200 and t.get("tempo_maximo_s") == 0,
+                   f"a tela do cliente recebe tempo_maximo_s=0/sem limite, o teto e' por camera "
+                   f"(HTTP {cod}, veio {t.get('tempo_maximo_s')})")
             cod, r, _ = pedir(f"{base}/api/transmissao/iniciar",
                               {"camera_id": CAM, "segundos_max": 1800}, cookie)
             sessao = (r or {}).get("transmissao") or {}
             checar(cod == 201 and sessao.get("segundos_max") == 900,
-                   f"a sessao nasceu com segundos_max=900 (HTTP {cod}, veio {sessao.get('segundos_max')}, {r})")
+                   f"a sessao nasceu com segundos_max=900 (o teto DESTA camera, HTTP {cod}, "
+                   f"veio {sessao.get('segundos_max')}, {r})")
             resta = sessao.get("segundos_restantes")
             checar(isinstance(resta, int) and 880 <= resta <= 900,
                    f"o cronometro abre em ~15:00 ({resta} s restantes)")
