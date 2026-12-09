@@ -1,10 +1,10 @@
 {
   "schema-version": 1,
-  "feature-dir": "_reversa_forward/042-o-teto-por-camera-e-sem-limite",
-  "feature-id": "042-o-teto-por-camera-e-sem-limite",
-  "short-name": "o-teto-por-camera-e-sem-limite",
+  "feature-dir": "_reversa_forward/043-o-botao-ligar-todas-as-cameras",
+  "feature-id": "043-o-botao-ligar-todas-as-cameras",
+  "short-name": "o-botao-ligar-todas-as-cameras",
   "started-at": "2026-12-09T00:00:00-03:00",
-  "updated-at": "2026-12-09T17:20:00-03:00",
+  "updated-at": "2026-12-09T19:40:00-03:00",
   "current-stage": "sync",
   "stages-completed": [
     "requirements",
@@ -15,18 +15,18 @@
     "audit"
   ],
   "artifacts": {
-    "requirements": "_reversa_forward/042-o-teto-por-camera-e-sem-limite/requirements.md",
-    "roadmap": "_reversa_forward/042-o-teto-por-camera-e-sem-limite/roadmap.md",
-    "actions": "_reversa_forward/042-o-teto-por-camera-e-sem-limite/actions.md",
-    "audit": "_reversa_forward/042-o-teto-por-camera-e-sem-limite/audit.md"
+    "requirements": "_reversa_forward/043-o-botao-ligar-todas-as-cameras/requirements.md",
+    "roadmap": "_reversa_forward/043-o-botao-ligar-todas-as-cameras/roadmap.md",
+    "actions": "_reversa_forward/043-o-botao-ligar-todas-as-cameras/actions.md",
+    "audit": "_reversa_forward/043-o-botao-ligar-todas-as-cameras/audit.md"
   },
-  "hermes-plan": ".hermes/plans/2026-12-09-teto-de-transmissao-por-camera-sem-limite.md",
+  "hermes-plan": ".hermes/plans/2026-12-09-botao-ligar-todas-as-cameras.md",
   "feature-anterior": {
-    "feature-dir": "_reversa_forward/041-o-uso-da-gravacao-em-gb-e-o-teto-que-o-cliente-ve",
-    "short-name": "o-uso-da-gravacao-em-gb-e-o-teto-que-o-cliente-ve"
+    "feature-dir": "_reversa_forward/042-o-teto-por-camera-e-sem-limite",
+    "short-name": "o-teto-por-camera-e-sem-limite"
   },
-  "round": "sem versão nova (VERSION segue 0.66.0; a regra do dono é não empacotar antes do teste dele) — o TETO DE TRANSMISSÃO passa a ser POR CÂMERA e VAZIO = SEM LIMITE: a sessão vive enquanto a tela do cliente estiver aberta e quem a encerra é o batimento de 60 s / o bordo mudo",
-  "note": "Dono verbatim: 'se deixar o teto de transmissao vazio, a camera continua transmitindo enquanto a tela estiver aberta, pausa a transmissao nas outras regras, saindo da tela por mais de 60s desligando o computador...' e 'isso precisa ser definido por camera, nao por embarcacao e nem por empresa'. Medido: o teto era publicado POR EMBARCACAO (a tela mandava camera_id=''), o campo do admin NAO aceitava vazio (recusava 0) e, sem nada publicado, a sessao ainda caia em 900 s. Agora: teto_da_camera(emb, cam); teto_s exige camera_id (422 sem ele) e aceita 0 = sem limite; a sessao sem teto nasce com termina_em='' e segundos_max=0; a tela do cliente mostra '· sem limite' e nao dispara o aviso do ultimo minuto; /continuar nao inventa prazo. O teto do PRODUTO continua cortando por cima.",
+  "round": "sem versão nova (VERSION segue 0.66.0; a regra do dono é não empacotar antes do teste dele) — o app do cliente ganha o botão LIGAR TODAS (e DESLIGAR TODAS): um clique abre a CARTEIRA INTEIRA do cliente (uma embarcação, várias, todas as de uma empresa), em série, pelo mesmo /api/transmissao/iniciar do quadro; o batimento de 60 s passa a cobrir todas as embarcações",
+  "note": "Dono verbatim: 'preciso de um botao no app do cliente \"Transmissoes ao vivo\" para ligar todas as camaras de uma vez, para nao precisar ligar cada uma individualmente' e o escopo: 'tem um cliente que so acessa as camaras de uma embarcacao, outro de varias embarcacoes de uma empresa, de todas as embarcacoes de uma empresa e de todas as embarcacoes de todas as empresas, nesse caso, apenas do radar de oleo e camera flir se tiver'. Medido: a grade so mostra a embarcacao do SELETOR e o batimento so cobria ela; o servidor JA lista o escopo inteiro em GET /api/cameras (sem o parametro embarcacao) e o observador (tipo 4) ja e peneirado por pode_o_observador_ver (radar/FLIR) — mas ele e de LEITURA (403 no /iniciar, fixado por tests/test-ao-vivo-do-admin-ligar-parar-e-gravando-a-bordo.py). Agora: rota nova GET /api/transmissao/minhas (as minhas sessoes em toda a carteira — e' o que a tela bate ponto) e os botoes 'Ligar todas'/'Desligar todas' no cabecalho da tela 'Transmissoes ao vivo'.",
   "feature": "o-trecho-do-dia-escolhido-nao-abre",
   "closed-features": [
     {

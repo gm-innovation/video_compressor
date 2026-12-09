@@ -60,6 +60,12 @@
       </div>
       <div class="controles" id="controles">
         <select class="pil" id="embarcacao" title="Embarcação"></select>
+        <!-- LIGAR/DESLIGAR TODAS (rodada 043, dono 09/12/2026): "um botão ... para ligar todas as câmeras
+             de uma vez, para não precisar ligar cada uma individualmente". Cobre o ESCOPO INTEIRO do
+             cliente (uma embarcação, várias, todas da empresa) — quem diz o que ele alcança é o servidor
+             (`GET /api/cameras` sem filtro). Só o CLIENTE vê: o observador (tipo 4) é de leitura. -->
+        <button class="pil" id="btn-ligar-todas" title="Ligar todas as câmeras da sua carteira">▶ Ligar todas</button>
+        <button class="pil" id="btn-desligar-todas" title="Desligar as transmissões que são suas">⏹ Desligar todas</button>
         <button class="pil on" id="btn-auto">Automático</button>
         <button class="pil" data-layout="2">2×2</button>
         <button class="pil" data-layout="3">3×3</button>

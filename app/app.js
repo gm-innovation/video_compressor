@@ -80,6 +80,12 @@ async function abrir() {
     todas_as_empresas: 'Observador (Petrobras/IBAMA) · todas as empresas',
   };
   S.escopo = eu.corpo.escopo || '';
+  /* "LIGAR TODAS" e' do CLIENTE (rodada 043): o observador (tipo 4) e' de LEITURA — o servidor devolve
+     403 em `/iniciar` (`tests/test-ao-vivo-do-admin-ligar-parar-e-gravando-a-bordo.py`) — e a operacao
+     nao tem a carteira de uma empresa (o escopo dela e' TUDO, e "ligar todas" viraria a frota inteira). */
+  for (const id of ['btn-ligar-todas', 'btn-desligar-todas']) {
+    const el = $(id); if (el) el.classList.toggle('oculto', eu.corpo.papel !== 'cliente');
+  }
   $('conta-papel').textContent = TIPOS_DE_CLIENTE[S.escopo]
     || (eu.corpo.papel === 'cliente' ? 'Cliente' : 'Operação LECSOR');
   if (eu.corpo.papel === 'observador') return abrirObservador();
@@ -115,6 +121,7 @@ async function abrirObservador() {
   const bAuto = $('btn-auto'); if (bAuto) bAuto.textContent = 'Radar ao vivo';
   for (const b of document.querySelectorAll('#controles button[data-layout]')) b.classList.add('oculto');
   const bDest = $('btn-destaque'); if (bDest) bDest.classList.add('oculto');
+  for (const id of ['btn-ligar-todas', 'btn-desligar-todas']) { const x = $(id); if (x) x.classList.add('oculto'); }
   const itVis = document.querySelector('.lateral .item[data-tela="visualizar"]');
   if (itVis) itVis.innerHTML = '<span class="ic">🛰</span>Radar ao vivo';
   const em = await api('/api/embarcacoes');
@@ -2849,6 +2856,13 @@ async function carregarTransmissao() {
   S.gravacoesProntas = (S.transmissao && S.transmissao.gravacoes_prontas) || [];
   const meu = (S.usuario || {}).email;
   S.minhas = (S.transmissao.abertas || []).filter((t) => t.usuario_email === meu).map((t) => t.id);
+  /* O BOTAO "LIGAR TODAS" ABRE A CARTEIRA INTEIRA (rodada 043): o cliente de UMA embarcacao, o de
+     VARIAS, o de TODAS as de uma empresa. A grade so' mostra a embarcacao do SELETOR, mas as sessoes
+     abertas nas OUTRAS embarcacoes tambem precisam do batimento de 60 s — sem ele, elas morrem
+     sozinhas. `S.minhas` passa a ser TUDO que ainda e' meu e visivel (o servidor filtra); o tempo, o
+     historico e o aviso continuam vindo do `S.transmissao` da embarcacao do seletor. */
+  const mm = await api('/api/transmissao/minhas');
+  if (mm.ok && mm.corpo && Array.isArray(mm.corpo.minhas)) S.minhas = mm.corpo.minhas.map((t) => t.id);
 }
 
 /* --------------------------------------------------------------------------------------------
@@ -2970,6 +2984,67 @@ async function pedirTransmissao(cameraId, botao) {
   }
   await carregarTransmissao();
   redesenharTransmissao();
+}
+
+/* --------------------------------------------------------------------------------------------
+   LIGAR TODAS / DESLIGAR TODAS (rodada 043, dono 09/12/2026): "preciso de um botao no app do cliente
+   'Transmissoes ao vivo' para ligar todas as camaras de uma vez, para nao precisar ligar cada uma
+   individualmente".
+
+   O botao cobre a CARTEIRA INTEIRA do cliente — o de UMA embarcacao, o de VARIAS, o de TODAS as de
+   uma empresa (dono, 09/12/2026). Quem decide o que ele alcanca e' o SERVIDOR: `GET /api/cameras`
+   SEM o parametro `embarcacao` devolve exatamente as camaras do escopo do cliente — o TIPO dele nao
+   muda uma linha de codigo. Cada camera e' aberta pelo MESMO `/api/transmissao/iniciar` do botao do
+   quadro, UMA POR VEZ (em serie), para nao afogar o servidor nem o bordo. A camera que ja' esta'
+   aberta nao vira segunda sessao: o servidor responde `ja_aberta` (a mesma regra de reenviar o clique
+   no quadro). O botao so' existe para o CLIENTE — o observador (tipo 4) e' de LEITURA (o servidor
+   devolve 403 em `/iniciar`) e a operacao nao tem a carteira de uma empresa.
+   -------------------------------------------------------------------------------------------- */
+const ROTULO_LIGAR_TODAS = '\u25b6 Ligar todas';
+const ROTULO_DESLIGAR_TODAS = '\u23f9 Desligar todas';
+
+async function ligarTodasAsCameras(botao) {
+  const b = botao || $('btn-ligar-todas');
+  if (b) { b.disabled = true; b.textContent = 'ligando\u2026'; }
+  let noAr = 0, jaEstavam = 0, falhas = 0, total = 0;
+  try {
+    /* SEM `embarcacao`: o servidor devolve TODAS as cameras do escopo do cliente de uma vez */
+    const d = await api('/api/cameras');
+    const cams = (d.corpo || {}).cameras || [];
+    total = cams.length;
+    for (let i = 0; i < cams.length; i++) {
+      if (b) b.textContent = 'ligando ' + (i + 1) + ' de ' + cams.length + '\u2026';
+      const r = await api('/api/transmissao/iniciar',
+                          { method: 'POST', body: JSON.stringify({ camera_id: cams[i].id }) });
+      if (!r.ok) { falhas += 1; continue; }
+      if (r.corpo && r.corpo.ja_aberta) jaEstavam += 1; else noAr += 1;
+    }
+  } catch (e) { /* a tela volta a pintar o que o servidor tem */ }
+  await carregarTransmissao();
+  redesenharTransmissao();
+  if (b) {
+    b.disabled = false;
+    const resumo = noAr + ' no ar \u00b7 ' + jaEstavam + ' j\u00e1 estava' + (jaEstavam === 1 ? '' : 'm')
+      + (falhas ? ' \u00b7 ' + falhas + ' falhou' + (falhas === 1 ? '' : 'ram') : '');
+    b.title = resumo;
+    b.textContent = resumo;
+    setTimeout(() => { if (b.textContent === resumo) b.textContent = ROTULO_LIGAR_TODAS; }, 8000);
+  }
+  return { noAr, jaEstavam, falhas, total };
+}
+
+/* DESLIGAR TODAS: encerra as MINHAS sessoes (as que o botao de cima abriu, em TODA a carteira) — as
+   de outro cliente NUNCA sao tocadas (o corte por sessao ja existe, rodada anterior). */
+async function desligarTodasAsCameras(botao) {
+  const b = botao || $('btn-desligar-todas');
+  if (b) { b.disabled = true; b.textContent = 'desligando\u2026'; }
+  for (const id of (S.minhas || [])) {
+    try { await api('/api/transmissao/' + id + '/encerrar', { method: 'POST', body: '{}' }); }
+    catch (e) { /* uma que falhou nao trava as outras */ }
+  }
+  await carregarTransmissao();
+  redesenharTransmissao();
+  if (b) { b.disabled = false; b.textContent = ROTULO_DESLIGAR_TODAS; }
 }
 
 function emMB(bytes) { return (Math.max(0, bytes || 0) / 1048576).toFixed(1) + ' MB'; }
@@ -3120,6 +3195,9 @@ $('btn-ia').addEventListener('click', () => {
   S.cameras.forEach((c) => desenharCaixas(c.id));
   atualizarSeloIA();
 });
+/* "LIGAR TODAS" / "DESLIGAR TODAS" (rodada 043): acao de grupo, nao do quadro de uma camera. */
+{ const _bL = $('btn-ligar-todas'); if (_bL) _bL.addEventListener('click', () => ligarTodasAsCameras()); }
+{ const _bD = $('btn-desligar-todas'); if (_bD) _bD.addEventListener('click', () => desligarTodasAsCameras()); }
 $('btn-destaque').addEventListener('click', () => {
   // o que estiver selecionado (a seleção nasce com todas); se não houver seleção, as da página
   const ids = Array.from(S.selecionadas);

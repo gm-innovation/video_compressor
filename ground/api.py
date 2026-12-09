@@ -4467,6 +4467,31 @@ class Handler(SimpleHTTPRequestHandler):
                                     "prazo_para_baixar_min": int(minutos_para_baixar()),
                                     "pedidos": abertas,
                                     "gravacoes": gravacoes_recentes()}, {"Cache-Control": "no-store"})
+        if rota == "/api/transmissao/minhas":
+            # AS MINHAS SESSOES EM TODO O ESCOPO (rodada 043, dono 09/12/2026: "preciso de um botao no app
+            # do cliente 'Transmissoes ao vivo' para ligar todas as camaras de uma vez, para nao precisar
+            # ligar cada uma individualmente").
+            #
+            # O botao abre a CARTEIRA INTEIRA do cliente — o de uma embarcacao, o de varias, o de todas as
+            # de uma empresa (os tipos de `escopo_do_cliente`). Sessao viva = batimento de 60 s; e o
+            # batimento da tela so' cobria a embarcacao do SELETOR, entao as sessoes abertas nas OUTRAS
+            # embarcacoes morriam sozinhas. Aqui o servidor devolve TUDO que ainda e' meu e continua
+            # visivel (a MESMA peneira de `pode_ver_camera` da grade): a tela bate ponto em todas e o
+            # "Desligar todas" sabe exatamente o que encerrar. Nada de IP, senha ou camera de outra empresa.
+            if not u:
+                return self._json(401, {"erro": "entre no sistema"})
+            with conexao() as c:
+                linhas = c.execute(
+                    "SELECT id, camera_id, embarcacao_id, estado FROM transmissoes "
+                    "WHERE usuario_email=? AND estado IN ('pedida','no_ar') ORDER BY criada_em",
+                    (u["email"],)).fetchall()
+                minhas = []
+                for t in linhas:
+                    cam = c.execute("SELECT * FROM cameras WHERE id=?", (t["camera_id"],)).fetchone()
+                    if cam is not None and pode_ver_camera(u, cam):
+                        minhas.append({"id": t["id"], "camera_id": t["camera_id"],
+                                       "embarcacao_id": t["embarcacao_id"], "estado": t["estado"]})
+            return self._json(200, {"minhas": minhas}, {"Cache-Control": "no-store"})
         if rota == "/api/transmissao":
             # A TELA DO CLIENTE: o que esta' no ar, o historico e o tempo configurado. O cliente so'
             # alcanca embarcacao da propria empresa; operacao/admin acompanham qualquer uma.
