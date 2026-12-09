@@ -1,10 +1,10 @@
 {
   "schema-version": 1,
-  "feature-dir": "_reversa_forward/043-o-botao-ligar-todas-as-cameras",
-  "feature-id": "043-o-botao-ligar-todas-as-cameras",
-  "short-name": "o-botao-ligar-todas-as-cameras",
+  "feature-dir": "_reversa_forward/044-a-grade-no-icone-o-ia-fora-e-o-destaque-no-player",
+  "feature-id": "044-a-grade-no-icone-o-ia-fora-e-o-destaque-no-player",
+  "short-name": "a-grade-no-icone-o-ia-fora-e-o-destaque-no-player",
   "started-at": "2026-12-09T00:00:00-03:00",
-  "updated-at": "2026-12-09T19:40:00-03:00",
+  "updated-at": "2026-12-09T21:30:00-03:00",
   "current-stage": "sync",
   "stages-completed": [
     "requirements",
@@ -15,18 +15,18 @@
     "audit"
   ],
   "artifacts": {
-    "requirements": "_reversa_forward/043-o-botao-ligar-todas-as-cameras/requirements.md",
-    "roadmap": "_reversa_forward/043-o-botao-ligar-todas-as-cameras/roadmap.md",
-    "actions": "_reversa_forward/043-o-botao-ligar-todas-as-cameras/actions.md",
-    "audit": "_reversa_forward/043-o-botao-ligar-todas-as-cameras/audit.md"
+    "requirements": "_reversa_forward/044-a-grade-no-icone-o-ia-fora-e-o-destaque-no-player/requirements.md",
+    "roadmap": "_reversa_forward/044-a-grade-no-icone-o-ia-fora-e-o-destaque-no-player/roadmap.md",
+    "actions": "_reversa_forward/044-a-grade-no-icone-o-ia-fora-e-o-destaque-no-player/actions.md",
+    "audit": "_reversa_forward/044-a-grade-no-icone-o-ia-fora-e-o-destaque-no-player/audit.md"
   },
-  "hermes-plan": ".hermes/plans/2026-12-09-botao-ligar-todas-as-cameras.md",
+  "hermes-plan": ".hermes/plans/2026-12-09-grade-em-icone-e-limpeza-do-cabecalho.md",
   "feature-anterior": {
-    "feature-dir": "_reversa_forward/042-o-teto-por-camera-e-sem-limite",
-    "short-name": "o-teto-por-camera-e-sem-limite"
+    "feature-dir": "_reversa_forward/043-o-botao-ligar-todas-as-cameras",
+    "short-name": "o-botao-ligar-todas-as-cameras"
   },
-  "round": "sem versão nova (VERSION segue 0.66.0; a regra do dono é não empacotar antes do teste dele) — o app do cliente ganha o botão LIGAR TODAS (e DESLIGAR TODAS): um clique abre a CARTEIRA INTEIRA do cliente (uma embarcação, várias, todas as de uma empresa), em série, pelo mesmo /api/transmissao/iniciar do quadro; o batimento de 60 s passa a cobrir todas as embarcações",
-  "note": "Dono verbatim: 'preciso de um botao no app do cliente \"Transmissoes ao vivo\" para ligar todas as camaras de uma vez, para nao precisar ligar cada uma individualmente' e o escopo: 'tem um cliente que so acessa as camaras de uma embarcacao, outro de varias embarcacoes de uma empresa, de todas as embarcacoes de uma empresa e de todas as embarcacoes de todas as empresas, nesse caso, apenas do radar de oleo e camera flir se tiver'. Medido: a grade so mostra a embarcacao do SELETOR e o batimento so cobria ela; o servidor JA lista o escopo inteiro em GET /api/cameras (sem o parametro embarcacao) e o observador (tipo 4) ja e peneirado por pode_o_observador_ver (radar/FLIR) — mas ele e de LEITURA (403 no /iniciar, fixado por tests/test-ao-vivo-do-admin-ligar-parar-e-gravando-a-bordo.py). Agora: rota nova GET /api/transmissao/minhas (as minhas sessoes em toda a carteira — e' o que a tela bate ponto) e os botoes 'Ligar todas'/'Desligar todas' no cabecalho da tela 'Transmissoes ao vivo'.",
+  "round": "sem versão nova (VERSION segue 0.66.0; a regra do dono é não empacotar antes do teste dele) — os três ajustes de UI na tela 'Transmissões ao vivo': a grade passa a ser UM botão que cicla os modos (Automático → 2×2 → 3×3 → 4×4), o 'IA · Análises' sai da barra (o caminho de analytics fica dormente) e o 'Destacar'/'Tela cheia' saem da barra (o destaque de 1 câmera vive no botão do próprio quadro, o '⤢')",
+  "note": "Dono verbatim: 'esses números de quantidade de players, podemos substituir po um ícone de grade, ao clicar nele altera a quantidade de players e a grade também muda' · 'IA-Análises não vamos utilizar por enquanto, pode remover' · 'Destacar e Tela Cheia deve ser apenas um botãozinho no player, como já tem o ver em tela cheia' (+ 'aprovado'). Medido: a barra `#controles` tinha `#btn-auto` + três `[data-layout]`, `#btn-ia`, `#btn-destaque` e `#btn-cheia`; o estado da grade é `S.auto`+`S.layout` (default `true`/`3`) e o `porPagina()` dá 2/3/4 por contagem; `S.ia` já nascia `false` e o `desenharCaixas` já voltava cedo sem ele; o `⤢` de cada quadro JÁ abria o destaque de 1 câmera (`abrirDestaque([c.id])`); e o `atualizarSeloIA()` SÓ pintava o rótulo do `#btn-ia`. Agora: um `#btn-grade` (ícone em CSS + o rótulo do modo) que avança `(modo+1) % 4`; saem o `#btn-ia`, o handler, a chamada e a função `atualizarSeloIA`; saem o `#btn-destaque`/`#btn-cheia` e seus handlers (o `abrirDestaque`/`alternarTelaCheia` ficam, usados pelo `⤢`, pelo duplo clique e pela barra do destaque); no observador (tipo 4) o `#btn-grade` fica oculto.",
   "feature": "o-trecho-do-dia-escolhido-nao-abre",
   "closed-features": [
     {

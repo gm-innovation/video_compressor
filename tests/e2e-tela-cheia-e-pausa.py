@@ -156,7 +156,9 @@ def principal() -> int:
             pag.wait_for_function(JS_PARAR_VISIVEL, timeout=ESPERA)
             checar("a transmissao subiu (1 sessao aberta)", sessoes_abertas(banco) == 1,
                    f"{sessoes_abertas(banco)} aberta(s)")
-            pag.click("#btn-destaque")
+            # O "Destacar" da BARRA saiu (rodada 044): o destaque de UMA camera agora e' o botao do
+            # PROPRIO quadro (o "⤢" — "Ver esta camera em destaque (tela cheia)").
+            pag.locator("button.botao-trecho[title*='destaque']").first.click()
             pag.wait_for_selector("#destaque .janela", timeout=ESPERA)
             pag.wait_for_timeout(1500)
             checar("o destaque tem o card DENTRO da janela e o controle DENTRO do card",

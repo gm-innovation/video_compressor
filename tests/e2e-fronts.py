@@ -132,7 +132,8 @@ def verificar_admin(navegador) -> None:
 
 
 def verificar_analises(navegador) -> None:
-    """Fase 5 na tela: o cliente liga a IA e ve contagem, linha e caixas; o admin ve o estado do agente."""
+    """Fase 5 na tela, SEM o botao (saiu da barra em 09/12/2026): o estado liga a IA na mao e a tela
+    mostra contagem, linha e caixas; o admin ve o estado do agente."""
     import json as _json
     import urllib.request as _url
     print("[cliente] IA · Análises")
@@ -144,8 +145,11 @@ def verificar_analises(navegador) -> None:
     pag.click("form#form-entrar button[type=submit]")
     pag.wait_for_selector("#sistema:not(.oculto)", timeout=10000)
     pag.wait_for_timeout(3000)
-    checar("pílula de IA presente na barra de controles", pag.locator("#btn-ia").count() == 1)
-    pag.click("#btn-ia")
+    # A pílula "IA · Análises" saiu da barra (dono, 09/12/2026: "não vamos utilizar por enquanto, pode
+    # remover"). O caminho de analytics (caixas, selo, linha) continua no código, DORMENTE: a prova
+    # liga o estado na mão (é o que o botão fazia) e mede o que ele desenhava.
+    checar("pílula de IA NAO esta mais na barra (dono removeu)", pag.locator("#btn-ia").count() == 0)
+    pag.evaluate("() => { S.ia = true; S.cameras.forEach((c) => desenharCaixas(c.id)); }")
     pag.wait_for_timeout(2500)
     checar("selo com contagem por câmera", pag.locator(".selo-ia").count() >= 1)
     selo = pag.locator(".selo-ia").first.inner_text() if pag.locator(".selo-ia").count() else ""

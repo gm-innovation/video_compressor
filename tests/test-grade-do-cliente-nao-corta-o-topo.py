@@ -148,9 +148,16 @@ def main() -> int:
                 pg.click("#form-entrar button")
                 pg.wait_for_selector(".grade-vms", timeout=30000)
                 pg.wait_for_timeout(1200)
+                # A GRADE MUDOU DE PORTA (rodada 044): nao ha mais os quatro botoes de layout — um
+                # UNICO botao de grade cicla os modos (Automatico -> 2x2 -> 3x3 -> 4x4 -> volta). A
+                # prova clica e confere que o rotulo acompanha o modo medido.
                 for grade in GRADES:
-                    pg.click(f'[data-layout="{grade}"]')
+                    pg.click("#btn-grade")
                     pg.wait_for_timeout(800)
+                    rotulo = pg.inner_text("#btn-grade-modo")
+                    if rotulo != f"{grade}×{grade}":
+                        falhas.append(f"{largura}x{altura}: o rotulo do botao de grade ficou '{rotulo}' "
+                                      f"no modo {grade}×{grade} (a porta unica nao seguiu o modo)")
                     m = pg.evaluate(MEDIDA)
                     conferir(f"{largura}x{altura} · grade {grade}", m)
                 ctx.close()

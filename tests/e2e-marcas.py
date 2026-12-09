@@ -126,7 +126,9 @@ def main() -> int:
         pag2.fill("#email", "cliente@armador-demo.test"); pag2.fill("#senha", SENHA)
         pag2.click("form#form-entrar button[type=submit]")
         pag2.wait_for_selector("#sistema:not(.oculto)", timeout=10000)
-        pag2.click("#btn-ia")
+        # O botao "IA · Análises" saiu da barra (rodada 044). O que ele fazia — ligar o estado — passa
+        # a ser feito aqui, para a prova continuar medindo a linha/zona desenhada pelo operador.
+        pag2.evaluate("() => { S.ia = true; S.cameras.forEach((c) => desenharCaixas(c.id)); }")
         pag2.wait_for_timeout(3000)
         m = pag2.evaluate("""(() => { const j = document.querySelector("[data-cam='cam-03-analitico']");
             const e = j && j.querySelector('svg.camada-ia line.linha-ia');

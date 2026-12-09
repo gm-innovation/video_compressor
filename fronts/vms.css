@@ -57,6 +57,15 @@ a.pil[aria-disabled="true"]{opacity:.55;cursor:default}
 .pil.ia{border-color:var(--azul)}
 select.pil{padding:7px 9px}
 .avatar-ia{width:22px;height:22px;border-radius:50%;background:var(--azul);display:grid;place-items:center;font-size:10.5px;font-weight:700}
+/* O BOTÃO DE GRADE (rodada 044 — "podemos substituir [os números] por um ícone de grade"): UM botão no
+   lugar dos quatro. O ícone é desenhado em CSS (quatro quadradinhos, 2×2, na cor do botão) — sem imagem
+   externa e sem depender de fonte de ícones. O rótulo ao lado é o modo atual. */
+#btn-grade{cursor:pointer}
+.icone-grade{width:13px;height:13px;display:inline-block;border-radius:2px;opacity:.9;background:
+  linear-gradient(currentColor,currentColor) 0 0/5px 5px no-repeat,
+  linear-gradient(currentColor,currentColor) 100% 0/5px 5px no-repeat,
+  linear-gradient(currentColor,currentColor) 0 100%/5px 5px no-repeat,
+  linear-gradient(currentColor,currentColor) 100% 100%/5px 5px no-repeat}
 
 /* ---------- grade ---------- */
 /* A folga de CIMA e' obrigatoria: sem ela a primeira fileira encosta no cabecalho e o

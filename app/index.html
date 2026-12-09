@@ -66,13 +66,15 @@
              (`GET /api/cameras` sem filtro). Só o CLIENTE vê: o observador (tipo 4) é de leitura. -->
         <button class="pil" id="btn-ligar-todas" title="Ligar todas as câmeras da sua carteira">▶ Ligar todas</button>
         <button class="pil" id="btn-desligar-todas" title="Desligar as transmissões que são suas">⏹ Desligar todas</button>
-        <button class="pil on" id="btn-auto">Automático</button>
-        <button class="pil" data-layout="2">2×2</button>
-        <button class="pil" data-layout="3">3×3</button>
-        <button class="pil" data-layout="4">4×4</button>
-        <button class="pil ia" id="btn-ia" title="Análises de vídeo (Fase 5)"><span class="avatar-ia">IA</span>Análises</button>
-        <button class="pil" id="btn-destaque" title="Destacar 1 a 4 câmeras em tela cheia">Destacar</button>
-        <button class="pil" id="btn-cheia">Tela cheia</button>
+        <!-- A GRADE NUM ÍCONE SÓ (rodada 044, dono 09/12/2026): "esses números de quantidade de players,
+             podemos substituir por um ícone de grade, ao clicar nele altera a quantidade de players e a
+             grade também muda". Um clique = o PRÓXIMO modo (Automático → 2×2 → 3×3 → 4×4 → volta) e o
+             rótulo ao lado do ícone diz em que modo está — o estado não fica escondido no ícone.
+             O "IA · Análises" saiu (dono: "não vamos utilizar por enquanto") e o "Destacar"/"Tela cheia"
+             também: o destaque/tela cheia de 1 câmera vive no botão do PRÓPRIO quadro (o `⤢`). -->
+        <button class="pil on" id="btn-grade" title="Grade de vídeo — clique para trocar (agora: Automático)">
+          <span class="icone-grade" aria-hidden="true"></span><span id="btn-grade-modo">Automático</span>
+        </button>
       </div>
       <div class="cabecalho-dir">
         <button class="pil" id="btn-sair" type="button" title="sair do sistema">⏻ sair</button>

@@ -117,10 +117,9 @@ async function abrirObservador() {
     if (!['visualizar', 'gravacoes'].includes(b.dataset.tela)) b.classList.add('oculto');
   }
   for (const g of document.querySelectorAll('.lateral .grupo')) g.classList.add('oculto');
-  const ia = $('btn-ia'); if (ia) ia.classList.add('oculto');
-  const bAuto = $('btn-auto'); if (bAuto) bAuto.textContent = 'Radar ao vivo';
-  for (const b of document.querySelectorAll('#controles button[data-layout]')) b.classList.add('oculto');
-  const bDest = $('btn-destaque'); if (bDest) bDest.classList.add('oculto');
+  /* O observador (tipo 4) NAO tem grade: a tela dele e' o radar ao vivo, entao o botao de grade sai
+     (rodada 044 — antes eram os quatro botoes de layout escondidos + o "Automatico" renomeado). */
+  const bGrade = $('btn-grade'); if (bGrade) bGrade.classList.add('oculto');
   for (const id of ['btn-ligar-todas', 'btn-desligar-todas']) { const x = $(id); if (x) x.classList.add('oculto'); }
   const itVis = document.querySelector('.lateral .item[data-tela="visualizar"]');
   if (itVis) itVis.innerHTML = '<span class="ic">🛰</span>Radar ao vivo';
@@ -181,7 +180,6 @@ async function atualizar() {
     // O aviso da gravacao pronta tem que aparecer nos DOIS caminhos: o caminho leve nao redesenha a
     // GRADE, e a gravacao pode ficar pronta enquanto o cliente so' olha a tela (prova J5).
     pintarAvisoDeGravacao();
-    atualizarSeloIA();
   }
   else {
     /* Nas telas de tabela a tela é atualizada no lugar (tabelaEmPalco só troca a célula que mudou),
@@ -747,15 +745,6 @@ function desenharCaixas(cameraId) {
     if (!fresca) selo.classList.add('ia-velha');   // leitura antiga: o selo explica, a caixa sai
     jan.appendChild(selo);
   }
-}
-
-function atualizarSeloIA() {
-  const b = $('btn-ia');
-  if (!b) return;
-  const ags = S.analises.agentes || [];
-  const noar = ags.filter((a) => a.estado === 'no ar').length;
-  b.classList.toggle('on', S.ia);
-  b.textContent = S.ia ? `IA · Análises (${noar} câmera${noar === 1 ? '' : 's'})` : 'IA · Análises';
 }
 
 function montarPaginacao() {
@@ -3177,37 +3166,44 @@ $('form-entrar').addEventListener('submit', entrar);
   });
 })();
 document.querySelectorAll('.item[data-tela]').forEach((b) => b.addEventListener('click', () => trocarTela(b.dataset.tela)));
-document.querySelectorAll('#controles button[data-layout]').forEach((b) => b.addEventListener('click', () => {
-  S.auto = false; S.layout = parseInt(b.dataset.layout, 10); S.pagina = 1;
-  document.querySelectorAll('#controles button[data-layout]').forEach((x) => x.classList.remove('on'));
-  b.classList.add('on'); $('btn-auto').classList.remove('on');
-  S.selecionadas = new Set(S.cameras.map((c) => c.id));
+/* A GRADE NUM ÍCONE SÓ (rodada 044, dono 09/12/2026): o botão de grade percorre os MESMOS quatro modos
+   que os quatro botões percorriam — Automático → 2×2 → 3×3 → 4×4 → volta. O rótulo ao lado do ícone diz
+   em que modo está, então o estado não fica escondido no ícone. O comportamento de cada modo é o de
+   antes: o manual reinicia a seleção (todas as câmeras) e o Automático não. */
+const MODOS_DA_GRADE = [
+  { rotulo: 'Automático', auto: true, layout: 3 },
+  { rotulo: '2×2', auto: false, layout: 2 },
+  { rotulo: '3×3', auto: false, layout: 3 },
+  { rotulo: '4×4', auto: false, layout: 4 },
+];
+function modoDaGrade() {
+  const i = MODOS_DA_GRADE.findIndex((m) => (m.auto ? S.auto : (!S.auto && S.layout === m.layout)));
+  return i < 0 ? 0 : i;
+}
+function pintarBotaoDaGrade() {
+  const b = $('btn-grade'), r = $('btn-grade-modo');
+  if (!b) return;
+  const m = MODOS_DA_GRADE[modoDaGrade()];
+  if (r) r.textContent = m.rotulo;
+  b.title = 'Grade de vídeo — clique para trocar (agora: ' + m.rotulo + ')';
+}
+$('btn-grade').addEventListener('click', () => {
+  const m = MODOS_DA_GRADE[(modoDaGrade() + 1) % MODOS_DA_GRADE.length];
+  S.auto = m.auto; S.layout = m.layout; S.pagina = 1;
+  if (!S.auto) S.selecionadas = new Set(S.cameras.map((c) => c.id));
+  pintarBotaoDaGrade();
   desenharVisualizar(); atualizarRodape();
-}));
-$('btn-auto').addEventListener('click', () => {
-  S.auto = true; S.pagina = 1;
-  document.querySelectorAll('#controles button[data-layout]').forEach((x) => x.classList.remove('on'));
-  $('btn-auto').classList.add('on'); desenharVisualizar();
 });
-$('btn-ia').addEventListener('click', () => {
-  S.ia = !S.ia;
-  $('palco').querySelectorAll('.selo-ia').forEach((s) => s.remove());
-  S.cameras.forEach((c) => desenharCaixas(c.id));
-  atualizarSeloIA();
-});
+/* O "IA · Análises" saiu da TELA (dono, 09/12/2026: "IA-Análises não vamos utilizar por enquanto, pode
+   remover"). O caminho de analytics continua no código, DORMENTE: S.ia nasce false e desenharCaixas
+   volta cedo sem ele (app.js: "if (!S.ia) return;") — voltar a ligar é recolocar o botão. */
 /* "LIGAR TODAS" / "DESLIGAR TODAS" (rodada 043): acao de grupo, nao do quadro de uma camera. */
 { const _bL = $('btn-ligar-todas'); if (_bL) _bL.addEventListener('click', () => ligarTodasAsCameras()); }
 { const _bD = $('btn-desligar-todas'); if (_bD) _bD.addEventListener('click', () => desligarTodasAsCameras()); }
-$('btn-destaque').addEventListener('click', () => {
-  // o que estiver selecionado (a seleção nasce com todas); se não houver seleção, as da página
-  const ids = Array.from(S.selecionadas);
-  const alvos = ids.length ? ids : camerasDaPagina().map((c) => c.id);
-  if (alvos.length > 4) {
-    if (!confirm('Destacar apenas as 4 primeiras de ' + alvos.length + ' selecionadas?')) return;
-  }
-  abrirDestaque(alvos.slice(0, 4));
-});
-$('btn-cheia').addEventListener('click', () => alternarTelaCheia($('palco')));
+/* O "Destacar" e o "Tela cheia" saíram da BARRA (dono, 09/12/2026: "deve ser apenas um botãozinho no
+   player, como já tem o ver em tela cheia"). O destaque/tela cheia de UMA câmera vive no botão do
+   PRÓPRIO quadro (o `⤢`, que chama abrirDestaque([c.id])) e no duplo clique na janela — o abrirDestaque
+   e o alternarTelaCheia continuam existindo e são usados por lá. */
 /* RECOLHER/ABRIR O MENU (dono, 24/11/2026: "pode inclusive colocar um botao para colapsar o sidemenu e
    aumentar ainda mais o espaco util"). O estado fica guardado no navegador, a barra fica `inert`
    (nada de tabular por dentro de uma barra de 0 px) e a grade se recalcula sozinha. */
