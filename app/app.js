@@ -1840,6 +1840,9 @@ function montarPlayer(cx) {
   /* O `pintarBarra` virou a MEDIDA das faixas laterais (é ela que decide a largura das colunas de botões). */
   const pintarBarra = () => ajustarLaterais();
   const estado = document.createElement('div'); estado.className = 'estado-trecho';
+  /* 036 (dono, 09/12/2026): o estado do trecho é um AVISO, não um parágrafo mudo — o leitor de tela o
+     anuncia quando ele muda ("pedindo o trecho…", "chegando do bordo…"). */
+  estado.setAttribute('role', 'status'); estado.setAttribute('aria-live', 'polite');
   const acoes = document.createElement('div'); acoes.className = 'acoes-trecho';
   /* O `estado` (sem bytes / erro / o barco não respondeu) OCUPA O LUGAR da caixa quando não há imagem e
      fica VAZIO (e sem altura) quando o trecho está no ar — é o aviso, não uma linha fixa de rodapé. */
@@ -3158,21 +3161,65 @@ if (bRelat) bRelat.addEventListener('click', () => trocarTela('relatorios'));
 const elAno = $('ano'); if (elAno) elAno.textContent = String(new Date().getFullYear());
 /* O DIA DA GRAVAÇÃO (dono, 30/11/2026: "isso está muito confuso"). Um clique por passo — nada de
    digitar. O campo `date` fica para quem quer pular longe; "hoje" volta ao dia corrente. */
+/* O COMANDO EM EXECUÇÃO AVISA (036 — dono, 09/12/2026, com dois prints da tela de Gravações: "quando eu
+   seleciono uma câmera, e depois seleciono outra, fica aparecendo ainda a primeira na tela sem nenhum
+   aviso, então parece que não funcionou ... precisa ter algo que mostre o usuário que o comando está em
+   execussão"). O aviso mora no PALCO DO TRECHO (onde o cliente olha), com `role="status"` para o leitor de
+   tela anunciar, e some SOZINHO quando o conteúdo novo já está na tela — aviso que fica preso é mentira. */
+let AVISO_TRABALHANDO = 0;
+function mostrarTrabalhando(texto) {
+  const cx = $('hd-trecho');
+  if (!cx) return;
+  let el = cx.querySelector('.hd-trabalhando');
+  if (!el) {
+    el = document.createElement('div');
+    el.className = 'hd-trabalhando';
+    el.setAttribute('role', 'status'); el.setAttribute('aria-live', 'polite');
+    cx.appendChild(el);   // por ULTIMO: o palco acabou de ser redesenhado
+  }
+  el.textContent = texto || 'trabalhando…';
+  el.hidden = false;
+  if (AVISO_TRABALHANDO) clearTimeout(AVISO_TRABALHANDO);
+  AVISO_TRABALHANDO = setTimeout(() => { AVISO_TRABALHANDO = 0; esconderTrabalhando(); }, 1500);
+}
+function esconderTrabalhando() {
+  const cx = $('hd-trecho');
+  const el = cx && cx.querySelector('.hd-trabalhando');
+  if (el) el.hidden = true;
+}
+
 const campoDia = $('hd-de-data');
-if (campoDia) campoDia.addEventListener('change', () => { S.cursor = null; S.selecao = null; desenharTela(); });
+if (campoDia) campoDia.addEventListener('change', () => {
+  S.cursor = null; S.selecao = null; desenharTela(); mostrarTrabalhando('mudando o dia…');
+});
 const botaoDiaAntes = $('hd-dia-antes');
-if (botaoDiaAntes) botaoDiaAntes.addEventListener('click', () => { andarDia(-1); desenharTela(); });
+if (botaoDiaAntes) botaoDiaAntes.addEventListener('click', () => {
+  andarDia(-1); desenharTela(); mostrarTrabalhando('mudando o dia…');
+});
 const botaoDiaDepois = $('hd-dia-depois');
-if (botaoDiaDepois) botaoDiaDepois.addEventListener('click', () => { andarDia(1); desenharTela(); });
+if (botaoDiaDepois) botaoDiaDepois.addEventListener('click', () => {
+  andarDia(1); desenharTela(); mostrarTrabalhando('mudando o dia…');
+});
 const botaoHoje = $('hd-hoje');
 if (botaoHoje) botaoHoje.addEventListener('click', () => {
   const campo = $('hd-de-data'); if (campo) campo.value = '';
-  S.cursor = null; S.selecao = null; desenharTela();
+  S.cursor = null; S.selecao = null; desenharTela(); mostrarTrabalhando('voltando para hoje…');
 });
-/* A CÂMERA DA VEZ (feature 010, F4): trocar de câmera é trocar a fita, o acervo e o player dela. */
+/* A CÂMERA DA VEZ (feature 010, F4): trocar de câmera é trocar a fita, o acervo e o player dela.
+   O TRECHO PERTENCE À FITA, E A FITA É DA CÂMERA DA VEZ (036 — dono, 09/12/2026: "fica aparecendo ainda a
+   primeira na tela"). Trocar de câmera FECHA o trecho aberto — a MESMA regra da troca de aba (`:3184`) —,
+   senão o player continua mostrando o quadro da câmera anterior e o cliente acha que nada aconteceu. */
 const seletorCamera = $('hd-camera');
 if (seletorCamera) seletorCamera.addEventListener('change', () => {
-  S.cameraDoHd = seletorCamera.value; S.cursor = null; S.selecao = null; desenharTela();
+  S.cameraDoHd = seletorCamera.value; S.cursor = null; S.selecao = null;
+  const fechou = !!S.tocando;
+  S.tocando = null;
+  desenharTela();
+  /* O NOME vem da opção escolhida (o rótulo bonito que o seletor já mostra) — o id do cadastro não é
+     linguagem de cliente. */
+  const op = seletorCamera.options[seletorCamera.selectedIndex];
+  const rotulo = (op && op.textContent) || 'a câmera escolhida';
+  mostrarTrabalhando('mostrando a gravação de ' + rotulo + (fechou ? ' — o trecho anterior fechou' : '') + '…');
 });
 
 /* AS ABAS (feature 012, item 5 — dono, 02/12/2026): ao clicar numa aba, troca o estado e redesenha.

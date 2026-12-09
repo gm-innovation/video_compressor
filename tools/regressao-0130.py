@@ -96,6 +96,12 @@ PROVAS = (
     # USB Video (1), 17:12:16). Agora cada camera gravada tem o SEU caminho de rele' e o vivo le' o
     # dele. 5 blocos de provas (A-E), incluindo a compatibilidade do bordo de UMA camera.
     "tests/test-o-do-gravador-e-por-camera.py",
+    # A TROCA DE CAMERA AVISA (Reversa 036, dono 09/12/2026): trocar a camera no seletor da tela de
+    # Gravacoes fechava o trecho? NAO — o quadro da camera anterior ficava na tela e nada avisava que o
+    # comando estava andando. A prova mede, na tela real: a troca FECHA o trecho (nenhum <video> da camera
+    # anterior sobra), o aviso de trabalho em andamento aparece com role="status" e sai sozinho, a troca nao
+    # pede o catalogo, e o rotulo do seletor e' "camera" (nao "camara").
+    "tests/test-a-troca-de-camera-avisa.py",
     # A RESPOSTA DO BORDO E POR MAQUINA (dono, 07/12/2026): o painel do HD da `bancada` mostrava o
     # "chave desconhecida" de um notebook com app antigo que anunciava como bordo da MESMA embarcacao,
     # por cima da resposta do PC de captura. As linhas de `config_aplicada_bordo` eram uma por

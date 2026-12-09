@@ -1,32 +1,25 @@
 {
   "schema-version": 1,
-  "feature-dir": "_reversa_forward/035-o-envio-que-volta-sozinho",
-  "feature-id": "035-o-envio-que-volta-sozinho",
-  "short-name": "o-envio-que-volta-sozinho",
-  "started-at": "2026-12-08T00:00:00-03:00",
-  "updated-at": "2026-12-08T17:40:00-03:00",
-  "current-stage": "sync",
+  "feature-dir": "_reversa_forward/036-a-troca-de-camera-avisa",
+  "feature-id": "036-a-troca-de-camera-avisa",
+  "short-name": "a-troca-de-camera-avisa",
+  "started-at": "2026-12-09T00:00:00-03:00",
+  "updated-at": "2026-12-09T00:00:00-03:00",
+  "current-stage": "requirements",
   "stages-completed": [
-    "requirements",
-    "clarify",
-    "plan",
-    "to-do",
-    "coding",
-    "audit"
+    "requirements"
   ],
   "artifacts": {
-    "requirements": "_reversa_forward/035-o-envio-que-volta-sozinho/requirements.md",
-    "roadmap": "_reversa_forward/035-o-envio-que-volta-sozinho/roadmap.md",
-    "actions": "_reversa_forward/035-o-envio-que-volta-sozinho/actions.md"
+    "requirements": "_reversa_forward/036-a-troca-de-camera-avisa/requirements.md"
   },
-  "hermes-plan": ".hermes/plans/2026-12-08-o-envio-que-nao-volta-e-a-agulha-035.md",
+  "hermes-plan": ".hermes/plans/2026-12-09-a-troca-de-camera-avisa.md",
   "feature-anterior": {
-    "feature-dir": "_reversa_forward/030-o-terra-do-cliente-e-o-destino",
-    "short-name": "o-terra-do-cliente-e-o-destino"
+    "feature-dir": "_reversa_forward/035-o-envio-que-volta-sozinho",
+    "short-name": "o-envio-que-volta-sozinho"
   },
-  "round": "0.64.0",
-  "note": "REVISAO 08/12/2026 (dono: 'voce nao esta utilizando o reversa para corrigir o problema'). A medicao do bordo (saude_bordo 40734, 17:26) mostrou que a retomada da 0.63.0 FUNCIONOU (2 dos 4 fluxos voltaram) e que a USB Video (1) cai por CONFLITO DE DISPOSITIVO: o rele do gravador (gravacao_continua.fluxo_do_relay/dono_da_camera) e SINGULAR e nao reconhece a 2a camera gravada (hd_cameras tem duas desde a 032) -> o vivo abre o dshow e morre com 'a camera nao abriu: pode estar em uso' (envios_mortos[0], 17:12:16). D4 = RF-04 (rele POR CAMERA) e o P0 desta rodada. D5 (a agulha) segue sem medicao (a sonda parou no login do app). Clarify fechado (3 respostas na secao 7). Plano e to-do fechados: 12 acoes (4 [//], cadeia 5). Proximo: coding.",
-  "feature": "a-agulha-no-trecho-e-o-marcador-do-agora",
+  "round": "0.65.0",
+  "note": "Pedido do dono (09/12/2026, verbatim): \"quando eu seleciono uma camera ... fica aparecendo ainda a primeira na tela sem nenhum aviso ... precisa ter algo que mostre o usuario que o comando esta em execussao. corrija a grafia de camara para camera\". Causa medida no codigo: o change do #hd-camera (app/app.js:3174) nao fecha o trecho aberto (a troca de ABA ja fecha, :3184) -> o player mantem o quadro da camera anterior; e o unico texto de estado (pintaEstadoDoTrecho, :2081) nao cobre a troca. Requirements escrito (RF-01..RF-05); 1 [DUVIDA] (qual etapa demora). Proximo: clarify/plan/to-do.",
+  "feature": "a-troca-de-camera-avisa",
   "closed-features": [
     {
       "feature-dir": "_reversa_forward/012-tela-de-gravacoes-os-seis-ajustes",
@@ -140,6 +133,24 @@
       "paused-at": "2026-12-07T00:00:00-03:00",
       "paused-from-stage": "requirements",
       "note": "3 [DUVIDA] abertas (D1-D3 no plano). Pausada a pedido do dono para abrir a 030. RETOMAR depois que a 030 fechar (pedido verbatim: 'me lembre depois de continuar com o 029')."
+    },
+    {
+      "feature-dir": "_reversa_forward/035-o-envio-que-volta-sozinho",
+      "feature-id": "035-o-envio-que-volta-sozinho",
+      "short-name": "o-envio-que-volta-sozinho",
+      "started-at": "2026-12-08T00:00:00-03:00",
+      "current-stage": "sync",
+      "stages-completed": [
+        "requirements",
+        "clarify",
+        "plan",
+        "to-do",
+        "coding",
+        "audit"
+      ],
+      "paused-at": "2026-12-09T00:00:00-03:00",
+      "paused-from-stage": "sync",
+      "note": "D1-D4 PUBLICADAS (commit 97ebbdf, release v0.64.0): o rele do gravador e por camera. D5 (a agulha da fita) ABERTO — nao medido (a sonda no navegador real parou no login do app). Pausada em 09/12/2026 para abrir a 036 a pedido do dono (a troca de camera avisa + a grafia)."
     }
   ],
   "nota": "035/D4 publicada no commit 97ebbdf (v0.64.0): o rele do gravador e por camera. D1-D3 (a retomada) fechadas na 0.63.0. D5 (a agulha da fita) ABERTO — nao medido (a sonda no navegador real parou no login do app); vira a proxima rodada."
