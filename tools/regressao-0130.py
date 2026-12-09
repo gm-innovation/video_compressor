@@ -109,6 +109,12 @@ PROVAS = (
     # da fita, que nunca tinha sido MEDIDA, e' medida nos dois regimes: B1 (a agulha do usuario nao volta
     # ao bloco do video — desvio em 4 s) e B2 (a agulha do filme acompanha o video).
     "tests/test-o-nome-da-camera-e-a-agulha.py",
+    # O -10 S ATRAVESSA A BORDA DO BLOCO (Reversa 038, dono 09/12/2026: "o botao '-10s' nao esta
+    # funcionando corretamente, o maximo que ele retorna e' ate o final do bloco atual"): o <video> carrega
+    # UM bloco (~60 s) e o `pulo()` prendia o recuo no `Math.max(0, ...)`. O +10 s ja atravessava (o `ended`
+    # do bloco emenda no proximo, `aoTerminarSlot`); o recuo nao tinha espelho. Agora o recuo do inicio do
+    # bloco abre o bloco ANTERIOR e cai a `d - 7` — sem vazar do trecho nem do dia.
+    "tests/test-o-dez-segundos-atravessa-o-bloco.py",
     # A RESPOSTA DO BORDO E POR MAQUINA (dono, 07/12/2026): o painel do HD da `bancada` mostrava o
     # "chave desconhecida" de um notebook com app antigo que anunciava como bordo da MESMA embarcacao,
     # por cima da resposta do PC de captura. As linhas de `config_aplicada_bordo` eram uma por

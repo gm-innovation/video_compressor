@@ -1,10 +1,10 @@
 {
   "schema-version": 1,
-  "feature-dir": "_reversa_forward/037-o-nome-da-camera-e-a-agulha",
-  "feature-id": "037-o-nome-da-camera-e-a-agulha",
-  "short-name": "o-nome-da-camera-e-a-agulha",
+  "feature-dir": "_reversa_forward/038-o-dez-segundos-atravessa-o-bloco",
+  "feature-id": "038-o-dez-segundos-atravessa-o-bloco",
+  "short-name": "o-dez-segundos-atravessa-o-bloco",
   "started-at": "2026-12-09T00:00:00-03:00",
-  "updated-at": "2026-12-09T20:00:00-03:00",
+  "updated-at": "2026-12-09T21:30:00-03:00",
   "current-stage": "sync",
   "stages-completed": [
     "requirements",
@@ -15,19 +15,19 @@
     "audit"
   ],
   "artifacts": {
-    "requirements": "_reversa_forward/037-o-nome-da-camera-e-a-agulha/requirements.md",
-    "roadmap": "_reversa_forward/037-o-nome-da-camera-e-a-agulha/roadmap.md",
-    "actions": "_reversa_forward/037-o-nome-da-camera-e-a-agulha/actions.md",
-    "audit": "_reversa_forward/037-o-nome-da-camera-e-a-agulha/audit.md"
+    "requirements": "_reversa_forward/038-o-dez-segundos-atravessa-o-bloco/requirements.md",
+    "roadmap": "_reversa_forward/038-o-dez-segundos-atravessa-o-bloco/roadmap.md",
+    "actions": "_reversa_forward/038-o-dez-segundos-atravessa-o-bloco/actions.md",
+    "audit": "_reversa_forward/038-o-dez-segundos-atravessa-o-bloco/audit.md"
   },
-  "hermes-plan": ".hermes/plans/2026-12-09-o-nome-da-camera-e-a-agulha.md",
+  "hermes-plan": ".hermes/plans/2026-12-09-o-dez-segundos-atravessa-o-bloco.md",
   "feature-anterior": {
-    "feature-dir": "_reversa_forward/036-a-troca-de-camera-avisa",
-    "short-name": "a-troca-de-camera-avisa"
+    "feature-dir": "_reversa_forward/037-o-nome-da-camera-e-a-agulha",
+    "short-name": "o-nome-da-camera-e-a-agulha"
   },
-  "round": "0.66.0",
-  "note": "PUBLICADA (v0.66.0): as DUAS lacunas que a 036 declarou fora de escopo. (1) O seletor de camera lia o mapa de TIPOS e mostrava o ID DO DISPOSITIVO (`cam-device-pnp-usb-vid-534d-...`) quando o bordo publica o id como tipo; agora le' o NOME do catalogo (`resumo.camera_rotulo`, a mesma fonte da lista) via `nomeDoCatalogo` — o VALOR da opcao continua o tipo. (2) A AGULHA DA FITA foi MEDIDA na tela real, nos dois regimes: B1 (a agulha do usuario NAO volta ao bloco do filme — desvio maximo 0,000 s em 4 s) e B2 (a agulha ACOMPANHA o video: ele avancou 4,662 s, ela 3,727 s). Prova nova tests/test-o-nome-da-camera-e-a-agulha.py: VERMELHO no codigo de 0.65.0 (2 falhas) e verde agora. Deploy da tela na VPS (/app/ 200).",
-  "feature": "o-nome-da-camera-e-a-agulha",
+  "round": "0.67.0 (no main, SEM release — aguardando o teste do dono)",
+  "note": "NO MAIN + NA VPS (sem release: a regra do dono e' nao empacotar antes do teste dele). O botao '-10 s' morria no inicio do bloco atual: o <video> carrega UM bloco (~60 s) e o `pulo()` prendia o recuo no `Math.max(0, ...)`; o +10 s ja atravessava (o `ended` do bloco emenda no proximo, `aoTerminarSlot`), o recuo nao tinha espelho. Agora `blocoAnteriorDe()` + `irParaBloco()` levam ao bloco ANTERIOR e caem a `d - 7` (3 s tocados, -10 s), sem vazar do trecho nem do dia (o primeiro bloco para na borda). Prova nova tests/test-o-dez-segundos-atravessa-o-bloco.py: VERMELHO no codigo de 0.66.0 (3 falhas: o bloco nao troca e o `currentTime` volta a 0) e TUDO VERDE agora (t=53,19 s, o alvo era ~53). Deploy da tela na VPS (/app/ 200).",
+  "feature": "o-dez-segundos-atravessa-o-bloco",
   "closed-features": [
     {
       "feature-dir": "_reversa_forward/012-tela-de-gravacoes-os-seis-ajustes",
@@ -161,5 +161,5 @@
       "note": "D1-D4 PUBLICADAS (commit 97ebbdf, release v0.64.0): o rele do gravador e por camera. D5 (a agulha da fita) ABERTO — nao medido (a sonda no navegador real parou no login do app). Pausada em 09/12/2026 para abrir a 036 a pedido do dono (a troca de camera avisa + a grafia)."
     }
   ],
-  "nota": "PUBLICADA (v0.66.0): as DUAS lacunas que a 036 declarou fora de escopo. (1) O seletor de camera lia o mapa de TIPOS e mostrava o ID DO DISPOSITIVO (`cam-device-pnp-usb-vid-534d-...`) quando o bordo publica o id como tipo; agora le' o NOME do catalogo (`resumo.camera_rotulo`, a mesma fonte da lista) via `nomeDoCatalogo` — o VALOR da opcao continua o tipo. (2) A AGULHA DA FITA foi MEDIDA na tela real, nos dois regimes: B1 (a agulha do usuario NAO volta ao bloco do filme — desvio maximo 0,000 s em 4 s) e B2 (a agulha ACOMPANHA o video: ele avancou 4,662 s, ela 3,727 s). Prova nova tests/test-o-nome-da-camera-e-a-agulha.py: VERMELHO no codigo de 0.65.0 (2 falhas) e verde agora. Deploy da tela na VPS (/app/ 200)."
+  "nota": "NO MAIN + NA VPS (sem release: a regra do dono e' nao empacotar antes do teste dele). O botao '-10 s' morria no inicio do bloco atual: o <video> carrega UM bloco (~60 s) e o `pulo()` prendia o recuo no `Math.max(0, ...)`; o +10 s ja atravessava (o `ended` do bloco emenda no proximo, `aoTerminarSlot`), o recuo nao tinha espelho. Agora `blocoAnteriorDe()` + `irParaBloco()` levam ao bloco ANTERIOR e caem a `d - 7` (3 s tocados, -10 s), sem vazar do trecho nem do dia (o primeiro bloco para na borda). Prova nova tests/test-o-dez-segundos-atravessa-o-bloco.py: VERMELHO no codigo de 0.66.0 (3 falhas: o bloco nao troca e o `currentTime` volta a 0) e TUDO VERDE agora (t=53,19 s, o alvo era ~53). Deploy da tela na VPS (/app/ 200)."
 }

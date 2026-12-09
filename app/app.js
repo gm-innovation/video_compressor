@@ -1699,6 +1699,19 @@ function proximoBlocoDe(arquivo) {
   return lista[i + 1] || null;
 }
 
+/* O BLOCO ANTERIOR (038, dono 09/12/2026: "o botão '-10s' não está funcionando corretamente, o máximo que
+   ele retorna é até o final do bloco atual"). É o espelho do `proximoBlocoDe` para o RECUO: o `<video>`
+   carrega UM bloco (~60 s), então o `−10 s` nunca voltava de bloco. NÃO vaza para fora do que está tocando:
+   no PRIMEIRO bloco do trecho (ou o do começo do dia) devolve `null` e o recuo para na borda. */
+function blocoAnteriorDe(arquivo) {
+  const lista = trechosDoCatalogo();
+  const i = lista.findIndex((b) => b.arquivo === arquivo);
+  if (i <= 0) return null;
+  const lim = limitesDoTrecho(S.blocosDoDia);
+  if (lim && lim.primeiro.arquivo === arquivo) return null;   // o primeiro do trecho: não volta para fora dele
+  return lista[i - 1] || null;
+}
+
 /* A URL do trecho no canal do bordo (o endpoint que serve o arquivo que CRESCE). */
 function urlDoTrecho(bloco) {
   const p = pedidoDoTrecho(bloco.camera_id, bloco.arquivo);
@@ -1879,9 +1892,41 @@ function montarPlayer(cx) {
     v.addEventListener('durationchange', pintarBarra);
   }
   const comVideo = (fn) => { const v = PLAYER && PLAYER.vids[PLAYER.ativo]; if (v) fn(v); };
+  /* PÕE O BLOCO (o anterior) no player e leva o `<video>` ao ponto pedido — o caminho do RECUO do `pulo`.
+     Reusa o mesmo caminho do clique no bloco (`tocarTrecho`) e busca o ponto quando o metadado chega, a
+     mesma espera do `usarSlot`. A agulha volta a ser do FILME: quem manda no pulo é o vídeo. */
+  const irParaBloco = (bloco, off) => {
+    S.agulhaDoUsuario = false;
+    tocarTrecho(bloco.camera_id, bloco.arquivo);
+    /* O BLOCO PODE AINDA NAO ESTAR MONTADO (o pedido do bloco de cima pode estar chegando): a busca
+       espera o `<video>` MOSTRAR o bloco pedido e o metadado chegar — e só então busca o ponto. Sem
+       isto, o seek caía num `<video>` sem o bloco e o quadro voltava ao 0 (medido na prova 038). */
+    let tentativas = 0;
+    const busca = () => {
+      const P = PLAYER; if (!P) return;
+      const v = P.vids[P.ativo];
+      const pronto = v && v.dataset.arquivo === bloco.arquivo && v.readyState >= 1;
+      if (!pronto) { if (++tentativas < 60) setTimeout(busca, 250); return; }
+      try { v.currentTime = Math.max(0, off); } catch (e) { if (++tentativas < 60) setTimeout(busca, 250); return; }
+      const pr = v.play(); if (pr && pr.catch) pr.catch(() => { /* o autoplay pode esperar o gesto */ });
+    };
+    busca();
+    pintarBarra();
+  };
+  /* O PULO ±10 s ATRAVESSA A BORDA DO BLOCO (038, dono 09/12/2026: "o botão '-10s' não está funcionando
+     corretamente, o máximo que ele retorna é até o final do bloco atual"). O `<video>` carrega UM bloco
+     (~60 s): o `currentTime` vive de 0 ao fim DELE e o `Math.max(0, …)` prendia o recuo no início do bloco.
+     O `+10 s` já atravessava (o `ended` do bloco emenda no próximo, `aoTerminarSlot`); o RECUO não tinha
+     espelho. Agora o recuo que passa do início do bloco vai para o bloco ANTERIOR, descontando o excedente
+     (`d + alvo` = quanto falta para trás no bloco de cima) e sem vazar do trecho (nem do dia). */
   const pulo = (seg) => comVideo((v) => {
     const d = isFinite(v.duration) && v.duration > 0 ? v.duration : 0;
-    v.currentTime = Math.max(0, Math.min(d || 1e9, (v.currentTime || 0) + seg)); pintarBarra();
+    const alvo = (v.currentTime || 0) + seg;
+    if (seg < 0 && alvo < 0 && d > 0) {
+      const antes = blocoAnteriorDe(S.tocando && S.tocando.arquivo);
+      if (antes) { irParaBloco(antes, d + alvo); return; }
+    }
+    v.currentTime = Math.max(0, Math.min(d || 1e9, alvo)); pintarBarra();
   });
   volta10.addEventListener('click', () => pulo(-10));
   avanca10.addEventListener('click', () => pulo(10));
