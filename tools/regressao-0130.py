@@ -102,6 +102,13 @@ PROVAS = (
     # anterior sobra), o aviso de trabalho em andamento aparece com role="status" e sai sozinho, a troca nao
     # pede o catalogo, e o rotulo do seletor e' "camera" (nao "camara").
     "tests/test-a-troca-de-camera-avisa.py",
+    # O NOME DA CAMERA NO SELETOR E A AGULHA DA FITA MEDIDA (Reversa 037, dono 09/12/2026 — as duas
+    # lacunas que a 036 declarou fora de escopo): o seletor de camera mostrava o ID DO DISPOSITIVO
+    # (`cam-device-pnp-usb-vid-534d-...`) porque lia o mapa de TIPOS, e o bordo publica o id como tipo.
+    # Agora o seletor le' o NOME do catalogo (`resumo.camera_rotulo`, a mesma fonte da lista). E a AGULHA
+    # da fita, que nunca tinha sido MEDIDA, e' medida nos dois regimes: B1 (a agulha do usuario nao volta
+    # ao bloco do video — desvio em 4 s) e B2 (a agulha do filme acompanha o video).
+    "tests/test-o-nome-da-camera-e-a-agulha.py",
     # A RESPOSTA DO BORDO E POR MAQUINA (dono, 07/12/2026): o painel do HD da `bancada` mostrava o
     # "chave desconhecida" de um notebook com app antigo que anunciava como bordo da MESMA embarcacao,
     # por cima da resposta do PC de captura. As linhas de `config_aplicada_bordo` eram uma por

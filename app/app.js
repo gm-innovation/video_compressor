@@ -908,6 +908,17 @@ function catalogosDoHd() {
   return catalogosDaCamera((S.hd || {}).catalogos, S.cameraDoHd);
 }
 
+/* O NOME DE VERDADE DA CÂMERA (037 — dono, 09/12/2026, com o print do seletor dizendo
+   `cam-device-pnp-usb-vid-534d-pid-2109-mi-00-6-37f`): o bordo JÁ publica o rótulo no catálogo
+   (`resumo.camera_rotulo`) e o app JÁ o usava nas listas (`rotuloDe`) — o SELETOR é que caía no mapa de
+   TIPOS (`radar`, `flir`) e, quando o bordo publica o id do dispositivo como tipo, o cliente lia o id.
+   A MESMA fonte da lista: um nome só na tela. */
+function nomeDoCatalogo(tipo) {
+  const cat = ((S.hd || {}).catalogos || []).find((c) => chaveDaCamera(c) === String(tipo));
+  const r = (cat && cat.resumo) || {};
+  return String(r.camera_rotulo || NOMES_DE_TIPO[tipo] || tipo);
+}
+
 /* O SELETOR DE CÂMERA: só existe quando o bordo publica mais de um TIPO (com um só, a tela é a de sempre).
    Feature 012, item 1 (dono, 02/12/2026): mostra o NOME do catálogo, não o tipo cru. */
 function preencherSeletorDeCamera() {
@@ -923,12 +934,10 @@ function preencherSeletorDeCamera() {
   sel.innerHTML = '';
   /* Mapa de tipos para nomes (feature 012): radar → "Radar de óleo", flir → "FLIR (térmica)" — o mesmo
      NOMES_DE_TIPO que a lista usa (uma fonte só, para a tela não dizer dois nomes diferentes). */
-  const nomes = NOMES_DE_TIPO;
   for (const k of chaves) {
     const o = document.createElement('option');
     o.value = k;
-    /* O nome do catálogo: se o tipo está no mapa, usa o nome bonito; senão usa a chave tal qual. */
-    o.textContent = nomes[k] || k;
+    o.textContent = nomeDoCatalogo(k);
     if (k === S.cameraDoHd) o.selected = true;
     sel.appendChild(o);
   }
