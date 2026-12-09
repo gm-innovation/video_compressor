@@ -8,6 +8,6 @@
 - [X] **T006** — a medida da agulha (`MEDICAO DA AGULHA`) no `audit.md`.
 - [X] **T007** — deploy da tela na VPS (`app/app.js`) + `/app/` 200.
 - [X] **T008** — bump 0.65.0 → 0.66.0 + build + release.
-- [ ] **T009** — (sync) a nota do vault.
+- [X] **T009** — (sync) a nota do vault (`20-runbooks/2026-12-09-o-nome-da-camera-e-a-agulha-037.md` + bullet do `index.md`).
 
 Legenda: `[//]` = bloqueado · `[X]` = feito · `[ ]` = a fazer.
