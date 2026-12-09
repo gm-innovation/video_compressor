@@ -8,11 +8,8 @@ Type=simple
 User=__USUARIO__
 WorkingDirectory=__DESTINO__/app
 EnvironmentFile=-__DESTINO__/ambiente
-Environment=LECSOR_TLS_DESTINO=127.0.0.1:__PORTA__
-Environment=LECSOR_TLS_CERT=__DESTINO__/tls/lecsor.crt
-Environment=LECSOR_TLS_CHAVE=__DESTINO__/tls/lecsor.key
-Environment=LECSOR_TLS_PORTA=__PORTA_TLS__
-ExecStart=/usr/bin/env python3 __DESTINO__/app/servidor-linux/proxy-tls.py
+# O lancador usa o python EMBUTIDO no pacote e monta as variaveis do TLS.
+ExecStart=__DESTINO__/iniciar-tls.sh
 Restart=always
 RestartSec=3
 StandardOutput=append:/var/log/lecsor-terra-tls.log

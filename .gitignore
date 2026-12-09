@@ -18,6 +18,8 @@ tools/*.zip
 # ffmpeg/ffprobe que vao EMBUTIDOS no instalador (desktop/baixar-ffmpeg.sh): ~90 MB, nao versionar
 tools/ffmpeg/
 tools/python/
+tools/ffmpeg-linux/
+tools/python-linux/
 tools/.baixando/
 
 ground/mediamtx.log

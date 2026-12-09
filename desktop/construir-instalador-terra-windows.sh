@@ -43,8 +43,14 @@ for lixo in ground/envios ground/medicoes-hd; do rm -rf "$SAIDA/servidor/$lixo";
 find "$SAIDA/servidor" -type d -name __pycache__ -prune -exec rm -rf {} + 2>/dev/null || true
 find "$SAIDA/servidor" -type f \( -name '*.db' -o -name '*.db-wal' -o -name '*.db-shm' \) -delete 2>/dev/null || true
 
-# o python embutido (sem janela: pythonw.exe) e o mediamtx.exe, dentro do pacote
+# o python embutido (sem janela: pythonw.exe), o ffmpeg/ffprobe e o mediamtx.exe, dentro do pacote
+# (a regra do dono, 09/12/2026: o instalador vai com TUDO; o lado terra nunca usa o ffmpeg do cliente)
 cp -a "$RAIZ/tools/python"    "$SAIDA/servidor/python"
+if [ ! -f "$RAIZ/tools/ffmpeg/ffmpeg.exe" ]; then
+  echo "ERRO: falta tools/ffmpeg/ffmpeg.exe — rode antes: bash baixar-ffmpeg.sh" >&2; exit 3
+fi
+mkdir -p "$SAIDA/servidor/tools/ffmpeg"
+cp -a "$RAIZ/tools/ffmpeg/ffmpeg.exe" "$RAIZ/tools/ffmpeg/ffprobe.exe" "$SAIDA/servidor/tools/ffmpeg/"
 mkdir -p "$SAIDA/servidor/tools/mediamtx"
 cp -a "$RAIZ/tools/mediamtx/mediamtx.exe" "$SAIDA/servidor/tools/mediamtx/mediamtx.exe"
 

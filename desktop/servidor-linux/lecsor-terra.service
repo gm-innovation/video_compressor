@@ -7,12 +7,10 @@ Wants=network-online.target
 Type=simple
 User=__USUARIO__
 WorkingDirectory=__DESTINO__/app
-# O ambiente (endereco publico, token de ingestao, chaves) mora fora do codigo, aqui:
+# O ambiente (endereco publico, token de ingestao, chaves, o ffmpeg do pacote) mora fora do codigo, aqui:
 EnvironmentFile=-__DESTINO__/ambiente
-Environment=LECSOR_SRT_HOST=127.0.0.1
-Environment=LECSOR_SRT_PORT=8890
-Environment=LECSOR_BIND=0.0.0.0
-ExecStart=/bin/bash -lc 'exec python3 ground/api.py __PORTA__'
+# O lancador usa o PYTHON e o FFMPEG embutidos no pacote — a maquina do cliente nao precisa ter nada.
+ExecStart=__DESTINO__/iniciar-api.sh
 Restart=always
 RestartSec=3
 StandardOutput=append:/var/log/lecsor-terra.log

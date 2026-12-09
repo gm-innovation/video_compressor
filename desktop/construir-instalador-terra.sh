@@ -25,7 +25,7 @@ SAIDA="$BASE/$NOME"
 # os diretorios de runtime que o lado terra precisa (o resto nao vai: testes, reversa, dist, scratch)
 DIRS=(ground admin app fronts front entrada licenca portal db analytics board)
 
-echo "[terra] montando $NOME (python3 do sistema; mediamtx embutido)"
+echo "[terra] montando $NOME (python + ffmpeg + mediamtx EMBUTIDOS: o cliente nao instala nada)"
 rm -rf "$SAIDA"; mkdir -p "$SAIDA/servidor/tools/mediamtx"
 for d in "${DIRS[@]}"; do
   [ -d "$RAIZ/$d" ] && cp -a "$RAIZ/$d" "$SAIDA/servidor/$d"
@@ -54,20 +54,48 @@ cp -a "$TMP/mediamtx" "$SAIDA/servidor/tools/mediamtx/mediamtx"
 chmod +x "$SAIDA/servidor/tools/mediamtx/mediamtx"
 rm -rf "$TMP"
 
+# --- o PYTHON e o FFMPEG/FFPROBE vao DENTRO do pacote -----------------------------------------------
+# Regra do dono (09/12/2026): "o instalador ja' deve ir com tudo que for necessario ... nao podemos
+# depender do que o cliente tem". Antes disto o lado terra do Linux exigia `python3 >= 3.10` do cliente e
+# usava o ffmpeg do PATH dele. Build que nao MEDE e' build quebrado: sem os dois, este script PARA.
+PY_ORIGEM="$RAIZ/tools/python-linux/$ARQ/python"
+FF_ORIGEM="$RAIZ/tools/ffmpeg-linux/$ARQ"
+# A checagem e' por ARQUIVO (nao por bit de execucao): no Windows o `-x` do MSYS mente para binario que
+# veio de fora (o ffmpeg descompactado saiu 644 — medido 09/12/2026). Quem poe o bit de execucao e' o
+# INSTALADOR, no Linux, depois de descompactar (`instalar-terra.sh`, secao 2).
+[ -f "$PY_ORIGEM/bin/python3" ] \
+  || { echo "FALTA o python do Linux ($ARQ) — rode antes:  bash baixar-python-linux.sh $ARQ" >&2; exit 3; }
+[ -d "$PY_ORIGEM/lib/python3.12/site-packages/psutil" ] \
+  || { echo "o python do Linux ($ARQ) veio sem o psutil — rode:  bash baixar-python-linux.sh $ARQ" >&2; exit 3; }
+echo "[terra] embutindo o python ($ARQ)"
+mkdir -p "$SAIDA/servidor/python"
+cp -a "$PY_ORIGEM/." "$SAIDA/servidor/python/"
+chmod 755 "$SAIDA/servidor/python/bin/"* 2>/dev/null || true
+[ -f "$FF_ORIGEM/ffmpeg" ] && [ -f "$FF_ORIGEM/ffprobe" ] \
+  || { echo "FALTA o ffmpeg/ffprobe do Linux ($ARQ) — rode antes:  bash baixar-ffmpeg-linux.sh $ARQ" >&2; exit 3; }
+echo "[terra] embutindo o ffmpeg/ffprobe ($ARQ)"
+mkdir -p "$SAIDA/servidor/tools/ffmpeg"
+cp -a "$FF_ORIGEM/ffmpeg" "$FF_ORIGEM/ffprobe" "$SAIDA/servidor/tools/ffmpeg/"
+chmod 755 "$SAIDA/servidor/tools/ffmpeg/"* 2>/dev/null || true
+
 # o instalador e as unidades (na raiz do pacote) + o proxy TLS (dentro do servidor)
 cp -a servidor-linux/instalar-terra.sh       "$SAIDA/instalar-terra.sh"
 cp -a servidor-linux/lecsor-terra.service    "$SAIDA/lecsor-terra.service"
 cp -a servidor-linux/lecsor-mediamtx.service "$SAIDA/lecsor-mediamtx.service"
 cp -a servidor-linux/lecsor-terra-tls.service "$SAIDA/lecsor-terra-tls.service"
+cp -a servidor-linux/iniciar-api.sh          "$SAIDA/iniciar-api.sh"
+cp -a servidor-linux/iniciar-tls.sh          "$SAIDA/iniciar-tls.sh"
+cp -a servidor-linux/lecsor-terra.sh         "$SAIDA/lecsor-terra.sh"
 mkdir -p "$SAIDA/servidor/servidor-linux"
 cp -a servidor-linux/proxy-tls.py "$SAIDA/servidor/servidor-linux/proxy-tls.py"
-chmod +x "$SAIDA/instalar-terra.sh"
+chmod +x "$SAIDA/instalar-terra.sh" "$SAIDA/iniciar-api.sh" "$SAIDA/iniciar-tls.sh" "$SAIDA/lecsor-terra.sh"
 
 cat > "$SAIDA/LEIA-ME.md" <<FIM
 # LECSOR Pipeline de Video — lado terra ($NOME)
 
 Este pacote instala o LADO TERRA (a ponta que recebe o video do barco e serve as telas de admin e
-cliente) numa maquina Linux com systemd. Traz o servidor e o mediamtx embutidos.
+cliente) numa maquina Linux. Traz TUDO embutido: o servidor, o mediamtx, o **Python** e o **ffmpeg/
+ffprobe**. A maquina do cliente nao precisa ter nada instalado.
 
 ## Instalar
     tar -xzf $NOME.tar.gz
@@ -78,13 +106,17 @@ O instalador pergunta o **endereco publico** do lado terra (ex.: https://terra.s
 **modo de TLS** (declarado = voce tem proxy proprio; embutido = geramos um certificado auto-assinado).
 
 ## Requisitos
-- Linux com systemd, python3 >= 3.10 e curl. O instalador tenta instalar o psutil.
+- Linux (x86_64 ou arm64), qualquer distro. **Nao precisa de Python nem de ffmpeg instalados** — os dois
+  vao DENTRO do pacote (por isso ele e' grande).
+- Com systemd, o instalador registra os servicos. **Sem systemd** (NAS) ele avisa e voce sobe com
+  `sudo /opt/lecsor-terra/lecsor-terra.sh start`.
 - Portas: 8085/tcp (API), 8890/udp (SRT), 8889/tcp+udp e 8189/udp (WebRTC), 8888/tcp (HLS).
 
 ## Atualizar depois
-Troque o codigo em /opt/lecsor-terra/app e rode:
+Troque o codigo em /opt/lecsor-terra/app e reinicie:
 
-    sudo systemctl restart lecsor-terra lecsor-mediamtx
+    sudo systemctl restart lecsor-terra lecsor-mediamtx     # com systemd
+    sudo /opt/lecsor-terra/lecsor-terra.sh restart          # sem systemd
 
 O arquivo /opt/lecsor-terra/ambiente (endereco e TLS) NAO se perde numa atualizacao.
 FIM

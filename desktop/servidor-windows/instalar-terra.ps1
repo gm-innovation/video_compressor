@@ -61,6 +61,12 @@ $ambiente = [ordered]@{
   LECSOR_TERRA_TLS      = $Tls
   LECSOR_PORTA_API      = "$Porta"
 }
+# o ffmpeg/ffprobe do proprio pacote: o lado terra NUNCA usa o do cliente (ground/ferramentas.py le' estas)
+$ffmpeg = Join-Path $Destino 'app\tools\ffmpeg\ffmpeg.exe'
+if (Test-Path $ffmpeg) {
+  $ambiente['LECSOR_FFMPEG']  = $ffmpeg
+  $ambiente['LECSOR_FFPROBE'] = (Join-Path $Destino 'app\tools\ffmpeg\ffprobe.exe')
+}
 if ($env:LECSOR_TOKEN_INGESTAO) { $ambiente['LECSOR_TOKEN_INGESTAO'] = $env:LECSOR_TOKEN_INGESTAO }
 $json = $ambiente | ConvertTo-Json
 [System.IO.File]::WriteAllText("$Destino\app\ambiente.json", $json, (New-Object System.Text.UTF8Encoding($false)))

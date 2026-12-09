@@ -4,12 +4,15 @@ Este é o passo a passo para instalar **a ponta que recebe o vídeo do barco e s
 cliente) num servidor, VPS ou NAS Linux do cliente. Quem instala é o cliente ou o técnico — não precisa
 saber programar.
 
-O pacote é um único arquivo `.tar.gz` (`lecsor-terra-<versão>-linux-amd64.tar.gz`) e já traz tudo: o
-servidor e o **mediamtx** (a parte que recebe o vídeo) embutidos.
+O pacote é um único arquivo `.tar.gz` (`lecsor-terra-<versão>-linux-<amd64|arm64>.tar.gz`) e já traz
+**tudo** embutido: o servidor, o **mediamtx** (a parte que recebe o vídeo), o **Python** e o **ffmpeg/
+ffprobe**. **A máquina do cliente não precisa ter nada instalado** — nem Python, nem ffmpeg.
 
 ## Antes de começar
 
-- Uma máquina Linux com **systemd** (Ubuntu/Debian e similares), **python3 ≥ 3.10** e acesso à internet.
+- Uma máquina Linux (x86_64 ou ARM64). Não precisa de Python nem de ffmpeg — vêm no pacote.
+  **Com systemd**, o instalador registra os serviços. **Sem systemd** (um NAS, por exemplo), ele avisa e
+  você sobe na mão com `/opt/lecsor-terra/lecsor-terra.sh start`.
 - Um **endereço** para este lado terra — por exemplo `https://terra.suaempresa.com.br`. É por ele que o
   barco entrega o vídeo e o cliente abre a tela. Você precisa apontar o DNS desse endereço para este
   servidor (ou usar o IP/hostname interno, se for só na sua rede).
@@ -59,13 +62,30 @@ servidor e o **mediamtx** (a parte que recebe o vídeo) embutidos.
 | O quê | Onde |
 |---|---|
 | O código (servidor) | `/opt/lecsor-terra/app` |
-| O **ambiente** (endereço, TLS, porta) | `/opt/lecsor-terra/ambiente` |
+| O **Python** do pacote (não use o do sistema) | `/opt/lecsor-terra/app/python` |
+| O **ffmpeg/ffprobe** do pacote | `/opt/lecsor-terra/app/tools/ffmpeg` |
+| O **ambiente** (endereço, TLS, porta, o ffmpeg) | `/opt/lecsor-terra/ambiente` |
+| Os lançadores (API e HTTPS) | `/opt/lecsor-terra/iniciar-api.sh`, `iniciar-tls.sh` |
 | Certificado (modo embutido) | `/opt/lecsor-terra/tls/` |
 | As unidades systemd | `lecsor-mediamtx`, `lecsor-terra` (+ `lecsor-terra-tls` no modo embutido) |
 | Os logs | `/var/log/lecsor-terra.log`, `/var/log/lecsor-mediamtx.log` |
 
-Detalhe importante: o **endereço e o TLS ficam no `ambiente`, fora do código**. Por isso, atualizar o app
-não mexe nas suas configurações.
+Detalhe importante: o **endereço, o TLS e o ffmpeg ficam no `ambiente`, fora do código**. Por isso,
+atualizar o app não mexe nas suas configurações.
+
+## Sem systemd (NAS, container, VPS sem systemd)
+
+Se a máquina não tem systemd, o instalador **não** registra serviço: ele avisa e você sobe na mão:
+
+```
+sudo /opt/lecsor-terra/lecsor-terra.sh start      # sobe o mediamtx, a API e o HTTPS (se houver)
+sudo /opt/lecsor-terra/lecsor-terra.sh status     # o que está rodando + a API respondeu?
+sudo /opt/lecsor-terra/lecsor-terra.sh stop       # desce tudo
+sudo /opt/lecsor-terra/lecsor-terra.sh restart
+```
+
+Os pid e os logs ficam em `/opt/lecsor-terra/run/` e `/opt/lecsor-terra/log/`. Para subir sozinho no
+boot, ponha o `start` no seu agendador (cron `@reboot`, `rc.local`, a tarefa do NAS…).
 
 ## Atualizar a versão depois
 
@@ -76,7 +96,8 @@ não mexe nas suas configurações.
    ```
 3. Reinicie:
    ```
-   sudo systemctl restart lecsor-terra lecsor-mediamtx
+   sudo systemctl restart lecsor-terra lecsor-mediamtx        # com systemd
+   sudo /opt/lecsor-terra/lecsor-terra.sh restart             # sem systemd
    ```
    (No modo embutido, reinicie também `lecsor-terra-tls`.)
 
@@ -85,8 +106,9 @@ O `/opt/lecsor-terra/ambiente` **não se perde** — o endereço continua o mesm
 ## Comandos úteis
 
 ```
-sudo systemctl status lecsor-terra lecsor-mediamtx    # está rodando?
+sudo systemctl status lecsor-terra lecsor-mediamtx    # está rodando? (com systemd)
 sudo journalctl -u lecsor-terra -n 50                 # o que aconteceu de errado
+sudo /opt/lecsor-terra/lecsor-terra.sh status         # sem systemd: o que está rodando
 curl -s http://127.0.0.1:8085/api/saude               # a API responde?
 ```
 
@@ -123,6 +145,12 @@ Para ver se está rodando: `schtasks /Query /TN LECSOR-Terra /V /FO LIST`.
 ## Perguntas comuns
 
 **Preciso de Docker?** Não. O mediamtx vai embutido e roda como serviço comum.
+
+**Preciso instalar Python ou ffmpeg?** Não. Os dois vão **dentro** do pacote — o lado terra nunca usa o
+que estiver na máquina. (É por isso que o `.tar.gz` é grande, na casa das centenas de MB.)
+
+**O pacote serve para ARM (NAS ARM, Raspberry)?** Sim — há um pacote `arm64` além do `amd64`. Baixe o da
+arquitetura da máquina (`uname -m`: `x86_64` → `amd64`; `aarch64` → `arm64`).
 
 **Preciso de nginx?** Não. Se você já tem um proxy/HTTPS, escolha o modo `declarado`; se não tem, escolha
 `embutido` e o próprio instalador põe um HTTPS simples na frente.
