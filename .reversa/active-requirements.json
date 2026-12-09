@@ -4,13 +4,21 @@
   "feature-id": "036-a-troca-de-camera-avisa",
   "short-name": "a-troca-de-camera-avisa",
   "started-at": "2026-12-09T00:00:00-03:00",
-  "updated-at": "2026-12-09T00:00:00-03:00",
-  "current-stage": "requirements",
+  "updated-at": "2026-12-09T12:00:00-03:00",
+  "current-stage": "sync",
   "stages-completed": [
-    "requirements"
+    "requirements",
+    "clarify",
+    "plan",
+    "to-do",
+    "coding",
+    "audit"
   ],
   "artifacts": {
-    "requirements": "_reversa_forward/036-a-troca-de-camera-avisa/requirements.md"
+    "requirements": "_reversa_forward/036-a-troca-de-camera-avisa/requirements.md",
+    "roadmap": "_reversa_forward/036-a-troca-de-camera-avisa/roadmap.md",
+    "actions": "_reversa_forward/036-a-troca-de-camera-avisa/actions.md",
+    "audit": "_reversa_forward/036-a-troca-de-camera-avisa/audit.md"
   },
   "hermes-plan": ".hermes/plans/2026-12-09-a-troca-de-camera-avisa.md",
   "feature-anterior": {
@@ -18,7 +26,7 @@
     "short-name": "o-envio-que-volta-sozinho"
   },
   "round": "0.65.0",
-  "note": "Pedido do dono (09/12/2026, verbatim): \"quando eu seleciono uma camera ... fica aparecendo ainda a primeira na tela sem nenhum aviso ... precisa ter algo que mostre o usuario que o comando esta em execussao. corrija a grafia de camara para camera\". Causa medida no codigo: o change do #hd-camera (app/app.js:3174) nao fecha o trecho aberto (a troca de ABA ja fecha, :3184) -> o player mantem o quadro da camera anterior; e o unico texto de estado (pintaEstadoDoTrecho, :2081) nao cobre a troca. Requirements escrito (RF-01..RF-05); 1 [DUVIDA] (qual etapa demora). Proximo: clarify/plan/to-do.",
+  "note": "PUBLICADA no commit a556a73 (v0.65.0). A troca de camera FECHA o trecho e AVISA (aviso no palco, role=status, sai sozinho); o rotulo do seletor virou \"camera\". Prova nova tests/test-a-troca-de-camera-avisa.py: VERMELHO no codigo de 0.64.0 (12 falhas) e verde agora, na tela real. Deploy da tela na VPS (app/ + fronts/, /app/ 200). Fora de escopo declarado: a agulha da fita (D5 da 035, nao medida) e o nome cru no seletor (cam-device-pnp-...).",
   "feature": "a-troca-de-camera-avisa",
   "closed-features": [
     {

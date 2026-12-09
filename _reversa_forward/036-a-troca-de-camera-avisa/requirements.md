@@ -95,16 +95,25 @@ Cenário: a grafia
 
 ## 9. Esclarecimentos
 
-> Nenhuma sessão de dúvidas registrada ainda. Rode `/reversa-clarify` quando houver `[DÚVIDA]` pendente.
+**Sessão de 09/12/2026 (respondida pelo dono: "1. sim / 2. sim / 3. sim").** As três dúvidas de desenho
+fecharam no mesmo dia, antes de qualquer linha de código:
+- **D1 — a troca de câmera fecha o trecho aberto?** SIM (a mesma regra da troca de aba). É o que tira o
+  quadro da câmera anterior da tela.
+- **D2 — onde mora o aviso de trabalho em andamento?** No **palco do trecho**, com `role="status"`.
+- **D3 — a 035 fica pausada com o D5 em aberto?** SIM — a 036 fica só com o pedido do dono.
+
+A `[DÚVIDA]` da §10 ("qual etapa demora") ficou **coberta pelo escopo**: o aviso vale para os TRÊS comandos
+(troca de câmera, troca de dia e trecho sendo buscado), então atende a qualquer das leituras.
 
 ## 10. Lacunas
 
-- 🔴 [DÚVIDA] O pedido cita "demora um pouco pra outra entrar": a demora é (a) o pedido do trecho ao bordo
-  (aí o aviso é o do player, `pintaEstadoDoTrecho`) ou (b) a fita/catálogo da câmera nova? Confirmar o passo
-  exato na tela antes de fechar o P0.
+- (resolvida em 09/12/2026 — ver §9) A demora relatada não pôde ser medida no navegador do dono (o login do
+  app não se digita em chat), e por isso o aviso cobre os TRÊS comandos. Fica como ponto de OBSERVAÇÃO para
+  ele: se ainda houver uma etapa sem aviso na tela dele, ela vira uma linha no próximo round.
 
 ## 11. Histórico de alterações
 
 | Data | Alteração | Autor |
 |------|-----------|-------|
 | 2026-12-09 | Versão inicial gerada por `/reversa-requirements` | reversa |
+| 2026-12-09 | Esclarecimentos do dono (D1–D3) e a dúvida da §10 resolvida pelo escopo | reversa-clarify |
