@@ -3050,6 +3050,30 @@ async function areaDaEmpresa(t, empresa) {
    conseguiu medir, nunca "ok" por omissao. */
 function tomDaSaude(estado) { return ({ ok: 'ok', atencao: 'alerta', problema: 'ruim' })[estado] || 'neutro'; }
 
+/* O USO DA GRAVAÇÃO EM GB (dono, 09/12/2026: "preciso saber quanto está sendo utilizado pela gravação,
+   não apenas em porcentagem, mas também em GB"). O selo dizia o `% usado` do DISCO INTEIRO (66,2% do
+   C:) — que não responde à pergunta: a gravação tem medida própria (os `bytes` da pasta) e uma cota
+   escolhida. A régua do GB é a MESMA da cota (`cota_bytes` = `cota_gb` × 1024³, em `gravacao_continua`),
+   por isso a fração bate. Sem retrato, diz que não mediu — nunca um número inventado. */
+function textoDaGravacao(s) {
+  const b = s.hd_radar_bytes;
+  if (b === null || b === undefined || b === '') return 'gravação sem medida';
+  const usado = Number(b) / (1024 * 1024 * 1024);
+  const temCota = s.hd_escolha_cota_gb !== null && s.hd_escolha_cota_gb !== undefined && s.hd_escolha_cota_gb !== '';
+  const cota = Number(s.hd_escolha_cota_gb);
+  const pct = (temCota && cota > 0) ? Math.round(100 * usado / cota) : null;
+  return 'gravação ' + usado.toFixed(1).replace('.', ',') + ' GB'
+    + (temCota ? ' de ' + cota.toFixed(0) + ' GB' : '')
+    + (pct !== null ? ' (' + pct + '%)' : '');
+}
+
+function tomDaGravacao(s) {
+  const b = Number(s.hd_radar_bytes), cota = Number(s.hd_escolha_cota_gb);
+  if (!b || !cota || cota <= 0) return 'neutro';
+  const pct = 100 * (b / (1024 * 1024 * 1024)) / cota;
+  return pct >= 90 ? 'ruim' : (pct >= 80 ? 'alerta' : 'neutro');
+}
+
 function painelDeSaude(emb, cfg) {
   const s = emb.saude || {};
   const cx = document.createElement('div'); cx.className = 'saude-emb';
@@ -3064,7 +3088,7 @@ function painelDeSaude(emb, cfg) {
   linha.appendChild(seloDe(tomDaSaude(s.estado), 'saúde: ' + s.estado));
   linha.appendChild(seloDe('neutro', 'CPU ' + num(s.cpu_pct, '%')));
   linha.appendChild(seloDe('neutro', 'memória ' + num(s.memoria_pct, '%')));
-  linha.appendChild(seloDe('neutro', 'HD do radar ' + num(s.hd_radar_usado_pct, '% usado')));
+  linha.appendChild(seloDe(tomDaGravacao(s), textoDaGravacao(s)));
   linha.appendChild(seloDe(s.ffmpeg === false ? 'ruim' : (s.ffmpeg ? 'ok' : 'neutro'),
     'ffmpeg ' + (s.ffmpeg === false ? 'ausente' : (s.ffmpeg ? 'presente' : 'sem medida'))));
   linha.appendChild(seloDe(s.mediamtx ? 'ok' : 'alerta', 'mediamtx ' + (s.mediamtx ? 'ativo' : 'sem medição')));

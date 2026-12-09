@@ -1,10 +1,10 @@
 {
   "schema-version": 1,
-  "feature-dir": "_reversa_forward/040-o-instalador-do-terra-vai-com-tudo",
-  "feature-id": "040-o-instalador-do-terra-vai-com-tudo",
-  "short-name": "o-instalador-do-terra-vai-com-tudo",
+  "feature-dir": "_reversa_forward/041-o-uso-da-gravacao-em-gb-e-o-teto-que-o-cliente-ve",
+  "feature-id": "041-o-uso-da-gravacao-em-gb-e-o-teto-que-o-cliente-ve",
+  "short-name": "o-uso-da-gravacao-em-gb-e-o-teto-que-o-cliente-ve",
   "started-at": "2026-12-09T00:00:00-03:00",
-  "updated-at": "2026-12-10T00:30:00-03:00",
+  "updated-at": "2026-12-09T16:10:00-03:00",
   "current-stage": "sync",
   "stages-completed": [
     "requirements",
@@ -15,18 +15,18 @@
     "audit"
   ],
   "artifacts": {
-    "requirements": "_reversa_forward/040-o-instalador-do-terra-vai-com-tudo/requirements.md",
-    "roadmap": "_reversa_forward/040-o-instalador-do-terra-vai-com-tudo/roadmap.md",
-    "actions": "_reversa_forward/040-o-instalador-do-terra-vai-com-tudo/actions.md",
-    "audit": "_reversa_forward/040-o-instalador-do-terra-vai-com-tudo/audit.md"
+    "requirements": "_reversa_forward/041-o-uso-da-gravacao-em-gb-e-o-teto-que-o-cliente-ve/requirements.md",
+    "roadmap": "_reversa_forward/041-o-uso-da-gravacao-em-gb-e-o-teto-que-o-cliente-ve/roadmap.md",
+    "actions": "_reversa_forward/041-o-uso-da-gravacao-em-gb-e-o-teto-que-o-cliente-ve/actions.md",
+    "audit": "_reversa_forward/041-o-uso-da-gravacao-em-gb-e-o-teto-que-o-cliente-ve/audit.md"
   },
-  "hermes-plan": ".hermes/plans/2026-12-09-o-instalador-do-terra-vai-com-tudo.md",
+  "hermes-plan": ".hermes/plans/2026-12-09-o-uso-da-gravacao-em-gb-e-o-teto-que-o-cliente-ve.md",
   "feature-anterior": {
-    "feature-dir": "_reversa_forward/039-o-trecho-do-dia-escolhido-nao-abre",
-    "short-name": "o-trecho-do-dia-escolhido-nao-abre"
+    "feature-dir": "_reversa_forward/040-o-instalador-do-terra-vai-com-tudo",
+    "short-name": "o-instalador-do-terra-vai-com-tudo"
   },
-  "round": "sem versão nova (VERSION segue 0.66.0; a regra do dono é não empacotar antes do teste dele) — os assets do lado terra do release v0.66.0 foram trocados: o instalador do terra passa a levar Python + ffmpeg/ffprobe + psutil, com pacote arm64 e caminho sem systemd",
-  "note": "Donos verbatim: 'o instalador ja deve ir com tudo que for necessario, da mesma forma que o app de captura, nao podemos depender do que o cliente tem ... ele ja leva empacotado tudo que precisa'. Medido: o terra Linux exigia python3>=3.10 do cliente, nao tinha ffmpeg nenhum e o psutil vinha de pip; so amd64 publicado; sem systemd nao instalava; e o pacote estava atras do main (sem 038/039).",
+  "round": "sem versão nova (VERSION segue 0.66.0; a regra do dono é não empacotar antes do teste dele) — a correção entra no main e na VPS: a tela do admin mostra o uso da gravação em GB e o tempo da transmissão passa a ser o teto que o ADMIN publicou para a embarcação",
+  "note": "Donos verbatim: 'preciso saber quanto esta sendo utilizado pela gravacao, nao apenas em porcentagem, mas tambem em GB' e 'nao tem tempo do proprio cliente, quem define o tempo e o admin, e eu selecionei 15 minutos e na transmissao o cronometro inicia em 30 minutos'. Medido: o selo do painel era o % do DISCO INTEIRO (66,2% do C:) e a gravacao (12,5 GB de 50 GB) nao aparecia; e o POST /api/transmissao/iniciar lia o cadastro orfao do cliente (1800 s) ignorando o teto_s de 900 s publicado — a tela abria em 29:59 e o bordo cortava em 15:00.",
   "feature": "o-trecho-do-dia-escolhido-nao-abre",
   "closed-features": [
     {

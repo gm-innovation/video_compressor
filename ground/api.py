@@ -659,6 +659,67 @@ def aplicar_teto_do_produto(segundos: int) -> tuple[int, bool]:
     return int(segundos), False
 
 
+def tempo_do_cliente(usuario_id: str) -> int:
+    """O tempo que ESTE cliente tinha configurado no cadastro antigo (a tela saiu do cliente).
+
+    Sobrevive como ULTIMO recurso: quem manda no tempo e' o `teto_s` que o ADMIN publicou para a
+    embarcacao (ver `teto_da_embarcacao`). Sem linha no cadastro, vale o padrao do produto.
+    """
+    with conexao() as c:
+        r = c.execute("SELECT tempo_maximo_s FROM configs_do_cliente WHERE usuario_id=?",
+                      (usuario_id,)).fetchone()
+    return int(r["tempo_maximo_s"]) if r else TEMPO_MAXIMO_PADRAO
+
+
+def teto_da_embarcacao(embarcacao_id: str) -> int:
+    """O teto de transmissao que o ADMIN publicou para a embarcacao (`teto_s`) — a FONTE UNICA do tempo.
+
+    Dono, 09/12/2026: *"nao tem tempo do proprio cliente, quem define o tempo e' o admin"*. E' o MESMO
+    valor que o bordo aplica (`config_aplicada_bordo`), entao a tela do cliente e o bordo passam a
+    concordar. ZERO = nada publicado (o tempo cai no pedido/cadastro do cliente).
+    """
+    try:
+        with conexao() as c:
+            r = c.execute("""SELECT valor FROM config_bordo
+                             WHERE embarcacao_id=? AND camera_id='' AND chave='teto_s'""",
+                          (embarcacao_id,)).fetchone()
+        v = int(str(r["valor"]).strip()) if r else 0
+    except Exception:
+        return 0
+    return v if 60 <= v <= 7200 else 0
+
+
+def duracao_da_transmissao(embarcacao_id: str, usuario_id: str, pedido=None) -> tuple[int, bool]:
+    """Quanto dura a sessao de transmissao, em UM lugar so'. Devolve (segundos, cortado_pelo_teto).
+
+    A ordem (dono, 09/12/2026 — "quem define o tempo e' o admin"): o `teto_s` publicado para a
+    embarcacao MANDA; sem ele, vale o pedido do cliente (ou o cadastro antigo dele); por cima de tudo, o
+    teto do PRODUTO corta. Pedido fora da lista do produto volta 0 — a borda recusa (422).
+    """
+    if pedido in (None, ""):
+        seg = tempo_do_cliente(usuario_id) or TEMPO_MAXIMO_PADRAO
+    else:
+        try:
+            seg = int(pedido)
+        except Exception:
+            return 0, False
+        if seg not in TEMPOS_DE_TRANSMISSAO:
+            return 0, False
+    cortado = False
+    teto = teto_da_embarcacao(embarcacao_id)
+    if teto and teto != seg:
+        # O ADMIN MANDA: o tempo dele SUBSTITUI o que o cliente pediu/ tinha (nao e' so' um corte).
+        cortado = seg > teto
+        seg = teto
+    seg, cortado_pelo_produto = aplicar_teto_do_produto(seg)
+    fixado = tempo_maximo_do_produto()
+    if fixado:
+        if seg != fixado:
+            cortado = True
+        seg = fixado
+    return seg, bool(cortado or cortado_pelo_produto)
+
+
 def enfileirar_ordem(embarcacao_id: str, camera_id: str, fluxo_id: str, acao: str,
                      motivo: str = "", transmissao_id: str = "") -> dict:
     """Poe a ordem na fila do bordo. A acao NASCE no lado terra: o bordo so' obedece (sem tecnico)."""
@@ -1965,6 +2026,11 @@ def _saude_resumida(embarcacao_id: str) -> dict:
         "hd_radar_usado_pct": (hd or {}).get("usado_pct"), "hd_radar_livre_gb": (hd or {}).get("livre_gb"),
         "hd_radar_total_gb": (hd or {}).get("total_gb"), "hd_escolha_cota_gb": (hd or {}).get("cota_gb"),
         "hd_escolha_origem": (hd or {}).get("origem_da_escolha") or "",
+        # O USO DA GRAVACAO EM GB (dono, 09/12/2026: "preciso saber quanto está sendo utilizado pela
+        # gravação, não apenas em porcentagem, mas também em GB"). O `hd_radar_usado_pct` acima e' do
+        # DISCO INTEIRO (66,2% do C:) e nao responde a pergunta: a gravacao tem medida propria — o
+        # `bytes` da PASTA e a `cota_gb` que o admin escolheu (as duas ja' vinham no retrato do bordo).
+        "hd_radar_bytes": (hd or {}).get("bytes"), "hd_radar_blocos": (hd or {}).get("blocos"),
         "ffmpeg": ff.get("presente"), "ffmpeg_versao": ff.get("versao") or ff.get("erro") or "",
         "mediamtx": bool((r.get("mediamtx") or {}).get("ativo")),
         "mediamtx_caminhos": (r.get("mediamtx") or {}).get("caminhos"),
@@ -3709,11 +3775,8 @@ class Handler(SimpleHTTPRequestHandler):
         return bool(esperado) and hmac.compare_digest(recebido, esperado)
 
     def _tempo_do_cliente(self, usuario_id: str) -> int:
-        """Tempo maximo que ESTE cliente configurou na tela de configuracao."""
-        with conexao() as c:
-            r = c.execute("SELECT tempo_maximo_s FROM configs_do_cliente WHERE usuario_id=?",
-                          (usuario_id,)).fetchone()
-        return int(r["tempo_maximo_s"]) if r else TEMPO_MAXIMO_PADRAO
+        """Tempo maximo que ESTE cliente configurou na tela de configuracao (ver `tempo_do_cliente`)."""
+        return tempo_do_cliente(usuario_id)
 
     def _transmissao_aberta(self, usuario_email: str, camera_id: str):
         with conexao() as c:
@@ -4409,9 +4472,12 @@ class Handler(SimpleHTTPRequestHandler):
                        ORDER BY criada_em DESC LIMIT 100""", (emb,)).fetchall()]
             teto = tempo_maximo_do_produto()
             oferecidos = [t for t in TEMPOS_DE_TRANSMISSAO if not teto or t <= teto] or [TEMPO_MAXIMO_PADRAO]
-            meu_tempo = self._tempo_do_cliente(u["id"])
-            if teto and meu_tempo > teto:
-                meu_tempo = teto          # o teto do produto manda
+            # O MESMO numero que a sessao vai usar: o `teto_s` publicado pelo ADMIN para a embarcacao
+            # manda (dono, 09/12/2026 — "quem define o tempo e' o admin"). O cronometro da tela do
+            # cliente abre no mesmo tempo do bordo. Ver `duracao_da_transmissao`.
+            meu_tempo, _ = duracao_da_transmissao(emb, u["id"], None)
+            if meu_tempo <= 0:
+                meu_tempo = TEMPO_MAXIMO_PADRAO
             return self._json(200, {"agora": em_iso(), "embarcacao_id": emb,
                                     "tempos": oferecidos,
                                     "tempo_maximo_s": meu_tempo,
@@ -6201,22 +6267,15 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._json(422, {"erro": "esta camera esta desativada"})
             if not pode_ver_camera(u, cam):
                 return self._json(403, {"erro": "esta camera nao e' da sua empresa"})
-            seg_bruto = d.get("segundos_max")
-            seg = self._tempo_do_cliente(u["id"]) if seg_bruto in (None, "") else seg_bruto
-            try:
-                seg = int(seg)
-            except Exception:
+            # O TEMPO E' DO ADMIN (dono, 09/12/2026: "nao tem tempo do proprio cliente, quem define o
+            # tempo e' o admin"): o `teto_s` publicado para a EMBARCACAO manda — a mesma fonte que o
+            # cronometro da tela do cliente le. Antes esta linha lia o cadastro orfao do cliente (1800
+            # s) e o `teto_s` de 900 s nao era lido em lugar nenhum: a sessao durava 30 min e o bordo
+            # cortava em 15. Ver `duracao_da_transmissao`.
+            seg, cortado_pelo_teto = duracao_da_transmissao(cam["embarcacao_id"], u["id"],
+                                                            d.get("segundos_max"))
+            if seg <= 0:
                 return self._json(422, {"erro": f"tempo invalido; escolha um de {list(TEMPOS_DE_TRANSMISSAO)}"})
-            if seg not in TEMPOS_DE_TRANSMISSAO:
-                return self._json(422, {"erro": f"tempo fora da lista; escolha um de {list(TEMPOS_DE_TRANSMISSAO)}"})
-            seg, cortado_pelo_teto = aplicar_teto_do_produto(seg)   # o teto do produto manda na lista do cliente
-            fixado = tempo_maximo_do_produto()
-            if fixado:
-                # dono (19/11/2026): "todas as configuracoes serao feitas por mim (admin)". O tempo da
-                # sessao e' FIXADO pelo admin — o que o cliente escolheu na tela nao vale aqui.
-                if seg != fixado:
-                    cortado_pelo_teto = True
-                seg = fixado
             with conexao() as c:
                 _man = c.execute("SELECT manual FROM desejo_camera WHERE camera_id=?",
                                  (cam_id,)).fetchone()
@@ -6262,7 +6321,11 @@ class Handler(SimpleHTTPRequestHandler):
             auditar(u, "transmissao_pedida", f"{cam_id} ({texto_do_tempo(seg)}) — {quem}",
                     self.client_address[0])
             return self._json(201, {"ok": True, "transmissao": self._json_transmissao(linha),
-                                    "cortado_pelo_teto_do_produto": bool(cortado_pelo_teto),
+                                    # `cortado_pelo_teto` = o tempo saiu menor do que o pedido (pelo teto
+                                    # do ADMIN ou pelo do produto). A chave antiga fica so' para o teto
+                                    # do produto (nada le, mas nao mente).
+                                    "cortado_pelo_teto": bool(cortado_pelo_teto),
+                                    "cortado_pelo_teto_do_produto": bool(cortado_pelo_teto and tempo_maximo_do_produto()),
                                     "ordem": ordem}, {"Cache-Control": "no-store"})
         if rota.startswith("/api/transmissao/") and rota.endswith("/batimento"):
             # "estou aqui": enquanto a tela bate, a sessao vive. Sem batimento por

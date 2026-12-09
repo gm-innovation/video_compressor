@@ -77,7 +77,10 @@ def semear(banco: pathlib.Path) -> None:
         "versao_app": "0.12.0", "uptime_s": 7200,
         "cpu_pct": 42.0, "memoria_pct": 61.0, "memoria_livre_mb": 5120.0,
         "discos": [{"nome": "aplicativo", "total_gb": 500.0, "livre_gb": 410.0, "usado_pct": 18.0},
-                   {"nome": "hd do radar", "total_gb": 2000.0, "livre_gb": 1250.0, "usado_pct": 37.5, "blocos": 48}],
+                   # `bytes` = o tamanho da PASTA da gravacao e `cota_gb` = a cota escolhida: e' o que o
+                   # selo da gravacao mostra em GB (rodada 041; antes so' havia o % do disco inteiro).
+                   {"nome": "hd do radar", "total_gb": 2000.0, "livre_gb": 1250.0, "usado_pct": 37.5,
+                    "blocos": 48, "bytes": 12000000000, "cota_gb": 50}],
         "ffmpeg": {"presente": True, "caminho": "C:/tools/ffmpeg.exe", "versao": "ffmpeg version 7.1"},
         "dispositivos_video": {"quantos": 5, "nomes": ["USB Video Device"]},
         "agente": {"laco_vivo": True, "idade_s": 3},
@@ -191,7 +194,11 @@ def main() -> int:
             checar("e a memoria '61%'", "61%" in corpo)
             checar("e o ffmpeg presente", "ffmpeg presente" in corpo)
             checar("e o mediamtx ativo", "mediamtx ativo" in corpo)
-            checar("e o HD do radar", "HD do radar" in corpo)
+            # Rodada 041: o painel deixou de mostrar o % do DISCO INTEIRO ("HD do radar N% usado") e
+            # passou a mostrar o uso da GRAVACAO em GB, com a fracao da cota (dono: "preciso saber
+            # quanto esta sendo utilizado pela gravacao, nao apenas em porcentagem, mas tambem em GB").
+            checar("e o uso da gravacao em GB com a fracao da cota",
+                   "gravação 11,2 GB de 50 GB (22%)" in corpo, corpo[:600].replace("\n", " | "))
             checar("sem erro de JS na tela", not erros, "; ".join(erros[:3]))
             navegador.close()
 
