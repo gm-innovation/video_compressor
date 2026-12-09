@@ -7,7 +7,7 @@
 - [X] **T005** — a prova é VERMELHA no código de 0.66.0 (sem a 038) e verde com ela.
 - [X] **T006** — a prova entra na regressão (`tools/regressao-0130.py`).
 - [X] **T007** — deploy da tela na VPS (`app/app.js`) e `/app/` 200.
-- [ ] **T008** — (sync) a nota do vault + o plano aprovado.
+- [X] **T008** — (sync) a nota do vault (`20-runbooks/2026-12-09-o-dez-segundos-atravessa-o-bloco-038.md` + bullet do `index.md`).
 
 Legenda: `[//]` = bloqueado · `[X]` = feito · `[ ]` = a fazer.
 Nota: **sem bump/release** — a regra do dono é não empacotar antes do teste dele.
