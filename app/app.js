@@ -1592,24 +1592,21 @@ function ligarTrilha() {
         tocarTrecho(lim.primeiro.camera_id, lim.primeiro.arquivo);
       }
     } else {
-      /* O CLIQUE NA FITA NAO APAGA O TRECHO MARCADO E NAO TROCA A IMAGEM POR UMA TELA VAZIA (dono,
-         02/12/2026, sobre a 0.48.0: "quando clico na faixa o player fecha, esta' cheio de bugs").
-         O que o clique fazia: zerava `S.selecao`/`S.intervalo` (o trecho marcado sumia e a barra de acoes
-         fechava — a fita pulava) e trocava o trecho do cliente pelo bloco debaixo do ponteiro, que ainda
-         nao tem bytes — e sem bytes a caixa do video esconde (`pintaEstadoDoTrecho`): a tela ficava vazia
-         e parecia o player fechando.
-         O que ele FAZ agora: leva o cursor, PEDE o bloco apontado ao bordo (a regra do DVR que o dono
-         escreveu: "clique = levar o cursor e assistir dali") e so' TROCA o trecho quando o bloco
-         apontado ja' tem bytes em terra — ou quando nao ha nada tocando. O trecho marcado so' sai no
-         "limpar". */
+      /* O CLIQUE NA FITA NAO APAGA O TRECHO MARCADO (dono, 02/12/2026, sobre a 0.48.0: "quando clico na
+         faixa o player fecha, esta' cheio de bugs"): a marcação e o intervalo do cliente ficam de pé — o
+         trecho marcado só sai no "limpar".
+         O QUE O CLIQUE FAZ (039, dono 09/12/2026: "quando eu seleciono um ponto da fita pra ver, que seja
+         carregado e comece a transmitir na tela, como deveria ser"): leva o cursor, PEDE o bloco apontado
+         ao bordo e APONTA O TRECHO PARA ELE (a regra do DVR: "clique = levar o cursor e assistir dali").
+         A guarda que só trocava quando o bloco já tinha bytes em terra deixava o pior caso medido: o pedido
+         nascia, o bordo mandava, e a tela ficava no trecho velho PARA SEMPRE (o pedido de 08/12 20:39 veio
+         com 3,7 MB e o título seguiu em "09/12/2026 09:59:01"). Sem bytes, quem aparece é a frase de estado
+         do player ("o bordo está enviando este trecho…") — a caixa do <video> esconde sozinha
+         (`pintaEstadoDoTrecho`), não é tela vazia — e o vídeo abre assim que os primeiros bytes chegam. O
+         `tocarTrecho` já cria o pedido quando ele não existe. */
       S.cursor = a.base;
       const b = blocoDoCursor(S.blocosDoDia);
-      if (b) {
-        pedirSeFalta(b.camera_id, b.arquivo);
-        if (!S.tocando || trechoTemBytes(pedidoDoTrecho(b.camera_id, b.arquivo))) {
-          tocarTrecho(b.camera_id, b.arquivo);
-        }
-      }
+      if (b) tocarTrecho(b.camera_id, b.arquivo);
     }
     desenharLinhaDoDia();
   };
@@ -3242,21 +3239,30 @@ function esconderTrabalhando() {
   if (el) el.hidden = true;
 }
 
+/* O TRECHO PERTENCE AO DIA (039, dono 09/12/2026: "selecionei o dia 08/12 (ontem) … mas não carrega").
+   Trocar o dia fecha o trecho aberto — a MESMA regra do seletor de câmera (`:3269`, rodada 036) e das abas
+   (`:3285`). Sem isto o player ficava com o quadro e o título de OUTRO dia (medido: a fita em 08/12 e o
+   título do trecho em "09/12/2026 09:59:01"), e o clique no bloco apontado não trocava a imagem. */
+const fecharOTrechoDoDia = () => { S.tocando = null; };
 const campoDia = $('hd-de-data');
 if (campoDia) campoDia.addEventListener('change', () => {
+  fecharOTrechoDoDia();
   S.cursor = null; S.selecao = null; desenharTela(); mostrarTrabalhando('mudando o dia…');
 });
 const botaoDiaAntes = $('hd-dia-antes');
 if (botaoDiaAntes) botaoDiaAntes.addEventListener('click', () => {
+  fecharOTrechoDoDia();
   andarDia(-1); desenharTela(); mostrarTrabalhando('mudando o dia…');
 });
 const botaoDiaDepois = $('hd-dia-depois');
 if (botaoDiaDepois) botaoDiaDepois.addEventListener('click', () => {
+  fecharOTrechoDoDia();
   andarDia(1); desenharTela(); mostrarTrabalhando('mudando o dia…');
 });
 const botaoHoje = $('hd-hoje');
 if (botaoHoje) botaoHoje.addEventListener('click', () => {
   const campo = $('hd-de-data'); if (campo) campo.value = '';
+  fecharOTrechoDoDia();
   S.cursor = null; S.selecao = null; desenharTela(); mostrarTrabalhando('voltando para hoje…');
 });
 /* A CÂMERA DA VEZ (feature 010, F4): trocar de câmera é trocar a fita, o acervo e o player dela.

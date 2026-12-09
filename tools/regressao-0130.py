@@ -115,6 +115,11 @@ PROVAS = (
     # do bloco emenda no proximo, `aoTerminarSlot`); o recuo nao tinha espelho. Agora o recuo do inicio do
     # bloco abre o bloco ANTERIOR e cai a `d - 7` — sem vazar do trecho nem do dia.
     "tests/test-o-dez-segundos-atravessa-o-bloco.py",
+    # O TRECHO DO DIA ESCOLHIDO ABRE (dono, 09/12/2026: "selecionei o dia 08/12 … mas nao carrega" e "eu so
+    # preciso que quando eu seleciono um ponto da fita pra ver, que seja carregado e comece a transmitir na
+    # tela"). Trocar o dia fecha o trecho e o clique na fita APONTA o trecho para o bloco clicado (mesmo sem
+    # bytes em terra: o player diz "o bordo esta' enviando" e toca quando os bytes chegam).
+    "tests/test-o-trecho-do-dia-escolhido-nao-abre.py",
     # A RESPOSTA DO BORDO E POR MAQUINA (dono, 07/12/2026): o painel do HD da `bancada` mostrava o
     # "chave desconhecida" de um notebook com app antigo que anunciava como bordo da MESMA embarcacao,
     # por cima da resposta do PC de captura. As linhas de `config_aplicada_bordo` eram uma por
