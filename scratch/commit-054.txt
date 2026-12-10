@@ -1,0 +1,35 @@
+054 — a tela de Gravações POR EMBARCAÇÃO (o observador escolhe de qual barco é o radar)
+
+Dono (10/12/2026, com print): "a tela de gravacoes do observador esta igual ao do cliente normal, como o
+observador vai selecionar qual dos radares de qual embarcacao ele quer visualizar/gravar a linha do tempo?"
+e a solucao que ele propos e aprovou: "e se houvessem sublinks no sidebar? Gravacoes > Empresa1 >
+Embarcacao1 Embarcacao2 Embarcacao3; Empresa2 > Embarcacao1".
+
+MEDIDO ANTES (scratch/mede-053b-gravacoes.py, 3 embarcacoes / 9 blocos): o seletor de embarcacoes nao
+aparecia em Gravacoes (o #embarcacao morava DENTRO de #controles e o desenharTela() escondia #controles em
+toda tela que nao fosse o Radar ao vivo); a chave da camera e' o TIPO, entao os radares de todos os barcos
+caiam no mesmo balde e a linha do tempo desenhava UMA faixa: "16:05 -> 16:11 · 9 bloco(s) · costurados sem
+emenda" — com 3 embarcacoes diferentes dentro.
+
+O QUE MUDOU
+- app/index.html: #embarcacao saiu de #controles (agora irmao); nasceu #arvore-grav sob o item Gravacoes.
+- app/app.js: desenharArvoreDeGravacoes() (empresa > embarcacao, com "sem HD publicado"), S.embarcacaoDoHd,
+  embarcacoesDoHd(), carregarHd() com ?embarcacao=; desenharTela() decide o seletor POR TELA (Radar ao vivo
+  sempre; Gravacoes so' para o cliente com 2+ embarcacoes); a faixa passa a dizer DE QUEM e' o trecho e, com
+  mais de uma embarcacao, NAO afirma mais "costurados sem emenda"; recarregarPelaSelecao() recarrega o HD.
+- ground/api.py: /api/hd/catalogo do observador devolve a EMPRESA de cada embarcacao e o que cada uma TEM
+  publicado (catalogos/tipos) e honra ?embarcacao= (a mesma regra de escopo do Radar ao vivo); a rota do
+  cliente tambem honra ?embarcacao= e devolve embarcacao_nome.
+- fronts/vms.css: a arvore no menu (nome na linha inteira, aviso "sem HD publicado" abaixo, em letra menor).
+
+PROVA
+- tests/e2e-gravacoes-por-embarcacao.py (NOVO): 18 checagens A-H, com servidor e navegador de verdade —
+  a arvore existe e lista as empresas/embarcacoes; a sem HD aparece marcada; em "todas" a faixa diz "3
+  embarcacoes (…) · trechos de embarcacoes diferentes"; escolhido o AHTS Terceiro a linha do tempo e' SO'
+  dele (catalogo, faixa, subtitulo, marca no menu) e o seletor do cabecalho fica oculto; "todas" volta a
+  somar; o CLIENTE com 3 embarcacoes tem o seletor em Gravacoes e desmarcar uma tira os trechos dela.
+- VERDE: 18 checagens ok. VERMELHO (git stash do codigo): 12 falhas NOMEADAS, sem excecao.
+- Regressao: o seletor de embarcacoes do cliente (045), ligar-todas no observador (053), observador do
+  radar, e as provas da tela de Gravacoes.
+
+Sem bump de versao (VERSION segue 0.66.0 — o dono testa antes do release).

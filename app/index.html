@@ -29,6 +29,13 @@
     <button class="item on" data-tela="visualizar"><span class="ic">▦</span>Visualizar</button>
     <button class="item" data-tela="alertas"><span class="ic">🔔</span>Alertas</button>
     <button class="item" data-tela="gravacoes"><span class="ic">🎬</span>Gravações</button>
+    <!-- A ÁRVORE DE GRAVAÇÕES DO OBSERVADOR (rodada 054, dono 10/12/2026: "e se houvessem sublinks no
+         sidebar? Gravações > Empresa1 > Embarcação1 Embarcação2 Embarcação3; Empresa2 > Embarcação1").
+         É o observador (tipo 4) escolhendo DE QUAL EMBARCAÇÃO é o radar cuja linha do tempo ele vê —
+         antes a tela juntava os radares de barcos diferentes numa faixa só. Desenhada por
+         `desenharArvoreDeGravacoes()`, que só existe para este papel (os outros têm o seletor do
+         cabeçalho). -->
+    <div class="arvore-grav oculto" id="arvore-grav"></div>
 
     <!-- "Pessoas" saiu (dono, 25/11/2026): era tabela vazia com texto fixo de LGPD — sem dado e sem
          ação. "Avisos" saiu: só mexia num localStorage, sem nenhuma rota.
@@ -58,6 +65,12 @@
         <h1 id="titulo-tela">Transmissões ao vivo</h1>
         <div class="sub" id="sub-tela">Monitoramento em tempo real das câmeras selecionadas.</div>
       </div>
+      <!-- RODADA 054: o SELETOR DE EMBARCAÇÕES saiu de dentro de `#controles` e passou a ser irmão.
+           Dentro, ele era escondido junto com os botões de transmissão em toda tela que não fosse o
+           Radar ao vivo — e era isso que fazia o seletor sumir na tela de GRAVAÇÕES (o defeito medido:
+           o cliente com 2+ embarcações não tinha como escolher de qual barco era a linha do tempo).
+           A visibilidade dele agora é decidida por TELA, em `desenharTela()`. -->
+      <div class="pil seletor-emb oculto" id="embarcacao" title="Embarcações"></div>
       <div class="controles" id="controles">
         <!-- O SELETOR DE EMBARCAÇÕES (rodada 045, dono 09/12/2026): "se é cliente que pode ver apenas
              uma embarcação, nem precisa de seletor, se pode ver várias embarcações, precisa poder

@@ -1,0 +1,357 @@
+"""A TELA DE GRAVACOES POR EMBARCACAO (rodada 054).
+
+O dono (10/12/2026, com print da tela de Gravacoes):
+  "a tela de gravacoes do observador esta igual ao do cliente normal, como o observador vai selecionar
+   qual dos radares de qual embarcacao ele quer visualizar/gravar a linha do tempo?"
+e a solucao que ele aprovou (10/12/2026):
+  "e se houvessem sublinks no sidebar? Gravacoes > Empresa1 > Embarcacao1 Embarcacao2 Embarcacao3;
+   Empresa2 > Embarcacao1".
+
+O que este teste PROVA, com servidor e navegador de verdade (2 empresas, 4 embarcacoes — uma delas sem
+nada publicado — e 9 blocos de 1 min das 16:05 as 16:11 publicados pelo bordo):
+
+  A. a ARVORE existe no menu do observador: as empresas e, dentro de cada uma, as embarcacoes;
+  B. a embarcacao SEM HD publicado aparece marcada como tal (nao leva a tela em branco);
+  C. em "todas", a faixa NAO afirma "costurados sem emenda" quando junta barcos diferentes;
+  D. escolhida a embarcacao na arvore, a linha do tempo e' SO' a dela (blocos, nota e titulo);
+  E. o seletor de camera continua sendo radar/FLIR — e so' os da embarcacao escolhida;
+  F. o observador NAO tem o seletor do cabecalho na tela de Gravacoes (a arvore e' a fonte da escolha);
+  G. "todas as embarcacoes" volta a visao somada;
+  H. o CLIENTE com 2+ embarcacoes TEM o seletor no cabecalho na tela de Gravacoes, e a linha do tempo
+     obedece ao que esta' marcado (o mesmo defeito, a mesma correcao).
+
+    python tests/e2e-gravacoes-por-embarcacao.py
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import pathlib
+import socket
+import sqlite3
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.request
+
+RAIZ = pathlib.Path(__file__).resolve().parents[1]
+from playwright.sync_api import sync_playwright  # noqa: E402
+
+SENHA = "senha-do-observador-054"
+SENHA_CLI = "senha-do-cliente-054"
+OBS = "observador@demo.test"
+CLI = "cliente@demo.test"
+TOKEN = "token-do-bordo-054"
+
+falhas: list[str] = []
+ok_n = 0
+
+
+def ok(nome: str, cond: bool, detalhe: str = "") -> None:
+    global ok_n
+    if cond:
+        ok_n += 1
+        print(f"  ok  {nome}" + (f"  [{detalhe}]" if detalhe else ""))
+    else:
+        falhas.append(nome + (f"  [{detalhe}]" if detalhe else ""))
+        print(f"  FALHA  {nome}" + (f"  [{detalhe}]" if detalhe else ""))
+
+
+def porta_livre() -> int:
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+def _chromium() -> str | None:
+    base = pathlib.Path(os.environ.get("LOCALAPPDATA", "")) / "ms-playwright"
+    achados = sorted(base.glob("chromium-*/chrome-win64/chrome.exe"), reverse=True)
+    return str(achados[0]) if achados else None
+
+
+def pedir(metodo: str, url: str, corpo=None, token: str = ""):
+    dados = json.dumps(corpo).encode() if corpo is not None else None
+    cab = {"Content-Type": "application/json"} if dados else {}
+    if token:
+        cab["Authorization"] = f"Bearer {token}"
+    req = urllib.request.Request(url, data=dados, method=metodo, headers=cab)
+    try:
+        with urllib.request.urlopen(req, timeout=30) as f:
+            return f.status, json.loads(f.read() or b"{}")
+    except Exception as e:  # noqa: BLE001
+        try:
+            return getattr(e, "code", 0), json.loads(e.read() or b"{}")  # type: ignore[attr-defined]
+        except Exception:  # noqa: BLE001
+            return 0, {"erro": str(e)}
+
+
+def _usuario(con, uid: str, email: str, papel: str, cliente_id, senha: str) -> None:
+    salt = os.urandom(16).hex()
+    h = hashlib.pbkdf2_hmac("sha256", senha.encode(), bytes.fromhex(salt), 200_000).hex()
+    con.execute("""INSERT OR REPLACE INTO usuarios (id,email,nome,papel,cliente_id,senha_hash,salt,
+                   interacoes,ativo) VALUES (?,?,?,?,?,?,?,200000,1)""",
+                (uid, email, email, papel, cliente_id, h, salt))
+
+
+def semear(banco: pathlib.Path) -> None:
+    con = sqlite3.connect(str(banco))
+    con.execute("INSERT OR REPLACE INTO clientes (id,nome) VALUES ('armador','Armador Exemplo')")
+    con.execute("INSERT OR REPLACE INTO clientes (id,nome) VALUES ('outra','Outra Empresa')")
+    for eid, cid, nome in (("emb-a", "armador", "PSV Exemplo I"),
+                           ("emb-b", "armador", "PSV Exemplo II"),
+                           ("emb-d", "armador", "PSV Sem HD"),
+                           ("emb-c", "outra", "AHTS Terceiro")):
+        con.execute("INSERT OR REPLACE INTO embarcacoes (id,cliente_id,nome) VALUES (?,?,?)", (eid, cid, nome))
+    for cid, emb, rot, tipo in (("cam-a-radar", "emb-a", "Radar de óleo", "radar"),
+                                ("cam-a-flir", "emb-a", "Câmera FLIR", "flir"),
+                                ("cam-b-radar", "emb-b", "Radar de óleo", "radar"),
+                                ("cam-d-radar", "emb-d", "Radar de óleo", "radar"),
+                                ("cam-c-radar", "emb-c", "Radar de óleo", "radar")):
+        con.execute("""INSERT OR REPLACE INTO cameras
+                       (id,embarcacao_id,rotulo,fluxo_id,local,ativo,ip,porta,protocolo,canal,alvo,tipo)
+                       VALUES (?,?,?,?,'',1,'','','dshow','',1500,?)""", (cid, emb, rot, cid, tipo))
+    _usuario(con, "obs", OBS, "observador", None, SENHA)
+    _usuario(con, "cli", CLI, "cliente", "armador", SENHA_CLI)
+    con.commit()
+    con.close()
+
+
+def main() -> int:
+    tmp = pathlib.Path(tempfile.mkdtemp(prefix="lecsor-grav-054-"))
+    banco = tmp / "pipeline.db"
+    porta = porta_livre()
+    base = f"http://127.0.0.1:{porta}"
+    env = dict(os.environ)
+    for k in ("LECSOR_SUPABASE_URL", "LECSOR_SUPABASE_ANON_KEY", "LECSOR_SUPABASE_SERVICE_KEY",
+              "LECSOR_DESTINO_SRT", "LECSOR_LICENCA"):
+        env.pop(k, None)
+    env.update({"LECSOR_BANCO": str(banco), "LECSOR_SEM_AMBIENTE": "1", "LECSOR_TOKEN_INGESTAO": TOKEN,
+                "PYTHONIOENCODING": "utf-8"})
+    log = (tmp / "api.log").open("wb")
+    api = subprocess.Popen([sys.executable, str(RAIZ / "ground" / "api.py"), str(porta)],
+                           cwd=str(RAIZ), env=env, stdout=log, stderr=subprocess.STDOUT)
+    try:
+        for _ in range(80):
+            try:
+                urllib.request.urlopen(base + "/api/saude", timeout=3)
+                break
+            except Exception:  # noqa: BLE001
+                time.sleep(0.5)
+        semear(banco)
+
+        # O BORDO PUBLICA: emb-a (radar + FLIR), emb-b (radar) e emb-c (radar) — 3 blocos de 1 min cada,
+        # das 16:05 as 16:11. A emb-d NAO publica nada (e' a que tem de aparecer como "sem HD").
+        for emb, cam, rot, tipo, inicio in (("emb-a", "cam-a-radar", "Radar de óleo", "radar", "16:05"),
+                                           ("emb-a", "cam-a-flir", "Câmera FLIR", "flir", "16:06"),
+                                           ("emb-b", "cam-b-radar", "Radar de óleo", "radar", "16:07"),
+                                           ("emb-c", "cam-c-radar", "Radar de óleo", "radar", "16:08")):
+            h, m = inicio.split(":")
+            blocos = [{"arquivo": f"{cam}-{i}.mp4", "inicio": f"2026-12-10T{h}:{int(m) + i:02d}:00Z",
+                       "segundos": 60, "bytes": 5_000_000 + i} for i in range(3)]
+            pedir("POST", base + "/api/hd/catalogo",
+                  {"embarcacao_id": emb, "camera_id": cam,
+                   "resumo": {"camera": tipo, "camera_rotulo": rot, "blocos": 3},
+                   "blocos": blocos, "indice": []}, token=TOKEN)
+
+        with sync_playwright() as p:
+            nav = p.chromium.launch(executable_path=_chromium())
+
+            # ------------------------------------------------------------------ o OBSERVADOR
+            pag = nav.new_page(viewport={"width": 1920, "height": 940})
+            pag.goto(base + "/app/")
+            pag.fill("#email", OBS)
+            pag.fill("#senha", SENHA)
+            pag.click("form#form-entrar button[type=submit]")
+            pag.wait_for_selector("#sistema:not(.oculto)", timeout=20000)
+            pag.wait_for_timeout(1200)
+            ok("F. no Radar ao vivo o seletor do cabecalho esta' a' vista",
+               pag.evaluate("() => { const x = document.getElementById('embarcacao');"
+                            " return !!x && x.offsetParent !== null; }"))
+
+            pag.click('.lateral .item[data-tela="gravacoes"]')
+            pag.wait_for_selector("#hd-camera", timeout=20000)
+            try:
+                pag.wait_for_selector("#arvore-grav .arvore-embarcacao", timeout=8000)
+            except Exception:  # noqa: BLE001  (no codigo antigo a arvore nao existe: FALHA nomeada, nao excecao)
+                pass
+            pag.wait_for_timeout(1200)
+            try:
+                pag.click('.ldd-zoom button:has-text("24h")')
+            except Exception:  # noqa: BLE001
+                pass
+            pag.wait_for_timeout(1500)
+
+            arvore = pag.evaluate("""() => {
+                const cx = document.getElementById('arvore-grav');
+                if (!cx) return {visivel: false, empresas: [], embarcacoes: [], vazias: [], todas: false};
+                return {
+                  visivel: !!cx && cx.offsetParent !== null,
+                  empresas: [...cx.querySelectorAll('.arvore-empresa')].map((g) => g.textContent.trim()),
+                  embarcacoes: [...cx.querySelectorAll('.arvore-embarcacao')]
+                    .map((b) => b.textContent.trim()),
+                  vazias: [...cx.querySelectorAll('.arvore-embarcacao.vazia')]
+                    .map((b) => b.textContent.trim()),
+                  todas: !!cx.querySelector('.arvore-todas'),
+                };
+            }""")
+            print("A ARVORE DO OBSERVADOR:", json.dumps(arvore, ensure_ascii=False))
+            ok("A. a arvore de Gravacoes esta' a' vista no menu do observador", arvore["visivel"])
+            ok("A. as EMPRESAS estao na arvore",
+               all(x in arvore["empresas"] for x in ("Armador Exemplo", "Outra Empresa")),
+               str(arvore["empresas"]))
+            ok("A. as embarcacoes do teste sao sublinks da arvore",
+               all(any(nome in x for x in arvore["embarcacoes"])
+                   for nome in ("PSV Exemplo I", "PSV Exemplo II", "PSV Sem HD", "AHTS Terceiro")),
+               str(arvore["embarcacoes"]))
+            ok("B. a embarcacao SEM HD publicado esta' marcada como tal",
+               any("PSV Sem HD" in v and "sem HD publicado" in v for v in arvore["vazias"]),
+               str(arvore["vazias"]))
+
+            # C. em "todas" e no RADAR (o tipo que existe em 3 embarcacoes diferentes): a faixa junta
+            # barcos e NAO pode dizer "sem emenda". E' a tela do dono: o radar de todas elas.
+            try:
+                pag.select_option("#hd-camera", "radar")
+            except Exception:  # noqa: BLE001
+                pass
+            pag.wait_for_timeout(1500)
+            pag.click('.ldd-zoom button:has-text("24h")')
+            pag.wait_for_timeout(1200)
+            todas = pag.evaluate("""() => {
+                const faixas = [...document.querySelectorAll('#ldd-fita .ldd-faixa')];
+                const conta = (document.getElementById('ldd-conta') || {}).innerText || '';
+                const sel = document.getElementById('hd-camera');
+                const cat = (S.hd && S.hd.catalogos) || [];
+                return {faixas: faixas.length, titulos: faixas.map((f) => f.title), conta,
+                        camera_escolhida: S.cameraDoHd,
+                        opcoes: sel ? [...sel.options].map((o) => o.textContent) : [],
+                        catalogo: cat.map((c) => c.camera_id + ':' + ((c.resumo || {}).camera)
+                                          + ':' + (c.blocos || []).length)};
+            }""")
+            print("EM 'TODAS AS EMBARCACOES':", json.dumps(todas, ensure_ascii=False))
+            ok("C. em 'todas' a faixa diz que sao embarcacoes diferentes",
+               any("embarcações diferentes" in t or "embarcações (" in t for t in todas["titulos"]),
+               str(todas["titulos"]))
+            ok("C. em 'todas' a faixa NAO afirma 'costurados sem emenda'",
+               not any("costurados sem emenda" in t for t in todas["titulos"]), str(todas["titulos"]))
+            ok("C. a nota do dia lista as embarcacoes somadas",
+               "embarcações:" in todas["conta"], todas["conta"])
+
+            # D/E/F. escolhe o AHTS Terceiro (Outra Empresa) na arvore
+            try:
+                pag.click('.lateral .arvore-embarcacao:has-text("AHTS Terceiro")')
+            except Exception:  # noqa: BLE001
+                pass
+            pag.wait_for_timeout(2000)
+            try:
+                pag.click('.ldd-zoom button:has-text("24h")')
+            except Exception:  # noqa: BLE001
+                pass
+            pag.wait_for_timeout(1200)
+            dele = pag.evaluate("""() => {
+                const faixas = [...document.querySelectorAll('#ldd-fita .ldd-faixa')];
+                const sel = document.getElementById('hd-camera');
+                const cx = document.getElementById('embarcacao');
+                const cat = (S.hd && S.hd.catalogos) || [];
+                return {
+                  embarcacoes_no_catalogo: [...new Set(cat.map((c) => c.embarcacao_nome || ''))],
+                  titulos: faixas.map((f) => f.title),
+                  opcoes_de_camera: sel ? [...sel.options].map((o) => o.textContent) : [],
+                  subtitulo: (document.getElementById('sub-tela') || {}).innerText || '',
+                  seletor_cabecalho: !!(cx && cx.offsetParent !== null),
+                  on: [...document.querySelectorAll('.arvore-embarcacao.on')].map((b) => b.textContent.trim()),
+                };
+            }""")
+            print("ESCOLHIDO O 'AHTS Terceiro':", json.dumps(dele, ensure_ascii=False))
+            ok("D. a linha do tempo e' SO' da embarcacao escolhida",
+               dele["embarcacoes_no_catalogo"] == ["AHTS Terceiro"], str(dele["embarcacoes_no_catalogo"]))
+            ok("D. a faixa diz o nome da embarcacao escolhida",
+               bool(dele["titulos"]) and all("AHTS Terceiro" in t for t in dele["titulos"]),
+               str(dele["titulos"]))
+            ok("D. a tela diz de qual embarcacao sao as gravacoes",
+               "AHTS Terceiro" in dele["subtitulo"], dele["subtitulo"])
+            ok("D. a arvore marca a embarcacao escolhida",
+               any("AHTS Terceiro" in x for x in dele["on"]), str(dele["on"]))
+            ok("E. o seletor de camera segue radar/FLIR (o limite do observador)",
+               all(o in ("Radar de óleo", "Câmera FLIR") for o in dele["opcoes_de_camera"]),
+               str(dele["opcoes_de_camera"]))
+            ok("F. o observador NAO tem o seletor do cabecalho em Gravacoes",
+               dele["seletor_cabecalho"] is False)
+
+            # G. "todas as embarcacoes" volta a visao somada
+            try:
+                pag.click("#arvore-grav .arvore-todas")
+            except Exception:  # noqa: BLE001
+                pass
+            pag.wait_for_timeout(2000)
+            voltou = pag.evaluate("""() => {
+                const cat = (S.hd && S.hd.catalogos) || [];
+                return [...new Set(cat.map((c) => c.embarcacao_nome || ''))].sort();
+            }""")
+            ok("G. 'todas as embarcacoes' volta a somar as 3 que publicaram",
+               voltou == ["AHTS Terceiro", "PSV Exemplo I", "PSV Exemplo II"], str(voltou))
+
+            # ------------------------------------------------------------------ o CLIENTE (H)
+            ctx = nav.new_context(viewport={"width": 1600, "height": 900})
+            pagc = ctx.new_page()
+            pagc.goto(base + "/app/")
+            pagc.fill("#email", CLI)
+            pagc.fill("#senha", SENHA_CLI)
+            pagc.click("form#form-entrar button[type=submit]")
+            pagc.wait_for_selector("#sistema:not(.oculto)", timeout=20000)
+            pagc.wait_for_timeout(1200)
+            pagc.click('.lateral .item[data-tela="gravacoes"]')
+            pagc.wait_for_selector("#hd-camera", timeout=20000)
+            pagc.wait_for_timeout(1500)
+            cli = pagc.evaluate("""() => {
+                const cx = document.getElementById('embarcacao');
+                const cat = (S.hd && S.hd.catalogos) || [];
+                return {
+                  seletor: !!(cx && cx.offsetParent !== null),
+                  texto: cx ? cx.innerText.trim().replace(/\\s+/g, ' ') : '',
+                  embarcacoes_no_catalogo: [...new Set(cat.map((c) => c.embarcacao_nome || ''))].sort(),
+                };
+            }""")
+            print("O CLIENTE COM 2+ EMBARCACOES, EM GRAVACOES:", json.dumps(cli, ensure_ascii=False))
+            ok("H. o cliente com 2+ embarcacoes TEM o seletor na tela de Gravacoes", cli["seletor"],
+               cli["texto"][:80])
+            ok("H. o HD do cliente e' so' o da empresa dele (nao vaza a outra)",
+               "AHTS Terceiro" not in cli["embarcacoes_no_catalogo"],
+               str(cli["embarcacoes_no_catalogo"]))
+            # desmarca a PSV Exemplo II -> a linha do tempo passa a ser so' da I
+            try:
+                pagc.click("#embarcacao-btn")
+                pagc.wait_for_timeout(400)
+                pagc.click('#embarcacao-lista input[data-emb="emb-b"]')
+            except Exception:  # noqa: BLE001  (no codigo antigo o seletor esta' escondido: FALHA nomeada)
+                pass
+            pagc.wait_for_timeout(2000)
+            depois = pagc.evaluate("""() => [...new Set(((S.hd && S.hd.catalogos) || [])
+                .map((c) => c.embarcacao_nome || ''))].sort()""")
+            ok("H. desmarcar a embarcacao tira os trechos dela da linha do tempo",
+               depois == ["PSV Exemplo I"], str(depois))
+
+            pag.screenshot(path=str(RAIZ / "scratch" / "e2e-gravacoes-por-embarcacao.png"), full_page=True)
+            nav.close()
+    finally:
+        api.terminate()
+        try:
+            api.wait(timeout=10)
+        except Exception:  # noqa: BLE001
+            api.kill()
+        log.close()
+
+    print()
+    if falhas:
+        print(f"{len(falhas)} FALHA(S) de {ok_n + len(falhas)} checagens:")
+        for f in falhas:
+            print("  -", f)
+        return 1
+    print(f"{ok_n} checagens ok — a tela de Gravacoes e' POR EMBARCACAO: a arvore no menu do observador, "
+          f"a linha do tempo so' da escolhida, e o cliente com 2+ embarcacoes com o seletor no cabecalho.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

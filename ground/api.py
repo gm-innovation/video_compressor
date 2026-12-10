@@ -4846,14 +4846,42 @@ class Handler(SimpleHTTPRequestHandler):
                 # Tipo 4 (Petrobras — plano de 19/11/2026, Fase 4): o HD do radar de TODAS as
                 # embarcacoes de TODAS as empresas, com o nome de cada uma (a tela lista embarcacao a
                 # embarcacao). E' o unico conteudo que este papel enxerga.
+                #
+                # RODADA 054 (dono, 10/12/2026: "a tela de gravacoes do observador esta igual ao do
+                # cliente normal, como o observador vai selecionar qual dos radares de qual embarcacao
+                # ele quer visualizar/gravar a linha do tempo?"). A tela dele ganhou a ARVORE no menu
+                # (empresa > embarcacao, ideia do proprio dono) e esta rota passa a:
+                #   (a) dizer a EMPRESA de cada embarcacao — a arvore e' por empresa, e o dado nao
+                #       existia nesta resposta (so' id e nome);
+                #   (b) dizer o que cada embarcacao TEM publicado (`catalogos`/`tipos`) — a arvore
+                #       marca a embarcacao sem HD em vez de levar o observador a uma tela em branco;
+                #   (c) honrar `embarcacao=`, a MESMA regra de escopo do Radar ao vivo
+                #       (`embarcacoes_do_parametro`): escolhida a embarcacao, a linha do tempo passa a
+                #       ser SO' a dela. Antes os radares de barcos DIFERENTES eram costurados numa
+                #       faixa so' e a tela ainda dizia "costurados sem emenda" — medido na sonda
+                #       `scratch/mede-053b-gravacoes.py` (9 blocos de 3 embarcacoes numa faixa unica).
+                pedido_emb = (parse_qs(urlparse(self.path).query).get("embarcacao", [""])[0] or "").strip()
+                quer = [x.strip() for x in pedido_emb.split(",") if x.strip()] if pedido_emb else []
                 with conexao() as c:
                     embs = [dict(x) for x in c.execute(
-                        "SELECT id,nome FROM embarcacoes ORDER BY nome").fetchall()]
-                junto = {"embarcacao_id": "", "embarcacoes": embs, "catalogos": [], "pedidos": []}
+                        "SELECT e.id, e.nome, COALESCE(e.cliente_id,'') AS cliente_id, "
+                        "COALESCE(cl.nome,'') AS empresa_nome "
+                        "FROM embarcacoes e LEFT JOIN clientes cl ON cl.id = e.cliente_id "
+                        "ORDER BY cl.nome, e.nome").fetchall()]
                 for e in embs:
+                    r = catalogo_do_hd(e["id"])
+                    e["catalogos"] = len(r["catalogos"])
+                    e["tipos"] = sorted({str((cat.get("resumo") or {}).get("camera") or "")
+                                         for cat in r["catalogos"]} - {""})
+                escolhidas = [e for e in embs if not quer or e["id"] in quer]
+                junto = {"embarcacao_id": pedido_emb if len(quer) == 1 else "",
+                         "embarcacao_pedida": pedido_emb, "embarcacoes": embs,
+                         "catalogos": [], "pedidos": []}
+                for e in escolhidas:
                     r = catalogo_do_hd(e["id"])
                     for cat in r["catalogos"]:
                         cat["embarcacao_nome"] = e["nome"]
+                        cat["empresa_nome"] = e["empresa_nome"]
                     junto["catalogos"] += r["catalogos"]
                     junto["pedidos"] += r["pedidos"]
                 return self._json(200, junto, {"Cache-Control": "no-store"})
@@ -4863,13 +4891,25 @@ class Handler(SimpleHTTPRequestHandler):
                 # vinculo nenhum, todas as da propria empresa (tipo 3). Antes esta rota filtrava so'
                 # pelo `cliente_id`: um usuario de UMA embarcacao via o HD das outras da mesma empresa
                 # (achado da prova dos 4 tipos de cliente, 0.24.0).
+                # RODADA 054: o cliente com MAIS DE UMA embarcacao tinha o MESMO defeito do observador
+                # (a linha do tempo juntava os barcos numa faixa so'). A tela dele manda o que esta'
+                # marcado no seletor do cabecalho (`embarcacao=a,b`); sem o parametro, o escopo inteiro,
+                # como sempre. E' a mesma regra do Radar ao vivo — uma fonte so' de escopo.
+                pedido_emb = (parse_qs(urlparse(self.path).query).get("embarcacao", [""])[0] or "").strip()
+                quer = [x.strip() for x in pedido_emb.split(",") if x.strip()] if pedido_emb else []
                 with conexao() as c:
-                    embs = [x["id"] for x in c.execute(
-                        "SELECT id FROM embarcacoes ORDER BY nome").fetchall()]
-                embs = [e for e in embs if pode_ver_embarcacao(u, e)]
-                junto = {"embarcacao_id": u["cliente_id"], "catalogos": [], "pedidos": []}
+                    embs = [dict(x) for x in c.execute(
+                        "SELECT e.id, e.nome, COALESCE(cl.nome,'') AS empresa_nome "
+                        "FROM embarcacoes e LEFT JOIN clientes cl ON cl.id = e.cliente_id "
+                        "ORDER BY cl.nome, e.nome").fetchall()]
+                embs = [e for e in embs if pode_ver_embarcacao(u, e["id"]) and (not quer or e["id"] in quer)]
+                junto = {"embarcacao_id": u["cliente_id"], "embarcacao_pedida": pedido_emb,
+                         "embarcacoes": embs, "catalogos": [], "pedidos": []}
                 for e in embs:
-                    r = catalogo_do_hd(e)
+                    r = catalogo_do_hd(e["id"])
+                    for cat in r["catalogos"]:
+                        cat["embarcacao_nome"] = e["nome"]
+                        cat["empresa_nome"] = e["empresa_nome"]
                     junto["catalogos"] += r["catalogos"]
                     junto["pedidos"] += r["pedidos"]
                 return self._json(200, junto, {"Cache-Control": "no-store"})

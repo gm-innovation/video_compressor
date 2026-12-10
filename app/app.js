@@ -103,6 +103,11 @@ async function abrir() {
   if (S.embarcacoes.length) S.embarcacaoId = S.embarcacoes[0].id;
   desenharSeletorDeEmbarcacoes();
   await atualizar();
+  /* O LOGIN TERMINA COM A TELA DESENHADA (rodada 054). O `atualizar()` so' chama o `desenharTela()`
+     nas telas de tabela (o `else` de la') — no RADAR AO VIVO ele nunca era chamado, e a visibilidade do
+     seletor de embarcacao (que agora e' decidida la') ficava a cargo de uma troca de tela que podia nao
+     acontecer: o seletor nascia escondido para o cliente de 2+ embarcacoes. */
+  desenharTela();
   /* A RECARGA NAO E' SAIDA (dono, 25/11/2026): o `pagehide` da pagina que sai avisou o lado terra e o
      pedido ficou PENDENTE por alguns segundos — esta pagina, que acabou de voltar, cancela no primeiro
      "estou aqui". Sem isto, recarregar (F5) interrompia a transmissao. */
@@ -145,6 +150,9 @@ async function abrirObservador() {
      tela abria numa embarcação só (a primeira com radar) e o resto ficava atrás do seletor. */
   S.embarcacoesSel = new Set(S.embarcacoes.map((e) => e.id));
   S.embarcacaoId = (S.embarcacoes[0] || {}).id || null;
+  /* RODADA 054: ele abre vendo TODAS (o comportamento de sempre) e escolhe a embarcação da linha do
+     tempo na ÁRVORE do menu — o `''` é "todas". */
+  S.embarcacaoDoHd = '';
   desenharSeletorDeEmbarcacoes();
   /* Abre no RADAR AO VIVO: e' nele que o seletor de embarcacao (todo o grupo, de todas as empresas)
      fica a mao. O HD do radar e' a outra aba, e la' a tabela ja' diz de qual embarcacao e' cada
@@ -1348,11 +1356,17 @@ function desenharLinhaDoDia() {
           : ' · ' + banda[0] + '–' + banda[1] + ' kbps');
       e.dataset.emendas = String(marcas.length);
       e.dataset.banda = banda.join('-');
+      /* DE QUEM É O TRECHO (rodada 054): na visão "todas as embarcações" a faixa pode juntar barcos
+         DIFERENTES — e antes ela dizia "costurados sem emenda" mesmo quando o barco trocava no meio.
+         Agora ela diz de quem é, e quando há mais de um não afirma que é contínuo. */
+      const donos = [...new Set(f.itens.map((x) => x.b.embarcacao).filter(Boolean))];
+      const deQuem = donos.length === 1 ? ' · ' + donos[0]
+        : donos.length > 1 ? ' · ' + donos.length + ' embarcações (' + donos.join(', ') + ')' : '';
       e.title = hhmm(f.iniMin) + ' → ' + hhmm(f.fimMin + 1) + ' · ' + f.itens.length
-        + ' bloco(s) de 1 min' + rotulo
+        + ' bloco(s) de 1 min' + rotulo + deQuem
         + (marcas.length
           ? ' · a qualidade MUDOU em ' + marcas.map((m) => hhmm(m.min) + ' (' + m.de + ' → ' + m.kbps + ' kbps)').join(', ')
-          : ' · costurados sem emenda');
+          : (donos.length > 1 ? ' · trechos de embarcações diferentes' : ' · costurados sem emenda'));
       fita.appendChild(e);
       /* A MARCA DA EMENDA: a faixa e' UMA so', mas a banda MEDIDA mudou no meio dela (a ordem do admin
          vale a partir daquele momento — D-02). Sem esta marca a fita diria "sem emenda" e mentiria. */
@@ -2630,6 +2644,10 @@ function pintarRotuloDoSeletor() {
 function recarregarPelaSelecao() {
   S.cameras = []; S.selecionadas = new Set(); S.pagina = 1;
   atualizar();
+  /* RODADA 054: com a marcação mudada na tela de GRAVAÇÕES, a linha do tempo é a das embarcações
+     marcadas — o catálogo se recarrega com o novo escopo (antes o cliente só o via mudar saindo e
+     voltando à tela). */
+  if (S.tela === 'gravacoes') carregarHd().then(desenharTela);
 }
 
 function desenharSeletorDeEmbarcacoes() {
@@ -2689,13 +2707,27 @@ function desenharTela() {
      `#palco`. É só um espelho de `S.tela` para o seletor `body[data-tela=...]`. */
   document.body.dataset.tela = S.tela;
   const [titulo, sub] = TELAS[S.tela] || TELAS.visualizar;
-  const emb = nomeDaEmbarcacao();
+  /* RODADA 054: na tela de GRAVAÇÕES o nome que importa é o da embarcação ESCOLHIDA (a árvore do
+     observador, ou o seletor do cliente) — não o "N embarcações" do escopo do Radar ao vivo. */
+  const emb = S.tela === 'gravacoes'
+    ? (nomeDaEmbarcacaoDoHd() || nomeDaEmbarcacao()) : nomeDaEmbarcacao();
   $('titulo-tela').textContent = titulo;
   /* O OBSERVADOR ENXERGA RADAR DE OLEO E FLIR — E ISSO E' DITO NA TELA (dono, 10/12/2026). */
   const subDoObservador = S.papel === 'observador' && S.tela === 'visualizar'
     ? 'Você vê o radar de óleo e a câmera FLIR de todas as embarcações — e nada mais.' : sub;
   $('sub-tela').textContent = subDoObservador + (emb ? ' · ' + emb : '');
   $('controles').classList.toggle('oculto', S.tela !== 'visualizar');
+  /* O SELETOR DE EMBARCAÇÕES, TELA A TELA (rodada 054). No Radar ao vivo ele é o escopo da grade e da
+     transmissão. Na tela de GRAVAÇÕES ele passou a valer também — mas só para o CLIENTE com 2+ 
+     embarcações: o observador escolhe a dele na ÁRVORE do menu, e ter os dois seria duas fontes para a
+     mesma decisão. */
+  const selEmb = $('embarcacao');
+  if (selEmb) {
+    const mostra = S.tela === 'visualizar'
+      || (S.tela === 'gravacoes' && S.papel === 'cliente' && (S.embarcacoes || []).length > 1);
+    selEmb.classList.toggle('oculto', !mostra);
+  }
+  desenharArvoreDeGravacoes();
   $('hd-filtro').classList.toggle('oculto', S.tela !== 'gravacoes');
   /* O SELETOR DE CAMERA e' da tela de Gravacoes e desenha ANTES da fita (a fita usa a camera da vez). */
   if (S.tela === 'gravacoes') preencherSeletorDeCamera();
@@ -3528,9 +3560,87 @@ document.querySelectorAll('#grav-abas [data-aba]').forEach((b) => b.addEventList
 }));
 
 /* HD do radar: o cliente ve o catalogo, pede o trecho e baixa (o bordo e' quem envia). */
+/* O ESCOPO DO HD (rodada 054, dono 10/12/2026): a linha do tempo tem de ser a de UMA embarcação. O
+   observador escolhe na ÁRVORE do menu (`S.embarcacaoDoHd`); o cliente, no seletor do cabeçalho. '' =
+   todas — o comportamento de sempre. */
+function embarcacoesDoHd() {
+  if (S.papel === 'observador') return S.embarcacaoDoHd || '';
+  return embarcacoesDaConsulta() || '';
+}
+
+function nomeDaEmbarcacaoDoHd() {
+  if (S.papel !== 'observador' || !S.embarcacaoDoHd) return '';
+  const e = ((S.hd || {}).embarcacoes || []).find((x) => x.id === S.embarcacaoDoHd);
+  return e ? e.nome : '';
+}
+
+/* A ÁRVORE DE GRAVAÇÕES (rodada 054 — a ideia é do dono, 10/12/2026: "e se houvessem sublinks no
+   sidebar? Gravações > Empresa1 > Embarcação1 Embarcação2 Embarcação3; Empresa2 > Embarcação1"). É o
+   observador (tipo 4) escolhendo DE QUAL barco é o radar cuja linha do tempo ele vê — antes os radares
+   de barcos diferentes eram costurados numa faixa só e a tela ainda dizia "costurados sem emenda". A
+   árvore diz o que cada embarcação TEM publicado, para não levar o observador a uma tela em branco. */
+function desenharArvoreDeGravacoes() {
+  const cx = $('arvore-grav'); if (!cx) return;
+  if (S.papel !== 'observador') { cx.classList.add('oculto'); return; }
+  const ems = (S.hd || {}).embarcacoes || [];
+  limpar(cx);
+  cx.classList.toggle('oculto', !ems.length);
+  const bTodas = document.createElement('button');
+  bTodas.type = 'button';
+  bTodas.className = 'arvore-todas' + (S.embarcacaoDoHd ? '' : ' on');
+  bTodas.textContent = 'todas as embarcações';
+  bTodas.title = 'a linha do tempo de todas as embarcações de todas as empresas';
+  bTodas.onclick = () => escolherEmbarcacaoDoHd('');
+  cx.appendChild(bTodas);
+  const porEmpresa = new Map();
+  for (const e of ems) {
+    const k = e.empresa_nome || 'Sem empresa';
+    if (!porEmpresa.has(k)) porEmpresa.set(k, []);
+    porEmpresa.get(k).push(e);
+  }
+  for (const [empresa, lista] of porEmpresa) {
+    const g = document.createElement('div');
+    g.className = 'arvore-empresa';
+    g.textContent = empresa;
+    cx.appendChild(g);
+    for (const e of lista) {
+      const tem = (Number(e.catalogos) || 0) > 0;
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'arvore-embarcacao' + (S.embarcacaoDoHd === e.id ? ' on' : '') + (tem ? '' : ' vazia');
+      b.dataset.emb = e.id;
+      b.title = tem
+        ? (e.nome + ' — ' + e.catalogos + ' câmera(s) com gravação publicada'
+           + (e.empresa_nome ? ' (' + e.empresa_nome + ')' : ''))
+        : (e.nome + ' — o bordo não publicou gravação nenhuma');
+      /* O NOME OCUPA A LINHA (a barra tem 216 px): o aviso de "sem HD publicado" vai ABAIXO, em letra
+         menor — ao lado, ele espremia o nome da embarcação em duas linhas (visto na captura da prova). */
+      const nm = document.createElement('span');
+      nm.className = 'arvore-nome';
+      nm.textContent = e.nome;
+      b.appendChild(nm);
+      if (!tem) {
+        const s = document.createElement('span');
+        s.className = 'arvore-sem';
+        s.textContent = 'sem HD publicado';
+        b.appendChild(s);
+      }
+      b.onclick = () => escolherEmbarcacaoDoHd(e.id);
+      cx.appendChild(b);
+    }
+  }
+}
+
+function escolherEmbarcacaoDoHd(id) {
+  S.embarcacaoDoHd = (id && S.embarcacaoDoHd !== id) ? id : '';
+  if (S.tela !== 'gravacoes') { trocarTela('gravacoes'); return; }
+  carregarHd().then(() => desenharTela());
+}
+
 async function carregarHd() {
-  const r = await api('/api/hd/catalogo');
-  S.hd = (r.ok && r.corpo) || { catalogos: [], pedidos: [] };
+  const emb = embarcacoesDoHd();
+  const r = await api('/api/hd/catalogo' + (emb ? '?embarcacao=' + encodeURIComponent(emb) : ''));
+  S.hd = (r.ok && r.corpo) || { catalogos: [], pedidos: [], embarcacoes: [] };
   return S.hd;
 }
 async function pedirTrechoDoHd(cameraId, arquivo, botao, silencioso) {
