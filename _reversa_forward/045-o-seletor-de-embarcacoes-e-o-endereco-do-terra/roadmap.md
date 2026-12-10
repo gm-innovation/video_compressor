@@ -63,13 +63,13 @@ Nenhuma aberta: o dono respondeu com *"prossiga"* depois do plano (`.hermes/plan
 
 ## 10. Critério de pronto
 
-- [ ] **A1** 1 embarcação → sem controle, nome como texto.
-- [ ] **A2/A3** ≥2 → controle, abrindo com todas marcadas.
-- [ ] **A4** a lista de câmeras segue o marcado; o quadro nomeia a embarcação com mais de uma na tela.
-- [ ] **A5** o observador tem o mesmo controle.
-- [ ] **A6** `/api/cameras?embarcacao=a,b` devolve a união; o fora do escopo continua fora.
-- [ ] **B1** o cartão mostra o endereço efetivo + a origem.
-- [ ] **B2/B3** empresa com campo; embarcação vence a empresa; os dois vazios → o padrão.
-- [ ] **B4** a chave carrega o efetivo.
-- [ ] **R** rodadas 042 e 043 verdes.
-- [ ] prova vermelha antes do verde (os dois lados).
+- [x] **A1** 1 embarcação → sem controle, nome como texto. — `e2e-o-seletor` A (o `#embarcacao` é `DIV`, sem botão/caixas).
+- [x] **A2/A3** ≥2 → controle, abrindo com todas marcadas. — `e2e-o-seletor` B (rótulo "2 embarcações", 2 caixas marcadas, grade com as duas).
+- [x] **A4** a lista de câmeras segue o marcado; o quadro nomeia a embarcação com mais de uma na tela. — `e2e-o-seletor` B/C (`nomeDaEmbarcacaoDaCamera`); `test-a-uniao` A/B.
+- [x] **A5** o observador tem o mesmo controle. — `e2e-observador-do-radar` (adaptada: o `<select>` → a lista de caixas; abre com as 4 marcadas).
+- [x] **A6** `/api/cameras?embarcacao=a,b` devolve a união; o fora do escopo continua fora. — `test-a-uniao` B/C/D/E (403 cross-empresa).
+- [x] **B1** o cartão mostra o endereço efetivo + a origem. — `admin.js` (2967 "Lado terra da empresa", 3171 "Lado terra desta embarcação"); `test-o-endereco` B.
+- [x] **B2/B3** empresa com campo; embarcação vence a empresa; os dois vazios → o padrão. — `test-o-endereco` A/B/C/D.
+- [x] **B4** a chave carrega o efetivo. — `test-o-endereco` E.
+- [x] **R** rodadas 042 e 043 verdes. — `test-teto-por-camera-e-sem-limite`, `test-o-botao-ligar-todas-a-carteira`, `e2e-ligam-todas-as-cameras` ✅.
+- [x] **prova vermelha** antes do verde (os dois lados). — §2 do `audit.md` (3 provas vermelhas no código antigo).

@@ -1,10 +1,10 @@
 {
   "schema-version": 1,
-  "feature-dir": "_reversa_forward/044-a-grade-no-icone-o-ia-fora-e-o-destaque-no-player",
-  "feature-id": "044-a-grade-no-icone-o-ia-fora-e-o-destaque-no-player",
-  "short-name": "a-grade-no-icone-o-ia-fora-e-o-destaque-no-player",
+  "feature-dir": "_reversa_forward/045-o-seletor-de-embarcacoes-e-o-endereco-do-terra",
+  "feature-id": "045-o-seletor-de-embarcacoes-e-o-endereco-do-terra",
+  "short-name": "o-seletor-de-embarcacoes-e-o-endereco-do-terra",
   "started-at": "2026-12-09T00:00:00-03:00",
-  "updated-at": "2026-12-09T21:30:00-03:00",
+  "updated-at": "2026-12-10T00:00:00-03:00",
   "current-stage": "sync",
   "stages-completed": [
     "requirements",
@@ -15,19 +15,19 @@
     "audit"
   ],
   "artifacts": {
-    "requirements": "_reversa_forward/044-a-grade-no-icone-o-ia-fora-e-o-destaque-no-player/requirements.md",
-    "roadmap": "_reversa_forward/044-a-grade-no-icone-o-ia-fora-e-o-destaque-no-player/roadmap.md",
-    "actions": "_reversa_forward/044-a-grade-no-icone-o-ia-fora-e-o-destaque-no-player/actions.md",
-    "audit": "_reversa_forward/044-a-grade-no-icone-o-ia-fora-e-o-destaque-no-player/audit.md"
+    "requirements": "_reversa_forward/045-o-seletor-de-embarcacoes-e-o-endereco-do-terra/requirements.md",
+    "roadmap": "_reversa_forward/045-o-seletor-de-embarcacoes-e-o-endereco-do-terra/roadmap.md",
+    "actions": "_reversa_forward/045-o-seletor-de-embarcacoes-e-o-endereco-do-terra/actions.md",
+    "audit": "_reversa_forward/045-o-seletor-de-embarcacoes-e-o-endereco-do-terra/audit.md"
   },
-  "hermes-plan": ".hermes/plans/2026-12-09-grade-em-icone-e-limpeza-do-cabecalho.md",
+  "hermes-plan": ".hermes/plans/2026-12-09-o-seletor-de-embarcacoes-e-o-endereco-do-terra.md",
   "feature-anterior": {
-    "feature-dir": "_reversa_forward/043-o-botao-ligar-todas-as-cameras",
-    "short-name": "o-botao-ligar-todas-as-cameras"
+    "feature-dir": "_reversa_forward/044-a-grade-no-icone-o-ia-fora-e-o-destaque-no-player",
+    "short-name": "a-grade-no-icone-o-ia-fora-e-o-destaque-no-player"
   },
-  "round": "sem versão nova (VERSION segue 0.66.0; a regra do dono é não empacotar antes do teste dele) — os três ajustes de UI na tela 'Transmissões ao vivo': a grade passa a ser UM botão que cicla os modos (Automático → 2×2 → 3×3 → 4×4), o 'IA · Análises' sai da barra (o caminho de analytics fica dormente) e o 'Destacar'/'Tela cheia' saem da barra (o destaque de 1 câmera vive no botão do próprio quadro, o '⤢')",
-  "note": "Dono verbatim: 'esses números de quantidade de players, podemos substituir po um ícone de grade, ao clicar nele altera a quantidade de players e a grade também muda' · 'IA-Análises não vamos utilizar por enquanto, pode remover' · 'Destacar e Tela Cheia deve ser apenas um botãozinho no player, como já tem o ver em tela cheia' (+ 'aprovado'). Medido: a barra `#controles` tinha `#btn-auto` + três `[data-layout]`, `#btn-ia`, `#btn-destaque` e `#btn-cheia`; o estado da grade é `S.auto`+`S.layout` (default `true`/`3`) e o `porPagina()` dá 2/3/4 por contagem; `S.ia` já nascia `false` e o `desenharCaixas` já voltava cedo sem ele; o `⤢` de cada quadro JÁ abria o destaque de 1 câmera (`abrirDestaque([c.id])`); e o `atualizarSeloIA()` SÓ pintava o rótulo do `#btn-ia`. Agora: um `#btn-grade` (ícone em CSS + o rótulo do modo) que avança `(modo+1) % 4`; saem o `#btn-ia`, o handler, a chamada e a função `atualizarSeloIA`; saem o `#btn-destaque`/`#btn-cheia` e seus handlers (o `abrirDestaque`/`alternarTelaCheia` ficam, usados pelo `⤢`, pelo duplo clique e pela barra do destaque); no observador (tipo 4) o `#btn-grade` fica oculto.",
-  "feature": "o-trecho-do-dia-escolhido-nao-abre",
+  "round": "sem versao nova (VERSION segue 0.66.0) — o seletor de embarcacoes por tipo de cliente (1 embarcacao sem seletor; varias = caixas de marcar abrindo com TODAS marcadas; a grade e a transmissao consultam o marcado, embarcacao=a,b,c vira IN(...) = a uniao) e o endereco do lado terra por embarcacao -> empresa -> instalacao (endereco_do_terra; a chave leva o efetivo)",
+  "note": "Dono verbatim: 'de acordo com os tipos de clientes, precisamos corrigir esse seletor de embarcacoes, se e' cliente que pode ver apenas uma embarcacao, nem precisa de seletor, se pode ver varias embarcacoes, precisa poder selecionar uma, mais de uma ou todas... sendo por padrao iniciar ja todos selecionados' + 'no app admin... posso inserir o endereco terra, mas nao consigo editar depois de criada, e tambem preciso poder definir se o endereco vai ser por embarcacao ou por empresa'. (A) #embarcacao era <select> de escolha unica que abria na PRIMEIRA; agora 1 embarcacao = sem seletor, 2+ = lista de caixas com o padrao TODAS marcadas; a grade e /api/transmissao usam o marcado (embarcacoes_do_parametro -> IN(...)); o nome da propria embarcacao vai em cada quadro (nomeDaEmbarcacaoDaCamera); a permissao nao afrouxa (pode_ver_camera, 403 cross-empresa). (B) endereco_do_terra: embarcacao -> empresa -> instalacao ('' = o de sempre); POST /api/clientes e editar gravam o terra_url da empresa (http(s) validado -> 422); a embarcacao volta a aceitar terra_url no editar (a rota ignorava o campo); a chave leva o efetivo; o bordo NAO descobre endereco novo sozinho. Provas vermelho->verde: tests/test-a-uniao-das-embarcacoes-na-grade.py (25/25), tests/test-o-endereco-do-terra-por-embarcacao-e-por-empresa.py (21/21), tests/e2e-o-seletor-de-embarcacoes-do-cliente.py (15/15, navegador real); e2e-observador-do-radar adaptada. Regressao 042/043/044 verde; ZERO regressao nova (e2e-transmissao-na-tela e e2e-dois-clientes-um-sai identicas no HEAD = pre-existentes). Commit fcff3be; deploy na VPS (backups *.antes-045, migracao clientes.terra_url aplicada, /api/saude 200); conferido de fora em 187.127.60.250:8085; vault 20-runbooks/2026-12-10-...-045.md; SEM release (regra do dono).",
+  "feature": "o-seletor-de-embarcacoes-e-o-endereco-do-terra",
   "closed-features": [
     {
       "feature-dir": "_reversa_forward/012-tela-de-gravacoes-os-seis-ajustes",
@@ -126,6 +126,13 @@
       "round": "0.58.0",
       "closed-at": "2026-12-07",
       "note": "commit 3d28eba; release id 469589091"
+    },
+    {
+      "feature-dir": "_reversa_forward/044-a-grade-no-icone-o-ia-fora-e-o-destaque-no-player",
+      "short-name": "a-grade-no-icone-o-ia-fora-e-o-destaque-no-player",
+      "round": "sem versao nova (VERSION segue 0.66.0)",
+      "closed-at": "2026-12-10",
+      "note": "commit 619e548; deploy na VPS (backups *.antes-044); vault 3aa391a; sem release (regra do dono: nao empacotar antes do teste dele)"
     }
   ],
   "paused-features": [
@@ -161,5 +168,5 @@
       "note": "D1-D4 PUBLICADAS (commit 97ebbdf, release v0.64.0): o rele do gravador e por camera. D5 (a agulha da fita) ABERTO — nao medido (a sonda no navegador real parou no login do app). Pausada em 09/12/2026 para abrir a 036 a pedido do dono (a troca de camera avisa + a grafia)."
     }
   ],
-  "nota": "NO MAIN + NA VPS (sem release: a regra do dono e' nao empacotar antes do teste dele). Dono: 'selecionei o dia 08/12 (ontem), selecionei o horario, mas nao carrega' e 'eu so preciso que quando eu seleciono um ponto da fita pra ver, que seja carregado e comece a transmitir na tela'. A sonda na VPS provou que o dado e o pedido existiam (367 blocos de 08/12; o pedido bloco-20261208-203900.mp4 enviado, 3,7 MB) — o defeito era do cliente: (1) o clique na fita so' trocava o trecho quando o bloco apontado JA' tinha bytes em terra, e (2) trocar o dia nao fechava o trecho — o titulo ficava em '09/12/2026 09:59:01' com a fita em 08/12. Fix: fecharOTrechoDoDia() no change do dia / <> / hoje (a regra do seletor de camera da 036) e o soltar() da fita chama tocarTrecho() sem a guarda do trechoTemBytes (a regra do DVR; sem bytes o player diz 'o bordo esta' enviando este trecho'). Prova nova tests/test-o-trecho-do-dia-escolhido-nao-abre.py: VERMELHO no codigo de ontem (5 falhas) e 10 OK / 0 FALHA agora. Deploy da tela na VPS (/app/ 200)."
+  "nota": "Dono verbatim: 'de acordo com os tipos de clientes, precisamos corrigir esse seletor de embarcacoes, se e' cliente que pode ver apenas uma embarcacao, nem precisa de seletor, se pode ver varias embarcacoes, precisa poder selecionar uma, mais de uma ou todas... sendo por padrao iniciar ja todos selecionados' + 'no app admin... posso inserir o endereco terra, mas nao consigo editar depois de criada, e tambem preciso poder definir se o endereco vai ser por embarcacao ou por empresa'. (A) #embarcacao era <select> de escolha unica que abria na PRIMEIRA; agora 1 embarcacao = sem seletor, 2+ = lista de caixas com o padrao TODAS marcadas; a grade e /api/transmissao usam o marcado (embarcacoes_do_parametro -> IN(...)); o nome da propria embarcacao vai em cada quadro (nomeDaEmbarcacaoDaCamera); a permissao nao afrouxa (pode_ver_camera, 403 cross-empresa). (B) endereco_do_terra: embarcacao -> empresa -> instalacao ('' = o de sempre); POST /api/clientes e editar gravam o terra_url da empresa (http(s) validado -> 422); a embarcacao volta a aceitar terra_url no editar (a rota ignorava o campo); a chave leva o efetivo; o bordo NAO descobre endereco novo sozinho. Provas vermelho->verde: tests/test-a-uniao-das-embarcacoes-na-grade.py (25/25), tests/test-o-endereco-do-terra-por-embarcacao-e-por-empresa.py (21/21), tests/e2e-o-seletor-de-embarcacoes-do-cliente.py (15/15, navegador real); e2e-observador-do-radar adaptada. Regressao 042/043/044 verde; ZERO regressao nova (e2e-transmissao-na-tela e e2e-dois-clientes-um-sai identicas no HEAD = pre-existentes). Commit fcff3be; deploy na VPS (backups *.antes-045, migracao clientes.terra_url aplicada, /api/saude 200); conferido de fora em 187.127.60.250:8085; vault 20-runbooks/2026-12-10-...-045.md; SEM release (regra do dono)."
 }

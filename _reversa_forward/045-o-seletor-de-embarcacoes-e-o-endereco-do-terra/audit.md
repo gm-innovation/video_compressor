@@ -88,3 +88,18 @@ antigo até o vínculo ser refeito — é comportamento conhecido, não defeito 
   com vermelho antes e verde depois).
 - 🟢 **CONFIRMED** — a regressão da §3.
 - 🔴 **GAP** — nenhum defeito novo; ficam as duas dívidas pré-existentes da §3 e a limitação do bordo da §4.
+
+## 6. Fecho (sync)
+
+- **Commit** `fcff3be` no `main` (`ffe` empurrado: `619e548..fcff3be`). **Sem bump/release** — a regra do dono é
+  não empacotar antes do teste dele (ver a §REGRA DE VERSÃO da skill `reversa-framework`).
+- **Deploy na VPS** — `app/app.js`, `app/index.html`, `fronts/vms.css`, `admin/admin.js`, `ground/api.py`,
+  `db/schema-fase4.sql` → `/opt/pipeline/app/`, com backups `*.antes-045`; sha256 lado a lado idênticos;
+  `py_compile`/`node --check` OK; `pipeline-api` **active**; `/api/saude` = **200**; migração aplicada
+  (`PRAGMA table_info(clientes)` → `terra_url` PRESENTE). Conferido **de fora** em `187.127.60.250:8085`
+  (`/app/` 200; o servidor entrega `seletor-emb`/`desenharSeletorDeEmbarcacoes`/`terra_url`; `/api/cameras` e
+  `/api/embarcacoes` sem login = 401). O `443` deste VPS é o Traefik do ARROW.
+- **Vault** — `20-runbooks/2026-12-10-o-seletor-de-embarcacoes-e-o-endereco-do-terra-045.md` + o bullet no
+  `index.md`; push `vault-publicar` `d0eb1e0`.
+- **Ainda em aberto (não é desta rodada):** o **teste do dono** nas telas (045 e 041–044) e a limitação do bordo
+  da §4 (reemitir a chave para trocar o endereço no vínculo).
