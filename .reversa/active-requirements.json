@@ -1,9 +1,9 @@
 {
   "schema-version": 1,
-  "feature-dir": "_reversa_forward/045-o-seletor-de-embarcacoes-e-o-endereco-do-terra",
-  "feature-id": "045-o-seletor-de-embarcacoes-e-o-endereco-do-terra",
-  "short-name": "o-seletor-de-embarcacoes-e-o-endereco-do-terra",
-  "started-at": "2026-12-09T00:00:00-03:00",
+  "feature-dir": "_reversa_forward/046-a-marca-do-admin-vence-o-anuncio",
+  "feature-id": "046-a-marca-do-admin-vence-o-anuncio",
+  "short-name": "a-marca-do-admin-vence-o-anuncio",
+  "started-at": "2026-12-10T00:00:00-03:00",
   "updated-at": "2026-12-10T00:00:00-03:00",
   "current-stage": "sync",
   "stages-completed": [
@@ -15,19 +15,19 @@
     "audit"
   ],
   "artifacts": {
-    "requirements": "_reversa_forward/045-o-seletor-de-embarcacoes-e-o-endereco-do-terra/requirements.md",
-    "roadmap": "_reversa_forward/045-o-seletor-de-embarcacoes-e-o-endereco-do-terra/roadmap.md",
-    "actions": "_reversa_forward/045-o-seletor-de-embarcacoes-e-o-endereco-do-terra/actions.md",
-    "audit": "_reversa_forward/045-o-seletor-de-embarcacoes-e-o-endereco-do-terra/audit.md"
+    "requirements": "_reversa_forward/046-a-marca-do-admin-vence-o-anuncio/requirements.md",
+    "roadmap": "_reversa_forward/046-a-marca-do-admin-vence-o-anuncio/roadmap.md",
+    "actions": "_reversa_forward/046-a-marca-do-admin-vence-o-anuncio/actions.md",
+    "audit": "_reversa_forward/046-a-marca-do-admin-vence-o-anuncio/audit.md"
   },
-  "hermes-plan": ".hermes/plans/2026-12-09-o-seletor-de-embarcacoes-e-o-endereco-do-terra.md",
+  "hermes-plan": ".hermes/plans/2026-12-10-camera-sem-sinal-nao-aparece-na-tela.md",
   "feature-anterior": {
-    "feature-dir": "_reversa_forward/044-a-grade-no-icone-o-ia-fora-e-o-destaque-no-player",
-    "short-name": "a-grade-no-icone-o-ia-fora-e-o-destaque-no-player"
+    "feature-dir": "_reversa_forward/045-o-seletor-de-embarcacoes-e-o-endereco-do-terra",
+    "short-name": "o-seletor-de-embarcacoes-e-o-endereco-do-terra"
   },
-  "round": "sem versao nova (VERSION segue 0.66.0) — o seletor de embarcacoes por tipo de cliente (1 embarcacao sem seletor; varias = caixas de marcar abrindo com TODAS marcadas; a grade e a transmissao consultam o marcado, embarcacao=a,b,c vira IN(...) = a uniao) e o endereco do lado terra por embarcacao -> empresa -> instalacao (endereco_do_terra; a chave leva o efetivo)",
-  "note": "Dono verbatim: 'de acordo com os tipos de clientes, precisamos corrigir esse seletor de embarcacoes, se e' cliente que pode ver apenas uma embarcacao, nem precisa de seletor, se pode ver varias embarcacoes, precisa poder selecionar uma, mais de uma ou todas... sendo por padrao iniciar ja todos selecionados' + 'no app admin... posso inserir o endereco terra, mas nao consigo editar depois de criada, e tambem preciso poder definir se o endereco vai ser por embarcacao ou por empresa'. (A) #embarcacao era <select> de escolha unica que abria na PRIMEIRA; agora 1 embarcacao = sem seletor, 2+ = lista de caixas com o padrao TODAS marcadas; a grade e /api/transmissao usam o marcado (embarcacoes_do_parametro -> IN(...)); o nome da propria embarcacao vai em cada quadro (nomeDaEmbarcacaoDaCamera); a permissao nao afrouxa (pode_ver_camera, 403 cross-empresa). (B) endereco_do_terra: embarcacao -> empresa -> instalacao ('' = o de sempre); POST /api/clientes e editar gravam o terra_url da empresa (http(s) validado -> 422); a embarcacao volta a aceitar terra_url no editar (a rota ignorava o campo); a chave leva o efetivo; o bordo NAO descobre endereco novo sozinho. Provas vermelho->verde: tests/test-a-uniao-das-embarcacoes-na-grade.py (25/25), tests/test-o-endereco-do-terra-por-embarcacao-e-por-empresa.py (21/21), tests/e2e-o-seletor-de-embarcacoes-do-cliente.py (15/15, navegador real); e2e-observador-do-radar adaptada. Regressao 042/043/044 verde; ZERO regressao nova (e2e-transmissao-na-tela e e2e-dois-clientes-um-sai identicas no HEAD = pre-existentes). Commit fcff3be; deploy na VPS (backups *.antes-045, migracao clientes.terra_url aplicada, /api/saude 200); conferido de fora em 187.127.60.250:8085; vault 20-runbooks/2026-12-10-...-045.md; SEM release (regra do dono).",
-  "feature": "o-seletor-de-embarcacoes-e-o-endereco-do-terra",
+  "round": "sem versao nova (VERSION segue 0.66.0) — a marca do admin ('transmite / nao transmite') vence o anuncio do bordo: a camera desativada no admin nao volta sozinha para a tela do cliente",
+  "note": "Dono verbatim: 'na area do admin eu devo poder marcar a camera se transmite ou nao' + 'fiz a selecao de uma embarcacao e apareceu novamente a AFN-USB na tela de transmissoes ao vivo'. CAUSA (medida na VPS): nao era a selecao — o _anuncio_bordo (ground/api.py) gravava ativo=excluded.ativo, entao o anuncio periodico do bordo desfazia a marca do admin em ~3 min (desativada 12:35:21, reanunciada 12:38:41 -> ativo=1). CORRECAO: coluna nova cameras.ativo_definido_pelo_admin (padrao do tipo_definido_pelo_admin); ao marcar no admin grava-se ativo+ativo_definido_pelo_admin=1, e o _anuncio_bordo passa a ativo=CASE WHEN cameras.ativo_definido_pelo_admin=1 THEN cameras.ativo ELSE excluded.ativo END — onde o admin decidiu o bordo nao manda mais; onde ninguem decidiu o bordo segue propondo. O cartao da camera passa ao vocabulario do dono ('transmite'/'nao transmitir'; mesma rota). VETADO pelo dono: a deteccao automatica por TELA PRETA (fica so a marca manual). Provas vermelho->verde: tests/test-a-camera-que-o-admin-desativou-nao-volta.py (15/15; vermelho = 6 falhas, entre elas 'o anuncio NAO trouxe a camera de volta (ativo segue 1)'). Regressao 042/043/044/045 + e2e-admin-unificado verde; vermelho PRE-EXISTENTE test-camera-desativar (2, identico no HEAD). Commit 68b3dca; deploy na VPS (backups *.antes-046, migracao cameras.ativo_definido_pelo_admin PRESENTE, /api/saude 200); conferido de fora em 187.127.60.250:8085; vault 20-runbooks/2026-12-10-a-marca-do-admin-vence-o-anuncio-do-bordo-046.md; SEM release (regra do dono).",
+  "feature": "a-marca-do-admin-vence-o-anuncio",
   "closed-features": [
     {
       "feature-dir": "_reversa_forward/012-tela-de-gravacoes-os-seis-ajustes",
@@ -133,6 +133,13 @@
       "round": "sem versao nova (VERSION segue 0.66.0)",
       "closed-at": "2026-12-10",
       "note": "commit 619e548; deploy na VPS (backups *.antes-044); vault 3aa391a; sem release (regra do dono: nao empacotar antes do teste dele)"
+    },
+    {
+      "feature-dir": "_reversa_forward/045-o-seletor-de-embarcacoes-e-o-endereco-do-terra",
+      "short-name": "o-seletor-de-embarcacoes-e-o-endereco-do-terra",
+      "round": "sem versao nova (VERSION segue 0.66.0)",
+      "closed-at": "2026-12-10",
+      "note": "commit fcff3be; deploy na VPS (backups *.antes-045, migracao clientes.terra_url); vault d0eb1e0; sem release (regra do dono: nao empacotar antes do teste dele)"
     }
   ],
   "paused-features": [
@@ -168,5 +175,5 @@
       "note": "D1-D4 PUBLICADAS (commit 97ebbdf, release v0.64.0): o rele do gravador e por camera. D5 (a agulha da fita) ABERTO — nao medido (a sonda no navegador real parou no login do app). Pausada em 09/12/2026 para abrir a 036 a pedido do dono (a troca de camera avisa + a grafia)."
     }
   ],
-  "nota": "Dono verbatim: 'de acordo com os tipos de clientes, precisamos corrigir esse seletor de embarcacoes, se e' cliente que pode ver apenas uma embarcacao, nem precisa de seletor, se pode ver varias embarcacoes, precisa poder selecionar uma, mais de uma ou todas... sendo por padrao iniciar ja todos selecionados' + 'no app admin... posso inserir o endereco terra, mas nao consigo editar depois de criada, e tambem preciso poder definir se o endereco vai ser por embarcacao ou por empresa'. (A) #embarcacao era <select> de escolha unica que abria na PRIMEIRA; agora 1 embarcacao = sem seletor, 2+ = lista de caixas com o padrao TODAS marcadas; a grade e /api/transmissao usam o marcado (embarcacoes_do_parametro -> IN(...)); o nome da propria embarcacao vai em cada quadro (nomeDaEmbarcacaoDaCamera); a permissao nao afrouxa (pode_ver_camera, 403 cross-empresa). (B) endereco_do_terra: embarcacao -> empresa -> instalacao ('' = o de sempre); POST /api/clientes e editar gravam o terra_url da empresa (http(s) validado -> 422); a embarcacao volta a aceitar terra_url no editar (a rota ignorava o campo); a chave leva o efetivo; o bordo NAO descobre endereco novo sozinho. Provas vermelho->verde: tests/test-a-uniao-das-embarcacoes-na-grade.py (25/25), tests/test-o-endereco-do-terra-por-embarcacao-e-por-empresa.py (21/21), tests/e2e-o-seletor-de-embarcacoes-do-cliente.py (15/15, navegador real); e2e-observador-do-radar adaptada. Regressao 042/043/044 verde; ZERO regressao nova (e2e-transmissao-na-tela e e2e-dois-clientes-um-sai identicas no HEAD = pre-existentes). Commit fcff3be; deploy na VPS (backups *.antes-045, migracao clientes.terra_url aplicada, /api/saude 200); conferido de fora em 187.127.60.250:8085; vault 20-runbooks/2026-12-10-...-045.md; SEM release (regra do dono)."
+  "nota": "Dono verbatim: 'na area do admin eu devo poder marcar a camera se transmite ou nao' + 'fiz a selecao de uma embarcacao e apareceu novamente a AFN-USB na tela de transmissoes ao vivo'. CAUSA (medida na VPS): nao era a selecao — o _anuncio_bordo (ground/api.py) gravava ativo=excluded.ativo, entao o anuncio periodico do bordo desfazia a marca do admin em ~3 min (desativada 12:35:21, reanunciada 12:38:41 -> ativo=1). CORRECAO: coluna nova cameras.ativo_definido_pelo_admin (padrao do tipo_definido_pelo_admin); ao marcar no admin grava-se ativo+ativo_definido_pelo_admin=1, e o _anuncio_bordo passa a ativo=CASE WHEN cameras.ativo_definido_pelo_admin=1 THEN cameras.ativo ELSE excluded.ativo END — onde o admin decidiu o bordo nao manda mais; onde ninguem decidiu o bordo segue propondo. O cartao da camera passa ao vocabulario do dono ('transmite'/'nao transmitir'; mesma rota). VETADO pelo dono: a deteccao automatica por TELA PRETA (fica so a marca manual). Provas vermelho->verde: tests/test-a-camera-que-o-admin-desativou-nao-volta.py (15/15; vermelho = 6 falhas, entre elas 'o anuncio NAO trouxe a camera de volta (ativo segue 1)'). Regressao 042/043/044/045 + e2e-admin-unificado verde; vermelho PRE-EXISTENTE test-camera-desativar (2, identico no HEAD). Commit 68b3dca; deploy na VPS (backups *.antes-046, migracao cameras.ativo_definido_pelo_admin PRESENTE, /api/saude 200); conferido de fora em 187.127.60.250:8085; vault 20-runbooks/2026-12-10-a-marca-do-admin-vence-o-anuncio-do-bordo-046.md; SEM release (regra do dono)."
 }
