@@ -1,8 +1,8 @@
 {
   "schema-version": 1,
-  "feature-dir": "_reversa_forward/049-o-cartao-da-embarcacao-so-foto-nome-e-saude",
-  "feature-id": "049-o-cartao-da-embarcacao-so-foto-nome-e-saude",
-  "short-name": "o-cartao-da-embarcacao-so-foto-nome-e-saude",
+  "feature-dir": "_reversa_forward/050-a-renovacao-da-tela-da-embarcacao",
+  "feature-id": "050-a-renovacao-da-tela-da-embarcacao",
+  "short-name": "a-renovacao-da-tela-da-embarcacao",
   "started-at": "2026-12-10T00:00:00-03:00",
   "updated-at": "2026-12-10T00:00:00-03:00",
   "current-stage": "sync",
@@ -15,19 +15,19 @@
     "audit"
   ],
   "artifacts": {
-    "requirements": "_reversa_forward/049-o-cartao-da-embarcacao-so-foto-nome-e-saude/requirements.md",
-    "roadmap": "_reversa_forward/049-o-cartao-da-embarcacao-so-foto-nome-e-saude/roadmap.md",
-    "actions": "_reversa_forward/049-o-cartao-da-embarcacao-so-foto-nome-e-saude/actions.md",
-    "audit": "_reversa_forward/049-o-cartao-da-embarcacao-so-foto-nome-e-saude/audit.md"
+    "requirements": "_reversa_forward/050-a-renovacao-da-tela-da-embarcacao/requirements.md",
+    "roadmap": "_reversa_forward/050-a-renovacao-da-tela-da-embarcacao/roadmap.md",
+    "actions": "_reversa_forward/050-a-renovacao-da-tela-da-embarcacao/actions.md",
+    "audit": "_reversa_forward/050-a-renovacao-da-tela-da-embarcacao/audit.md"
   },
-  "hermes-plan": ".hermes/plans/2026-12-10-o-cartao-da-embarcacao-so-foto-nome-e-saude.md",
+  "hermes-plan": ".hermes/plans/2026-12-10-a-renovacao-da-tela-da-embarcacao.md",
   "feature-anterior": {
-    "feature-dir": "_reversa_forward/048-os-cartoes-em-coluna-e-a-foto-da-embarcacao",
-    "short-name": "os-cartoes-em-coluna-e-a-foto-da-embarcacao"
+    "feature-dir": "_reversa_forward/049-o-cartao-da-embarcacao-so-foto-nome-e-saude",
+    "short-name": "o-cartao-da-embarcacao-so-foto-nome-e-saude"
   },
-  "round": "sem versao nova (VERSION segue 0.66.0) — na tela admin>Empresas e configuracoes: o cartao da embarcacao vira COMPACTO (foto + nome + dados de saude) e clicar nele (ou Enter) ABRE a TELA da embarcacao, onde vive o resto (editar, HD do radar, licenca, cameras)",
-  "note": "Dono verbatim (10/12/2026): 'os cards das embarcacoes devem exibir apenas foto, nome da embarcacao e dados de saude, para acessar o restante tem que clicar nele e abrir a tela' — aprovado com 'prossiga'. CAUSA (medida na sonda scratch/sonda-049-card.py, Chromium 1440x900, util 1224 px, 1 empresa/3 embarcacoes, a emb-1 com foto + retrato de saude + 7 cameras): cartaoDaEmbarcacao() montava TUDO num cartao so', em sequencia (foto, H2, editar+foto, teto, varredura, gravacao continua, hd-painel/hd-acoes, nota, painelDeSaude, fichaLicenca, cartes-cameras) e a tela empresas tinha UM nivel (A.empresaId) — o cartao media 588 x 4031 px, dos quais 2809 px eram so' a grade de cameras empilhada numa coluna de 588. CORRECAO (tela): cartaoDaEmbarcacao = COMPACTO (foto + H2 com selo + painelDeSaude e mais nada), cartao-embarcacao-compacto, role=button, tabIndex=0, cursor:pointer, clique/Enter/Espaco -> A.embarcacaoId = emb.id; desenhar(true), com guarda para controle de dentro (button/a/input/select/textarea/dialog) NAO navegar (o 'ver o JSON do bordo' da 047 segue no <dialog>); o corpo antigo foi MOVIDO para cartaoCompletoDaEmbarcacao, que areaDaEmbarcacao(t, empresa, emb) monta atras da barra '← voltar para {empresa}'; telaEmpresas ganhou o despacho de DOIS niveis; A.embarcacaoId zerado no menu, no '← todas as empresas', no 'Abrir' e no cadastrar/editar empresa; recarregarCartaoDaEmbarcacao escolhe completo (A.embarcacaoId === embId) ou compacto. O SERVIDOR, O BANCO E O BORDO NAO MUDAM. Provas vermelho->verde: tests/e2e-o-cartao-da-embarcacao-so-foto-nome-e-saude.py (26/26; compacto medido em 386 px, 3 filhos IMG/H2/.saude-emb; vermelho com git stash = 3190 px, 12 blocos, role nulo, clique nao abre) + regressao adaptada a um clique a mais: 048 (26/26), 047 (timer de 60 s provado NA TELA sem apagar o que o admin digita), e2e-admin-unificado, test-a-embarcacao-e-o-endereco, e2e-saude-e-desempenho-na-area e 7 de 8 testes de servidor — zero regressao. Commit 9466656; deploy na VPS (*.antes-049; node --check OK; pipeline-api active; /api/saude, /admin/admin.js e /admin/ 200); conferido de fora em 187.127.60.250:8085 (marcadores do compacto presentes; GET .../foto sem login = 401). SEM release (regra do dono).",
-  "feature": "o-cartao-da-embarcacao-so-foto-nome-e-saude",
+  "round": "sem versao nova (VERSION segue 0.66.0) — na TELA da embarcacao: cabecalho (foto 96 px + nome + meta + editar a' direita), CINCO SECOES com h3 (Transmissao, Gravacao, Cameras, Saude, Licenca), linhas de acao em colunas fixas (240 . controle . explicacao), a GRAVACAO com quantidade em GB, as CAMERAS recolhiveis com 'testar ao vivo' e o player ao vivo dentro da tela",
+  "note": "Dono verbatim (10/12/2026): 'a tela de detalhes da embarcacao esta bem bagunçada e alguns elementos espremidos, precisa criar um plano de renovacao de UI/UX'; emendas no mesmo dia: 'o bloco de gravacao precisa tambem de quantidade de espaco utilizado, nao apenas percentual' e 'nas cameras poderia poder abrir um player para eu testar, ao inves de eu precisar abrir o monitoramento da frota para ver ao vivo'; aprovado com 'aprovado' (mockup + plano). CAUSA (medida na sonda scratch/mede-050-detalhe.py, Chromium 1440x900, area util 1224 px): cartaoDaEmbarcacao montava 12 filhos DIRETOS e IRMAOS sem nenhuma secao — cartao 1188 x 2136 px, cameras 1140 px (53%), botao 'editar embarcacao' com 1156 px (100% da linha) e a nota do teto espremida em 33% da linha com 34 px de altura. CORRECAO (so' a tela): blocoDaEmbarcacao cria section.bloco-emb[data-secao] (header > h3 + .conta, .corpo) e linhaDeAcao faz as colunas fixas; cabecalho .cab-emb com foto 96 px, nome, meta e 'editar embarcacao' secundario a' direita (137 px); o form abre em .zona-form no topo; faixaDaGravacao monta 3 numeros em GB (hd_radar_bytes na regua 1024^3 com a cota e o %, livre/total do disco, e o estado real da gravacao continua) e 'sem medida' quando o bordo nao mandou o retrato — nunca zero; cartaoDaCamera virou <details class=cam> com summary (nome, fluxo, selos, 'testar ao vivo') e corpo recolhivel, com 'expandir todos' que so' alterna quando TODAS estao abertas, e o clique em input/button/select/textarea/a nao alterna; abrirPlayerAoVivo reusa ligarCameraNoAdmin + window.Video.ligar num <dialog class=janela-ao-vivo> (860 px) com o aviso 'aguardando o bordo ligar esta camera' (nunca tela preta muda), releitura da arvore a cada 4 s e pararCameraNoAdmin ao fechar; recarregarCartao e recarregarCartaoDaEmbarcacao preservam as cameras abertas. O SERVIDOR, O BANCO E O BORDO NAO MUDAM. Provas: tests/e2e-a-renovacao-da-tela-da-embarcacao.py (34 checagens, 0 falhas; cartao 1601 px era 2136, cameras 328 px era 1140, 0 texto estourando, rotulo 240 px, explicacao 17-18 px, 2,8 GB / 800,0 GB / gravando, 5 cameras recolhidas, expandir/recolher, player abre e fecha); PROVA VERMELHA com git stash de admin.js+admin.css (12 filhos sem secao); regressao verde: 048, e2e-admin-unificado, 049, 047, e2e-saude-do-bordo-no-admin (ja' falhava no HEAD pelo cartao compacto — provado com git stash) e test-a-embarcacao-e-o-endereco. Commit 02f3a94; deploy na VPS (*.antes-050; node --check OK; pipeline-api active; /api/saude, /admin/admin.js e /admin/ 200; marcadores conferidos DE FORA em 187.127.60.250:8085; GET .../foto sem login = 401). SEM release (regra do dono).",
+  "feature": "a-renovacao-da-tela-da-embarcacao",
   "closed-features": [
     {
       "feature-dir": "_reversa_forward/012-tela-de-gravacoes-os-seis-ajustes",
@@ -161,6 +161,13 @@
       "round": "sem versao nova (VERSION segue 0.66.0) — na tela admin>Empresas e configuracoes: os cartoes de empresa e de embarcacao em COLUNA (3 e 2 por linha), o formulario de editar nasce no TOPO do bloco, e a foto da embarcacao / a logo da empresa sobem pelo formulario, ficam no banco (BLOB) e aparecem no cartao do dono",
       "closed-at": "2026-12-10",
       "note": "os cartoes de empresa/embarcacao em COLUNA, o formulario de editar no TOPO do bloco e a logo/foto no banco (BLOB 4 MB, rotas POST/GET, sem_blob no JSON). Publicada: commit 6fdc2d3 + sync 3bf51d0, deploy na VPS (*.antes-048), vault 7858cf3. SEM release."
+    },
+    {
+      "feature-dir": "_reversa_forward/049-o-cartao-da-embarcacao-so-foto-nome-e-saude",
+      "short-name": "o-cartao-da-embarcacao-so-foto-nome-e-saude",
+      "round": "sem versao nova (VERSION segue 0.66.0) — o cartao da embarcacao vira COMPACTO (foto + nome + dados de saude) e um clique abre a TELA da embarcacao",
+      "closed-at": "2026-12-10",
+      "note": "commit 9466656; deploy na VPS (backups *.antes-049); vault 47e5d1d; sem release (regra do dono). Prova: tests/e2e-o-cartao-da-embarcacao-so-foto-nome-e-saude.py 26/26 (cartao 386 px; vermelho com git stash = 3190 px, 12 blocos)."
     }
   ],
   "paused-features": [
@@ -196,5 +203,5 @@
       "note": "D1-D4 PUBLICADAS (commit 97ebbdf, release v0.64.0): o rele do gravador e por camera. D5 (a agulha da fita) ABERTO — nao medido (a sonda no navegador real parou no login do app). Pausada em 09/12/2026 para abrir a 036 a pedido do dono (a troca de camera avisa + a grafia)."
     }
   ],
-  "nota": "Dono verbatim: 'preciso que essas informacoes sejam atualizadas automaticamente a cada 60s, e tambem preciso poder visualizar o json enviado pelo bordo com essas informacoes'. CAUSA (medida na sonda scratch/sonda-047-painel.py, no navegador de verdade): nao era a coleta nem a rota — a tela 'Empresas e configuracao' esta em TELAS_DE_FORMULARIO (admin/admin.js:113) e o auto-refresh de 15 s retorna cedo nela (:184-195, de proposito: nao apagar o que o admin digita), entao o painel congelava ate' alguem apertar 'Atualizar' (CPU 10% seguia 10% sozinho depois de 20 s e virava 90% no clique manual). CORRECAO: timer de 60 s (o ritmo do intervalo_da_saude do bordo) que le /api/empresas e troca SO' o no' do painel (.saude-emb[data-emb]) de cada cartao — nunca o cartao; guarda digitandoNaTela(); a IDADE do retrato aparece ('ha 12 min'); e o botao 'ver o JSON do bordo' abre o retrato CRU (atual.retrato, que a rota GET /api/saude-do-bordo ja' entregava — saude_bordo.retrato, ground/api.py:2428/:4714) num <dialog> com copiar; sem rota nova e sem mudanca no bordo. Provas vermelho->verde: tests/e2e-o-painel-de-saude-ao-vivo-e-o-json-do-bordo.py (13/13; vermelho = painel congelado, sem idade, sem botao). Regressao 042-046 verde (e2e-admin-unificado, e2e-grade-no-icone, e2e-o-seletor-de-embarcacoes, test-a-camera-que-o-admin-desativou-nao-volta, test-teto-por-camera, test-o-botao-ligar-todas). Commit cd3cb86; deploy na VPS (backups *.antes-047, node --check, sem migracao, /api/saude 200); conferido de fora em 187.127.60.250:8085; vault 20-runbooks/2026-12-10-o-painel-de-saude-ao-vivo-e-o-json-do-bordo-047.md; SEM release (regra do dono)."
+  "nota": "a 050 fechou a 049: o cartao da lista continua compacto e a TELA da embarcacao foi reorganizada em cabecalho + cinco secoes, com os GB da gravacao e o player ao vivo por camera."
 }
