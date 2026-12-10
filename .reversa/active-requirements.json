@@ -1,8 +1,8 @@
 {
   "schema-version": 1,
-  "feature-dir": "_reversa_forward/053-ligar-todas-no-observador",
-  "feature-id": "053-ligar-todas-no-observador",
-  "short-name": "ligar-todas-no-observador",
+  "feature-dir": "_reversa_forward/054-gravacoes-por-embarcacao",
+  "feature-id": "054-gravacoes-por-embarcacao",
+  "short-name": "gravacoes-por-embarcacao",
   "started-at": "2026-12-10T00:00:00-03:00",
   "updated-at": "2026-12-10T00:00:00-03:00",
   "current-stage": "sync",
@@ -15,19 +15,19 @@
     "audit"
   ],
   "artifacts": {
-    "requirements": "_reversa_forward/053-ligar-todas-no-observador/requirements.md",
-    "roadmap": "_reversa_forward/053-ligar-todas-no-observador/roadmap.md",
-    "actions": "_reversa_forward/053-ligar-todas-no-observador/actions.md",
-    "audit": "_reversa_forward/053-ligar-todas-no-observador/audit.md"
+    "requirements": "_reversa_forward/054-gravacoes-por-embarcacao/requirements.md",
+    "roadmap": "_reversa_forward/054-gravacoes-por-embarcacao/roadmap.md",
+    "actions": "_reversa_forward/054-gravacoes-por-embarcacao/actions.md",
+    "audit": "_reversa_forward/054-gravacoes-por-embarcacao/audit.md"
   },
-  "hermes-plan": ".hermes/plans/2026-12-10-ligar-todas-no-observador.md",
+  "hermes-plan": ".hermes/plans/2026-12-10-gravacoes-do-observador-por-embarcacao.md",
   "feature-anterior": {
-    "feature-dir": "_reversa_forward/052-o-botao-redefinir-senha",
-    "short-name": "o-botao-redefinir-senha"
+    "feature-dir": "_reversa_forward/053-ligar-todas-no-observador",
+    "short-name": "ligar-todas-no-observador"
   },
-  "round": "sem versao nova (VERSION segue 0.66.0) — o OBSERVADOR passa a poder ligar todas as transmissoes de uma vez (o radar de oleo e a FLIR das embarcacoes marcadas) e a tela diz, em tres lugares, que ele so' enxerga radar de oleo e FLIR",
-  "note": "Dono verbatim (10/12/2026, com print da tela do observador): 'na area do observador e' onde e' mais importante poder ligar todas as transmissoes ao mesmo tempo'. Emenda do dono, que virou requisito: 'so precisa deixar claro que o observador so enxerga as imagens do radar de oleo e camera flir'. O QUE EXISTIA (medido): o servidor RECUSAVA o observador em /api/transmissao/iniciar (403 'quem inicia a transmissao e' o cliente') e um teste EXIGIA esse 403 (contrato da Fase 4, 19/11/2026: 'o observador e' de leitura'); os botoes 'Ligar todas' / 'Desligar todas' existem desde a rodada 043 mas o abrirObservador() os ESCONDIA; e o ▶ de cada quadro o observador VIA e clicava, levando o 403 com alerta. O QUE MUDOU: (1) ground/api.py — o observador entra na lista de quem pede (quem='observador'; a auditoria registra o pedido dele) e GANHA uma checagem de TIPO logo depois do pode_ver_camera: pode_o_observador_ver (radar de oleo e FLIR) — sem ela o pode_ver_camera, que para o observador e' 'tudo', deixaria ele abrir uma camera comum pelo id, furando a regra da 0.19.0; (2) app/app.js — os dois botoes aparecem para cliente E observador, o abrirObservador() nao os esconde mais e define os titulos, o subtitulo passa a dizer 'Voce ve o radar de oleo e a camera FLIR de todas as embarcacoes — e nada mais.', o chip da conta diz 'Observador (Petrobras/IBAMA) · radar de oleo e FLIR de todas as empresas', e o 'Ligar todas' do observador cobre AS EMBARCACOES MARCADAS no seletor (o escopo dele e' todas_as_empresas: sem o filtro, um clique pediria a frota do mundo) — sem nada marcado ele avisa e nao pede nada; o cliente segue com a carteira inteira (043). PROVAS: vermelha com git stash de app.js+api.py = 4 FALHAs nomeadas no e2e (botoes invisiveis, titulo generico, subtitulo e chip sem dizer o que ele ve) e 4 no aovivo (403 em vez de 201, sem sessao, desejo 'parar', auditoria do admin); verde = tests/e2e-ligar-todas-no-observador.py (NOVO, 13 checagens de tela: 3 sessoes radar/FLIR das 2 marcadas, a camera comum fora, 'Desligar todas' = 0, desmarcar muda o alcance, nada marcado avisa, 0 erro de JS) e tests/test-ao-vivo-do-admin-ligar-parar-e-gravando-a-bordo.py (31 checagens). Regressao: e2e-o-escopo-dos-usuarios, test-escopos-de-acesso, test-grade-do-cliente-nao-corta-o-topo = 0 falhas; os tres vermelhos do lote (e2e-transmissao-na-tela 5, e2e-dois-clientes-um-sai 2, e2e-tela-cheia-e-pausa 3) falham IGUAL no HEAD, com os MESMOS nomes (diff vazio) = pre-existentes. GAP honesto: um clique do observador pode pedir muitas transmissoes — o freio por clique e' a Fase 3 (P2) do plano, NAO implementado.",
-  "feature": "ligar-todas-no-observador",
+  "round": "sem versao nova (VERSION segue 0.66.0) — a tela de Gravacoes do observador passa a ser POR EMBARCACAO: a arvore no menu (Gravacoes > Empresa > Embarcacao) e a linha do tempo so' da embarcacao escolhida",
+  "note": "Dono verbatim (10/12/2026, com print da tela de Gravacoes): 'a tela de gravacoes do observador esta igual ao do cliente normal, como o observador vai selecionar qual dos radares de qual embarcacao ele quer visualizar/gravar a linha do tempo?'. A solucao e' DELE e foi aprovada: 'e se houvessem sublinks no sidebar? Gravacoes > Empresa1 > Embarcacao1 Embarcacao2 Embarcacao3; Empresa2 > Embarcacao1' — 'aprovado'. MEDIDO ANTES (sonda scratch/mede-053b-gravacoes.py, servidor e navegador de verdade, 3 embarcacoes / 4 catalogos / 9 blocos das 16:05 as 16:11): (M1) o seletor de embarcacoes NAO aparecia em Gravacoes; (M2) o seletor de camera oferecia so' o TIPO (Radar de oleo / Camera FLIR); (M3) a linha do tempo desenhava UMA faixa — '16:05 -> 16:11 · 9 bloco(s) de 1 min · 667 kbps · costurados sem emenda' — com 3 embarcacoes DIFERENTES dentro; (M4) nenhum nome de embarcacao na fita, embora a rota devolvesse os 4 catalogos com embarcacao_nome. CAUSAS: (1) o #embarcacao morava DENTRO de #controles e o desenharTela() escondia #controles em toda tela que nao fosse o Radar ao vivo; (2) chaveDaCamera() e' resumo.camera || resumo.rotulo — a chave e' o TIPO, entao os radares de todos os barcos caiam no mesmo balde. O QUE MUDOU: (1) app/index.html — #embarcacao saiu de #controles (agora irmao) e nasceu #arvore-grav sob o item Gravacoes; (2) app/app.js — desenharArvoreDeGravacoes() (empresa > embarcacao, com 'sem HD publicado'), S.embarcacaoDoHd, embarcacoesDoHd(), carregarHd() mandando ?embarcacao=, desenharTela() decidindo o seletor POR TELA (Radar ao vivo sempre; Gravacoes so' para o CLIENTE com 2+ embarcacoes — no observador a arvore e' a fonte da escolha), a faixa passando a dizer DE QUEM e' o trecho (e nao afirmando 'costurados sem emenda' quando junta barcos), recarregarPelaSelecao() recarregando o HD, e o login terminando com desenharTela() (no Radar ao vivo o atualizar() nunca o chamava — o seletor nascia escondido); (3) ground/api.py — /api/hd/catalogo do observador devolve a EMPRESA de cada embarcacao e o que cada uma TEM publicado (catalogos/tipos) e honra ?embarcacao= (a MESMA regra de escopo do Radar ao vivo); a rota do cliente tambem honra ?embarcacao= e devolve embarcacao_nome; (4) fronts/vms.css — a arvore no menu (nome na linha inteira, aviso abaixo em letra menor: na captura da prova o aviso ao lado espremia o nome em duas linhas). PROVAS: verde = tests/e2e-gravacoes-por-embarcacao.py (NOVO, 18 checagens A-H, com servidor e navegador de verdade); vermelho (git stash do codigo) = 12 FALHAs NOMEADAS, sem excecao. Regressao verde: e2e-o-seletor-de-embarcacoes-do-cliente (15 — ESTE PEGOU uma regressao real: o seletor do cabecalho ficou invisivel no Radar ao vivo, porque o desenharTela() nao era chamado no login; corrigido com desenharTela() no fim do abrir()), e2e-ligar-todas-no-observador, e2e-observador-do-radar, e2e-a-tela-de-gravacoes-como-o-dono-pediu, e2e-a-varredura-da-tela-de-gravacoes, e2e-pagina-unica-de-gravacoes, e2e-os-seis-ajustes-da-tela-de-gravacoes, e2e-gravacoes-cabe-na-tela, e2e-tela-do-radar-hd-do-cliente, test-escopos-de-acesso, test-a-uniao-das-embarcacoes-na-grade = 0 falhas. Pre-existente (IGUAL no HEAD): e2e-hd-do-radar-cliente-pede-trecho — 'a gravacao continua encheu o HD (0 bloco(s)) sem ninguem pedir' (seed do dubl^e do radar). GAP honesto: a Fase 3 do plano (uma fita por embarcacao lado a lado) NAO foi feita — com o sublink ela deixou de ser necessaria.",
+  "feature": "gravacoes-por-embarcacao",
   "closed-features": [
     {
       "feature-dir": "_reversa_forward/012-tela-de-gravacoes-os-seis-ajustes",
@@ -189,6 +189,13 @@
       "round": "sem versao nova (VERSION segue 0.66.0) — o botao 'redefinir senha' responde ONDE o admin esta olhando",
       "closed-at": "2026-12-10",
       "note": "commit f1fdc4c; sync d506445; deploy SO' da tela (admin.js + admin.css, sha256 identico, backups *.antes-052); sem release. Corrige um defeito INTRODUZIDO na 051: o POST /api/usuarios/<id>/senha respondia 200 e a senha era redefinida, mas a resposta nascia no TOPO de #tela (y~112) com o admin olhando a tabela (y~729) e o redesenho do atualizar() a APAGAVA — 'nada acontece'. Correcao: avisoFlutuante() fixo no canto (position:fixed, z-index 9999), com a senha num <code> + copiar, imune ao redesenho; o mesmo para ativar/desativar, salvar escopo e o cadastro. Prova vermelha = 4 FALHAs nomeadas; verde = 37 checagens (grupo G novo); regressao 0 falhas."
+    },
+    {
+      "feature-dir": "_reversa_forward/053-ligar-todas-no-observador",
+      "short-name": "ligar-todas-no-observador",
+      "round": "sem versao nova (VERSION segue 0.66.0) — o observador liga o radar de oleo e a FLIR de uma vez",
+      "closed-at": "2026-12-10",
+      "note": "commit e8cbc29; sync a012496; deploy de app/app.js + ground/api.py (backups *.antes-053, pipeline-api active, sha256 identico); sem release. Dono: 'na area do observador e' onde e' mais importante poder ligar todas as transmissoes ao mesmo tempo' + emenda 'so precisa deixar claro que o observador so enxerga as imagens do radar de oleo e camera flir'. O servidor aceita o observador em /api/transmissao/iniciar (quem='observador') com checagem de TIPO (pode_o_observador_ver: radar de oleo e FLIR = 201; camera comum = 403); os botoes aparecem para cliente e observador; 'Ligar todas' cobre as EMBARCACOES MARCADAS; o limite ficou escrito em 3 lugares. Verde 13 + 31 checagens; vermelho 4+4; os 3 vermelhos do lote falham igual no HEAD (diff vazio)."
     }
   ],
   "paused-features": [
@@ -224,5 +231,5 @@
       "note": "D1-D4 PUBLICADAS (commit 97ebbdf, release v0.64.0): o rele do gravador e por camera. D5 (a agulha da fita) ABERTO — nao medido (a sonda no navegador real parou no login do app). Pausada em 09/12/2026 para abrir a 036 a pedido do dono (a troca de camera avisa + a grafia)."
     }
   ],
-  "nota": "a 053 abre o 'ligar todas' para o observador (radar de oleo e FLIR das marcadas) e poe o limite dele escrito na tela; a regra 'o observador e' so' leitura' (19/11/2026) mudou por pedido do dono, com o limite de TIPO mantido no servidor."
+  "nota": "a 054 da' ao observador a escolha POR EMBARCACAO na tela de Gravacoes (arvore no menu, ideia dele) e faz a linha do tempo parar de costurar barcos diferentes numa faixa so'; o cliente com 2+ embarcacoes ganha o mesmo poder pelo seletor do cabecalho. Sem versao nova."
 }
