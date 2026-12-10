@@ -1,0 +1,50 @@
+     semeado: 1 camera (radar-01), HD com 3 blocos (10:00/11:00/12:00), ped-10 e ped-11 'enviado', o de 12:00 em 'erro' sem SPS/PPS, e um pedido do bordo (id cru)
+
+     diagnostico: {"tela": "gravacoes", "cameraDoHd": "radar", "catalogos": ["cam-device-xyz", "radar-01"], "pedidos": 4, "blocosDoDia": 3, "faixas": 3, "conta": "3 minuto(s) gravado(s) neste dia · o HD do barco tem 4 bloco(s)", "aviso": ""}
+== 1. O SELETOR DE CAMERA NO CABECALHO (o componente 1 do mockup)
+OK   o seletor de camera esta' VISIVEL no cabecalho
+OK   o seletor mora na faixa do dia (#hd-filtro), nao dentro da lista
+OK   o seletor traz a camera do HD ('Radar de óleo')
+
+== 2. MARCAR NA FITA O TRECHO DAS 11:00 (no zoom de 24h, onde o mapa e' fiel)
+OK   a marcacao cobre o bloco das 11:00 (661..663)
+OK   a marcacao tem so' os 4 min arrastados (nao o acervo inteiro)
+
+== 3. 'ASSISTIR DALI' ABRE O TRECHO MARCADO (R-C01: um clique, sem passo extra)
+OK   'assistir dali' toca o bloco do ponto marcado (o das 11:00)
+OK   o player abriu
+
+== 4. A PAUSA NA COLUNA DE COMANDOS (o componente 2 do mockup; 017: saiu da barra)
+OK   existe a pausa NA COLUNA de comandos da esquerda
+OK   a pausa NAO fica no cabecalho do player
+OK   a pausa e' o PRIMEIRO controle da coluna da esquerda
+
+== 5. OS ROTULOS DOS COMANDOS (os componentes 3 e 4 do mockup; 017: na coluna da direita)
+OK   os comandos tem 'baixar o trecho (N min)' COM rotulo
+OK   os comandos tem 'tela cheia' COM rotulo (nao so' o simbolo)
+OK   os comandos tem '← voltar para a lista'
+OK   o chapeu do player fica SO' com o titulo (017) — sem comando repetido
+
+== 6. 'BAIXAR O TRECHO' BAIXA O TRECHO MARCADO (R-C04)
+OK   o 'baixar o trecho' aponta para o pedido do TRECHO MARCADO (ped-11)
+     foto da tela: C:\Users\EngenhariaGoogleMari\AppData\Local\Temp\014-a-tela-como-o-dono-pediu.png
+
+== 7. A FITA MARCA SO' O ARRASTADO, EM QUALQUER ZOOM (o defeito medido)
+OK   marcou alguma coisa
+OK   o arrasto no zoom de 20m marca o que foi arrastado (ate' 10 min, nao o acervo inteiro)
+OK   a fita NAO salta para 00:00 quando o zoom nao e' 24h
+OK   a fita continua desenhada na mesma janela
+OK   o rotulo da marcacao nao mente sobre o tamanho ('(120 min)' com trecho de 669 min)
+
+== 8. O TRECHO QUE NAO ABRE SOME DA FITA (R-C02)
+OK   a fita mostra 3 faixas (a das 12:00, que nao abre, SUMIU)
+
+== 9. O BLOCO QUE ESTA' VINDO ABRE SOZINHO (o relogio da tela olha de perto)
+OK   o trecho que chegou abre sozinho em ate' 6 s (o relogio olha de perto)
+
+== 10. A LISTA MOSTRA O ROTULO DA CAMERA, NAO O ID CRU (o que o dono viu na VPS)
+OK   a lista 'Gravado do HD' mostra 'Radar de óleo'
+OK   a lista NAO mostra o id cru do dispositivo
+OK   nenhum erro de javascript na tela
+
+OK — a tela de Gravacoes esta' como o dono pediu (014)

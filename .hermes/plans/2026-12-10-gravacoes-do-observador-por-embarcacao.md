@@ -82,3 +82,17 @@ número de embarcações) e **clique na empresa → as embarcações dela** (▾
 existe na tela de Gravações (no Radar ao vivo o menu não a mostra). Estado em `S.empresasAbertas`; a empresa da
 embarcação escolhida abre junto. Prova: `tests/e2e-gravacoes-por-embarcacao.py` **24 checagens** (era 18) e
 prova vermelha de **7 falhas** no código da 1ª versão.
+
+## Correção 2 (10/12/2026) — as abas e a câmera comum
+
+> *"na transmissão ao vivo tem aba 'Linha do tempo' e 'Gravado do HD' que não funcionam, elas são apenas da
+> tela 'Gravações'. o observador só pode ver radar de óleo e câmera flir, mas está dando a opção de câmera
+> normal também, só porque a cam1 está gravando também, mas essa gravação só quem tem acesso é o cliente"*
+
+1. `#grav-abas` passa a ser escondida fora da tela de Gravações (`desenharTela`).
+2. O limite por TIPO do observador passa a valer no **catálogo do HD** também: o servidor não manda a
+   câmera comum (`catalogo_do_observador`), e a tela tem a segunda barreira no seletor de câmera.
+   A gravação da câmera comum continua inteira para o **cliente**.
+
+Prova: `tests/e2e-gravacoes-por-embarcacao.py` **30 checagens** (blocos I e J novos) e prova vermelha de
+**3 falhas** no código anterior.

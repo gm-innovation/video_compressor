@@ -108,6 +108,10 @@ def semear(banco: pathlib.Path) -> None:
                                 ("cam-a-flir", "emb-a", "Câmera FLIR", "flir"),
                                 ("cam-b-radar", "emb-b", "Radar de óleo", "radar"),
                                 ("cam-d-radar", "emb-d", "Radar de óleo", "radar"),
+                                # A CAMERA COMUM (nao e' radar nem FLIR): a gravacao dela e' do CLIENTE.
+                                # E' a que vazava para o observador (dono, 10/12/2026) e a que este
+                                # teste passou a medir.
+                                ("cam-a-cam1", "emb-a", "Câmera 1", "camera"),
                                 ("cam-c-radar", "emb-c", "Radar de óleo", "radar")):
         con.execute("""INSERT OR REPLACE INTO cameras
                        (id,embarcacao_id,rotulo,fluxo_id,local,ativo,ip,porta,protocolo,canal,alvo,tipo)
@@ -146,6 +150,7 @@ def main() -> int:
         for emb, cam, rot, tipo, inicio in (("emb-a", "cam-a-radar", "Radar de óleo", "radar", "16:05"),
                                            ("emb-a", "cam-a-flir", "Câmera FLIR", "flir", "16:06"),
                                            ("emb-b", "cam-b-radar", "Radar de óleo", "radar", "16:07"),
+                                           ("emb-a", "cam-a-cam1", "Câmera 1", "camera", "16:09"),
                                            ("emb-c", "cam-c-radar", "Radar de óleo", "radar", "16:08")):
             h, m = inicio.split(":")
             blocos = [{"arquivo": f"{cam}-{i}.mp4", "inicio": f"2026-12-10T{h}:{int(m) + i:02d}:00Z",
@@ -343,6 +348,51 @@ def main() -> int:
             ok("G. 'todas as embarcacoes' volta a somar as 3 que publicaram",
                voltou == ["AHTS Terceiro", "PSV Exemplo I", "PSV Exemplo II"], str(voltou))
 
+            # J. A CAMERA COMUM NAO E' DO OBSERVADOR (dono, 10/12/2026: "o observador so' pode ver radar
+            # de oleo e camera flir, mas esta' dando a opcao de camera normal tambem, so' porque a cam1
+            # esta' gravando tambem, mas essa gravacao so' quem tem acesso e' o cliente").
+            try:
+                pag.click('.lateral .arvore-empresa[data-empresa="Armador Exemplo"]')
+                pag.wait_for_timeout(500)
+                pag.click('.lateral .arvore-embarcacao:has-text("PSV Exemplo I")')
+            except Exception:  # noqa: BLE001
+                pass
+            pag.wait_for_timeout(2000)
+            comum = pag.evaluate("""() => {
+                const sel = document.getElementById('hd-camera');
+                const cat = (S.hd && S.hd.catalogos) || [];
+                return {
+                  opcoes_de_camera: sel ? [...sel.options].map((o) => o.textContent) : [],
+                  cameras: [...new Set(cat.map((c) => c.camera_id))],
+                };
+            }""")
+            print("A EMBARCACAO COM CAMERA COMUM (PSV Exemplo I):", json.dumps(comum, ensure_ascii=False))
+            pag.screenshot(path=str(RAIZ / "scratch" / "054c-gravacoes-sem-camera-comum.png"))
+            ok("J. a camera comum NAO chega ao observador (o servidor nao manda)",
+               "cam-a-cam1" not in comum["cameras"], str(comum["cameras"]))
+            ok("J. e o seletor de camera NAO oferece a camera comum",
+               "Câmera 1" not in comum["opcoes_de_camera"], str(comum["opcoes_de_camera"]))
+            ok("J. mas o radar de oleo e a FLIR da embarcacao continuam la'",
+               sorted(comum["opcoes_de_camera"]) == sorted(["Radar de óleo", "Câmera FLIR"]),
+               str(comum["opcoes_de_camera"]))
+
+            # I. AS ABAS DE GRAVACOES NAO SAO DA TELA AO VIVO (dono, 10/12/2026: "na transmissao ao vivo
+            # tem aba 'Linha do tempo' e 'Gravado do HD' que nao funcionam, elas sao apenas da tela
+            # 'Gravacoes'"). O defeito so' aparece DEPOIS de visitar a tela de Gravacoes: as abas ficavam
+            # visiveis para sempre (nada as escondia ao sair).
+            try:
+                pag.click('.lateral .item[data-tela="visualizar"]')
+            except Exception:  # noqa: BLE001
+                pass
+            pag.wait_for_timeout(1800)
+            pag.screenshot(path=str(RAIZ / "scratch" / "054c-ao-vivo-sem-abas.png"))
+            ok("I. de volta ao Radar ao vivo as abas de Gravacoes NAO aparecem",
+               pag.evaluate("() => { const x = document.getElementById('grav-abas');"
+                            " return !x || x.offsetParent === null; }"))
+            ok("I. e o Radar ao vivo continua mostrando a grade (a tela nao ficou vazia)",
+               pag.evaluate("() => { const g = document.getElementById('palco');"
+                            " return !!g && g.offsetParent !== null; }"))
+
             # ------------------------------------------------------------------ o CLIENTE (H)
             ctx = nav.new_context(viewport={"width": 1600, "height": 900})
             pagc = ctx.new_page()
@@ -362,6 +412,7 @@ def main() -> int:
                   seletor: !!(cx && cx.offsetParent !== null),
                   texto: cx ? cx.innerText.trim().replace(/\\s+/g, ' ') : '',
                   embarcacoes_no_catalogo: [...new Set(cat.map((c) => c.embarcacao_nome || ''))].sort(),
+                  cameras: [...new Set(cat.map((c) => c.camera_id))],
                 };
             }""")
             print("O CLIENTE COM 2+ EMBARCACOES, EM GRAVACOES:", json.dumps(cli, ensure_ascii=False))
@@ -370,6 +421,8 @@ def main() -> int:
             ok("H. o HD do cliente e' so' o da empresa dele (nao vaza a outra)",
                "AHTS Terceiro" not in cli["embarcacoes_no_catalogo"],
                str(cli["embarcacoes_no_catalogo"]))
+            ok("H. o cliente VE a gravacao da CAMERA COMUM (ela e' dele, nao do observador)",
+               "cam-a-cam1" in cli["cameras"], str(cli["cameras"]))
             # desmarca a PSV Exemplo II -> a linha do tempo passa a ser so' da I
             try:
                 pagc.click("#embarcacao-btn")

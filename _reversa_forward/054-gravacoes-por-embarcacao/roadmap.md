@@ -36,3 +36,17 @@ quiser a visão geral sem sair da embarcação escolhida.
   clicar Gravações; o clique na empresa abrindo SÓ as embarcações dela; o segundo clique fechando; a árvore
   ausente no Radar ao vivo). **24 checagens** (eram 18); a prova vermelha no código da 1ª versão dá **7
   falhas nomeadas**.
+
+## Fase 1c — P0 — as abas e a câmera comum (a correção do dono, feita)
+
+- `app/app.js`: `desenharTela()` esconde `#grav-abas` fora da tela de Gravações (uma linha, ao lado do
+  `#hd-filtro`); `preencherSeletorDeCamera()` ganhou a **segunda barreira** (descarta o que não for
+  radar/FLIR quando o papel é observador).
+- `ground/api.py`: nova função `catalogo_do_observador(embarcacao_id)` — o catálogo do HD **sem** as câmeras
+  que não são radar/FLIR (o TIPO do cadastro, a mesma `pode_o_observador_ver` da transmissão); o ramo do
+  observador em `/api/hd/catalogo` passou a usá-la (catálogo, contagem da árvore, `tipos` e pedidos), com
+  uma chamada por embarcação em vez de duas.
+- `tests/e2e-gravacoes-por-embarcacao.py`: o seed ganhou a **câmera comum** (`cam-a-cam1`, tipo `camera`)
+  publicando HD na emb-a; os blocos **I** (as abas no Radar ao vivo, medido DEPOIS de visitar Gravações) e
+  **J** (o observador na embarcação que tem a câmera comum) provam os dois defeitos. **30 checagens**;
+  prova vermelha no código anterior: **3 falhas nomeadas**.

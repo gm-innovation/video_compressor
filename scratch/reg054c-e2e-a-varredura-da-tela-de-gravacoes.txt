@@ -1,0 +1,44 @@
+
+############ repeticao 1 de 3 ############
+OK    rep1 1.marcar: o <video> ativo e' o mesmo bloco do S.tocando
+OK    rep1: o palco e a fita estao na tela ao tocar o trecho
+OK    rep1: no ciclo a agulha/video voltaram ao `de` (1039.70) — max 1039.870
+OK    rep1: a agulha nao passou do `ate` (max 1039.870)
+OK    rep1: a tela de Alertas desenhou (a troca nao quebrou a pagina)
+OK    rep1 2.voltar: o <video> ativo e' o mesmo bloco do S.tocando
+OK    rep1: a tela de Gravacoes voltou com a fita e o palco
+OK    rep1: com a aba escondida o player do HD PAROU (pausado=True)
+OK    rep1 3.voltar da aba: o <video> ativo e' o mesmo bloco do S.tocando
+OK    rep1: a marcacao sobrevive ao mexer no zoom
+OK    rep1: a fita continua desenhada depois do zoom
+
+############ repeticao 2 de 3 ############
+OK    rep2 1.marcar: o <video> ativo e' o mesmo bloco do S.tocando
+OK    rep2: o palco e a fita estao na tela ao tocar o trecho
+OK    rep2: no ciclo a agulha/video voltaram ao `de` (1040.70) — max 1040.870
+OK    rep2: a agulha nao passou do `ate` (max 1040.870)
+OK    rep2: a tela de Alertas desenhou (a troca nao quebrou a pagina)
+OK    rep2 2.voltar: o <video> ativo e' o mesmo bloco do S.tocando
+OK    rep2: a tela de Gravacoes voltou com a fita e o palco
+OK    rep2: com a aba escondida o player do HD PAROU (pausado=True)
+OK    rep2 3.voltar da aba: o <video> ativo e' o mesmo bloco do S.tocando
+OK    rep2: a marcacao sobrevive ao mexer no zoom
+OK    rep2: a fita continua desenhada depois do zoom
+
+############ repeticao 3 de 3 ############
+OK    rep3 1.marcar: o <video> ativo e' o mesmo bloco do S.tocando
+OK    rep3: o palco e a fita estao na tela ao tocar o trecho
+OK    rep3: no ciclo a agulha/video voltaram ao `de` (1041.70) — max 1041.870
+OK    rep3: a agulha nao passou do `ate` (max 1041.870)
+OK    rep3: a tela de Alertas desenhou (a troca nao quebrou a pagina)
+OK    rep3 2.voltar: o <video> ativo e' o mesmo bloco do S.tocando
+OK    rep3: a tela de Gravacoes voltou com a fita e o palco
+OK    rep3: com a aba escondida o player do HD PAROU (pausado=True)
+OK    rep3 3.voltar da aba: o <video> ativo e' o mesmo bloco do S.tocando
+OK    rep3: a marcacao sobrevive ao mexer no zoom
+OK    rep3: a fita continua desenhada depois do zoom
+
+== NENHUMA REPETICAO DEIXOU ERRO DE JAVASCRIPT ==
+OK    a varredura nao deixou erro de javascript
+
+TUDO VERDE

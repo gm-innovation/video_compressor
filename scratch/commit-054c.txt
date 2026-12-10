@@ -1,0 +1,28 @@
+054 (correcao do dono 2) - as abas so' na tela de Gravacoes; a camera comum nao chega ao observador
+
+Dono (10/12/2026, com 3 prints):
+"na transmissao ao vivo tem aba 'Linha do tempo' e 'Gravado do HD' que nao
+funcionam, elas sao apenas da tela 'Gravacoes'. o observador so' pode ver radar
+de oleo e camera flir, mas esta' dando a opcao de camera normal tambem, so'
+porque a cam1 esta' gravando tambem, mas essa gravacao so' quem tem acesso e' o
+cliente, nao observador".
+
+- app/app.js: desenharTela() esconde #grav-abas fora da tela de Gravacoes (as
+  abas so' eram MOSTRADAS em Gravacoes e nada as escondia ao sair: ficavam no
+  Radar ao vivo para sempre). preencherSeletorDeCamera() ganhou a segunda
+  barreira: para o observador, so' entram os catalogos de radar e FLIR.
+- ground/api.py: nova catalogo_do_observador(embarcacao_id) — o catalogo do HD
+  sem as cameras que nao sao radar/FLIR (o TIPO do cadastro, a mesma
+  pode_o_observador_ver da transmissao). O ramo do observador em
+  /api/hd/catalogo passou a usa-la (catalogo, contagem da arvore, tipos e
+  pedidos), com UMA chamada por embarcacao em vez de duas.
+- tests/e2e-gravacoes-por-embarcacao.py: o seed ganhou a CAMERA COMUM
+  (cam-a-cam1, tipo camera) publicando HD na emb-a; blocos novos I (as abas no
+  Radar ao vivo, medido DEPOIS de visitar Gravacoes) e J (o observador na
+  embarcacao que tem a camera comum). 30 checagens (eram 24) e prova vermelha de
+  3 falhas nomeadas no codigo anterior. O bloco H ganhou a outra ponta: o
+  CLIENTE ve a gravacao da camera comum (ela e' dele).
+- _reversa_forward/054-*/, .hermes/plans/ e .reversa/active-requirements.json:
+  a correcao 2 registrada em requirements/roadmap/actions/audit.
+
+Sem bump de versao (VERSION segue 0.66.0): o dono testa antes do release.

@@ -950,7 +950,11 @@ function nomeDoCatalogo(tipo) {
 function preencherSeletorDeCamera() {
   const caixa = $('hd-camera-caixa'), sel = $('hd-camera');
   if (!caixa || !sel) return;
-  const cat = (S.hd || {}).catalogos || [];
+  /* O OBSERVADOR SO' VE' RADAR DE OLEO E FLIR (dono, 10/12/2026): a camera comum NAO entra no seletor,
+     mesmo que o bordo a esteja gravando — essa gravacao e' do CLIENTE. A barreira de verdade e' o
+     SERVIDOR (que ja' nao manda o catalogo dela, `catalogo_do_observador`); esta e' a segunda, na tela. */
+  const cat = ((S.hd || {}).catalogos || [])
+    .filter((c) => S.papel !== 'observador' || ['radar', 'flir'].includes(chaveDaCamera(c)));
   const chaves = camerasDoCatalogo(cat);
   S.cameraDoHd = cameraDoHd(cat, S.cameraDoHd);
   /* O SELETOR FICA À VISTA (dono, 02/12/2026, componente 1 dos recortes do mockup: "onde estão esses
@@ -2732,6 +2736,11 @@ function desenharTela() {
   }
   desenharArvoreDeGravacoes();
   $('hd-filtro').classList.toggle('oculto', S.tela !== 'gravacoes');
+  /* AS ABAS ("Linha do tempo" / "Gravado do HD" / "Gravado ao Vivo") SAO DA TELA DE GRAVACOES — e' o que
+     o dono cobrou (10/12/2026): "na transmissao ao vivo tem aba 'Linha do tempo' e 'Gravado do HD' que
+     nao funcionam, elas sao apenas da tela 'Gravacoes'". Elas so' eram ACHADAS em Gravacoes (nada as
+     escondia ao sair) e ficavam no Radar ao vivo para sempre. */
+  $('grav-abas').classList.toggle('oculto', S.tela !== 'gravacoes');
   /* O SELETOR DE CAMERA e' da tela de Gravacoes e desenha ANTES da fita (a fita usa a camera da vez). */
   if (S.tela === 'gravacoes') preencherSeletorDeCamera();
   /* Feature 012: a JANELA do player (vídeo + fita + controles) é da tela de Gravações. Fora dela, some. */

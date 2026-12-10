@@ -1,0 +1,39 @@
+  ok  F. no Radar ao vivo o seletor do cabecalho esta' a' vista
+  ok  A. e no Radar ao vivo NAO ha' arvore de Gravacoes
+A ARVORE DO OBSERVADOR (FECHADA): {"visivel": true, "empresas": ["▸Armador Exemplo4", "▸LECSOR (interno)1", "▸Outra Empresa1"], "embarcacoes": [], "vazias": [], "abertas": [], "todas": true}
+  ok  A. clicado 'Gravacoes', a arvore esta' a' vista no menu
+  ok  A. as EMPRESAS sao sublinks da arvore  [['▸Armador Exemplo4', '▸LECSOR (interno)1', '▸Outra Empresa1']]
+  ok  A. e a arvore abre FECHADA: nenhuma embarcacao a' vista antes do clique  [[]]
+  ok  A. 'todas as embarcacoes' continua sendo o primeiro link
+CLICADA A EMPRESA 'Outra Empresa': {"visivel": true, "empresas": ["▸Armador Exemplo4", "▸LECSOR (interno)1", "▾Outra Empresa1"], "embarcacoes": ["AHTS Terceiro"], "vazias": [], "abertas": ["Outra Empresa"], "todas": true}
+  ok  A. clicar na empresa abre as embarcacoes DELA  [['AHTS Terceiro']]
+  ok  A. e so' as dela (as outras empresas seguem fechadas)  [['Outra Empresa']]
+  ok  A. clicar de novo FECHA a empresa  [[] / []]
+CLICADA A EMPRESA 'Armador Exemplo': {"visivel": true, "empresas": ["▾Armador Exemplo4", "▸LECSOR (interno)1", "▸Outra Empresa1"], "embarcacoes": ["PSV Exemplo (demo)sem HD publicado", "PSV Exemplo I", "PSV Exemplo II", "PSV Sem HDsem HD publicado"], "vazias": ["PSV Exemplo (demo)sem HD publicado", "PSV Sem HDsem HD publicado"], "abertas": ["Armador Exemplo"], "todas": true}
+  ok  B. a embarcacao SEM HD publicado esta' marcada como tal  [['PSV Exemplo (demo)sem HD publicado', 'PSV Sem HDsem HD publicado']]
+  ok  B. as embarcacoes do armador estao sob a empresa dele  [['PSV Exemplo (demo)sem HD publicado', 'PSV Exemplo I', 'PSV Exemplo II', 'PSV Sem HDsem HD publicado']]
+EM 'TODAS AS EMBARCACOES': {"faixas": 1, "titulos": ["16:05 → 16:11 · 9 bloco(s) de 1 min · 667 kbps · 3 embarcações (PSV Exemplo I, PSV Exemplo II, AHTS Terceiro) · trechos de embarcações diferentes"], "conta": "9 minuto(s) gravado(s) neste dia · 3 embarcações: PSV Exemplo I, PSV Exemplo II, AHTS Terceiro · o HD do barco tem 9 bloco(s)", "camera_escolhida": "radar", "opcoes": ["Câmera FLIR", "Radar de óleo"], "catalogo": ["cam-a-flir:flir:3", "cam-a-radar:radar:3", "cam-b-radar:radar:3", "cam-c-radar:radar:3"]}
+  ok  C. em 'todas' a faixa diz que sao embarcacoes diferentes  [['16:05 → 16:11 · 9 bloco(s) de 1 min · 667 kbps · 3 embarcações (PSV Exemplo I, PSV Exemplo II, AHTS Terceiro) · trechos de embarcações diferentes']]
+  ok  C. em 'todas' a faixa NAO afirma 'costurados sem emenda'  [['16:05 → 16:11 · 9 bloco(s) de 1 min · 667 kbps · 3 embarcações (PSV Exemplo I, PSV Exemplo II, AHTS Terceiro) · trechos de embarcações diferentes']]
+  ok  C. a nota do dia lista as embarcacoes somadas  [9 minuto(s) gravado(s) neste dia · 3 embarcações: PSV Exemplo I, PSV Exemplo II, AHTS Terceiro · o HD do barco tem 9 bloco(s)]
+ESCOLHIDO O 'AHTS Terceiro': {"embarcacoes_no_catalogo": ["AHTS Terceiro"], "titulos": ["16:08 → 16:11 · 3 bloco(s) de 1 min · 667 kbps · AHTS Terceiro · costurados sem emenda"], "opcoes_de_camera": ["Radar de óleo"], "subtitulo": "O radar de óleo e a FLIR no computador de captura — escolha o dia e o minuto. · AHTS Terceiro", "seletor_cabecalho": false, "on": ["AHTS Terceiro"]}
+  ok  D. a linha do tempo e' SO' da embarcacao escolhida  [['AHTS Terceiro']]
+  ok  D. a faixa diz o nome da embarcacao escolhida  [['16:08 → 16:11 · 3 bloco(s) de 1 min · 667 kbps · AHTS Terceiro · costurados sem emenda']]
+  ok  D. a tela diz de qual embarcacao sao as gravacoes  [O radar de óleo e a FLIR no computador de captura — escolha o dia e o minuto. · AHTS Terceiro]
+  ok  D. a arvore marca a embarcacao escolhida  [['AHTS Terceiro']]
+  ok  E. o seletor de camera segue radar/FLIR (o limite do observador)  [['Radar de óleo']]
+  ok  F. o observador NAO tem o seletor do cabecalho em Gravacoes
+  ok  G. 'todas as embarcacoes' volta a somar as 3 que publicaram  [['AHTS Terceiro', 'PSV Exemplo I', 'PSV Exemplo II']]
+A EMBARCACAO COM CAMERA COMUM (PSV Exemplo I): {"opcoes_de_camera": ["Câmera FLIR", "Radar de óleo"], "cameras": ["cam-a-flir", "cam-a-radar", "cam-b-radar", "cam-c-radar"]}
+  ok  J. a camera comum NAO chega ao observador (o servidor nao manda)  [['cam-a-flir', 'cam-a-radar', 'cam-b-radar', 'cam-c-radar']]
+  ok  J. e o seletor de camera NAO oferece a camera comum  [['Câmera FLIR', 'Radar de óleo']]
+  ok  J. mas o radar de oleo e a FLIR da embarcacao continuam la'  [['Câmera FLIR', 'Radar de óleo']]
+  ok  I. de volta ao Radar ao vivo as abas de Gravacoes NAO aparecem
+  ok  I. e o Radar ao vivo continua mostrando a grade (a tela nao ficou vazia)
+O CLIENTE COM 2+ EMBARCACOES, EM GRAVACOES: {"seletor": true, "texto": "3 embarcações ▾", "embarcacoes_no_catalogo": ["PSV Exemplo I", "PSV Exemplo II"], "cameras": ["cam-a-cam1", "cam-a-flir", "cam-a-radar", "cam-b-radar"]}
+  ok  H. o cliente com 2+ embarcacoes TEM o seletor na tela de Gravacoes  [3 embarcações ▾]
+  ok  H. o HD do cliente e' so' o da empresa dele (nao vaza a outra)  [['PSV Exemplo I', 'PSV Exemplo II']]
+  ok  H. o cliente VE a gravacao da CAMERA COMUM (ela e' dele, nao do observador)  [['cam-a-cam1', 'cam-a-flir', 'cam-a-radar', 'cam-b-radar']]
+  ok  H. desmarcar a embarcacao tira os trechos dela da linha do tempo  [['PSV Exemplo I']]
+
+30 checagens ok — a tela de Gravacoes e' POR EMBARCACAO: a arvore no menu do observador, a linha do tempo so' da escolhida, e o cliente com 2+ embarcacoes com o seletor no cabecalho.

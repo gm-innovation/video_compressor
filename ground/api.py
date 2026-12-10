@@ -1093,6 +1093,24 @@ def catalogo_do_hd(embarcacao_id: str, camera_id: str = "") -> dict:
             "limite_sem_resposta_s": int(segundos_sem_resposta_do_hd())}
 
 
+def catalogo_do_observador(embarcacao_id: str) -> dict:
+    """O catalogo do HD como o OBSERVADOR pode ver: SEM as cameras que nao sao radar de oleo nem FLIR.
+
+    Dono (10/12/2026): *"o observador so' pode ver radar de oleo e camera flir, mas esta' dando a opcao de
+    camera normal tambem, so' porque a cam1 esta' gravando tambem, mas essa gravacao so' quem tem acesso e'
+    o cliente"*. O criterio e' o TIPO do cadastro (`pode_o_observador_ver`, a MESMA regra da transmissao):
+    a camera comum NAO chega ao observador — nao se pede a tela para filtrar o que o servidor mandou.
+    """
+    with conexao() as c:
+        cameras = [dict(x) for x in c.execute(
+            "SELECT * FROM cameras WHERE embarcacao_id=?", (embarcacao_id,)).fetchall()]
+    permitidas = {cam["id"] for cam in cameras if pode_o_observador_ver(cam)}
+    r = catalogo_do_hd(embarcacao_id)
+    r["catalogos"] = [cat for cat in r["catalogos"] if cat.get("camera_id") in permitidas]
+    r["pedidos"] = [p for p in r["pedidos"] if p.get("camera_id") in permitidas]
+    return r
+
+
 def _bytes_do_trecho_parcial(p: dict) -> int:
     """Quantos bytes do trecho já estão em terra (0 = ainda não começou a chegar).
 
@@ -4868,8 +4886,12 @@ class Handler(SimpleHTTPRequestHandler):
                         "COALESCE(cl.nome,'') AS empresa_nome "
                         "FROM embarcacoes e LEFT JOIN clientes cl ON cl.id = e.cliente_id "
                         "ORDER BY cl.nome, e.nome").fetchall()]
+                # O CATALOGO DO OBSERVADOR PASSA PELO TIPO DA CAMERA (dono, 10/12/2026): a camera comum
+                # (a "cam1" que o cliente tambem grava) NAO entra — nem na contagem da arvore, nem na
+                # faixa, nem no seletor de camera. Ele ve' o radar de oleo e a FLIR, e nada mais.
+                por_embarcacao = {e["id"]: catalogo_do_observador(e["id"]) for e in embs}
                 for e in embs:
-                    r = catalogo_do_hd(e["id"])
+                    r = por_embarcacao[e["id"]]
                     e["catalogos"] = len(r["catalogos"])
                     e["tipos"] = sorted({str((cat.get("resumo") or {}).get("camera") or "")
                                          for cat in r["catalogos"]} - {""})
@@ -4878,7 +4900,7 @@ class Handler(SimpleHTTPRequestHandler):
                          "embarcacao_pedida": pedido_emb, "embarcacoes": embs,
                          "catalogos": [], "pedidos": []}
                 for e in escolhidas:
-                    r = catalogo_do_hd(e["id"])
+                    r = por_embarcacao[e["id"]]
                     for cat in r["catalogos"]:
                         cat["embarcacao_nome"] = e["nome"]
                         cat["empresa_nome"] = e["empresa_nome"]

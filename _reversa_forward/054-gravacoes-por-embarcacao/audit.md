@@ -35,3 +35,19 @@
   dono, agora presa a SPEC↔CODE↔TEST.
 - 🟡 **INFERRED** — com dezenas de empresas a lista aberta de uma empresa grande empurra o resto para baixo
   (rolagem do menu); não medido, o teste tem 3 empresas.
+
+## A correção 2 — as abas e a câmera comum (10/12/2026)
+
+- 🟢 **CONFIRMED** — a câmera comum **não chega** ao observador: medido no navegador, `S.hd.catalogos` não
+  tem `cam-a-cam1` (antes: `['cam-a-cam1','cam-a-flir','cam-a-radar','cam-b-radar','cam-c-radar']`).
+- 🟢 **CONFIRMED** — o seletor de câmera do observador na embarcação com câmera comum oferece **exatamente**
+  radar de óleo e FLIR (antes vinha "Câmera 1").
+- 🟢 **CONFIRMED** — o **cliente VÊ** a gravação da câmera comum (é dele): `cam-a-cam1` presente no catálogo
+  do cliente e ausente no do observador — os dois lados medidos no mesmo teste.
+- 🟢 **CONFIRMED** — as abas não aparecem no **Radar ao vivo** depois de visitar Gravações (o caso do print
+  do dono), e a grade continua na tela (a tela não ficou vazia).
+- 🟢 **CONFIRMED** — prova vermelha no código anterior: **3 falhas nomeadas** (câmera comum no catálogo do
+  observador, "Câmera 1" no seletor, abas no Radar ao vivo).
+- 🟡 **INFERRED** — o mesmo vazamento em outros papéis/rotas não foi varrido por completo; esta correção
+  fecha `/api/hd/catalogo` (observador) e a tela. A varredura completa do "limite por tipo" fica registrada
+  como melhoria (um teste que percorra TODAS as rotas que devolvem câmera).

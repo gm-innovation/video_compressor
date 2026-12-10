@@ -54,3 +54,24 @@ comportamento de **sublink de sidebar de verdade**, em dois tempos:
 
 Regra derivada, explícita no pedido: **a árvore é da tela de Gravações** — no Radar ao vivo o menu não a
 mostra, senão o item "Gravações" viraria uma árvore permanente.
+
+## A CORREÇÃO 2 — as abas e a câmera comum (verbatim, 10/12/2026, com 3 prints)
+
+> *"na transmissão ao vivo tem aba 'Linha do tempo' e 'Gravado do HD' que não funcionam, elas são apenas da
+> tela 'Gravações'. o observador só pode ver radar de óleo e câmera flir, mas está dando a opção de câmera
+> normal também, só porque a cam1 está gravando também, mas essa gravação só quem tem acesso é o cliente,
+> não observador"*
+
+Dois defeitos independentes, os dois MEDIDOS (blocos I e J do teste):
+
+1. **As abas não pertencem ao Radar ao vivo.** `#grav-abas` só era *mostrada* na tela de Gravações e **nada a
+   escondia ao sair** — depois da primeira visita, "Linha do tempo" / "Gravado do HD" ficavam no Radar ao
+   vivo para sempre (as abas não fazem nada ali: a fita e as listas são da outra tela).
+2. **A câmera comum vazava para o observador.** O limite de tipo do observador (radar/FLIR, 053) era
+   aplicado à **transmissão** e à **grade**, mas **não ao catálogo do HD**: `/api/hd/catalogo` devolvia o
+   catálogo de TODAS as câmeras da embarcação, então o seletor de câmera oferecia a "Câmera 1" e a faixa
+   dela aparecia para quem não pode vê-la. A gravação da câmera comum é do **cliente**.
+
+Regra derivada: **o limite do observador é o mesmo em toda a superfície** (grade, transmissão, catálogo do
+HD, seletor de câmera, contagem da árvore) e a barreira é **o SERVIDOR** — a tela não filtra o que o
+servidor mandou.
