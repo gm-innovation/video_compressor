@@ -3110,6 +3110,12 @@ def inicializar(semear_demo: bool = False) -> None:
         # a coluna aqui, zerada: nada do que ja' existe muda.
         if "tipo_definido_pelo_admin" not in colunas:
             c.execute("ALTER TABLE cameras ADD COLUMN tipo_definido_pelo_admin INTEGER NOT NULL DEFAULT 0")
+        # ATIVO DECIDIDO PELO ADMIN (rodada 046, dono 10/12/2026): "na area do admin eu devo poder marcar
+        # a camera se transmite ou nao". Sem esta marca o anuncio do bordo gravava `ativo=excluded.ativo` e
+        # a camera que o admin desativou VOLTAVA sozinha em ~3 min (medido na VPS: desativada 12:35:21,
+        # reanunciada 12:38:41). Instalacao que atualiza ganha a coluna aqui, zerada.
+        if "ativo_definido_pelo_admin" not in colunas:
+            c.execute("ALTER TABLE cameras ADD COLUMN ativo_definido_pelo_admin INTEGER NOT NULL DEFAULT 0")
         # RADAR por embarcacao (Fase 6): instalacao que ATUALIZA ganha as colunas aqui, sem passo
         # manual no cliente — a config da embarcacao (fonte, modo, taxa, alvo) mora nestas colunas.
         colunas_emb = {r["name"] for r in c.execute("PRAGMA table_info(embarcacoes)")}
@@ -6362,7 +6368,10 @@ class Handler(SimpleHTTPRequestHandler):
                 cam = c.execute("SELECT * FROM cameras WHERE id=?", (cid,)).fetchone()
                 if not cam:
                     return self._json(404, {"erro": "camera inexistente"})
-                c.execute("UPDATE cameras SET ativo=? WHERE id=?", (novo, cid))
+                # A DECISAO DO ADMIN VENCE O ANUNCIO (rodada 046): a marca vai junto com o `ativo`, senao o
+                # `_anuncio_bordo` reescrevia `ativo` no proximo ciclo e a camera VOLTAVA para a tela (medido
+                # na VPS: desativada 12:35:21, reanunciada 12:38:41). Mesmo padrao do `tipo_definido_pelo_admin`.
+                c.execute("UPDATE cameras SET ativo=?, ativo_definido_pelo_admin=1 WHERE id=?", (novo, cid))
             auditar(u, "ativar_camera" if novo else "desativar_camera", cid, self.client_address[0])
             # Desativar/reativar aqui tambem vale no lado terra: senao o cliente continua vendo a
             # camera que o operador acabou de desligar nesta maquina.
@@ -7135,25 +7144,33 @@ class Handler(SimpleHTTPRequestHandler):
                                               OR cameras.tipo_definido_pelo_admin=0
                                          THEN excluded.rotulo ELSE cameras.rotulo END,
                              embarcacao_id=excluded.embarcacao_id, fluxo_id=excluded.fluxo_id,
-                             ativo=excluded.ativo, local='bordo',
+                             -- ATIVO: o admin decide e o anuncio NAO sobrescreve (rodada 046) — so' quando
+                             -- ninguem decidiu (ativo_definido_pelo_admin=0) o bordo ainda propoe o `ativo`.
+                             ativo=CASE WHEN cameras.ativo_definido_pelo_admin=1
+                                        THEN cameras.ativo ELSE excluded.ativo END,
+                             local='bordo',
                              tipo=CASE WHEN cameras.tipo_definido_pelo_admin=1
                                        THEN cameras.tipo ELSE excluded.tipo END""",
                       (cid, emb, rotulo, fluxo, "bordo", ativo, tipo))
         # ESPELHO: o lado terra e' quem tem a chave de servico — e' aqui que o cadastro do bordo
         # tambem entra no Supabase (o anexo do dono: a tabela `cameras` da nuvem parada em 1 linha).
+        ativo_efetivo = ativo
         try:
             import supabase_escrita
             with conexao() as c:
                 nome_emb = c.execute("SELECT nome FROM embarcacoes WHERE id=?", (emb,)).fetchone()
+                # o `ativo` EFETIVO (o admin pode ter vencido o anuncio): o espelho reflete o banco, nao o aviso.
+                _ef = c.execute("SELECT ativo FROM cameras WHERE id=?", (cid,)).fetchone()
+            ativo_efetivo = (_ef["ativo"] if _ef else ativo)
             banco = supabase_escrita.espelhar({"id": cid, "fluxo_id": fluxo, "rotulo": rotulo,
-                                               "embarcacao_id": emb, "ativo": ativo,
+                                               "embarcacao_id": emb, "ativo": ativo_efetivo,
                                                "embarcacao_nome": (nome_emb["nome"] if nome_emb else "")})
         except Exception as e:  # noqa: BLE001
             banco = {"ok": False, "motivo": f"{type(e).__name__}: {e}"}
         auditar(None, "anuncio_bordo", f"{cid} ({fluxo}) -> {emb}"
                 + ("" if banco.get("ok") else " [banco: NAO]"), self.client_address[0])
         return self._json(201, {"ok": True, "id": cid, "fluxo_id": fluxo,
-                                "embarcacao_id": emb, "rotulo": rotulo, "ativo": bool(ativo),
+                                "embarcacao_id": emb, "rotulo": rotulo, "ativo": bool(ativo_efetivo),
                                 "supabase": banco})
 
     def _anuncio_qualidade(self) -> None:

@@ -3566,7 +3566,10 @@ function cartaoDaCamera(c, emb) {
 
   const selos = document.createElement('div'); selos.className = 'linha-selos';
   selos.appendChild(seloDe(c.no_ar ? 'ok' : 'neutro', c.no_ar ? 'no ar' : 'fora do ar'));
-  selos.appendChild(seloDe(c.ativo ? 'ok' : 'neutro', c.ativo ? 'ativa' : 'desativada'));
+  /* O ADMIN MARCA SE A CÂMERA TRANSMITE (dono, 10/12/2026): "na área do admin eu devo poder marcar a
+     câmera se transmite ou não". "não transmite" é o mesmo `ativo=0` de sempre (sai da tela do cliente),
+     agora com o vocabulário do dono e sem o anúncio do bordo desfazê-lo. */
+  selos.appendChild(seloDe(c.ativo ? 'ok' : 'neutro', c.ativo ? 'transmite' : 'não transmite'));
   if (c.achada_pela_varredura) selos.appendChild(seloDe('neutro', 'achada pela varredura'));
   if (c.local) selos.appendChild(seloDe('neutro', c.local));
   if (c.leitores) selos.appendChild(seloDe('neutro', c.leitores + ' assistindo'));
@@ -3591,8 +3594,8 @@ function cartaoDaCamera(c, emb) {
   caixa.appendChild(notaDe('publicado ao bordo: ' + (des || 'nada ainda') + (apl ? '  |  o bordo aplicou: ' + apl : '')));
 
   const acoes = document.createElement('div'); acoes.className = 'linha-form';
-  acoes.appendChild(botao(c.ativo ? 'desativar' : 'ativar', 'mini', async () => {
-    if (c.ativo && !confirm('Desativar "' + (c.rotulo || c.id) + '"? Ela sai da tela do cliente; o histórico fica guardado.')) return;
+  acoes.appendChild(botao(c.ativo ? 'não transmitir' : 'transmitir', 'mini', async () => {
+    if (c.ativo && !confirm('Marcar "' + (c.rotulo || c.id) + '" como NÃO transmitir? Ela sai da tela do cliente; o histórico fica guardado.')) return;
     const r = await api('/api/cameras/' + encodeURIComponent(c.id) + '/ativo', { method: 'POST', body: JSON.stringify({ ativo: !c.ativo }) });
     await refazerCartao(c.id);
     if (!r.ok) mostrarRecado('recusado: ' + JSON.stringify(r.corpo), true);

@@ -287,7 +287,9 @@ def main() -> int:
                    bool(linha_tipo) and linha_tipo[0] == "radar" and linha_tipo[1] == 1, f"{linha_tipo}")
 
             print("\n== 6. ativar / desativar a camera ==")
-            carta_cam01.locator("text=desativar").click()
+            # Rodada 046 (dono, 10/12/2026): o botão passou a falar a língua do dono ("não transmitir" no
+            # lugar de "desativar"); a rota e o efeito são os mesmos.
+            carta_cam01.locator("text=não transmitir").click()
             pag.wait_for_timeout(1500)
             con = sqlite3.connect(str(banco))
             ativo = con.execute("SELECT ativo FROM cameras WHERE id='cam-01'").fetchone()

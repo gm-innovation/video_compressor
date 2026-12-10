@@ -50,7 +50,11 @@ CREATE TABLE IF NOT EXISTS cameras (
   tipo          TEXT NOT NULL DEFAULT 'camera',
   -- TIPO DECIDIDO PELO ADMIN (plano unico, 25/11/2026): 0 = o bordo ainda propoe o tipo no anuncio;
   -- 1 = o admin escolheu no cartao da camera e o anuncio do bordo nao sobrescreve mais.
-  tipo_definido_pelo_admin INTEGER NOT NULL DEFAULT 0
+  tipo_definido_pelo_admin INTEGER NOT NULL DEFAULT 0,
+  -- ATIVO DECIDIDO PELO ADMIN (rodada 046, dono 10/12/2026): "na area do admin eu devo poder marcar a
+  -- camera se transmite ou nao". 1 = o admin marcou (transmite / nao transmite) e o anuncio do bordo
+  -- NAO sobrescreve mais o `ativo` (era o que fazia a camera desativada voltar em ~3 min).
+  ativo_definido_pelo_admin INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS usuarios (
