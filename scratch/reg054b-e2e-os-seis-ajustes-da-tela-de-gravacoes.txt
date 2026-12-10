@@ -1,0 +1,29 @@
+     semeado: 2 cameras (radar + flir), 2 catalogos, 1 pedido 'pedido' em voo
+
+== 5. as ABAS (Gravado do HD / Gravado ao Vivo) acima do player, com a lista DENTRO da aba
+OK   existe a barra de abas #grav-abas
+OK   a aba 'Gravado do HD' e a 'Gravado ao Vivo' existem
+OK   a lista do HD vive DENTRO da aba (#grav-lista-hd)
+OK   a lista do ao vivo vive DENTRO da aba (#grav-lista-vivo)
+OK   a aba do HD abre com um trecho da lista e o 'guarda ate' (7 dias)
+OK   trocar para a aba 'Gravado ao Vivo' mostra a lista de la' e esconde a do HD
+
+== 1. o seletor de camera (com 2+ cameras gravadas) mostra o NOME, nao o tipo cru
+OK   a caixa do seletor esta visivel com 2 catalogos
+OK   as opcoes trazem o nome do catalogo (Radar de oleo / FLIR)
+OK   e NAO mostram o tipo cru ('radar' / 'flir')
+
+== 2/4. o player tem os NOSSOS controles e a TELA CHEIA (janela), e o video pausa de verdade
+OK   o player abre (#hd-trecho) e o link 'voltar' existe
+OK   ha' botao NOSSO de play/pausa no player
+OK   ha' botao de TELA CHEIA no player
+OK   a lista NAO fica abaixo do player (escondida enquanto ele toca)
+OK   o botao pausa o video de verdade (o currentTime para)
+OK   a tela cheia e' a JANELA do player (leva a fita junto), nao o <video> sozinho
+
+== 6. sair da tela para a TRANSMISSAO do HD (como no ao vivo) e NAO apaga o trecho
+OK   sair da tela cancela o pedido em voo (estado vira 'cancelado')
+OK   e o trecho ja' em terra NAO e' apagado
+OK   a jornada inteira nao deixou erro de javascript
+
+OK — os seis ajustes da tela de Gravacoes estao no ar (0.45.0)

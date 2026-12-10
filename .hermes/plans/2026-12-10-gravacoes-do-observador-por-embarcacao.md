@@ -69,3 +69,16 @@ embarcação**. Nada muda no que o bordo publica, no pedido de trecho (`/api/hd/
    embarcação) devolve a visão geral **sem mentir**.
 2. Mexer no `#controles` toca o cabeçalho das duas telas — precisa de prova de tela nas duas (o `e2e` da 053 e o
    `e2e-a-tela-de-gravacoes-como-o-dono-pediu` cobrem).
+
+
+## Emenda do dono (10/12/2026) — a árvore COLAPSA
+
+> *"não é assim, são sublinks normais de sidebar, tem que colapsar, clica em Gravações, mostra os links de
+> empresas, clica nos links das empresas, abre os links das embarcações daquela empresa"*
+
+A 1ª versão (publicada em `60a14bc`) desenhava a árvore inteira aberta — rejeitada. O comportamento passou a
+ser o de sublink de verdade, em dois tempos: **Gravações → links das empresas** (fechadas, com seta ▸ e o
+número de embarcações) e **clique na empresa → as embarcações dela** (▾); clicar de novo fecha. A árvore só
+existe na tela de Gravações (no Radar ao vivo o menu não a mostra). Estado em `S.empresasAbertas`; a empresa da
+embarcação escolhida abre junto. Prova: `tests/e2e-gravacoes-por-embarcacao.py` **24 checagens** (era 18) e
+prova vermelha de **7 falhas** no código da 1ª versão.

@@ -1,0 +1,46 @@
+== 1. o menu do cliente
+OK   existe UM item de menu 'Gravações'
+OK   nao existe mais o item separado do radar/HD gravado
+
+== 2. UM caminho só: o DIA (o filtro 'de…até' e os atalhos saíram)
+OK   o DIA se escolhe sem digitar: passo anterior, campo de data, passo seguinte e 'hoje'
+OK   a tela NAO tem mais o filtro 'de…até' (nem listas de hora/minuto, nem atalhos)
+OK   a LINHA DO TEMPO (o DVR) esta' na pagina — a FITA CONTINUA e' ela que escolhe o trecho
+
+== 3. UM bloco só, e é o do CLIENTE (a lista 'Gravado a bordo' saiu)
+OK   a pagina desenha UM bloco de tabela
+OK   o bloco e' o das gravacoes do CLIENTE (o cartao do 'Gravado ao Vivo')
+OK   a lista 'Gravado a bordo' NAO existe mais na tela
+OK   o bloco lista a gravacao das transmissoes
+OK   a gravacao do cliente tem o link de baixar
+
+== 4. o passo de dia anda de verdade (e o 'hoje' volta)
+OK   o passo '‹' levou para o dia anterior (o campo mostra o dia em foco)
+OK   a linha do tempo passou a mostrar o dia anterior
+OK   o 'hoje' volta para o dia corrente (o campo mostra o dia em foco, como no print)
+
+== 5. a tela não pisca (o ciclo de 5 s não remonta o palco)
+OK   o palco sobrevive ao ciclo de atualização (não foi remontado à toa)
+OK   e o bloco do cliente continua lá
+
+== 6. as outras telas de tabela continuam funcionando
+OK   a tela 'Câmeras' desenha a tabela depois da troca do montador de tabela
+OK   voltar para 'Gravações' volta com o bloco do cliente
+OK   a página única não tem erro de javascript
+
+== 7. catalogo vazio DIZ o motivo que o bordo mediu (dono, 26/11/2026)
+OK   sem trecho nenhum, a tela diz o MOTIVO medido a bordo (nao so 'nenhum trecho')
+OK   com o dispositivo achado a tela NAO inventa problema (volta ao texto do catalogo vazio)
+
+== 8. O BORDO AVISA QUE ESTA' GRAVANDO BLOCO QUE NAO ABRE (dono, 30/11/2026 · D4)
+OK   a tela avisa que o bordo esta' gravando bloco que nao abre (com o motivo MEDIDO)
+OK   o cabecalho da linha do tempo tambem carrega o aviso
+
+== 9. O TRECHO CONTÍNUO: o cliente ARRASTA na fita e baixa UM arquivo (dono, 30/11/2026)
+OK   o trecho marcado na fita aparece com o 'de → até' e os minutos
+OK   o botão é UM só: baixar o trecho (não N blocos)
+OK   o pedido do trecho vai ao BORDO e a tela diz quantos minutos chegaram
+OK   o pedido do intervalo entrou no canal do bordo (hd_pedidos)
+OK   e não há erro de javascript na página do intervalo
+
+OK — 'Gravações' é UMA página e UM caminho: o dia, a linha do tempo (DVR) e as gravações do cliente embaixo

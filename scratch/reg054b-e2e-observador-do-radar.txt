@@ -1,0 +1,29 @@
+  OK    o observador ve' o radar das duas empresas — veio ['radar-oleo-a-teste', 'radar-oleo-b-teste']
+  OK    e NAO ve camera comum nenhuma — veio ['radar-oleo-a-teste', 'radar-oleo-b-teste']
+  OK    o catalogo do HD tem o radar das duas empresas (2 catalogos) — 2 catalogo(s): ['Embarcacao A', 'Embarcacao B']
+  OK    o catalogo diz de qual embarcacao e' cada trecho — ['Embarcacao A', 'Embarcacao B']
+  OK    o observador ve' embarcacoes das duas empresas
+  OK    o observador nao recebe analytics — http 200
+  OK    o observador NAO consegue cadastrar camera — http 401
+  OK    o cliente da Empresa A ve' so' o radar da empresa dele — ['radar-oleo-a-teste']
+  OK    o cabecalho diz que e' observador — Observador (Petrobras/IBAMA) · radar de óleo e FLIR de todas as empresas
+  OK    a tela abre no RADAR AO VIVO (o menu marca 'Radar ao vivo') — Transmissões ao vivo
+  OK    a tela do observador nao oferece Cameras
+  OK    a tela do observador nao oferece Pessoas
+  OK    a tela do observador nao oferece Transmitir
+  OK    a tela do observador nao oferece Tempo de transmissao
+  OK    a tela do observador nao oferece Alertas
+  OK    a tela do observador nao oferece Relatorios
+  OK    o radar ao vivo da primeira embarcacao aparece — ⚠ nenhum envio registrado para esta câmera | 2026-12-10 17:26:16 | ⤓ | ⤢ | parada | ▶ | Radar de oleo (A) · Embarcacao A · fora do ar | ⚠ nenhum envio registrado para esta câ
+  OK    nenhuma camera comum aparece na tela do observador — ⚠ nenhum envio registrado para esta câmera | 2026-12-10 17:26:16 | ⤓ | ⤢ | parada | ▶ | Radar de oleo (A) · Embarcacao A · fora do ar | ⚠ nenhum envio registrado para esta câ
+  OK    o seletor de embarcacao esta' visivel com o grupo inteiro — ['bancada', 'emb-a-teste', 'emb-b-teste', 'psv-exemplo']
+  OK    e abre com todas as embarcacoes MARCADAS (o padrao do dono) — ['bancada', 'emb-a-teste', 'emb-b-teste', 'psv-exemplo']
+  OK    o radar das DUAS empresas aparece junto (a grade e' a uniao) — ⚠ nenhum envio registrado para esta câmera | 2026-12-10 17:26:16 | ⤓ | ⤢ | parada | ▶ | Radar de oleo (A) · Embarcacao A · fora do ar | ⚠ nenhum envio registrado para esta câ
+  OK    desmarcando a outra embarcacao, so' o radar da escolhida fica — ⚠ nenhum envio registrado para esta câmera | 2026-12-10 17:26:17 | ⤓ | ⤢ | parada | ▶ | Radar de oleo (B) · Embarcacao B · fora do ar
+  OK    a linha do tempo do observador nomeia as embarcacoes dos DOIS trechos — 2 minuto(s) gravado(s) neste dia · 2 embarcações: Embarcacao A, Embarcacao B · o HD do barco tem 2 bloco(s)
+  OK    a fita do observador mostra os DOIS trechos (um de cada empresa) — 2 faixa(s)
+  OK    o trecho das 08:00 (empresa A) e o das 09:30 (empresa B) estao' na fita — ['08:00', '09:30']
+  OK    o observador NAO tem tabela (a de 'Suas gravacoes' e' do cliente) — 0 bloco(s)
+  OK    sem erro de javascript na tela do observador
+
+RESULTADO: tudo passou

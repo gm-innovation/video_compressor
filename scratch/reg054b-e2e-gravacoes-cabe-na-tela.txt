@@ -1,0 +1,37 @@
+     bloco publicado: bloco-20261210-172752.mp4 · mp4 de verdade: True · 12 s
+
+== 0. a tela sabe em que tela esta' (o marcador que o CSS usa)
+OK   o <body> carrega data-tela=gravacoes
+
+== 1. com o PLAYER ABERTO e TOCANDO, nas duas janelas
+
+  --- janela 1366x768 (notebook) ---
+     documento 768 px para janela 768 px · player 465 px · fita em 598..726 · video 412 px
+OK   [notebook] a PAGINA NAO ROLA (documento 768 <= janela 768)
+OK   [notebook] a FITA fica INTEIRA dentro da janela (topo 598, fundo 726, janela 768)
+OK   [notebook] o CONTROLE do video fica dentro da janela (video ate' 577)
+OK   [notebook] o video NAO estoura a caixa (video 412 <= caixa 412)
+OK   [notebook] a pagina nao aceita rolagem (scrollY ficou 0 px)
+
+  --- janela 1600x950 (monitor) ---
+     documento 950 px para janela 950 px · player 647 px · fita em 780..908 · video 594 px
+OK   [monitor] a PAGINA NAO ROLA (documento 950 <= janela 950)
+OK   [monitor] a FITA fica INTEIRA dentro da janela (topo 780, fundo 908, janela 950)
+OK   [monitor] o CONTROLE do video fica dentro da janela (video ate' 759)
+OK   [monitor] o video NAO estoura a caixa (video 594 <= caixa 594)
+OK   [monitor] a pagina nao aceita rolagem (scrollY ficou 0 px)
+
+== 2. o PLAYER SE AJUSTA AO TAMANHO DA TELA (nao e' um numero fixo)
+OK   o video encolhe quando a janela encolhe
+OK   o teto do video NAO e' mais um valor de vh (quem manda e' a caixa)
+OK   a fita nao foi espremida a zero pela tabela (altura > 60 px)
+OK   a tabela 'Suas gravacoes' continua no lugar (com rolagem propria)
+
+== 3. a fita continua viva depois de tudo (o zoom responde)
+OK   o zoom da fita responde ao clique (20m -> 24h)
+OK   com 24 h a fita CONTINUA inteira dentro da janela
+
+== 4. nada disso deixa erro de javascript
+OK   a jornada inteira nao deixou erro de javascript
+
+OK — a tela de Gravacoes cabe na janela, com o player tocando (0.42.0)

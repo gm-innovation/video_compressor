@@ -1,0 +1,40 @@
+lado terra de prova: http://127.0.0.1:49256
+
+== A. o cliente de UMA embarcacao nao tem seletor
+  ok    o controle de embarcacao e' um texto (nao um <select>)
+  ok    nao ha o botao do seletor  [0 botao(oes)]
+  ok    nem caixas de marcar
+  ok    e o nome da embarcacao aparece como texto  [Bancada de testes (propria)]
+
+== B. o cliente de VARIAS abre com TODAS marcadas
+  ok    ha o botao do seletor
+  ok    abre com 2 embarcacoes na lista  [2 caixa(s)]
+  ok    e as 2 ja' vem MARCADAS (o padrao do dono)
+  ok    o rotulo diz que sao 2 embarcacoes  [2 embarcações]
+  ok    a grade ja' abre com as cameras das DUAS  [embarcacoes na grade: ['psv-exemplo', 'psv-exemplo-2']]
+  ok    e cada quadro nomeia a PROPRIA embarcacao (a 2a aparece pelo nome)  [⚠ nenhum envio registrado para esta câmera
+2026-12-10 17:25:51
+⤓
+⤢
+parada
+▶
+PSV (demo) — câmera 1 · PSV Exemplo (demo) ·]
+
+== C. desmarcar uma tira as cameras dela da grade
+  ok    a grade ficou so' com a embarcacao que sobrou  [embarcacoes na grade: ['psv-exemplo']]
+  ok    o quadro diz de qual embarcacao e' a camera  [⚠ nenhum envio registrado para esta câmera
+2026-12-10 17:25:53
+⤓
+⤢
+parada
+▶
+PSV (demo) — câmera 1 · PSV Exemplo (demo) ·]
+
+== D. 'nenhuma' esvazia e 'todas' devolve
+  ok    com 'nenhuma', a grade fica vazia  [0 camera(s)]
+  ok    com 'todas', as duas embarcacoes voltam  [embarcacoes na grade: ['psv-exemplo', 'psv-exemplo-2']]
+
+== E. a tela abriu sem erro de JavaScript
+  ok    nenhum pageerror durante a prova
+
+TUDO OK: 15 checagens — o seletor some com uma embarcacao, abre com todas marcadas e a grade acompanha o que foi marcado.

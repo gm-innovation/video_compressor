@@ -1,0 +1,34 @@
+
+== 1. o observador tem os dois botoes e a tela diz o que ele enxerga
+
+  OK    os DOIS botoes existem e estao VISIVEIS para o observador — [{"id": "btn-ligar-todas", "existe": true, "visivel": true, "texto": "▶ Ligar todas", "titulo": "Ligar o radar de óleo e a câmera FLIR das embarcações marcadas"}, {"id": "btn-desli
+  OK    e o titulo do 'Ligar todas' diz o que ele alcanca (radar de óleo e FLIR) — Ligar o radar de óleo e a câmera FLIR das embarcações marcadas
+  OK    o subtitulo da tela diz 'radar de óleo e a câmera FLIR' — Você vê o radar de óleo e a câmera FLIR de todas as embarcações — e nada mais. · 4 embarcações
+  OK    o chip da conta repete o limite (radar de óleo e FLIR de todas as empresas) — Observador (Petrobras/IBAMA) · radar de óleo e FLIR de todas as empresas
+
+== 2. a grade dele so' tem radar e FLIR
+
+  OK    a camera COMUM do convés NAO aparece na grade dele — ['⚠ nenhum envio registrado para esta câme', '⚠ nenhum envio registrado para esta câme', '⚠ nenhum envio registrado para esta câme']
+  OK    aparecem o radar e a FLIR das DUAS embarcacoes marcadas (3 cameras) — 3 ['⚠ nenhum envio registrado para esta câme', '⚠ nenhum envio registrado para esta câme', '⚠ nenhum envio registrado para esta câme']
+
+== 3. 'Ligar todas' pede o que ele enxerga, das embarcacoes marcadas
+
+  OK    as 3 cameras do tipo dele nascem como sessoes DELE (radar/FLIR das duas marcadas) — ['cam-a-flir', 'cam-a-radar', 'cam-b-radar']
+  OK    e a camera comum NAO virou sessao (o servidor recusa por TIPO) — ['cam-a-flir', 'cam-a-radar', 'cam-b-radar']
+  OK    o botao devolve o resumo do que aconteceu — 3 no ar · 0 já estavam
+
+== 4. 'Desligar todas' encerra so' as sessoes dele
+
+  OK    nenhuma sessao dele fica aberta depois de 'Desligar todas' — []
+
+== 5. desmarcar uma embarcacao muda o que o clique alcanca
+
+  OK    com so' a emb-a marcada, o radar e a FLIR DELA sobem — e o da emb-b NAO — ['cam-a-flir', 'cam-a-radar']
+
+== 6. com NADA marcado ele avisa e nao pede nada
+
+  OK    ele avisa que precisa marcar uma embarcacao — ['marque pelo menos uma embarcação no seletor para ligar o radar de óleo e a FLIR']
+  OK    e NENHUMA sessao nasce — []
+  OK    nenhum erro de javascript na tela do observador — []
+
+RESULTADO: o observador liga o radar de óleo e a FLIR de uma vez — e a tela diz o que ele enxerga.

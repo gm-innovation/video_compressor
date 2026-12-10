@@ -169,11 +169,14 @@ def main() -> int:
             ok("F. no Radar ao vivo o seletor do cabecalho esta' a' vista",
                pag.evaluate("() => { const x = document.getElementById('embarcacao');"
                             " return !!x && x.offsetParent !== null; }"))
+            ok("A. e no Radar ao vivo NAO ha' arvore de Gravacoes",
+               pag.evaluate("() => { const x = document.getElementById('arvore-grav');"
+                            " return !x || x.offsetParent === null; }"))
 
             pag.click('.lateral .item[data-tela="gravacoes"]')
             pag.wait_for_selector("#hd-camera", timeout=20000)
             try:
-                pag.wait_for_selector("#arvore-grav .arvore-embarcacao", timeout=8000)
+                pag.wait_for_selector("#arvore-grav .arvore-empresa", timeout=8000)
             except Exception:  # noqa: BLE001  (no codigo antigo a arvore nao existe: FALHA nomeada, nao excecao)
                 pass
             pag.wait_for_timeout(1200)
@@ -183,31 +186,77 @@ def main() -> int:
                 pass
             pag.wait_for_timeout(1500)
 
-            arvore = pag.evaluate("""() => {
-                const cx = document.getElementById('arvore-grav');
-                if (!cx) return {visivel: false, empresas: [], embarcacoes: [], vazias: [], todas: false};
-                return {
-                  visivel: !!cx && cx.offsetParent !== null,
-                  empresas: [...cx.querySelectorAll('.arvore-empresa')].map((g) => g.textContent.trim()),
-                  embarcacoes: [...cx.querySelectorAll('.arvore-embarcacao')]
-                    .map((b) => b.textContent.trim()),
-                  vazias: [...cx.querySelectorAll('.arvore-embarcacao.vazia')]
-                    .map((b) => b.textContent.trim()),
-                  todas: !!cx.querySelector('.arvore-todas'),
-                };
-            }""")
-            print("A ARVORE DO OBSERVADOR:", json.dumps(arvore, ensure_ascii=False))
-            ok("A. a arvore de Gravacoes esta' a' vista no menu do observador", arvore["visivel"])
-            ok("A. as EMPRESAS estao na arvore",
-               all(x in arvore["empresas"] for x in ("Armador Exemplo", "Outra Empresa")),
+            def arvore_agora():
+                return pag.evaluate("""() => {
+                    const cx = document.getElementById('arvore-grav');
+                    if (!cx) return {visivel: false, empresas: [], embarcacoes: [], vazias: [],
+                                     todas: false, abertas: []};
+                    return {
+                      visivel: !!cx && cx.offsetParent !== null,
+                      empresas: [...cx.querySelectorAll('.arvore-empresa')].map((g) => g.textContent.trim()),
+                      embarcacoes: [...cx.querySelectorAll('.arvore-embarcacao')]
+                        .map((b) => b.textContent.trim()),
+                      vazias: [...cx.querySelectorAll('.arvore-embarcacao.vazia')]
+                        .map((b) => b.textContent.trim()),
+                      abertas: [...cx.querySelectorAll('.arvore-empresa.aberta')]
+                        .map((b) => b.dataset.empresa),
+                      todas: !!cx.querySelector('.arvore-todas'),
+                    };
+                }""")
+
+            arvore = arvore_agora()
+            print("A ARVORE DO OBSERVADOR (FECHADA):", json.dumps(arvore, ensure_ascii=False))
+            pag.screenshot(path=str(RAIZ / "scratch" / "054-arvore-fechada.png"))
+            ok("A. clicado 'Gravacoes', a arvore esta' a' vista no menu", arvore["visivel"])
+            ok("A. as EMPRESAS sao sublinks da arvore",
+               all(any(x in e for e in arvore["empresas"]) for x in ("Armador Exemplo", "Outra Empresa")),
                str(arvore["empresas"]))
-            ok("A. as embarcacoes do teste sao sublinks da arvore",
-               all(any(nome in x for x in arvore["embarcacoes"])
-                   for nome in ("PSV Exemplo I", "PSV Exemplo II", "PSV Sem HD", "AHTS Terceiro")),
+            ok("A. e a arvore abre FECHADA: nenhuma embarcacao a' vista antes do clique",
+               arvore["embarcacoes"] == [] and arvore["abertas"] == [],
                str(arvore["embarcacoes"]))
+            ok("A. 'todas as embarcacoes' continua sendo o primeiro link", arvore["todas"])
+
+            # A2. clicar na EMPRESA abre os sublinks das embarcacoes DELA — e so' as dela
+            try:
+                pag.click('.lateral .arvore-empresa[data-empresa="Outra Empresa"]')
+            except Exception:  # noqa: BLE001
+                pass
+            pag.wait_for_timeout(600)
+            aberta = arvore_agora()
+            print("CLICADA A EMPRESA 'Outra Empresa':", json.dumps(aberta, ensure_ascii=False))
+            ok("A. clicar na empresa abre as embarcacoes DELA",
+               len(aberta["embarcacoes"]) == 1 and "AHTS Terceiro" in aberta["embarcacoes"][0],
+               str(aberta["embarcacoes"]))
+            ok("A. e so' as dela (as outras empresas seguem fechadas)",
+               aberta["abertas"] == ["Outra Empresa"], str(aberta["abertas"]))
+
+            # A3. clicar de novo FECHA
+            try:
+                pag.click('.lateral .arvore-empresa[data-empresa="Outra Empresa"]')
+            except Exception:  # noqa: BLE001
+                pass
+            pag.wait_for_timeout(600)
+            fechada = arvore_agora()
+            ok("A. clicar de novo FECHA a empresa",
+               fechada["embarcacoes"] == [] and fechada["abertas"] == [],
+               f"{fechada['embarcacoes']} / {fechada['abertas']}")
+
+            # B. aberta a empresa do armador, a embarcacao SEM HD publicado esta' marcada como tal
+            try:
+                pag.click('.lateral .arvore-empresa[data-empresa="Armador Exemplo"]')
+            except Exception:  # noqa: BLE001
+                pass
+            pag.wait_for_timeout(600)
+            doArmador = arvore_agora()
+            print("CLICADA A EMPRESA 'Armador Exemplo':", json.dumps(doArmador, ensure_ascii=False))
+            pag.screenshot(path=str(RAIZ / "scratch" / "054-arvore-aberta.png"))
             ok("B. a embarcacao SEM HD publicado esta' marcada como tal",
-               any("PSV Sem HD" in v and "sem HD publicado" in v for v in arvore["vazias"]),
-               str(arvore["vazias"]))
+               any("PSV Sem HD" in v and "sem HD publicado" in v for v in doArmador["vazias"]),
+               str(doArmador["vazias"]))
+            ok("B. as embarcacoes do armador estao sob a empresa dele",
+               all(any(nome in x for x in doArmador["embarcacoes"])
+                   for nome in ("PSV Exemplo I", "PSV Exemplo II", "PSV Sem HD")),
+               str(doArmador["embarcacoes"]))
 
             # C. em "todas" e no RADAR (o tipo que existe em 3 embarcacoes diferentes): a faixa junta
             # barcos e NAO pode dizer "sem emenda". E' a tela do dono: o radar de todas elas.
@@ -240,6 +289,8 @@ def main() -> int:
 
             # D/E/F. escolhe o AHTS Terceiro (Outra Empresa) na arvore
             try:
+                pag.click('.lateral .arvore-empresa[data-empresa="Outra Empresa"]')
+                pag.wait_for_timeout(500)
                 pag.click('.lateral .arvore-embarcacao:has-text("AHTS Terceiro")')
             except Exception:  # noqa: BLE001
                 pass

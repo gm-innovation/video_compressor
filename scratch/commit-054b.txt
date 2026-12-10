@@ -1,0 +1,25 @@
+054 (correcao do dono) - a arvore de Gravacoes do observador COLAPSA por nivel
+
+O dono rejeitou a 1a versao (60a14bc), que desenhava a arvore inteira aberta:
+"nao e assim, sao sublinks normais de sidebar, tem que colapsar, clica em
+Gravacoes, mostra os links de empresas, clica nos links das empresas, abre os
+links das embarcacoes daquela empresa".
+
+O que muda:
+- app/app.js: a empresa virou BOTAO-SUBLINK (seta '>' / 'v', contador de
+  embarcacoes a direita); as embarcacoes dela so aparecem com a empresa ABERTA
+  e o 2o clique fecha. Estado novo S.empresasAbertas (a arvore abre FECHADA ao
+  entrar no observador) e escolherEmbarcacaoDoHd() abre a empresa da escolhida.
+  A arvore so existe na tela de Gravacoes (no Radar ao vivo o menu nao a mostra)
+  - regra dita por ele: "clica em Gravacoes, mostra os links de empresas".
+- fronts/vms.css: .arvore-empresa (botao, hover, .arvore-seta, .arvore-conta) e
+  .arvore-embarcacao com recuo de 22px (o sublink, sob a empresa).
+- tests/e2e-gravacoes-por-embarcacao.py: os blocos A/B passam a medir o COLAPSO
+  - 24 checagens (eram 18) e prova vermelha de 7 falhas nomeadas no codigo da 1a
+  versao (a arvore ja nascia aberta com as 6 embarcacoes). 8 testes de regressao
+  verdes (seletor do cliente, ligar-todas, varredura, pagina unica, seis ajustes,
+  cabe na tela, tela-de-gravacoes-como-o-dono-pediu).
+- _reversa_forward/054-*/, .hermes/plans/ e .reversa/active-requirements.json:
+  a correcao registrada em requirements/roadmap/actions/audit.
+
+Sem bump de versao (VERSION segue 0.66.0): o dono testa antes do release.

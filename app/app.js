@@ -6,6 +6,8 @@ const S = {
      TODAS (o dono: "por padrão iniciar já todos selecionados"); vazio = nenhuma (a tela fica vazia,
      para o cliente ver que foi ele quem desmarcou). */
   embarcacoesSel: new Set(),
+  /* as empresas ABERTAS na árvore de Gravações do observador (rodada 054) */
+  empresasAbertas: new Set(),
   tela: 'visualizar', layout: 3, auto: true, pagina: 1, selecionadas: new Set(), ia: false, destaque: [],
   podeCamera: false, trechoEmCurso: false,
   /* a PROPORCAO real de cada camera (videoWidth/videoHeight, lida do video): e' ela que dimensiona a
@@ -153,6 +155,7 @@ async function abrirObservador() {
   /* RODADA 054: ele abre vendo TODAS (o comportamento de sempre) e escolhe a embarcação da linha do
      tempo na ÁRVORE do menu — o `''` é "todas". */
   S.embarcacaoDoHd = '';
+  S.empresasAbertas = new Set();   /* a árvore abre FECHADA: só os links das empresas */
   desenharSeletorDeEmbarcacoes();
   /* Abre no RADAR AO VIVO: e' nele que o seletor de embarcacao (todo o grupo, de todas as empresas)
      fica a mao. O HD do radar e' a outra aba, e la' a tabela ja' diz de qual embarcacao e' cada
@@ -3581,10 +3584,16 @@ function nomeDaEmbarcacaoDoHd() {
    árvore diz o que cada embarcação TEM publicado, para não levar o observador a uma tela em branco. */
 function desenharArvoreDeGravacoes() {
   const cx = $('arvore-grav'); if (!cx) return;
-  if (S.papel !== 'observador') { cx.classList.add('oculto'); return; }
+  /* SUBLINKS DE VERDADE, QUE ABREM E FECHAM (dono, 10/12/2026: "não é assim, são sublinks normais de
+     sidebar, tem que colapsar, clica em Gravações, mostra os links de empresas, clica nos links das
+     empresas, abre os links das embarcações daquela empresa"). Duas regras dele:
+       - a árvore é DA TELA DE GRAVAÇÕES: fora dela (o Radar ao vivo) o menu não a mostra;
+       - a empresa é um SUBLINK QUE ABRE: as embarcações dela só aparecem depois do clique. */
   const ems = (S.hd || {}).embarcacoes || [];
+  const mostra = S.papel === 'observador' && S.tela === 'gravacoes' && ems.length > 0;
+  cx.classList.toggle('oculto', !mostra);
+  if (!mostra) { limpar(cx); return; }
   limpar(cx);
-  cx.classList.toggle('oculto', !ems.length);
   const bTodas = document.createElement('button');
   bTodas.type = 'button';
   bTodas.className = 'arvore-todas' + (S.embarcacaoDoHd ? '' : ' on');
@@ -3599,17 +3608,37 @@ function desenharArvoreDeGravacoes() {
     porEmpresa.get(k).push(e);
   }
   for (const [empresa, lista] of porEmpresa) {
-    const g = document.createElement('div');
-    g.className = 'arvore-empresa';
-    g.textContent = empresa;
-    cx.appendChild(g);
+    const aberta = S.empresasAbertas.has(empresa);
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'arvore-empresa' + (aberta ? ' aberta' : '');
+    b.dataset.empresa = empresa;
+    b.setAttribute('aria-expanded', aberta ? 'true' : 'false');
+    b.title = empresa + ' — ' + lista.length + ' embarcação(ões) · clique para '
+      + (aberta ? 'fechar' : 'abrir');
+    const seta = document.createElement('span');
+    seta.className = 'arvore-seta';
+    seta.textContent = aberta ? '▾' : '▸';
+    const nome = document.createElement('span');
+    nome.className = 'arvore-empresa-nome';
+    nome.textContent = empresa;
+    const conta = document.createElement('span');
+    conta.className = 'arvore-conta';
+    conta.textContent = String(lista.length);
+    b.append(seta, nome, conta);
+    b.onclick = () => {
+      if (aberta) S.empresasAbertas.delete(empresa); else S.empresasAbertas.add(empresa);
+      desenharArvoreDeGravacoes();
+    };
+    cx.appendChild(b);
+    if (!aberta) continue;
     for (const e of lista) {
       const tem = (Number(e.catalogos) || 0) > 0;
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'arvore-embarcacao' + (S.embarcacaoDoHd === e.id ? ' on' : '') + (tem ? '' : ' vazia');
-      b.dataset.emb = e.id;
-      b.title = tem
+      const eb = document.createElement('button');
+      eb.type = 'button';
+      eb.className = 'arvore-embarcacao' + (S.embarcacaoDoHd === e.id ? ' on' : '') + (tem ? '' : ' vazia');
+      eb.dataset.emb = e.id;
+      eb.title = tem
         ? (e.nome + ' — ' + e.catalogos + ' câmera(s) com gravação publicada'
            + (e.empresa_nome ? ' (' + e.empresa_nome + ')' : ''))
         : (e.nome + ' — o bordo não publicou gravação nenhuma');
@@ -3618,21 +3647,26 @@ function desenharArvoreDeGravacoes() {
       const nm = document.createElement('span');
       nm.className = 'arvore-nome';
       nm.textContent = e.nome;
-      b.appendChild(nm);
+      eb.appendChild(nm);
       if (!tem) {
         const s = document.createElement('span');
         s.className = 'arvore-sem';
         s.textContent = 'sem HD publicado';
-        b.appendChild(s);
+        eb.appendChild(s);
       }
-      b.onclick = () => escolherEmbarcacaoDoHd(e.id);
-      cx.appendChild(b);
+      eb.onclick = () => escolherEmbarcacaoDoHd(e.id);
+      cx.appendChild(eb);
     }
   }
 }
 
 function escolherEmbarcacaoDoHd(id) {
   S.embarcacaoDoHd = (id && S.embarcacaoDoHd !== id) ? id : '';
+  /* escolhida uma embarcação, a empresa dela fica ABERTA (o observador vê onde está) */
+  if (S.embarcacaoDoHd) {
+    const e = ((S.hd || {}).embarcacoes || []).find((x) => x.id === S.embarcacaoDoHd);
+    if (e) S.empresasAbertas.add(e.empresa_nome || 'Sem empresa');
+  }
   if (S.tela !== 'gravacoes') { trocarTela('gravacoes'); return; }
   carregarHd().then(() => desenharTela());
 }

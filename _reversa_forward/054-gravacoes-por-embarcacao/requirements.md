@@ -40,3 +40,17 @@ resumo.rotulo` — a chave é o TIPO, então os radares de todos os barcos caía
 
 Uma fita por embarcação lado a lado (a Fase 2 do plano): com a escolha por sublink ela deixou de ser
 necessária — fica registrada como possível melhoria. Teto por clique (descartado pelo dono).
+
+## A CORREÇÃO DO DONO (verbatim, 10/12/2026, com print do sidebar)
+
+> *"não é assim, são sublinks normais de sidebar, tem que colapsar, clica em Gravações, mostra os links de
+> empresas, clica nos links das empresas, abre os links das embarcações daquela empresa"*
+
+A árvore **sempre aberta** entregue na 1ª versão (`60a14bc`) **não é o pedido**. O que ele descreve é o
+comportamento de **sublink de sidebar de verdade**, em dois tempos:
+
+1. clicar em **Gravações** → aparece a lista de **links das empresas** (e nada mais);
+2. clicar no **link da empresa** → abre **as embarcações daquela empresa** (e só as dela); clicar de novo fecha.
+
+Regra derivada, explícita no pedido: **a árvore é da tela de Gravações** — no Radar ao vivo o menu não a
+mostra, senão o item "Gravações" viraria uma árvore permanente.

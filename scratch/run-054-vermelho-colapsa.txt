@@ -1,0 +1,39 @@
+  ok  F. no Radar ao vivo o seletor do cabecalho esta' a' vista
+  ok  A. e no Radar ao vivo NAO ha' arvore de Gravacoes
+A ARVORE DO OBSERVADOR (FECHADA): {"visivel": true, "empresas": ["Armador Exemplo", "LECSOR (interno)", "Outra Empresa"], "embarcacoes": ["PSV Exemplo (demo)sem HD publicado", "PSV Exemplo I", "PSV Exemplo II", "PSV Sem HDsem HD publicado", "Bancada de testes (propria)sem HD publicado", "AHTS Terceiro"], "vazias": ["PSV Exemplo (demo)sem HD publicado", "PSV Sem HDsem HD publicado", "Bancada de testes (propria)sem HD publicado"], "abertas": [], "todas": true}
+  ok  A. clicado 'Gravacoes', a arvore esta' a' vista no menu
+  ok  A. as EMPRESAS sao sublinks da arvore  [['Armador Exemplo', 'LECSOR (interno)', 'Outra Empresa']]
+  FALHA  A. e a arvore abre FECHADA: nenhuma embarcacao a' vista antes do clique  [['PSV Exemplo (demo)sem HD publicado', 'PSV Exemplo I', 'PSV Exemplo II', 'PSV Sem HDsem HD publicado', 'Bancada de testes (propria)sem HD publicado', 'AHTS Terceiro']]
+  ok  A. 'todas as embarcacoes' continua sendo o primeiro link
+CLICADA A EMPRESA 'Outra Empresa': {"visivel": true, "empresas": ["Armador Exemplo", "LECSOR (interno)", "Outra Empresa"], "embarcacoes": ["PSV Exemplo (demo)sem HD publicado", "PSV Exemplo I", "PSV Exemplo II", "PSV Sem HDsem HD publicado", "Bancada de testes (propria)sem HD publicado", "AHTS Terceiro"], "vazias": ["PSV Exemplo (demo)sem HD publicado", "PSV Sem HDsem HD publicado", "Bancada de testes (propria)sem HD publicado"], "abertas": [], "todas": true}
+  FALHA  A. clicar na empresa abre as embarcacoes DELA  [['PSV Exemplo (demo)sem HD publicado', 'PSV Exemplo I', 'PSV Exemplo II', 'PSV Sem HDsem HD publicado', 'Bancada de testes (propria)sem HD publicado', 'AHTS Terceiro']]
+  FALHA  A. e so' as dela (as outras empresas seguem fechadas)  [[]]
+  FALHA  A. clicar de novo FECHA a empresa  [['PSV Exemplo (demo)sem HD publicado', 'PSV Exemplo I', 'PSV Exemplo II', 'PSV Sem HDsem HD publicado', 'Bancada de testes (propria)sem HD publicado', 'AHTS Terceiro'] / []]
+CLICADA A EMPRESA 'Armador Exemplo': {"visivel": true, "empresas": ["Armador Exemplo", "LECSOR (interno)", "Outra Empresa"], "embarcacoes": ["PSV Exemplo (demo)sem HD publicado", "PSV Exemplo I", "PSV Exemplo II", "PSV Sem HDsem HD publicado", "Bancada de testes (propria)sem HD publicado", "AHTS Terceiro"], "vazias": ["PSV Exemplo (demo)sem HD publicado", "PSV Sem HDsem HD publicado", "Bancada de testes (propria)sem HD publicado"], "abertas": [], "todas": true}
+  ok  B. a embarcacao SEM HD publicado esta' marcada como tal  [['PSV Exemplo (demo)sem HD publicado', 'PSV Sem HDsem HD publicado', 'Bancada de testes (propria)sem HD publicado']]
+  ok  B. as embarcacoes do armador estao sob a empresa dele  [['PSV Exemplo (demo)sem HD publicado', 'PSV Exemplo I', 'PSV Exemplo II', 'PSV Sem HDsem HD publicado', 'Bancada de testes (propria)sem HD publicado', 'AHTS Terceiro']]
+EM 'TODAS AS EMBARCACOES': {"faixas": 1, "titulos": ["16:05 → 16:11 · 9 bloco(s) de 1 min · 667 kbps · 3 embarcações (PSV Exemplo I, PSV Exemplo II, AHTS Terceiro) · trechos de embarcações diferentes"], "conta": "9 minuto(s) gravado(s) neste dia · 3 embarcações: PSV Exemplo I, PSV Exemplo II, AHTS Terceiro · o HD do barco tem 9 bloco(s)", "camera_escolhida": "radar", "opcoes": ["Câmera FLIR", "Radar de óleo"], "catalogo": ["cam-a-flir:flir:3", "cam-a-radar:radar:3", "cam-b-radar:radar:3", "cam-c-radar:radar:3"]}
+  ok  C. em 'todas' a faixa diz que sao embarcacoes diferentes  [['16:05 → 16:11 · 9 bloco(s) de 1 min · 667 kbps · 3 embarcações (PSV Exemplo I, PSV Exemplo II, AHTS Terceiro) · trechos de embarcações diferentes']]
+  ok  C. em 'todas' a faixa NAO afirma 'costurados sem emenda'  [['16:05 → 16:11 · 9 bloco(s) de 1 min · 667 kbps · 3 embarcações (PSV Exemplo I, PSV Exemplo II, AHTS Terceiro) · trechos de embarcações diferentes']]
+  ok  C. a nota do dia lista as embarcacoes somadas  [9 minuto(s) gravado(s) neste dia · 3 embarcações: PSV Exemplo I, PSV Exemplo II, AHTS Terceiro · o HD do barco tem 9 bloco(s)]
+ESCOLHIDO O 'AHTS Terceiro': {"embarcacoes_no_catalogo": ["PSV Exemplo I", "PSV Exemplo II", "AHTS Terceiro"], "titulos": ["16:05 → 16:11 · 9 bloco(s) de 1 min · 667 kbps · 3 embarcações (PSV Exemplo I, PSV Exemplo II, AHTS Terceiro) · trechos de embarcações diferentes"], "opcoes_de_camera": ["Câmera FLIR", "Radar de óleo"], "subtitulo": "O radar de óleo e a FLIR no computador de captura — escolha o dia e o minuto. · 6 embarcações", "seletor_cabecalho": false, "on": []}
+  FALHA  D. a linha do tempo e' SO' da embarcacao escolhida  [['PSV Exemplo I', 'PSV Exemplo II', 'AHTS Terceiro']]
+  ok  D. a faixa diz o nome da embarcacao escolhida  [['16:05 → 16:11 · 9 bloco(s) de 1 min · 667 kbps · 3 embarcações (PSV Exemplo I, PSV Exemplo II, AHTS Terceiro) · trechos de embarcações diferentes']]
+  FALHA  D. a tela diz de qual embarcacao sao as gravacoes  [O radar de óleo e a FLIR no computador de captura — escolha o dia e o minuto. · 6 embarcações]
+  FALHA  D. a arvore marca a embarcacao escolhida  [[]]
+  ok  E. o seletor de camera segue radar/FLIR (o limite do observador)  [['Câmera FLIR', 'Radar de óleo']]
+  ok  F. o observador NAO tem o seletor do cabecalho em Gravacoes
+  ok  G. 'todas as embarcacoes' volta a somar as 3 que publicaram  [['AHTS Terceiro', 'PSV Exemplo I', 'PSV Exemplo II']]
+O CLIENTE COM 2+ EMBARCACOES, EM GRAVACOES: {"seletor": true, "texto": "3 embarcações ▾", "embarcacoes_no_catalogo": ["PSV Exemplo I", "PSV Exemplo II"]}
+  ok  H. o cliente com 2+ embarcacoes TEM o seletor na tela de Gravacoes  [3 embarcações ▾]
+  ok  H. o HD do cliente e' so' o da empresa dele (nao vaza a outra)  [['PSV Exemplo I', 'PSV Exemplo II']]
+  ok  H. desmarcar a embarcacao tira os trechos dela da linha do tempo  [['PSV Exemplo I']]
+
+7 FALHA(S) de 24 checagens:
+  - A. e a arvore abre FECHADA: nenhuma embarcacao a' vista antes do clique  [['PSV Exemplo (demo)sem HD publicado', 'PSV Exemplo I', 'PSV Exemplo II', 'PSV Sem HDsem HD publicado', 'Bancada de testes (propria)sem HD publicado', 'AHTS Terceiro']]
+  - A. clicar na empresa abre as embarcacoes DELA  [['PSV Exemplo (demo)sem HD publicado', 'PSV Exemplo I', 'PSV Exemplo II', 'PSV Sem HDsem HD publicado', 'Bancada de testes (propria)sem HD publicado', 'AHTS Terceiro']]
+  - A. e so' as dela (as outras empresas seguem fechadas)  [[]]
+  - A. clicar de novo FECHA a empresa  [['PSV Exemplo (demo)sem HD publicado', 'PSV Exemplo I', 'PSV Exemplo II', 'PSV Sem HDsem HD publicado', 'Bancada de testes (propria)sem HD publicado', 'AHTS Terceiro'] / []]
+  - D. a linha do tempo e' SO' da embarcacao escolhida  [['PSV Exemplo I', 'PSV Exemplo II', 'AHTS Terceiro']]
+  - D. a tela diz de qual embarcacao sao as gravacoes  [O radar de óleo e a FLIR no computador de captura — escolha o dia e o minuto. · 6 embarcações]
+  - D. a arvore marca a embarcacao escolhida  [[]]
