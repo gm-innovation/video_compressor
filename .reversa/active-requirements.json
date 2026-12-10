@@ -1,8 +1,8 @@
 {
   "schema-version": 1,
-  "feature-dir": "_reversa_forward/050-a-renovacao-da-tela-da-embarcacao",
-  "feature-id": "050-a-renovacao-da-tela-da-embarcacao",
-  "short-name": "a-renovacao-da-tela-da-embarcacao",
+  "feature-dir": "_reversa_forward/051-o-escopo-dos-usuarios",
+  "feature-id": "051-o-escopo-dos-usuarios",
+  "short-name": "o-escopo-dos-usuarios",
   "started-at": "2026-12-10T00:00:00-03:00",
   "updated-at": "2026-12-10T00:00:00-03:00",
   "current-stage": "sync",
@@ -15,19 +15,19 @@
     "audit"
   ],
   "artifacts": {
-    "requirements": "_reversa_forward/050-a-renovacao-da-tela-da-embarcacao/requirements.md",
-    "roadmap": "_reversa_forward/050-a-renovacao-da-tela-da-embarcacao/roadmap.md",
-    "actions": "_reversa_forward/050-a-renovacao-da-tela-da-embarcacao/actions.md",
-    "audit": "_reversa_forward/050-a-renovacao-da-tela-da-embarcacao/audit.md"
+    "requirements": "_reversa_forward/051-o-escopo-dos-usuarios/requirements.md",
+    "roadmap": "_reversa_forward/051-o-escopo-dos-usuarios/roadmap.md",
+    "actions": "_reversa_forward/051-o-escopo-dos-usuarios/actions.md",
+    "audit": "_reversa_forward/051-o-escopo-dos-usuarios/audit.md"
   },
-  "hermes-plan": ".hermes/plans/2026-12-10-a-renovacao-da-tela-da-embarcacao.md",
+  "hermes-plan": ".hermes/plans/2026-12-10-o-escopo-dos-usuarios.md",
   "feature-anterior": {
-    "feature-dir": "_reversa_forward/049-o-cartao-da-embarcacao-so-foto-nome-e-saude",
-    "short-name": "o-cartao-da-embarcacao-so-foto-nome-e-saude"
+    "feature-dir": "_reversa_forward/050-a-renovacao-da-tela-da-embarcacao",
+    "short-name": "a-renovacao-da-tela-da-embarcacao"
   },
-  "round": "sem versao nova (VERSION segue 0.66.0) — na TELA da embarcacao: cabecalho (foto 96 px + nome + meta + editar a' direita), CINCO SECOES com h3 (Transmissao, Gravacao, Cameras, Saude, Licenca), linhas de acao em colunas fixas (240 . controle . explicacao), a GRAVACAO com quantidade em GB, as CAMERAS recolhiveis com 'testar ao vivo' e o player ao vivo dentro da tela",
-  "note": "Dono verbatim (10/12/2026): 'a tela de detalhes da embarcacao esta bem bagunçada e alguns elementos espremidos, precisa criar um plano de renovacao de UI/UX'; emendas no mesmo dia: 'o bloco de gravacao precisa tambem de quantidade de espaco utilizado, nao apenas percentual' e 'nas cameras poderia poder abrir um player para eu testar, ao inves de eu precisar abrir o monitoramento da frota para ver ao vivo'; aprovado com 'aprovado' (mockup + plano). CAUSA (medida na sonda scratch/mede-050-detalhe.py, Chromium 1440x900, area util 1224 px): cartaoDaEmbarcacao montava 12 filhos DIRETOS e IRMAOS sem nenhuma secao — cartao 1188 x 2136 px, cameras 1140 px (53%), botao 'editar embarcacao' com 1156 px (100% da linha) e a nota do teto espremida em 33% da linha com 34 px de altura. CORRECAO (so' a tela): blocoDaEmbarcacao cria section.bloco-emb[data-secao] (header > h3 + .conta, .corpo) e linhaDeAcao faz as colunas fixas; cabecalho .cab-emb com foto 96 px, nome, meta e 'editar embarcacao' secundario a' direita (137 px); o form abre em .zona-form no topo; faixaDaGravacao monta 3 numeros em GB (hd_radar_bytes na regua 1024^3 com a cota e o %, livre/total do disco, e o estado real da gravacao continua) e 'sem medida' quando o bordo nao mandou o retrato — nunca zero; cartaoDaCamera virou <details class=cam> com summary (nome, fluxo, selos, 'testar ao vivo') e corpo recolhivel, com 'expandir todos' que so' alterna quando TODAS estao abertas, e o clique em input/button/select/textarea/a nao alterna; abrirPlayerAoVivo reusa ligarCameraNoAdmin + window.Video.ligar num <dialog class=janela-ao-vivo> (860 px) com o aviso 'aguardando o bordo ligar esta camera' (nunca tela preta muda), releitura da arvore a cada 4 s e pararCameraNoAdmin ao fechar; recarregarCartao e recarregarCartaoDaEmbarcacao preservam as cameras abertas. O SERVIDOR, O BANCO E O BORDO NAO MUDAM. Provas: tests/e2e-a-renovacao-da-tela-da-embarcacao.py (34 checagens, 0 falhas; cartao 1601 px era 2136, cameras 328 px era 1140, 0 texto estourando, rotulo 240 px, explicacao 17-18 px, 2,8 GB / 800,0 GB / gravando, 5 cameras recolhidas, expandir/recolher, player abre e fecha); PROVA VERMELHA com git stash de admin.js+admin.css (12 filhos sem secao); regressao verde: 048, e2e-admin-unificado, 049, 047, e2e-saude-do-bordo-no-admin (ja' falhava no HEAD pelo cartao compacto — provado com git stash) e test-a-embarcacao-e-o-endereco. Commit 02f3a94; deploy na VPS (*.antes-050; node --check OK; pipeline-api active; /api/saude, /admin/admin.js e /admin/ 200; marcadores conferidos DE FORA em 187.127.60.250:8085; GET .../foto sem login = 401). SEM release (regra do dono).",
-  "feature": "a-renovacao-da-tela-da-embarcacao",
+  "round": "sem versao nova (VERSION segue 0.66.0) — na area de USUARIOS do admin: o papel e a empresa sao ESCOLHIDOS (select + cartoes que dizem onde enxergam/operam/configuram), a tabela ganha a coluna 'Onde enxerga' com as tres naturezas (total · empresa · embarcacao) e o escopo abre DENTRO da linha",
+  "note": "Dono verbatim (10/12/2026): 'precisamos trabalhar agora na area de usuarios, esta meio bagunçado, nao sei qual papel e' utilizado para cada tipo de usuario, nao consigo diferenciar por empresa, embarcacao ou total'; aprovado com 'prossiga' (plano .hermes/plans/2026-12-10-o-escopo-dos-usuarios.md). CAUSA (medida na sonda scratch/mede-051-usuarios.py, navegador real 1440x900, area util 1224 px, carteira de 2 empresas / 5 embarcacoes / 7 usuarios): os QUATRO campos do cadastro eram INPUT[text] de 281 px — inclusive PAPEL e CLIENTE (o papel aceitava qualquer string; a empresa exigia decorar o id); a tabela tinha 9 colunas e NENHUMA dizia onde a pessoa enxerga, a coluna 'Cliente' mostrava o id cru e ficava VAZIA em 4 das 7 linhas; um cliente com TODAS as embarcacoes e outro com 2 DE 4 eram LINHAS VISUALMENTE IDENTICAS; o escopo abria num painel ABAIXO da tabela (y=711 enquanto a tabela terminava em 710) com caixas de 1154 px; e o observador tinha um botao 'escopo de acesso' que abria so' um recado. CORRECAO: `const PAPEIS` (5 papeis com enxerga/opera/configura), `selecao()` cria <select>, `textoDoEscopo()`/`celulaDoEscopo()` montam a coluna 'Onde enxerga', `telaUsuarios` vira 3 numeros da carteira + cartoes de papel + cadastro com selects + filtros por empresa/papel, `montarTabelaUsuarios()` monta 7 colunas com tr.usuario[data-uid] e `abrirDetalheDoUsuario()` insere tr.linha-detalhe LOGO ABAIXO da linha clicada (caixa mestra 'todas as embarcacoes desta empresa', nada marcado = todas; observador sem caixa e somente leitura; admin/operador/tecnico recebem a frase que explica). O servidor ganhou so' LEITURA em GET /api/usuarios: empresa_nome (join clientes), concedidas, total_da_empresa e o campo `escopo` derivado da MESMA regra do pode_ver_embarcacao (todas_as_empresas · bordo · todas_as_embarcacoes_da_empresa · uma_embarcacao_da_empresa · algumas_embarcacoes_da_empresa). NENHUM papel e NENHUMA autorizacao mudaram. Estilo que a tela expunha: o admin nao carrega fronts/estilo.css, entao <select> nascia BRANCO (#tela select agora tem o desenho dos campos) e fronts/vms.css poe input{width:100%}, o que fazia a CAIXA DE MARCAR virar um bloco enorme empurrando o texto para o fim da linha (#tela input[type=checkbox] tem tamanho proprio). Provas: tests/e2e-o-escopo-dos-usuarios.py (NOVO, 31 checagens, 0 falhas — papel/empresa SELECT; cliente sem empresa recusado e NAO criado; coluna com total/leitura/todas as embarcacoes/2 de 4/bordo; as duas linhas de cliente deixam de ser identicas; detalhe entre a linha e a proxima (652 = 595+57); caixa mestra desabilita as 4; observador sem caixa; salvar 1 embarcacao muda a linha para '1 de 4' e o banco fica com exatamente 1 concedida; filtros; 3 numeros; 0 estouro; 0 erro de JS); PROVA VERMELHA com git stash de admin.js+api.py+admin.css (4 FALHAs nomeadas e a sonda medindo 4 INPUT[text] e 9 colunas); REGRESSAO VERDE: test-escopos-de-acesso, test-cadastro-so-pelo-admin, test_app-unico-por-papel (que pegou uma regressao REAL: a frase 'Quem cadastra usuarios e' o administrador. Nao existe cadastro pelo proprio usuario' e' contrato desde 19/11/2026 e foi restaurada), test_captura_no_admin, e2e-admin-unificado e e2e-a-renovacao-da-tela-da-embarcacao (050). Commit 14ed8b2; deploy na VPS (backups *.antes-051 na tela e ground-py.antes-051 nos .py do ground/; admin.js e api.py com o MESMO sha256 local, node --check e py_compile OK, pipeline-api active, /api/saude e /admin/ 200) e conferido DE FORA em 187.127.60.250:8085 (marcadores novos no admin.js/css; GET /api/usuarios sem login = 401). SEM release (regra do dono).",
+  "feature": "o-escopo-dos-usuarios",
   "closed-features": [
     {
       "feature-dir": "_reversa_forward/012-tela-de-gravacoes-os-seis-ajustes",
@@ -168,6 +168,13 @@
       "round": "sem versao nova (VERSION segue 0.66.0) — o cartao da embarcacao vira COMPACTO (foto + nome + dados de saude) e um clique abre a TELA da embarcacao",
       "closed-at": "2026-12-10",
       "note": "commit 9466656; deploy na VPS (backups *.antes-049); vault 47e5d1d; sem release (regra do dono). Prova: tests/e2e-o-cartao-da-embarcacao-so-foto-nome-e-saude.py 26/26 (cartao 386 px; vermelho com git stash = 3190 px, 12 blocos)."
+    },
+    {
+      "feature-dir": "_reversa_forward/050-a-renovacao-da-tela-da-embarcacao",
+      "short-name": "a-renovacao-da-tela-da-embarcacao",
+      "round": "sem versao nova (VERSION segue 0.66.0) — a TELA da embarcacao vira cabecalho + cinco secoes, com os GB da gravacao e o player ao vivo por camera",
+      "closed-at": "2026-12-10",
+      "note": "commit 02f3a94; sync 31231fe; deploy na VPS (backups *.antes-050); vault 3ea9edb; sem release (regra do dono). Prova: tests/e2e-a-renovacao-da-tela-da-embarcacao.py 34 checagens (cartao 1601 px era 2136; cameras 328 px era 1140); vermelho com git stash = 12 filhos sem secao."
     }
   ],
   "paused-features": [
@@ -203,5 +210,5 @@
       "note": "D1-D4 PUBLICADAS (commit 97ebbdf, release v0.64.0): o rele do gravador e por camera. D5 (a agulha da fita) ABERTO — nao medido (a sonda no navegador real parou no login do app). Pausada em 09/12/2026 para abrir a 036 a pedido do dono (a troca de camera avisa + a grafia)."
     }
   ],
-  "nota": "a 050 fechou a 049: o cartao da lista continua compacto e a TELA da embarcacao foi reorganizada em cabecalho + cinco secoes, com os GB da gravacao e o player ao vivo por camera."
+  "nota": "a 051 fechou a 050: a area de usuarios agora escolhe papel e empresa, diz 'Onde enxerga' em cada linha e abre o escopo dentro da linha — sem mudar nenhuma regra de permissao."
 }
