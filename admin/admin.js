@@ -101,6 +101,12 @@ async function abrir() {
   // Nao redesenhar por cima do que o usuario esta digitando: era isso que apagava o formulario de
   // envio (link + rotulo) a cada 15 s e parecia que o app "voltava ao estado anterior".
   if (!A.timer) A.timer = setInterval(() => { if (!digitandoNaTela()) atualizarDoRelogio(); }, 15000);
+  /* O PAINEL DE SAUDE AO VIVO (dono, 10/12/2026): "preciso que essas informacoes sejam atualizadas
+     automaticamente a cada 60s". A tela Empresas e' de FORMULARIO (TELAS_DE_FORMULARIO) — o timer de
+     15 s NAO a repinta, para nao apagar o que o admin digita (por isso o painel congelava ate' alguem
+     apertar "Atualizar"). Aqui o refresco e' CIRURGICO e no ritmo do bordo (o retrato sobe de 60 em 60 s):
+     troca SO' o no' do painel (`.saude-emb[data-emb]`), nunca o cartao. */
+  if (!A.timerSaude) A.timerSaude = setInterval(() => { atualizarPainelDeSaude().catch(() => {}); }, 60000);
 }
 
 function digitandoNaTela() {
@@ -3091,10 +3097,14 @@ function tomDaGravacao(s) {
 function painelDeSaude(emb, cfg) {
   const s = emb.saude || {};
   const cx = document.createElement('div'); cx.className = 'saude-emb';
+  /* O MARCADOR DO REFRESCO CIRURGICO (rodada 047): e' por ele que o painel de CADA embarcacao e' achado e
+     trocado sozinho a cada 60 s, sem tocar no resto do cartao. */
+  cx.dataset.emb = emb.id;
   if (!s.estado) {
     /* 029/RN-04: o estado "sem retorno" fica no selo do cabeçalho (uma vez). Aqui vai a AÇÃO. */
     cx.appendChild(notaDe('Este PC de captura ainda não reportou saúde (sem retrato). '
       + 'Confira o app aberto no barco e a conexão.'));
+    cx.appendChild(linhaDoJsonDoBordo(emb));
     return cx;
   }
   const num = (v, suf) => (v === null || v === undefined || v === '') ? 'sem medida' : (v + (suf || ''));
@@ -3120,6 +3130,7 @@ function painelDeSaude(emb, cfg) {
   cx.appendChild(notaDe('PC ' + (s.maquina || '?') + ' · app ' + (s.versao_app || 'versão não informada')
     + (s.so ? ' · ' + s.so : '') + ' · ' + horas
     + ' · último retrato ' + (s.em || '—')
+    + (idadeDoRetrato(s.em) ? ' (' + idadeDoRetrato(s.em) + ')' : '')
     + (emb.maquinas && emb.maquinas.length ? ' · PC(s) com esta licença: ' + emb.maquinas.map((m) => m.maquina).join(', ') : '')
     + avisoDeVersao(cfg)));
   const fora = (s.sinais || []).filter((x) => x.estado && x.estado !== 'ok');
@@ -3138,7 +3149,88 @@ function painelDeSaude(emb, cfg) {
   const nm = Object.keys(s.nao_medido || {});
   if (nm.length) cx.appendChild(notaDe('o bordo não conseguiu medir: ' + nm.join(', ')
     + ' — sem essa medida não dá para afirmar que está tudo bem.'));
+  cx.appendChild(linhaDoJsonDoBordo(emb));
   return cx;
+}
+
+/* A IDADE DO RETRATO (rodada 047). O dono quer ver o painel "ao vivo" — e o painel so' pode ser tao novo
+   quanto o retrato que o bordo mandou. Aqui a idade aparece por extenso ("há 12 min") para separar as duas
+   coisas: numero velho = bordo mudo; numero ausente = bordo que nunca falou. Nunca inventa: sem `em`, "" */
+function idadeDoRetrato(em) {
+  if (!em) return '';
+  const seg = (Date.now() - Date.parse(em)) / 1000;
+  if (!isFinite(seg) || seg < 0) return '';
+  if (seg < 90) return 'há ' + Math.round(seg) + ' s';
+  if (seg < 5400) return 'há ' + Math.round(seg / 60) + ' min';
+  if (seg < 172800) return 'há ' + Math.round(seg / 3600) + ' h';
+  return 'há ' + Math.round(seg / 86400) + ' d';
+}
+
+/* O JSON CRU DO BORDO (dono, 10/12/2026): "preciso poder visualizar o json enviado pelo bordo com essas
+   informacoes". A rota `GET /api/saude-do-bordo?embarcacao_id=` JA' entrega o retrato cru (`atual.retrato`)
+   — aqui ele sobe sem tratamento nenhum, e' exatamente o que o bordo mandou. Regra de sempre: sem retrato,
+   a janela DIZ o motivo (nunca abre vazia). */
+function linhaDoJsonDoBordo(emb) {
+  const d = document.createElement('div'); d.className = 'linha-selos';
+  d.appendChild(botao('ver o JSON do bordo', 'mini', () => abrirJsonDoBordo(emb)));
+  return d;
+}
+
+async function abrirJsonDoBordo(emb) {
+  const r = await api('/api/saude-do-bordo?embarcacao_id=' + encodeURIComponent(emb.id));
+  const dlg = document.createElement('dialog'); dlg.className = 'json-bordo';
+  const titulo = document.createElement('h3');
+  titulo.textContent = 'JSON enviado pelo bordo — ' + (emb.nome || emb.id);
+  dlg.appendChild(titulo);
+  const rodape = () => {
+    const d = document.createElement('div'); d.className = 'linha-selos';
+    d.appendChild(botao('fechar', 'mini', () => dlg.close()));
+    return d;
+  };
+  const atual = (r.ok && r.corpo && r.corpo.atual) || {};
+  if (!r.ok) {
+    dlg.appendChild(notaDe('não consegui ler o retrato do bordo: ' + JSON.stringify(r.corpo)));
+  } else if (atual.retrato === null || atual.retrato === undefined || atual.retrato === '') {
+    dlg.appendChild(notaDe('este PC de captura ainda não enviou nenhum retrato (nada medido) — '
+      + 'por isso não há JSON para mostrar.'));
+  } else {
+    dlg.appendChild(notaDe('recebido em ' + (atual.recebido_em || '—') + ' · estado ' + (atual.estado || '—')
+      + ' · máquina ' + (atual.maquina || '—')
+      + (atual.versao_app ? ' · versão ' + atual.versao_app : '')));
+    const texto = typeof atual.retrato === 'string' ? atual.retrato : JSON.stringify(atual.retrato, null, 2);
+    const pre = document.createElement('pre'); pre.className = 'json-do-bordo'; pre.textContent = texto;
+    dlg.appendChild(pre);
+    const copiar = botao('copiar', 'mini', async () => {
+      try { await navigator.clipboard.writeText(texto); copiar.textContent = 'copiado!'; }
+      catch (e) { copiar.textContent = 'selecione e copie à mão'; }
+    });
+    dlg.appendChild(copiar);
+  }
+  dlg.appendChild(rodape());
+  // fechar tira a janela do DOM (senao cada clique empilharia um <dialog> a mais).
+  dlg.addEventListener('close', () => dlg.remove());
+  document.body.appendChild(dlg);
+  dlg.showModal();
+}
+
+/* O REFRESCO CIRURGICO DO PAINEL (rodada 047). Diferente do `atualizarDoRelogio` (que troca a TELA
+   inteira e por isso e' bloqueado nas telas de formulario), aqui troca SO' o no' do painel de cada cartao
+   — os campos do cartao (nome da câmera, qualidade, tipo) nao sao tocados. Some da tela? Nao faz nada. */
+async function atualizarPainelDeSaude() {
+  if (A.tela !== 'empresas') return;
+  if (digitandoNaTela()) return;
+  if (!document.querySelector('.saude-emb[data-emb]')) return;
+  const r = await api('/api/empresas');
+  if (!r.ok) return;
+  A.arvore = r.corpo || A.arvore;
+  const todas = [];
+  for (const e of ((A.arvore || {}).empresas || [])) for (const emb of (e.embarcacoes || [])) todas.push(emb);
+  for (const emb of ((A.arvore || {}).embarcacoes_sem_empresa || [])) todas.push(emb);
+  for (const emb of todas) {
+    const alvo = document.querySelector('.saude-emb[data-emb="' + (window.CSS && CSS.escape ? CSS.escape(emb.id) : emb.id) + '"]');
+    if (!alvo) continue;
+    alvo.replaceWith(painelDeSaude(emb, (A.teto || {})[emb.id] || { chaves: [], aplicadas: [] }));
+  }
 }
 
 /* A VERSAO DO APP DO PC DE CAPTURA (dono, 26/11/2026). Sem isto o admin ve "publicada LIGADA" e, no

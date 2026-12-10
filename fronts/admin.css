@@ -57,3 +57,13 @@ button.acao.mini{padding:5px 10px;font-size:12px}
   background:#0b1220;color:var(--texto);font:inherit;box-sizing:border-box}
 .form-edicao .linha-form:last-child{gap:8px}
 .form-edicao .linha-form:last-child > div{flex:0 0 auto;min-width:0}
+/* O PAINEL DE SAUDE AO VIVO e o JSON DO BORDO (rodada 047). O botao do JSON mora DENTRO do painel
+   (.saude-emb[data-emb]) e a janela e' um <dialog> nativo. */
+.saude-emb .linha-selos:last-child{margin-top:6px}
+dialog.json-bordo{background:#0b1220;color:var(--texto);border:1px solid var(--borda2);border-radius:12px;
+  max-width:min(900px,94vw);max-height:88vh;padding:16px 18px;overflow:auto}
+dialog.json-bordo::backdrop{background:rgba(0,0,0,.62)}
+dialog.json-bordo h3{margin:0 0 8px;font-size:14px;font-family:'Space Grotesk',sans-serif}
+dialog.json-bordo pre.json-do-bordo{background:#070c14;border:1px solid var(--borda);border-radius:9px;
+  padding:10px 12px;font-size:12px;line-height:1.5;white-space:pre-wrap;word-break:break-word;
+  max-height:56vh;overflow:auto}
