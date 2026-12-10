@@ -1,8 +1,8 @@
 {
   "schema-version": 1,
-  "feature-dir": "_reversa_forward/052-o-botao-redefinir-senha",
-  "feature-id": "052-o-botao-redefinir-senha",
-  "short-name": "o-botao-redefinir-senha",
+  "feature-dir": "_reversa_forward/053-ligar-todas-no-observador",
+  "feature-id": "053-ligar-todas-no-observador",
+  "short-name": "ligar-todas-no-observador",
   "started-at": "2026-12-10T00:00:00-03:00",
   "updated-at": "2026-12-10T00:00:00-03:00",
   "current-stage": "sync",
@@ -15,19 +15,19 @@
     "audit"
   ],
   "artifacts": {
-    "requirements": "_reversa_forward/052-o-botao-redefinir-senha/requirements.md",
-    "roadmap": "_reversa_forward/052-o-botao-redefinir-senha/roadmap.md",
-    "actions": "_reversa_forward/052-o-botao-redefinir-senha/actions.md",
-    "audit": "_reversa_forward/052-o-botao-redefinir-senha/audit.md"
+    "requirements": "_reversa_forward/053-ligar-todas-no-observador/requirements.md",
+    "roadmap": "_reversa_forward/053-ligar-todas-no-observador/roadmap.md",
+    "actions": "_reversa_forward/053-ligar-todas-no-observador/actions.md",
+    "audit": "_reversa_forward/053-ligar-todas-no-observador/audit.md"
   },
-  "hermes-plan": ".hermes/plans/2026-12-10-o-botao-redefinir-senha.md",
+  "hermes-plan": ".hermes/plans/2026-12-10-ligar-todas-no-observador.md",
   "feature-anterior": {
-    "feature-dir": "_reversa_forward/051-o-escopo-dos-usuarios",
-    "short-name": "o-escopo-dos-usuarios"
+    "feature-dir": "_reversa_forward/052-o-botao-redefinir-senha",
+    "short-name": "o-botao-redefinir-senha"
   },
-  "round": "sem versao nova (VERSION segue 0.66.0) — o botao 'redefinir senha' passa a responder ONDE o admin esta olhando: aviso FIXO no canto com a senha nova (copiar/fechar), que nao e' apagado pelo redesenho; o mesmo para ativar/desativar, salvar escopo e o cadastro",
-  "note": "Dono verbatim (10/12/2026, com print da tela real da VPS): 'estou clicando em redefinir senha e nao consigo, nada acontece'. DEFEITO DA 051, na mesma tela. CAUSA (medida na sonda scratch/mede-051b-senha.py, navegador real 1440x900): o POST /api/usuarios/<id>/senha respondia 200 e a senha ERA redefinida, mas a resposta era escrita com mostrarRecado, que poe o texto no TOPO de #tela (y~112) enquanto o admin olha a tabela (y~729) — a resposta nascia FORA DA VISTA; e o await atualizar(), que vinha DEPOIS, redesenha #tela inteira e APAGAVA o recado: no DOM, nenhuma senha nova. O mesmo valia para desativar/ativar (o antigo so' fazia alert quando FALHAVA) e para salvar escopo. CORRECAO: `avisoFlutuante(texto, erro, senha)` — aviso FIXO no canto superior direito (position:fixed, z-index 9999), com a senha num <code> + botao copiar e o texto 'anote agora: ela aparece uma unica vez', que NAO e' apagado pelo redesenho e so' sai no 'fechar'; as tres acoes da linha e o cadastro passam a avisar por ali, com o redesenho ANTES do aviso; aviso VERMELHO quando o Supabase nao recebeu a credencial (sem_chave_servico / falhou...). PROVAS: vermelho com git stash de admin.js+admin.css = 4 FALHAs nomeadas; verde tests/e2e-o-escopo-dos-usuarios.py grupo G novo = 37 checagens; regressao 0 falhas (test-app-unico-por-papel, test-cadastro-so-pelo-admin, test-escopos-de-acesso, e2e-admin-unificado, test_captura_no_admin). Nenhuma rota, papel ou autorizacao mudou.",
-  "feature": "o-botao-redefinir-senha",
+  "round": "sem versao nova (VERSION segue 0.66.0) — o OBSERVADOR passa a poder ligar todas as transmissoes de uma vez (o radar de oleo e a FLIR das embarcacoes marcadas) e a tela diz, em tres lugares, que ele so' enxerga radar de oleo e FLIR",
+  "note": "Dono verbatim (10/12/2026, com print da tela do observador): 'na area do observador e' onde e' mais importante poder ligar todas as transmissoes ao mesmo tempo'. Emenda do dono, que virou requisito: 'so precisa deixar claro que o observador so enxerga as imagens do radar de oleo e camera flir'. O QUE EXISTIA (medido): o servidor RECUSAVA o observador em /api/transmissao/iniciar (403 'quem inicia a transmissao e' o cliente') e um teste EXIGIA esse 403 (contrato da Fase 4, 19/11/2026: 'o observador e' de leitura'); os botoes 'Ligar todas' / 'Desligar todas' existem desde a rodada 043 mas o abrirObservador() os ESCONDIA; e o ▶ de cada quadro o observador VIA e clicava, levando o 403 com alerta. O QUE MUDOU: (1) ground/api.py — o observador entra na lista de quem pede (quem='observador'; a auditoria registra o pedido dele) e GANHA uma checagem de TIPO logo depois do pode_ver_camera: pode_o_observador_ver (radar de oleo e FLIR) — sem ela o pode_ver_camera, que para o observador e' 'tudo', deixaria ele abrir uma camera comum pelo id, furando a regra da 0.19.0; (2) app/app.js — os dois botoes aparecem para cliente E observador, o abrirObservador() nao os esconde mais e define os titulos, o subtitulo passa a dizer 'Voce ve o radar de oleo e a camera FLIR de todas as embarcacoes — e nada mais.', o chip da conta diz 'Observador (Petrobras/IBAMA) · radar de oleo e FLIR de todas as empresas', e o 'Ligar todas' do observador cobre AS EMBARCACOES MARCADAS no seletor (o escopo dele e' todas_as_empresas: sem o filtro, um clique pediria a frota do mundo) — sem nada marcado ele avisa e nao pede nada; o cliente segue com a carteira inteira (043). PROVAS: vermelha com git stash de app.js+api.py = 4 FALHAs nomeadas no e2e (botoes invisiveis, titulo generico, subtitulo e chip sem dizer o que ele ve) e 4 no aovivo (403 em vez de 201, sem sessao, desejo 'parar', auditoria do admin); verde = tests/e2e-ligar-todas-no-observador.py (NOVO, 13 checagens de tela: 3 sessoes radar/FLIR das 2 marcadas, a camera comum fora, 'Desligar todas' = 0, desmarcar muda o alcance, nada marcado avisa, 0 erro de JS) e tests/test-ao-vivo-do-admin-ligar-parar-e-gravando-a-bordo.py (31 checagens). Regressao: e2e-o-escopo-dos-usuarios, test-escopos-de-acesso, test-grade-do-cliente-nao-corta-o-topo = 0 falhas; os tres vermelhos do lote (e2e-transmissao-na-tela 5, e2e-dois-clientes-um-sai 2, e2e-tela-cheia-e-pausa 3) falham IGUAL no HEAD, com os MESMOS nomes (diff vazio) = pre-existentes. GAP honesto: um clique do observador pode pedir muitas transmissoes — o freio por clique e' a Fase 3 (P2) do plano, NAO implementado.",
+  "feature": "ligar-todas-no-observador",
   "closed-features": [
     {
       "feature-dir": "_reversa_forward/012-tela-de-gravacoes-os-seis-ajustes",
@@ -182,6 +182,13 @@
       "round": "sem versao nova (VERSION segue 0.66.0) — a area de usuarios escolhe papel e empresa, diz 'Onde enxerga' em cada linha e abre o escopo DENTRO da linha",
       "closed-at": "2026-12-10",
       "note": "commit 14ed8b2; sync 4d137bb; deploy na VPS (backups *.antes-051 e ground-py.antes-051); sem release (regra do dono). Prova: tests/e2e-o-escopo-dos-usuarios.py 37 checagens (prova vermelha x3 com git stash). GET /api/usuarios so' de LEITURA (empresa_nome, concedidas, total_da_empresa, escopo derivado da MESMA regra do pode_ver_embarcacao): NENHUM papel e NENHUMA autorizacao mudaram. DEFEITO CONHECIDO, corrigido na 052: o botao 'redefinir senha' nao dava sinal de vida (o recado nascia no TOPO da tela, fora da vista, e o redesenho o apagava)."
+    },
+    {
+      "feature-dir": "_reversa_forward/052-o-botao-redefinir-senha",
+      "short-name": "o-botao-redefinir-senha",
+      "round": "sem versao nova (VERSION segue 0.66.0) — o botao 'redefinir senha' responde ONDE o admin esta olhando",
+      "closed-at": "2026-12-10",
+      "note": "commit f1fdc4c; sync d506445; deploy SO' da tela (admin.js + admin.css, sha256 identico, backups *.antes-052); sem release. Corrige um defeito INTRODUZIDO na 051: o POST /api/usuarios/<id>/senha respondia 200 e a senha era redefinida, mas a resposta nascia no TOPO de #tela (y~112) com o admin olhando a tabela (y~729) e o redesenho do atualizar() a APAGAVA — 'nada acontece'. Correcao: avisoFlutuante() fixo no canto (position:fixed, z-index 9999), com a senha num <code> + copiar, imune ao redesenho; o mesmo para ativar/desativar, salvar escopo e o cadastro. Prova vermelha = 4 FALHAs nomeadas; verde = 37 checagens (grupo G novo); regressao 0 falhas."
     }
   ],
   "paused-features": [
@@ -217,5 +224,5 @@
       "note": "D1-D4 PUBLICADAS (commit 97ebbdf, release v0.64.0): o rele do gravador e por camera. D5 (a agulha da fita) ABERTO — nao medido (a sonda no navegador real parou no login do app). Pausada em 09/12/2026 para abrir a 036 a pedido do dono (a troca de camera avisa + a grafia)."
     }
   ],
-  "nota": "a 052 corrige o defeito que a 051 introduziu: o botao 'redefinir senha' agora responde onde o admin esta olhando, com a senha nova a vista."
+  "nota": "a 053 abre o 'ligar todas' para o observador (radar de oleo e FLIR das marcadas) e poe o limite dele escrito na tela; a regra 'o observador e' so' leitura' (19/11/2026) mudou por pedido do dono, com o limite de TIPO mantido no servidor."
 }
