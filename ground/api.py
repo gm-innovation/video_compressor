@@ -286,6 +286,39 @@ def usuario_da_sessao(token: str | None) -> sqlite3.Row | None:
     return u
 
 
+# A IMAGEM DO PRODUTO (rodada 048, dono 10/12/2026: a foto da embarcacao e a logo da empresa). O tipo
+# sai da ASSINATURA do arquivo — o que o navegador diz no `Content-Type` nao vale nada (qualquer um
+# escreve "image/png" num .exe). Lista fechada: o resto e' recusado com a lista na mensagem.
+IMG_TIPOS = {"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp"}
+IMG_TETO = 4 * 1024 * 1024            # 4 MB por imagem: e' logo/foto de cartao, nao arquivo de video
+
+
+def sem_blob(linha) -> dict:
+    """A linha de `embarcacoes`/`clientes` SEM os BLOBs da imagem (rodada 048).
+
+    `foto`/`logo` sao BLOB e `json.dumps` NAO aceita bytes: toda rota que devolva a linha inteira
+    (`SELECT *`) tem que passar por aqui, senao o `GET` morre com "Object of type bytes is not JSON
+    serializable" — foi o que aconteceu com `/api/embarcacoes` no primeiro teste da rodada. No lugar do
+    BLOB fica o SINAL que a tela usa (`tem_foto`/`tem_logo`); os bytes saem so' pela rota da imagem.
+    """
+    d = dict(linha)
+    for col, sinal in (("foto", "tem_foto"), ("logo", "tem_logo")):
+        if col in d:
+            d[sinal] = bool(d.pop(col))
+    return d
+
+
+def tipo_da_imagem(dados: bytes) -> str:
+    """O Content-Type MEDIDO na assinatura dos primeiros bytes ("" = nao e' imagem aceita)."""
+    if dados[:3] == b"\xff\xd8\xff":
+        return "image/jpeg"
+    if dados[:8] == b"\x89PNG\r\n\x1a\n":
+        return "image/png"
+    if dados[:4] == b"RIFF" and dados[8:12] == b"WEBP":
+        return "image/webp"
+    return ""
+
+
 def auditar(usuario, acao: str, alvo: str, ip: str = "") -> None:
     with conexao() as c:
         c.execute("INSERT INTO auditoria_acesso (usuario_id,email,acao,alvo,ip) VALUES (?,?,?,?,?)",
@@ -1942,8 +1975,13 @@ def arvore_do_painel(usuario) -> dict:
     with conexao() as c:
         # `terra_url` PRECISA vir (rodada 045): e' o endereco do lado terra PADRAO das embarcacoes da
         # empresa — a tela de Empresas o mostra e o "editar empresa" o reenvia.
-        clientes = [dict(x) for x in c.execute("SELECT id,nome,ativo,terra_url FROM clientes ORDER BY nome")]
-        embs = [dict(x) for x in c.execute("SELECT * FROM embarcacoes ORDER BY nome")]
+        # `tem_logo`/`tem_foto` (rodada 048) dizem a tela se ha' imagem — o BLOB em si NUNCA entra no
+        # JSON (a rota da imagem entrega os bytes). Sem isso o `SELECT *` arrastaria a imagem inteira
+        # para dentro da area do cliente a cada leitura.
+        clientes = [dict(x) for x in c.execute(
+            "SELECT id,nome,ativo,terra_url,logo_em,(logo IS NOT NULL) AS tem_logo "
+            "FROM clientes ORDER BY nome")]
+        embs = [sem_blob(x) for x in c.execute("SELECT * FROM embarcacoes ORDER BY nome")]
         # `tipo` PRECISA vir no SELECT (dono, 26/11/2026: "aplico novo tipo a camera e nao esta
         # persistindo"): sem a coluna, `tipo_da_camera` caia no fallback pelo NOME e devolvia "camera",
         # entao o cartao repintava "camera comum" para uma camera que o banco ja' tinha como radar.
@@ -2018,6 +2056,10 @@ def arvore_do_painel(usuario) -> dict:
             "imo": emb.get("imo") or "", "estado": emb.get("estado") or "",
             # O ENDERECO DO LADO TERRA desta embarcacao (rodada 030): a tela mostra o que esta' guardado.
             "terra_url": emb.get("terra_url") or "",
+            # A FOTO DA EMBARCACAO (rodada 048): so' o sinal e a HORA da troca (a tela usa a hora como
+            # "versao" no src); os bytes saem por `GET /api/embarcacoes/<id>/foto` (o BLOB nunca viaja
+            # no JSON).
+            "tem_foto": bool(emb.get("tem_foto")), "foto_em": emb.get("foto_em") or "",
             "radar": {"fonte": emb.get("radar_fonte") or "", "modo": emb.get("radar_modo") or "",
                       "taxa": emb.get("radar_taxa") or "", "alvo": emb.get("radar_alvo") or ""},
             "licenca": _licenca_da_embarcacao(emb["id"]),
@@ -2037,6 +2079,10 @@ def arvore_do_painel(usuario) -> dict:
         empresas.append({"id": cl["id"], "nome": cl["nome"], "ativo": cl["ativo"],
                          # O ENDERECO DO LADO TERRA DA EMPRESA (rodada 045): o padrao das embarcacoes.
                          "terra_url": cl.get("terra_url") or "",
+                         # A LOGO DA EMPRESA (rodada 048): so' o sinal e a HORA da troca (a tela usa a
+                         # hora como "versao" no src, senao o navegador guardaria a imagem velha por 60 s);
+                         # os bytes saem por `GET /api/clientes/<id>/logo`.
+                         "tem_logo": bool(cl.get("tem_logo")), "logo_em": cl.get("logo_em") or "",
                          "embarcacoes": minhas,
                          "resumo": {"embarcacoes": len(minhas),
                                     "cameras": sum(e["resumo"]["cameras"] for e in minhas),
@@ -3133,6 +3179,19 @@ def inicializar(semear_demo: bool = False) -> None:
         colunas_cli = {r["name"] for r in c.execute("PRAGMA table_info(clientes)")}
         if "terra_url" not in colunas_cli:
             c.execute("ALTER TABLE clientes ADD COLUMN terra_url TEXT DEFAULT ''")
+        # A FOTO DA EMBARCACAO E A LOGO DA EMPRESA (rodada 048, dono 10/12/2026: "quero poder inserir a
+        # foto da embarcacao" e "quero inserir a logo da empresa no card da empresa"). A imagem fica no
+        # BANCO (BLOB): o backup da VPS ja' cobre e nao nasce caminho novo em disco. `*_tipo` guarda o
+        # Content-Type medido na ASSINATURA do arquivo (nao o que o navegador disse) e `*_em` a hora da
+        # troca. Instalacao que ATUALIZA ganha as colunas aqui, vazias — quem nunca subiu imagem nao muda.
+        for nome, tipo in (("foto", "BLOB"), ("foto_tipo", "TEXT DEFAULT ''"),
+                           ("foto_em", "TEXT DEFAULT ''")):
+            if nome not in colunas_emb:
+                c.execute(f"ALTER TABLE embarcacoes ADD COLUMN {nome} {tipo}")
+        for nome, tipo in (("logo", "BLOB"), ("logo_tipo", "TEXT DEFAULT ''"),
+                           ("logo_em", "TEXT DEFAULT ''")):
+            if nome not in colunas_cli:
+                c.execute(f"ALTER TABLE clientes ADD COLUMN {nome} {tipo}")
         # FLAG de estado (0.7.0): instalacao que atualiza ganha a coluna `manual` do desejo aqui — o
         # boto do operador (stand-by) precisa vencer o "ninguem esta' assistindo" sem passo manual.
         colunas_desejo = {r["name"] for r in c.execute("PRAGMA table_info(desejo_camera)")}
@@ -3585,6 +3644,38 @@ class Handler(SimpleHTTPRequestHandler):
                     break
                 f.write(bloco); restante -= len(bloco)
         return n - restante
+
+    def _corpo_bytes(self, limite: int) -> bytes:
+        """Le o corpo cru da requisicao EM MEMORIA, com teto conferido ANTES de ler (rodada 048).
+
+        Mesmo desenho do `_corpo_bruto`, mas sem tocar no disco: a imagem da embarcacao/empresa fica no
+        BANCO. O teto e' conferido pelo `Content-Length` antes de ler — nao se le 2 GB para recusar.
+        """
+        n = int(self.headers.get("Content-Length") or 0)
+        if n <= 0:
+            raise ValueError("corpo vazio")
+        if n > limite:
+            raise ValueError(f"imagem grande demais ({n} bytes); o limite e' {limite} bytes")
+        dados = b""
+        while len(dados) < n:
+            bloco = self.rfile.read(min(1 << 20, n - len(dados)))
+            if not bloco:
+                break
+            dados += bloco
+        return dados
+
+    def _bytes(self, codigo: int, dados: bytes, tipo: str, cabecalhos: dict | None = None) -> None:
+        """Resposta BINARIA (a imagem da rodada 048) — o `_json` so' serve para JSON."""
+        self._resposta_escrita = True
+        self.send_response(codigo)
+        self.send_header("Content-Type", tipo)
+        self.send_header("Content-Length", str(len(dados)))
+        juntos = self._cors(urlparse(self.path).path)
+        juntos.update(cabecalhos or {})
+        for k, v in juntos.items():
+            self.send_header(k, v)
+        self.end_headers()
+        self.wfile.write(dados)
 
     def _pode_operar(self, u) -> bool:
         return bool(u) and u["papel"] in ("admin", "operador")
@@ -4423,7 +4514,7 @@ class Handler(SimpleHTTPRequestHandler):
                     else:
                         linhas = c.execute("SELECT * FROM embarcacoes WHERE cliente_id=? ORDER BY nome",
                                            (u["cliente_id"],)).fetchall()
-            return self._json(200, {"embarcacoes": [dict(x) for x in linhas]})
+            return self._json(200, {"embarcacoes": [sem_blob(x) for x in linhas]})
         if rota == "/licenca":
             return self._pagina_da_licenca()
         if rota == "/api/licenca":
@@ -5033,6 +5124,29 @@ class Handler(SimpleHTTPRequestHandler):
             except Exception as e:  # noqa: BLE001
                 return self._json(500, {"erro": f"nao consegui montar a area do cliente "
                                                 f"({type(e).__name__}: {e})"})
+        m_img = re.match(r"^/api/(embarcacoes|clientes)/([^/]+)/(foto|logo)$", rota)
+        if m_img:
+            # A IMAGEM DO PRODUTO (rodada 048, dono 10/12/2026: "quero poder inserir a foto da
+            # embarcacao" e "quero inserir a logo da empresa no card da empresa"). Os BYTES saem por
+            # aqui — o BLOB nunca viaja no JSON. Quem enxerga a embarcacao/empresa enxerga a imagem: a
+            # sessao do CLIENTE so' alcanca a propria empresa (o vinculo e' conferido na hora).
+            if not u:
+                return self._json(401, {"erro": "entre no sistema"})
+            familia, alvo_id, coluna = m_img.group(1), unquote(m_img.group(2)), m_img.group(3)
+            tabela = "embarcacoes" if familia == "embarcacoes" else "clientes"
+            with conexao() as c:
+                linha = c.execute(f"SELECT {coluna}, {coluna}_tipo FROM {tabela} WHERE id=?",
+                                  (alvo_id,)).fetchone()
+                if linha and familia == "embarcacoes" and u["papel"] not in PAPEL_ADMIN \
+                        and u["papel"] != PAPEL_OBSERVADOR:
+                    dono = c.execute("SELECT cliente_id FROM embarcacoes WHERE id=?",
+                                     (alvo_id,)).fetchone()
+                    if not dono or dono["cliente_id"] != u["cliente_id"]:
+                        linha = None
+            if not linha or not linha[coluna]:
+                return self._json(404, {"erro": "sem imagem"})
+            return self._bytes(200, bytes(linha[coluna]), linha[coluna + "_tipo"] or "image/jpeg",
+                               {"Cache-Control": "private, max-age=60"})
         if rota == "/api/atualizacoes":
             # T015: a trilha imutavel (quem pediu, a versao, a autorizacao) + a conferencia da corrente.
             if not (u and u["papel"] in PAPEL_ADMIN):
@@ -5186,7 +5300,7 @@ class Handler(SimpleHTTPRequestHandler):
                 linhas = c.execute("""SELECT cl.*, (SELECT count(*) FROM embarcacoes e WHERE e.cliente_id=cl.id) AS embarcacoes,
                                       (SELECT count(*) FROM usuarios us WHERE us.cliente_id=cl.id) AS usuarios
                                       FROM clientes cl ORDER BY cl.nome""").fetchall()
-            return self._json(200, {"clientes": [dict(x) for x in linhas]})
+            return self._json(200, {"clientes": [sem_blob(x) for x in linhas]})
         if rota == "/api/sistema":
             if not (u and u["papel"] == "admin"):
                 return self._json(401, {"erro": "so o administrador do sistema"})
@@ -5891,6 +6005,39 @@ class Handler(SimpleHTTPRequestHandler):
                     c.execute("DELETE FROM sessoes WHERE usuario_id=?", (uid,))
             auditar(u, "ativar_usuario" if novo else "desativar_usuario", uid, self.client_address[0])
             return self._json(200, {"id": uid, "ativo": bool(novo)})
+        m_img = re.match(r"^/api/(embarcacoes|clientes)/([^/]+)/(foto|logo)$", rota)
+        if m_img:
+            # TROCAR/TIRAR A IMAGEM (rodada 048, dono 10/12/2026). So' o ADMIN troca. O CORPO CRU sao os
+            # BYTES (o navegador manda o arquivo direto, sem multipart — mesmo caminho do video em
+            # `_corpo_bruto`). Corpo VAZIO = tira a imagem (o botao "tirar a foto/logo").
+            if not pode_configurar(u):
+                return self._json(403, {"erro": "so' o admin troca a imagem"})
+            familia, alvo_id, coluna = m_img.group(1), unquote(m_img.group(2)), m_img.group(3)
+            tabela = "embarcacoes" if familia == "embarcacoes" else "clientes"
+            with conexao() as c:
+                if not c.execute(f"SELECT 1 FROM {tabela} WHERE id=?", (alvo_id,)).fetchone():
+                    return self._json(404, {"erro": "nao existe"})
+            n = int(self.headers.get("Content-Length") or 0)
+            if n > IMG_TETO:
+                return self._json(413, {"erro": f"imagem grande demais ({n} bytes); o limite e' "
+                                                f"{IMG_TETO} bytes (4 MB)"})
+            if n <= 0:
+                with conexao() as c:
+                    c.execute(f"UPDATE {tabela} SET {coluna}=NULL, {coluna}_tipo='', {coluna}_em='' "
+                              f"WHERE id=?", (alvo_id,))
+                auditar(u, f"tirar_{coluna}", alvo_id, self.client_address[0])
+                return self._json(200, {"ok": True, "alvo": alvo_id, "tem": False})
+            dados = self._corpo_bytes(IMG_TETO)
+            tipo = tipo_da_imagem(dados)
+            if not tipo:
+                return self._json(422, {"erro": "imagem nao aceita: use JPEG, PNG ou WebP (ate 4 MB)"})
+            agora = em_iso()
+            with conexao() as c:
+                c.execute(f"UPDATE {tabela} SET {coluna}=?, {coluna}_tipo=?, {coluna}_em=? WHERE id=?",
+                          (sqlite3.Binary(dados), tipo, agora, alvo_id))
+            auditar(u, f"trocar_{coluna}", alvo_id, self.client_address[0])
+            return self._json(200, {"ok": True, "alvo": alvo_id, "tipo": tipo, "bytes": len(dados),
+                                    "em": agora, "tem": True})
         if rota == "/api/clientes":
             # D4 (dono, 25/11/2026): cadastrar/editar empresa e' do ADMIN.
             if not pode_configurar(u):

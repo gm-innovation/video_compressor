@@ -2912,6 +2912,7 @@ function formularioDeEdicao(caixa, campos, aoSalvar) {
   const linha = document.createElement('div'); linha.className = 'linha-form'; f.appendChild(linha);
   const entradas = {};
   for (const c of campos) {
+    if (c.tipo === 'imagem') { entradas[c.chave] = campoDeImagem(f, c); continue; }
     const inp = campo(linha, 'ed-' + c.chave + '-' + Math.random().toString(36).slice(2, 7), c.rotulo, c.valor || '');
     if (c.max) inp.maxLength = c.max;
     if (c.dica) inp.title = c.dica;
@@ -2920,13 +2921,71 @@ function formularioDeEdicao(caixa, campos, aoSalvar) {
   const acoes = document.createElement('div'); acoes.className = 'linha-form';
   acoes.appendChild(botao('salvar', 'marca', async () => {
     const corpo = {};
-    for (const c of campos) corpo[c.chave] = entradas[c.chave].value.trim();
+    for (const c of campos) if (c.tipo !== 'imagem') corpo[c.chave] = entradas[c.chave].value.trim();
+    /* A IMAGEM (foto/logo, rodada 048) sobe ANTES do texto: se ela for recusada, o texto nao e' salvo e
+       o recado diz o que houve — nada fica salvo pela metade. */
+    for (const c of campos) {
+      if (c.tipo !== 'imagem') continue;
+      const arq = entradas[c.chave].files && entradas[c.chave].files[0];
+      if (!arq) continue;
+      const ri = await enviarImagem(c.rota, arq);
+      if (!ri.ok) {
+        mostrarRecado('imagem recusada (nada foi salvo): '
+          + ((ri.corpo && ri.corpo.erro) || JSON.stringify(ri.corpo)), true);
+        return;
+      }
+      mostrarRecado('imagem salva (' + ri.corpo.bytes + ' bytes, ' + ri.corpo.tipo + ')');
+    }
     await aoSalvar(corpo, f);
   }));
   acoes.appendChild(botao('cancelar', 'mini', () => f.remove()));
   f.appendChild(acoes);
-  caixa.appendChild(f);
+  /* O FORMULARIO NASCE LOGO ABAIXO DO TITULO DO BLOCO (rodada 048, dono 10/12/2026: "os campos de
+     edicao aparecem na parte inferior, mas devem aparecer no topo do bloco"). O titulo e' o primeiro
+     `h2` do bloco; sem ele, o formulario e' o primeiro filho. Antes ele era o ULTIMO filho
+     (`caixa.appendChild`), medido na sonda: 12o de 12 no cartao da embarcacao. */
+  const titulo = caixa.querySelector('h2');
+  if (titulo) titulo.insertAdjacentElement('afterend', f); else caixa.prepend(f);
   return f;
+}
+
+/* O ENVIO CRU DA IMAGEM (rodada 048): o corpo e' o PROPRIO arquivo, sem multipart — o mesmo caminho
+   do video (`_corpo_bruto` no servidor). Sem arquivo = corpo vazio = tira a imagem. */
+async function enviarImagem(rota, arquivo) {
+  const r = await fetchCaptura(rota, { method: 'POST',
+    headers: { 'Content-Type': 'application/octet-stream' }, body: arquivo || '' });
+  const texto = await r.text();
+  let corpo = null; try { corpo = texto ? JSON.parse(texto) : null; } catch (e) { corpo = { bruto: texto }; }
+  return { ok: r.ok, status: r.status, corpo };
+}
+
+/* O CAMPO DE IMAGEM do formulario (rodada 048, dono 10/12/2026: "quero poder inserir a foto da
+   embarcacao" e "quero inserir a logo da empresa no card da empresa"). O arquivo escolhido sobe no
+   "salvar" do formulario; "tirar a foto" apaga na hora. A previa troca assim que o arquivo e' escolhido. */
+function campoDeImagem(pai, c) {
+  const d = document.createElement('div'); d.className = 'campo-imagem';
+  const l = document.createElement('label'); l.textContent = c.rotulo; d.appendChild(l);
+  const previa = document.createElement('img'); previa.className = 'previa-imagem'; previa.alt = c.rotulo;
+  previa.src = c.rota + '?v=' + encodeURIComponent(c.marca || '');
+  if (!c.tem) previa.style.display = 'none';
+  d.appendChild(previa);
+  const inp = document.createElement('input'); inp.type = 'file';
+  inp.accept = 'image/jpeg,image/png,image/webp';
+  inp.onchange = () => {
+    const a = inp.files && inp.files[0];
+    if (a) { previa.src = URL.createObjectURL(a); previa.style.display = ''; }
+  };
+  d.appendChild(inp);
+  if (c.tem) {
+    d.appendChild(botao('tirar a imagem', 'mini', async () => {
+      if (!window.confirm('Tirar a imagem agora? Some para o cliente na hora.')) return;
+      const r = await enviarImagem(c.rota, null);
+      if (r.ok) { await atualizar(); mostrarRecado('imagem tirada'); }
+      else mostrarRecado('nao consegui tirar: ' + ((r.corpo && r.corpo.erro) || JSON.stringify(r.corpo)), true);
+    }));
+  }
+  pai.appendChild(d);
+  return inp;
 }
 
 async function telaEmpresas(t) {
@@ -2961,8 +3020,20 @@ function areaDasEmpresas(t, empresas, semEmpresa) {
     t.appendChild(recado('Nenhuma empresa cadastrada ainda. Comece criando a empresa — depois a '
       + 'embarcação vinculada, a chave na embarcação e as câmeras que a varredura encontrar.', true));
   }
+  /* OS CARTOES EM COLUNA (rodada 048, dono 10/12/2026: "quero os cards em coluna, em linha ocupa muito
+     espaco sem necessidade"): um GRID de colunas de ~330 px no lugar do cartao de 1188 px de largura,
+     que deixava os botoes "Abrir/editar" esticados por meia tela. */
+  const cartes = document.createElement('div'); cartes.className = 'cartes cartes-empresas';
   for (const e of empresas) {
     const caixa = document.createElement('div'); caixa.className = 'cartao-empresa';
+    /* A LOGO DA EMPRESA no cartao (rodada 048, dono 10/12/2026: "quero inserir a logo da empresa no
+       card da empresa"). O `?v=` e' a HORA da troca: sem ele o navegador guardaria a logo velha. */
+    if (e.tem_logo) {
+      const logo = document.createElement('img'); logo.className = 'logo-empresa';
+      logo.alt = 'logo de ' + e.nome;
+      logo.src = '/api/clientes/' + encodeURIComponent(e.id) + '/logo?v=' + encodeURIComponent(e.logo_em || '');
+      caixa.appendChild(logo);
+    }
     caixa.appendChild(Object.assign(document.createElement('h2'), { textContent: e.nome + ' — ' + e.id }));
     caixa.appendChild(notaDe(e.resumo.embarcacoes + ' embarcação(ões) · ' + e.resumo.cameras + ' câmera(s) · '
       + e.resumo.no_ar + ' no ar'
@@ -2982,6 +3053,9 @@ function areaDasEmpresas(t, empresas, semEmpresa) {
           dica: 'D3: o identificador é renomeável — a troca é transacional nos vínculos' },
         { chave: 'terra_url', rotulo: 'Endereço do lado terra da empresa (https://… — vazio = o da instalação)',
           valor: e.terra_url || '', max: 200 },
+        { chave: 'logo', tipo: 'imagem', rotulo: 'Logo da empresa',
+          rota: '/api/clientes/' + encodeURIComponent(e.id) + '/logo',
+          tem: !!e.tem_logo, marca: e.logo_em || '' },
       ], async (corpo) => {
         const r = await api('/api/clientes/' + encodeURIComponent(e.id) + '/editar',
                             { method: 'POST', body: JSON.stringify(corpo) });
@@ -2993,8 +3067,9 @@ function areaDasEmpresas(t, empresas, semEmpresa) {
       })));
     }
     caixa.appendChild(acoes);
-    t.appendChild(caixa);
+    cartes.appendChild(caixa);
   }
+  if (empresas.length) t.appendChild(cartes);
   if (semEmpresa.length) {
     const caixa = document.createElement('div'); caixa.className = 'caixa-form';
     caixa.appendChild(Object.assign(document.createElement('h2'), { textContent: 'Embarcações sem empresa' }));
@@ -3016,6 +3091,9 @@ async function areaDaEmpresa(t, empresa) {
       { chave: 'terra_url', rotulo: 'Endereço do lado terra (https://… — vazio = o da instalação)',
         valor: empresa.terra_url || '', max: 200,
         dica: 'vale para as embarcações desta empresa que não têm o próprio endereço' },
+      { chave: 'logo', tipo: 'imagem', rotulo: 'Logo da empresa',
+        rota: '/api/clientes/' + encodeURIComponent(empresa.id) + '/logo',
+        tem: !!empresa.tem_logo, marca: empresa.logo_em || '' },
     ], async (corpo) => {
       const r = await api('/api/clientes/' + encodeURIComponent(empresa.id) + '/editar',
                           { method: 'POST', body: JSON.stringify(corpo) });
@@ -3061,7 +3139,13 @@ async function areaDaEmpresa(t, empresa) {
     const rc = await api('/api/config?embarcacao_id=' + encodeURIComponent(emb.id));
     A.teto[emb.id] = (rc.ok && rc.corpo) || { chaves: [], aplicadas: [] };
   }
-  for (const emb of empresa.embarcacoes) t.appendChild(cartaoDaEmbarcacao(emb));
+  /* OS CARTOES DE EMBARCACAO EM COLUNA (rodada 048, dono 10/12/2026): grid de colunas de ~560 px no
+     lugar do cartao de 1188 px. O cartao inteiro REFLUI (a grade de cameras e os campos se reacomodam). */
+  if (empresa.embarcacoes.length) {
+    const cartesEmb = document.createElement('div'); cartesEmb.className = 'cartes cartes-embarcacoes';
+    for (const emb of empresa.embarcacoes) cartesEmb.appendChild(cartaoDaEmbarcacao(emb));
+    t.appendChild(cartesEmb);
+  }
 }
 
 /* SAUDE E DESEMPENHO NA EMBARCACAO (24/11/2026). O dono: "nao tenho nenhuma informacao de saude e
@@ -3259,6 +3343,14 @@ function cartaoDaEmbarcacao(emb) {
   const se = emb.saude && emb.saude.estado;
   h.appendChild(seloDe(tomDaSaude(se), se === 'ok' ? 'saúde ok' : (se === 'atencao' ? 'atenção'
     : (se ? 'problema' : 'sem retorno do bordo'))));
+  /* A FOTO DA EMBARCACAO no cartao (rodada 048, dono 10/12/2026: "quero poder inserir a foto da
+     embarcacao"). O `?v=` e' a HORA da troca (senao o navegador guardaria a foto velha). */
+  if (emb.tem_foto) {
+    const foto = document.createElement('img'); foto.className = 'foto-embarcacao';
+    foto.alt = 'foto de ' + emb.nome;
+    foto.src = '/api/embarcacoes/' + encodeURIComponent(emb.id) + '/foto?v=' + encodeURIComponent(emb.foto_em || '');
+    caixa.appendChild(foto);
+  }
   caixa.appendChild(h);
   if (emb.terra_url) {
     caixa.appendChild(notaDe('Lado terra desta embarcação: ' + emb.terra_url
@@ -3272,6 +3364,9 @@ function cartaoDaEmbarcacao(emb) {
       { chave: 'id_novo', rotulo: 'Identificador (renomeável)', valor: emb.id, max: 64 },
       { chave: 'terra_url', rotulo: 'Endereço do lado terra (https://… — vazio = o da instalação)',
         valor: emb.terra_url || '', max: 200 },
+      { chave: 'foto', tipo: 'imagem', rotulo: 'Foto da embarcação',
+        rota: '/api/embarcacoes/' + encodeURIComponent(emb.id) + '/foto',
+        tem: !!emb.tem_foto, marca: emb.foto_em || '' },
     ], async (corpo) => {
       const r = await api('/api/embarcacoes/' + encodeURIComponent(emb.id) + '/editar',
                           { method: 'POST', body: JSON.stringify(corpo) });

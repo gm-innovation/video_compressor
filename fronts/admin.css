@@ -67,3 +67,18 @@ dialog.json-bordo h3{margin:0 0 8px;font-size:14px;font-family:'Space Grotesk',s
 dialog.json-bordo pre.json-do-bordo{background:#070c14;border:1px solid var(--borda);border-radius:9px;
   padding:10px 12px;font-size:12px;line-height:1.5;white-space:pre-wrap;word-break:break-word;
   max-height:56vh;overflow:auto}
+
+/* ---------------- OS CARTOES EM COLUNA e AS IMAGENS (rodada 048, dono 10/12/2026) ----------------
+   "quero os cards em coluna, em linha ocupa muito espaco sem necessidade, e quero poder inserir a foto
+   da embarcacao" + "quero inserir a logo da empresa no card da empresa". Antes o cartao era um bloco de
+   1188 px de largura com os botoes esticados; agora e' um GRID que se acomoda sozinho (3 colunas de
+   empresa e 2 de embarcacao numa janela de 1440 px) e a logo/foto vive no TOPO do cartao. */
+.cartes-empresas{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:12px;align-items:start}
+.cartes-embarcacoes{display:grid;grid-template-columns:repeat(auto-fill,minmax(560px,1fr));gap:12px;align-items:start}
+.cartes-empresas .cartao-empresa,.cartes-embarcacoes .cartao-embarcacao{margin:0}
+.logo-empresa{display:block;max-width:150px;max-height:54px;object-fit:contain;margin:0 0 8px}
+.foto-embarcacao{display:block;width:100%;height:160px;object-fit:cover;border-radius:8px;margin:0 0 10px}
+.campo-imagem{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:6px 0 2px}
+.campo-imagem label{flex:0 0 100%;font-size:12px;color:var(--texto2)}
+.campo-imagem input[type=file]{font-size:12px;color:var(--texto2);max-width:280px}
+.previa-imagem{width:104px;height:62px;object-fit:contain;border-radius:8px;border:1px solid var(--borda2);background:#0b1220}

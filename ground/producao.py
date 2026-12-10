@@ -536,7 +536,10 @@ def resumo_producao(*, dias: int = 30, embarcacao_id: str | None = None, camera_
                        AVG(entrada_kbps) AS entrada_medio, MIN(minuto) AS de, MAX(minuto) AS ate
                   FROM telemetria_minuto WHERE {' AND '.join(onde)}
                  GROUP BY embarcacao_id, camera_id, fluxo_id""", par)]
-        embarcacoes = {x["id"]: dict(x) for x in c.execute("SELECT * FROM embarcacoes")}
+        # Sem o BLOB da FOTO (rodada 048): `SELECT *` agora traz `foto` (bytes) e o dict daqui vai para
+        # o JSON do relatorio — `json.dumps` recusaria os bytes.
+        embarcacoes = {x["id"]: {k: v for k, v in dict(x).items() if k != "foto"}
+                       for x in c.execute("SELECT * FROM embarcacoes")}
         cameras = {x["id"]: dict(x) for x in c.execute("SELECT * FROM cameras")}
         if not embarcacao_id:
             for l in linhas:

@@ -7,7 +7,13 @@ CREATE TABLE IF NOT EXISTS clientes (
   ativo  INTEGER NOT NULL DEFAULT 1,
   -- O ENDERECO DO LADO TERRA PADRAO DA EMPRESA (dono, 09/12/2026 — rodada 045): vale para as
   -- embarcacoes dela que nao tiverem o proprio endereco; vazio = o endereco da instalacao.
-  terra_url TEXT DEFAULT ''
+  terra_url TEXT DEFAULT '',
+  -- A LOGO DA EMPRESA (rodada 048, dono 10/12/2026: "quero inserir a logo da empresa no card da
+  -- empresa"). A imagem fica AQUI, no banco (BLOB) — o backup cobre e nao nasce caminho novo em disco.
+  -- `logo_tipo` guarda o Content-Type medido na assinatura do arquivo; `logo_em` a hora da troca.
+  logo      BLOB,
+  logo_tipo TEXT DEFAULT '',
+  logo_em   TEXT DEFAULT ''
 );
 
 CREATE TABLE IF NOT EXISTS embarcacoes (
@@ -25,7 +31,12 @@ CREATE TABLE IF NOT EXISTS embarcacoes (
   radar_fonte TEXT DEFAULT '',
   radar_modo  TEXT DEFAULT 'ppi',
   radar_taxa  TEXT DEFAULT '30fps',
-  radar_alvo  TEXT DEFAULT ''
+  radar_alvo  TEXT DEFAULT '',
+  -- A FOTO DA EMBARCACAO (rodada 048, dono 10/12/2026: "quero poder inserir a foto da embarcacao").
+  -- Mesmo desenho da logo da empresa: a imagem no banco (BLOB), o tipo medido na assinatura e a hora.
+  foto      BLOB,
+  foto_tipo TEXT DEFAULT '',
+  foto_em   TEXT DEFAULT ''
 );
 
 -- camera do produto: aponta para o fluxo que o lado terra publica. NAO guarda segredo de camera.
