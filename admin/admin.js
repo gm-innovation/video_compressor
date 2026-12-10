@@ -279,6 +279,34 @@ function mostrarRecado(texto, erro, senha) {
   }
 }
 
+/* O AVISO FLUTUANTE (rodada 052). O `mostrarRecado` escreve no TOPO da tela — e na tela de usuários o admin
+   está LÁ EMBAIXO, na tabela, quando clica em "redefinir senha": a resposta nascia fora da vista e, pior, o
+   redesenho do `atualizar()` a apagava. O dono, 10/12/2026: "estou clicando em redefinir senha e nao consigo,
+   nada acontece" — o POST respondia 200 e a senha nova sumia sem ninguém ver. Este aviso fica FIXO no canto,
+   acima de tudo, e só sai quando o admin fechar. */
+function avisoFlutuante(texto, erro, senha) {
+  const antigo = document.querySelector('.aviso-flutuante');
+  if (antigo) antigo.remove();
+  const d = document.createElement('div');
+  d.className = 'aviso-flutuante ' + (erro ? 'ruim' : 'ok');
+  const p = document.createElement('div'); p.className = 'aviso-texto'; p.textContent = texto;
+  d.appendChild(p);
+  if (senha) {
+    const s = document.createElement('div'); s.className = 'senha-once';
+    s.appendChild(document.createTextNode('senha (aparece uma única vez): '));
+    const c = document.createElement('code'); c.textContent = senha; s.appendChild(c);
+    const bt = botao('copiar', 'mini', async () => {
+      try { await navigator.clipboard.writeText(senha); bt.textContent = 'copiado'; }
+      catch (e) { bt.textContent = 'selecione e copie'; }
+    });
+    s.appendChild(bt);
+    d.appendChild(s);
+  }
+  d.appendChild(botao('fechar', 'mini', () => d.remove()));
+  document.body.appendChild(d);
+  return d;
+}
+
 function recado(texto, erro) {
   const d = document.createElement('div'); d.className = 'recado ' + (erro ? 'ruim' : 'ok'); d.textContent = texto;
   return d;
@@ -1164,12 +1192,12 @@ function telaUsuarios(t) {
       email: email.value.trim(), nome: nome.value, papel: papel.value,
       cliente_id: papel.value === 'cliente' ? empresa.value : null }) });
     await atualizar();
-    if (r.ok) mostrarRecado('usuário criado: ' + r.corpo.email + ' (' + papel.value + ')'
-      + (r.corpo.supabase && r.corpo.supabase !== 'ok' && r.corpo.supabase !== 'atualizado'
-        ? ' — ATENÇÃO: a credencial não subiu para o Supabase (' + r.corpo.supabase
-          + '); use "redefinir senha" quando a rede voltar'
-        : ''), false, r.corpo.senha_inicial);
-    else mostrarRecado('recusado: ' + JSON.stringify(r.corpo), true);
+    if (r.ok) {
+      const ruim = r.corpo.supabase && r.corpo.supabase !== 'ok' && r.corpo.supabase !== 'atualizado';
+      avisoFlutuante('Usuário criado: ' + r.corpo.email + ' (' + papelInfo(papel.value).rotulo + ')'
+        + (ruim ? ' — MAS a credencial não subiu para o Supabase (' + r.corpo.supabase
+                  + '): use "redefinir senha" quando a rede voltar.' : ''), !!ruim, r.corpo.senha_inicial);
+    } else avisoFlutuante('recusado: ' + JSON.stringify(r.corpo), true);
   }));
   // A credencial do login é a do Supabase: quem não tem lá não entra, mesmo com senha local.
   acoes.appendChild(botao('verificar credenciais no Supabase', 'mini', async () => {
@@ -1264,18 +1292,24 @@ function montarTabelaUsuarios(alvo) {
     c.appendChild(botao(l.ativo ? 'desativar' : 'ativar', 'mini', async () => {
       const r = await api('/api/usuarios/' + encodeURIComponent(l.id) + '/ativo',
         { method: 'POST', body: JSON.stringify({ ativo: !l.ativo }) });
-      if (!r.ok) alert(JSON.stringify(r.corpo)); await atualizar();
+      await atualizar();
+      if (!r.ok) avisoFlutuante('não deu para ' + (l.ativo ? 'desativar' : 'ativar') + ' ' + l.email + ': '
+        + JSON.stringify(r.corpo), true);
+      else avisoFlutuante((l.ativo ? 'Usuário DESATIVADO' : 'Usuário ATIVADO') + ': ' + l.email
+        + (l.ativo ? ' — a sessão dele cai na hora.' : ' — já pode entrar.'), false);
     }));
     c.appendChild(botao('redefinir senha', 'mini', async () => {
       const r = await api('/api/usuarios/' + encodeURIComponent(l.id) + '/senha',
         { method: 'POST', body: JSON.stringify({}) });
-      if (!r.ok) return mostrarRecado('recusado: ' + JSON.stringify(r.corpo), true);
-      mostrarRecado('senha nova de ' + r.corpo.email, false, r.corpo.senha_nova);
-      if (String(r.corpo.supabase || '').startsWith('falhou') || r.corpo.supabase === 'sem_chave_servico') {
-        mostrarRecado('ATENÇÃO: a senha nova não subiu para o Supabase (' + r.corpo.supabase
-          + ') — nesta rede o login do usuário pode falhar', true);
-      }
-      await atualizar();
+      await atualizar();                       /* PRIMEIRO o redesenho (ele limpa o topo da tela)... */
+      if (!r.ok) { avisoFlutuante('não deu para redefinir a senha de ' + l.email + ': '
+        + JSON.stringify(r.corpo), true); return; }
+      const ruim = String(r.corpo.supabase || '').startsWith('falhou') || r.corpo.supabase === 'sem_chave_servico';
+      avisoFlutuante(ruim
+        ? 'Senha nova de ' + r.corpo.email + ' criada, MAS ela não subiu para o Supabase ('
+          + r.corpo.supabase + '): nesta rede o login deste usuário pode falhar.'
+        : 'Senha nova de ' + r.corpo.email + ' — anote agora: ela aparece uma única vez.',
+        ruim, r.corpo.senha_nova);
     }));
     tdAcao.appendChild(c); tr.appendChild(tdAcao);
 
@@ -1375,11 +1409,11 @@ async function abrirDetalheDoUsuario(u, tr, ncolunas) {
     const ids = caixas.filter((k) => k.checked).map((k) => k.dataset.emb);
     const s = await api('/api/usuarios/' + encodeURIComponent(u.id) + '/embarcacoes',
       { method: 'POST', body: JSON.stringify({ embarcacao_ids: ids }) });
-    if (!s.ok) return mostrarRecado('recusado: ' + JSON.stringify(s.corpo), true);
-    mostrarRecado('escopo salvo: ' + (s.corpo.vinculos
-      ? s.corpo.vinculos + ' embarcação(ões) concedida(s) a este cliente'
-      : 'sem vínculo — o cliente vê todas as embarcações da própria empresa'), false);
+    if (!s.ok) { avisoFlutuante('não deu para salvar o escopo: ' + JSON.stringify(s.corpo), true); return; }
     await atualizar();
+    avisoFlutuante('Escopo de ' + u.email + ' salvo: ' + (s.corpo.vinculos
+      ? s.corpo.vinculos + ' embarcação(ões) concedida(s)'
+      : 'sem vínculo — ele vê todas as embarcações da própria empresa'), false);
   }));
   cx.appendChild(acoes);
   td.appendChild(cx);

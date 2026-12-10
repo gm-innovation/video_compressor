@@ -172,6 +172,18 @@ dialog.janela-ao-vivo .aviso-ao-vivo.no-ar{color:var(--ok)}
 
 
 
+/* O AVISO FLUTUANTE (rodada 052): a resposta das ações da LINHA (redefinir senha, ativar/desativar, salvar
+   escopo) tem de aparecer onde o admin está olhando — o recado do topo nascia fora da vista e o redesenho o
+   apagava. Fixo no canto, acima de tudo, e só sai quando ele fechar. */
+.aviso-flutuante{position:fixed;top:14px;right:14px;z-index:9999;max-width:470px;background:var(--painel);
+  border:1px solid var(--borda2);border-left:4px solid var(--ok);border-radius:10px;padding:11px 13px;
+  box-shadow:0 12px 32px rgba(0,0,0,.55);display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+.aviso-flutuante.ruim{border-left-color:var(--ruim)}
+.aviso-flutuante .aviso-texto{font-size:13px;line-height:1.4}
+.aviso-flutuante .senha-once{font-size:13px;background:var(--painel2);border:1px solid var(--borda);
+  border-radius:8px;padding:7px 9px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.aviso-flutuante .senha-once code{font-size:13px;color:var(--ok);user-select:all}
+
 /* ============================ ÁREA DE USUÁRIOS (rodada 051) ============================
 
    Pedido do dono, verbatim (10/12/2026): "está meio bagunçado, não sei qual papel é utilizado para cada

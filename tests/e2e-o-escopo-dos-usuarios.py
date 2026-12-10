@@ -327,16 +327,78 @@ def main() -> int:
                     i.uncheck()
             det.locator(".ck-emb input").first.check()
             det.locator("button", has_text="Salvar escopo").click()
-            pag.wait_for_timeout(1200)
-            novo = linha_de(pag, "operacao@petrobras.test").evaluate("""tr => {
-                const c = tr.querySelector('.escopo-cel');
-                return (c.querySelector('b').textContent + ' | ' + (c.querySelector('.pill') || {}).textContent);
-            }""")
+            try:   # a resposta chega no aviso flutuante (no código antigo, só no recado do topo)
+                pag.wait_for_selector(".aviso-flutuante", timeout=4000)
+            except Exception:  # noqa: BLE001
+                pag.wait_for_selector("#tela .recado", timeout=ESPERA)
+            novo = ""
+            for _ in range(25):                                        # e a linha se atualiza depois do redesenho
+                novo = linha_de(pag, "operacao@petrobras.test").evaluate("""tr => {
+                    const c = tr.querySelector('.escopo-cel');
+                    return (c.querySelector('b').textContent + ' | ' + (c.querySelector('.pill') || {}).textContent);
+                }""")
+                if "1 de 4" in novo:
+                    break
+                pag.wait_for_timeout(200)
             checar("marcar UMA embarcação faz a linha dizer '1 de 4'", "1 de 4" in novo, novo)
             st, corpo, _ = pedir(base + "/api/usuarios/cli-2/embarcacoes", cookie=cookie)
             concedidas = [e["id"] for e in (corpo.get("embarcacoes") or []) if e["concedida"]]
             checar("e o banco tem exatamente UMA concedida", st == 200 and len(concedidas) == 1,
                    f"{st} {concedidas}")
+
+            print("\n== G. as ações da LINHA respondem onde o admin está olhando")
+            # RODADA 052 — o dono, 10/12/2026: "estou clicando em redefinir senha e nao consigo, nada
+            # acontece". Medido antes da correção: o POST respondia 200 e a senha nova nascia no TOPO da
+            # tela (fora da vista) e ainda era APAGADA pelo redesenho do `atualizar()`.
+            def esperar_aviso(limite=4000):
+                """Espera o aviso flutuante SEM estourar: no código antigo ele não existe, e o defeito tem de
+                sair como FALHA nomeada, não como exceção."""
+                try:
+                    pag.wait_for_selector(".aviso-flutuante", timeout=limite)
+                except Exception:  # noqa: BLE001
+                    pass
+
+            linha_de(pag, "operacao@petrobras.test").locator("button", has_text="redefinir senha").first.click()
+            esperar_aviso()
+            pag.wait_for_timeout(1500)
+            aviso = pag.evaluate("""() => {
+                const a = document.querySelector('.aviso-flutuante');
+                if (!a) return null;
+                const r = a.getBoundingClientRect();
+                const cod = a.querySelector('code');
+                return {texto: a.innerText, top: Math.round(r.top), bottom: Math.round(r.bottom),
+                        na_area_visivel: r.top >= 0 && r.bottom <= innerHeight,
+                        fixo: getComputedStyle(a).position === 'fixed',
+                        senha: cod ? cod.textContent.trim() : '',
+                        quantos: document.querySelectorAll('.aviso-flutuante').length,
+                        tela_redesenhada: document.querySelectorAll('#tela .recado').length >= 1
+                                          && !!document.querySelector('#tela table')};
+            }""")
+            checar("o aviso aparece FIXO e dentro da área visível (não no topo da página)",
+                   bool(aviso) and aviso["fixo"] and aviso["na_area_visivel"], str(aviso)[:150])
+            checar("com a SENHA NOVA legível (e o texto diz que aparece uma única vez)",
+                   bool(aviso) and len(aviso["senha"]) >= 8 and " " not in aviso["senha"]
+                   and "uma única vez" in aviso["texto"].lower(), (aviso or {}).get("senha", ""))
+            checar("e ele SOBREVIVE ao redesenho da tela (a tela foi redesenhada e ele ficou)",
+                   bool(aviso) and aviso["quantos"] == 1 and aviso["tela_redesenhada"])
+            if pag.locator(".aviso-flutuante").count():
+                pag.locator(".aviso-flutuante button", has_text="fechar").first.click()
+                pag.wait_for_timeout(300)
+            checar("'fechar' tira o aviso da tela", pag.locator(".aviso-flutuante").count() == 0)
+
+            linha_de(pag, "operacao@petrobras.test").locator("button", has_text="desativar").first.click()
+            esperar_aviso()
+            pag.wait_for_timeout(1200)
+            texto = (pag.locator(".aviso-flutuante").first.inner_text()
+                     if pag.locator(".aviso-flutuante").count() else "")
+            checar("desativar também responde na hora (e diz que a sessão cai)",
+                   "DESATIVADO" in texto and "sessão" in texto, texto[:90])
+            ativo = linha_de(pag, "operacao@petrobras.test").evaluate(
+                "tr => tr.children[4].innerText.trim()")
+            checar("e a linha passa a dizer 'não' em Ativo", ativo.lower().startswith("n"), ativo)
+            if pag.locator(".aviso-flutuante").count():
+                pag.locator(".aviso-flutuante button", has_text="fechar").first.click()
+            pag.wait_for_timeout(200)
 
             print("\n== E. filtros e os tres numeros da carteira")
             pag.select_option("#us-filtro-empresa", "shell")
