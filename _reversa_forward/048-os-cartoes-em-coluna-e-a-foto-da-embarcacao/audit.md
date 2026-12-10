@@ -49,4 +49,4 @@ geral: `sem_blob()` (troca `foto`/`logo` por `tem_foto`/`tem_logo`) em **todas**
 
 ## Commit
 
-`70b1a5b` — `048 — os cartões em coluna, o formulário no topo e as imagens (foto da embarcação e logo da empresa)`.
+`6fdc2d3` — `048 — os cartões em coluna, o formulário no topo e as imagens (foto da embarcação e logo da empresa)`.
