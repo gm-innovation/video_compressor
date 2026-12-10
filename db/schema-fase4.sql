@@ -4,7 +4,10 @@
 CREATE TABLE IF NOT EXISTS clientes (
   id     TEXT PRIMARY KEY,
   nome   TEXT NOT NULL,
-  ativo  INTEGER NOT NULL DEFAULT 1
+  ativo  INTEGER NOT NULL DEFAULT 1,
+  -- O ENDERECO DO LADO TERRA PADRAO DA EMPRESA (dono, 09/12/2026 — rodada 045): vale para as
+  -- embarcacoes dela que nao tiverem o proprio endereco; vazio = o endereco da instalacao.
+  terra_url TEXT DEFAULT ''
 );
 
 CREATE TABLE IF NOT EXISTS embarcacoes (

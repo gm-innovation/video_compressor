@@ -2,6 +2,10 @@
    relatorios e cadastros. Fala somente com a API do produto. */
 const S = {
   usuario: null, embarcacoes: [], cameras: [], embarcacaoId: null,
+  /* O SELETOR DE EMBARCAÇÕES (rodada 045, dono 09/12/2026): o que está MARCADO na lista. Abre com
+     TODAS (o dono: "por padrão iniciar já todos selecionados"); vazio = nenhuma (a tela fica vazia,
+     para o cliente ver que foi ele quem desmarcou). */
+  embarcacoesSel: new Set(),
   tela: 'visualizar', layout: 3, auto: true, pagina: 1, selecionadas: new Set(), ia: false, destaque: [],
   podeCamera: false, trechoEmCurso: false,
   /* a PROPORCAO real de cada camera (videoWidth/videoHeight, lida do video): e' ela que dimensiona a
@@ -92,12 +96,9 @@ async function abrir() {
   $('iniciais').textContent = eu.corpo.nome.split(/\s+/).filter((p) => p.length > 2).slice(0, 2).map((p) => p[0]).join('').toUpperCase() || 'LC';
   const em = await api('/api/embarcacoes');
   S.embarcacoes = (em.corpo && em.corpo.embarcacoes) || [];
-  limpar($('embarcacao'));
-  for (const e of S.embarcacoes) {
-    const o = document.createElement('option'); o.value = e.id; o.textContent = e.nome + (e.imo ? ` (IMO ${e.imo})` : '');
-    $('embarcacao').appendChild(o);
-  }
+  S.embarcacoesSel = new Set(S.embarcacoes.map((e) => e.id));   /* A3: abre com TODAS marcadas */
   if (S.embarcacoes.length) S.embarcacaoId = S.embarcacoes[0].id;
+  desenharSeletorDeEmbarcacoes();
   await atualizar();
   /* A RECARGA NAO E' SAIDA (dono, 25/11/2026): o `pagehide` da pagina que sai avisou o lado terra e o
      pedido ficou PENDENTE por alguns segundos — esta pagina, que acabou de voltar, cancela no primeiro
@@ -125,17 +126,12 @@ async function abrirObservador() {
   if (itVis) itVis.innerHTML = '<span class="ic">🛰</span>Radar ao vivo';
   const em = await api('/api/embarcacoes');
   S.embarcacoes = (em.corpo && em.corpo.embarcacoes) || [];
-  limpar($('embarcacao'));
-  for (const e of S.embarcacoes) {
-    const o = document.createElement('option'); o.value = e.id; o.textContent = e.nome;
-    $('embarcacao').appendChild(o);
-  }
-  /* Abre na primeira embarcacao que TENHA radar: o observador entra para ver radar, e cair numa
-     embarcacao sem radar seria uma tela vazia sem motivo. */
-  const todas = await api('/api/cameras');
-  const comRadar = new Set(((todas.corpo || {}).cameras || []).map((c) => c.embarcacao_id));
-  const primeira = S.embarcacoes.find((e) => comRadar.has(e.id));
-  S.embarcacaoId = (primeira || S.embarcacoes[0] || {}).id || null;
+  /* O observador (tipo 4) recebe TODAS as embarcações (de todas as empresas) e agora abre com TODAS
+     marcadas (rodada 045): o radar de todo mundo no mesmo lugar, que é o que ele veio ver. Antes a
+     tela abria numa embarcação só (a primeira com radar) e o resto ficava atrás do seletor. */
+  S.embarcacoesSel = new Set(S.embarcacoes.map((e) => e.id));
+  S.embarcacaoId = (S.embarcacoes[0] || {}).id || null;
+  desenharSeletorDeEmbarcacoes();
   /* Abre no RADAR AO VIVO: e' nele que o seletor de embarcacao (todo o grupo, de todas as empresas)
      fica a mao. O HD do radar e' a outra aba, e la' a tabela ja' diz de qual embarcacao e' cada
      trecho — nao precisa de seletor. */
@@ -148,8 +144,17 @@ async function abrirObservador() {
 }
 
 async function atualizar() {
-  if (!S.embarcacaoId) return;
-  const d = await api('/api/cameras?embarcacao=' + encodeURIComponent(S.embarcacaoId));
+  if (!(S.embarcacoes || []).length) return;
+  /* A CONSULTA VAI COM O QUE ESTÁ MARCADO (rodada 045): `null` = nenhuma marcada (a tela fica vazia,
+     para o cliente ver que foi ele quem desmarcou tudo); `''` = todas (o servidor devolve o escopo
+     inteiro, sem parâmetro — o de sempre); `a,b,c` = o subconjunto marcado. */
+  const emb = embarcacoesDaConsulta();
+  if (emb === null) {
+    S.cameras = []; S.selecionadas = new Set(); S.pagina = 1;
+    if (S.tela === 'visualizar') { desenharVisualizar(); atualizarRodape(); }
+    return;
+  }
+  const d = await api('/api/cameras' + (emb ? '?embarcacao=' + encodeURIComponent(emb) : ''));
   const novas = (d.corpo && d.corpo.cameras) || [];
   /* Compara o que a tela usa de verdade (id, estado, motivo, resolução). Sem isto, um bitrate
      novo ou uma câmera mudar de lugar na lista derrubava e remontava todas as janelas de vídeo. */
@@ -409,7 +414,7 @@ function desenharVisualizar() {
     /* O CARD DIZ DE QUAL EMBARCAÇÃO É A CÂMERA (dono, 25/11/2026: "e essa, qual a embarcação?"): com o
        observador (tipo 4) saltando entre embarcações de empresas diferentes, o nome da câmera sozinho
        não diz onde ela está. A ordem é câmera · embarcação · resolução. */
-    const embDaCamera = nomeDaEmbarcacao();
+    const embDaCamera = nomeDaEmbarcacaoDaCamera(c);
     nome.dataset.base = c.rotulo + (embDaCamera ? ' · ' + embDaCamera : '')
       + (c.encoder && c.encoder.resolucao ? ' · ' + c.encoder.resolucao : '');
     nome.textContent = nome.dataset.base + (c.no_ar ? '' : ' · fora do ar');
@@ -2553,8 +2558,114 @@ const TELAS = {
    o card de cada câmera repete — o observador (tipo 4) salta entre embarcações de empresas diferentes
    e precisa saber onde está. */
 function nomeDaEmbarcacao() {
-  const e = (S.embarcacoes || []).find((x) => x.id === S.embarcacaoId);
-  return (e && e.nome) || '';
+  const ems = S.embarcacoes || [];
+  if (!ems.length) return '';
+  const sel = ems.filter((e) => S.embarcacoesSel.has(e.id));
+  if (sel.length === 1) return sel[0].nome;
+  if (sel.length === ems.length) return ems.length === 1 ? ems[0].nome : ems.length + ' embarcações';
+  return sel.length + ' de ' + ems.length + ' embarcações';
+}
+
+/* A EMBARCAÇÃO DA CÂMERA (o dono, 25/11/2026: "e essa, qual a embarcação?"): o card mostra o dono da
+   imagem. Com a grade mostrando VÁRIAS embarcações de uma vez (rodada 045), o nome do seletor não
+   serve para o quadro — cada um tem de dizer de onde é. */
+function nomeDaEmbarcacaoDaCamera(c) {
+  const achou = (S.embarcacoes || []).find((e) => e.id === (c && c.embarcacao_id));
+  if (achou) return achou.nome;
+  return (S.embarcacoes || []).length > 1 ? '' : nomeDaEmbarcacao();
+}
+
+/* --------------------------------------------------------------------------------------------------
+   O SELETOR DE EMBARCAÇÕES (rodada 045, dono 09/12/2026): "se é cliente que pode ver apenas uma
+   embarcação, nem precisa de seletor, se pode ver várias embarcações, precisa poder selecionar uma,
+   mais de uma ou todas as embarcações ... sendo por padrão iniciar já todos selecionados".
+
+   O que o cliente PODE ver é o escopo do servidor (`/api/embarcacoes`). Com UMA, o seletor some e o
+   nome fica como texto (A1). Com DUAS ou mais, a pílula abre a lista com as caixas de marcar, todas
+   marcadas ao abrir (A2/A3). A grade, a transmissão e o HD consultam o que está marcado (A4) — e o
+   observador (tipo 4) tem o mesmo controle (A5). O servidor aceita a lista (`embarcacao=a,b,c`, A6).
+   -------------------------------------------------------------------------------------------------- */
+function idsSelecionados() {
+  const todas = (S.embarcacoes || []).map((e) => e.id);
+  return todas.filter((id) => S.embarcacoesSel.has(id));
+}
+
+/* A `embarcacao` para as rotas: `null` = NENHUMA marcada (a tela fica vazia); `''` = TODAS (o servidor
+   devolve o escopo inteiro, sem parâmetro — o comportamento de sempre); `a,b,c` = o subconjunto. */
+function embarcacoesDaConsulta() {
+  const todas = (S.embarcacoes || []).map((e) => e.id);
+  const sel = idsSelecionados();
+  if (!sel.length) return null;
+  if (sel.length === todas.length) return '';
+  return sel.join(',');
+}
+
+function pintarRotuloDoSeletor() {
+  const el = $('embarcacao-rotulo'); if (!el) return;
+  const todas = (S.embarcacoes || []).length;
+  const sel = idsSelecionados();
+  el.textContent = sel.length === 1 ? sel[0].nome
+    : sel.length === 0 ? 'nenhuma embarcação'
+      : (sel.length === todas ? todas + ' embarcações' : sel.length + ' de ' + todas + ' embarcações');
+  const cx = $('embarcacao');
+  if (cx) cx.title = 'Embarcações: ' + sel.length + ' de ' + todas + ' marcadas';
+}
+
+/* A marcação mudou: a grade tem de ser a das embarcações marcadas. A seleção das CÂMERAS é refeita
+   (o `atualizar()` remarca todas quando ela está vazia) e a página volta à primeira. */
+function recarregarPelaSelecao() {
+  S.cameras = []; S.selecionadas = new Set(); S.pagina = 1;
+  atualizar();
+}
+
+function desenharSeletorDeEmbarcacoes() {
+  const cx = $('embarcacao'); if (!cx) return;
+  const ems = S.embarcacoes || [];
+  limpar(cx);
+  /* A1 — UMA embarcação: não há seletor; o nome fica como texto. */
+  if (ems.length <= 1) {
+    cx.classList.add('fixo');
+    cx.textContent = ems.length
+      ? (ems[0].nome + (ems[0].imo ? ' (IMO ' + ems[0].imo + ')' : '')) : 'sem embarcação';
+    return;
+  }
+  cx.classList.remove('fixo');
+  const b = document.createElement('button');
+  b.type = 'button'; b.id = 'embarcacao-btn'; b.className = 'seletor-emb-btn';
+  b.setAttribute('aria-haspopup', 'true');
+  b.innerHTML = '<span id="embarcacao-rotulo"></span><span class="seta" aria-hidden="true">▾</span>';
+  b.onclick = (ev) => { ev.stopPropagation(); const l = $('embarcacao-lista'); l.classList.toggle('oculto'); };
+  const lista = document.createElement('div');
+  lista.id = 'embarcacao-lista'; lista.className = 'seletor-emb-lista oculto';
+  const atalhos = document.createElement('div'); atalhos.className = 'seletor-emb-atalhos';
+  const bTodas = document.createElement('button'); bTodas.type = 'button'; bTodas.textContent = 'todas';
+  bTodas.onclick = () => {
+    S.embarcacoesSel = new Set(ems.map((e) => e.id));
+    desenharSeletorDeEmbarcacoes(); recarregarPelaSelecao();
+  };
+  const bNenhuma = document.createElement('button'); bNenhuma.type = 'button'; bNenhuma.textContent = 'nenhuma';
+  bNenhuma.onclick = () => {
+    S.embarcacoesSel = new Set();
+    desenharSeletorDeEmbarcacoes(); recarregarPelaSelecao();
+  };
+  atalhos.append(bTodas, bNenhuma);
+  lista.appendChild(atalhos);
+  for (const e of ems) {
+    const lab = document.createElement('label'); lab.className = 'seletor-emb-item';
+    const cb = document.createElement('input'); cb.type = 'checkbox'; cb.dataset.emb = e.id;
+    cb.checked = S.embarcacoesSel.has(e.id);
+    cb.onchange = () => {
+      if (cb.checked) S.embarcacoesSel.add(e.id); else S.embarcacoesSel.delete(e.id);
+      pintarRotuloDoSeletor();
+      recarregarPelaSelecao();
+    };
+    const sp = document.createElement('span');
+    sp.textContent = e.nome + (e.imo ? ' (IMO ' + e.imo + ')' : '');
+    lab.append(cb, sp);
+    lista.appendChild(lab);
+  }
+  cx.append(b, lista);
+  pintarRotuloDoSeletor();
 }
 
 function desenharTela() {
@@ -2838,8 +2949,15 @@ async function continuarTransmissao(tid, botao) {
 }
 
 async function carregarTransmissao() {
-  if (!S.embarcacaoId) return;
-  const d = await api('/api/transmissao?embarcacao=' + encodeURIComponent(S.embarcacaoId));
+  /* As embarcações MARCADAS (rodada 045): uma conta só, e o servidor devolve a união das sessões
+     (`embarcacao=a,b,c`). Nenhuma marcada = não há transmissão para mostrar. */
+  const ids = idsSelecionados();
+  if (!ids.length) {
+    S.transmissao = { abertas: [], historico: [], tempos: [], tempo_maximo_s: 0 };
+    S.gravacoesProntas = []; S.minhas = [];
+    return;
+  }
+  const d = await api('/api/transmissao?embarcacao=' + encodeURIComponent(ids.join(',')));
   if (d.ok && d.corpo) S.transmissao = d.corpo;
   // gravacoes prontas esperando o cliente baixar (o aviso da tela sai daqui)
   S.gravacoesProntas = (S.transmissao && S.transmissao.gravacoes_prontas) || [];
@@ -3274,9 +3392,18 @@ $('btn-sair').addEventListener('click', async () => {
   await api('/api/sair', { method: 'POST' });
   location.reload();
 });
-$('embarcacao').addEventListener('change', (ev) => {
-  S.embarcacaoId = ev.target.value; S.cameras = []; S.selecionadas = new Set(); S.pagina = 1;
-  atualizar();
+/* O SELETOR DE EMBARCAÇÕES (rodada 045) ouve os PRÓPRIOS cliques — o controle é montado pelo
+   `desenharSeletorDeEmbarcacoes()` (o `change` do antigo `<select>` saiu). Aqui fica só o que fecha a
+   lista quando o cliente clica fora dela (ou aperta Esc). */
+document.addEventListener('click', (ev) => {
+  const lista = $('embarcacao-lista');
+  if (!lista || lista.classList.contains('oculto')) return;
+  if (!(ev.target && ev.target.closest && ev.target.closest('.seletor-emb'))) lista.classList.add('oculto');
+});
+document.addEventListener('keydown', (ev) => {
+  if (ev.key !== 'Escape') return;
+  const lista = $('embarcacao-lista');
+  if (lista) lista.classList.add('oculto');
 });
 /* Os botoes do rodape SAIRAM na 0.13.2 (dono, 24/11/2026: "diminua o rodape ... mantenha apenas
    'Lecsor - Todos os direitos reservados'"): os listeners ficam ligados SO' se o elemento existir,

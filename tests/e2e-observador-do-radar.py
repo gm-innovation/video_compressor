@@ -235,17 +235,33 @@ def main() -> int:
             checar("nenhuma camera comum aparece na tela do observador",
                    "Camera do conves (A)" not in palco and "Camera da popa (B)" not in palco,
                    palco[:160].replace("\n", " | "))
-            opcoes = [pag.locator("#embarcacao option").nth(i).get_attribute("value")
-                      for i in range(pag.locator("#embarcacao option").count())]
+            # O SELETOR DE EMBARCACOES (rodada 045): virou MULTIPLA ESCOLHA e abre com TODAS marcadas
+            # (dono: "sendo por padrao iniciar ja todos selecionados"), entao a tela do observador ja'
+            # mostra o radar de TODAS as empresas de uma vez — e desmarcar tira uma delas.
+            pag.wait_for_timeout(600)
+            caixas = pag.locator("#embarcacao input[type=checkbox]")
+            opcoes = [caixas.nth(i).get_attribute("data-emb") for i in range(caixas.count())]
             checar("o seletor de embarcacao esta' visivel com o grupo inteiro",
                    visivel(pag, "#embarcacao") and {EMB_A, EMB_B} <= set(opcoes), f"{opcoes}")
+            checar("e abre com todas as embarcacoes MARCADAS (o padrao do dono)",
+                   caixas.count() > 0 and pag.eval_on_selector_all(
+                       "#embarcacao input[type=checkbox]", "els => els.every((e) => e.checked)"),
+                   str(opcoes))
+            checar("o radar das DUAS empresas aparece junto (a grade e' a uniao)",
+                   "Radar de oleo (A)" in palco and "Radar de oleo (B)" in palco,
+                   palco[:160].replace("\n", " | "))
 
-            pag.select_option("#embarcacao", EMB_B)
+            # desmarcar a empresa A: sobra a B, e o radar da A sai da tela
+            pag.click("#embarcacao-btn")
+            pag.wait_for_timeout(300)
+            pag.locator(f"#embarcacao input[type=checkbox][data-emb='{EMB_A}']").uncheck()
             pag.wait_for_function(
-                "() => /Radar de oleo \\(B\\)/.test(document.querySelector('#palco').innerText)",
+                "() => /Radar de oleo \\(B\\)/.test(document.querySelector('#palco').innerText) && "
+                "!/Radar de oleo \\(A\\)/.test(document.querySelector('#palco').innerText)",
                 timeout=ESPERA)
-            checar("escolhendo a outra embarcacao, o radar da OUTRA empresa aparece",
-                   "Radar de oleo (B)" in pag.inner_text("#palco"),
+            checar("desmarcando a outra embarcacao, so' o radar da escolhida fica",
+                   "Radar de oleo (B)" in pag.inner_text("#palco")
+                   and "Radar de oleo (A)" not in pag.inner_text("#palco"),
                    pag.inner_text("#palco")[:160].replace("\n", " | "))
 
             # ---- a pagina "Gravacoes" do observador: a LINHA DO TEMPO (o NVR), com os trechos do radar

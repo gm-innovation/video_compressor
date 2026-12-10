@@ -457,6 +457,44 @@ def pode_ver_embarcacao(usuario, embarcacao_id: str) -> bool:
     return bool(emb) and emb["cliente_id"] == usuario["cliente_id"]
 
 
+def embarcacoes_do_parametro(qs: dict) -> list | None:
+    """As embarcacoes pedidas na query, separadas por virgula (rodada 045, dono 09/12/2026).
+
+    `None` = TODAS as que o usuario pode ver (sem o parametro, ou com `*`); uma LISTA = o subconjunto
+    pedido. Ids de embarcacao sao `[a-z0-9-]` — nem a virgula nem o `*` existem neles, entao o
+    separador e' seguro. Quem pede o seletor de embarcacoes e' o cliente (o de UMA, o de VARIAS, o de
+    TODAS as de uma empresa): "precisa poder selecionar uma, mais de uma ou todas as embarcacoes".
+    """
+    bruto = (qs.get("embarcacao", [""])[0] or "").strip()
+    if not bruto or bruto == "*":
+        return None
+    return [x for x in (p.strip() for p in bruto.split(",")) if x]
+
+
+def endereco_do_terra(embarcacao_id: str = "") -> str:
+    """O endereco do lado terra EFETIVO desta embarcacao (rodada 045, dono 09/12/2026: "preciso poder
+
+    definir se o endereco vai ser por embarcacao ou por empresa"). Uma regra so':
+
+        embarcacao -> empresa -> o padrao da instalacao ("" = a nossa VPS / o `ambiente.json`)
+
+    E' o que faz as duas coisas conviverem: quem preenche so' a EMPRESA vale para todas as embarcacoes
+    dela; a embarcacao que tiver o proprio endereco manda so' ali. Sem os dois, devolve "" e o bordo cai
+    no endereco da instalacao — exatamente o comportamento de antes (nada muda para quem ja' existe).
+    """
+    if not embarcacao_id:
+        return ""
+    with conexao() as c:
+        linha = c.execute("""SELECT e.terra_url AS da_emb, cl.terra_url AS da_emp
+                             FROM embarcacoes e LEFT JOIN clientes cl ON cl.id = e.cliente_id
+                             WHERE e.id=?""", (embarcacao_id,)).fetchone()
+    if not linha:
+        return ""
+    da_emb = str(linha["da_emb"] or "").strip().rstrip("/")
+    da_emp = str(linha["da_emp"] or "").strip().rstrip("/")
+    return da_emb or da_emp
+
+
 def pode_ver_camera(usuario, camera: sqlite3.Row | None) -> bool:
     """Camera visivel = a embarcacao dela e' visivel (a regra esta em `pode_ver_embarcacao`).
 
@@ -1902,7 +1940,9 @@ def arvore_do_painel(usuario) -> dict:
     """Empresa -> embarcacoes -> cameras, com o que cada camera e' e o que da' para fazer com ela."""
     mt = caminhos_do_mediamtx()
     with conexao() as c:
-        clientes = [dict(x) for x in c.execute("SELECT id,nome,ativo FROM clientes ORDER BY nome")]
+        # `terra_url` PRECISA vir (rodada 045): e' o endereco do lado terra PADRAO das embarcacoes da
+        # empresa — a tela de Empresas o mostra e o "editar empresa" o reenvia.
+        clientes = [dict(x) for x in c.execute("SELECT id,nome,ativo,terra_url FROM clientes ORDER BY nome")]
         embs = [dict(x) for x in c.execute("SELECT * FROM embarcacoes ORDER BY nome")]
         # `tipo` PRECISA vir no SELECT (dono, 26/11/2026: "aplico novo tipo a camera e nao esta
         # persistindo"): sem a coluna, `tipo_da_camera` caia no fallback pelo NOME e devolvia "camera",
@@ -1995,6 +2035,8 @@ def arvore_do_painel(usuario) -> dict:
     for cl in clientes:
         minhas = [embarcacao_completa(e) for e in embs if e["cliente_id"] == cl["id"]]
         empresas.append({"id": cl["id"], "nome": cl["nome"], "ativo": cl["ativo"],
+                         # O ENDERECO DO LADO TERRA DA EMPRESA (rodada 045): o padrao das embarcacoes.
+                         "terra_url": cl.get("terra_url") or "",
                          "embarcacoes": minhas,
                          "resumo": {"embarcacoes": len(minhas),
                                     "cameras": sum(e["resumo"]["cameras"] for e in minhas),
@@ -3078,6 +3120,13 @@ def inicializar(semear_demo: bool = False) -> None:
                            ("terra_url", "TEXT DEFAULT ''")):
             if nome not in colunas_emb:
                 c.execute(f"ALTER TABLE embarcacoes ADD COLUMN {nome} {tipo}")
+        # O ENDERECO DO LADO TERRA POR EMPRESA (rodada 045, dono 09/12/2026: "preciso poder definir se
+        # o endereco vai ser por embarcacao ou por empresa"). E' o PADRAO da empresa: a embarcacao que
+        # tiver o proprio endereco vence, e sem os dois vale o da instalacao — ver `endereco_do_terra`.
+        # Instalacao que ATUALIZA ganha a coluna aqui, vazia: nada do que ja' existe muda de endereco.
+        colunas_cli = {r["name"] for r in c.execute("PRAGMA table_info(clientes)")}
+        if "terra_url" not in colunas_cli:
+            c.execute("ALTER TABLE clientes ADD COLUMN terra_url TEXT DEFAULT ''")
         # FLAG de estado (0.7.0): instalacao que atualiza ganha a coluna `manual` do desejo aqui — o
         # boto do operador (stand-by) precisa vencer o "ninguem esta' assistindo" sem passo manual.
         colunas_desejo = {r["name"] for r in c.execute("PRAGMA table_info(desejo_camera)")}
@@ -4497,11 +4546,23 @@ class Handler(SimpleHTTPRequestHandler):
             # alcanca embarcacao da propria empresa; operacao/admin acompanham qualquer uma.
             if not u:
                 return self._json(401, {"erro": "entre no sistema"})
-            emb = (parse_qs(urlparse(self.path).query).get("embarcacao", [""])[0] or "").strip()
-            if not emb:
+            # O SELETOR DE EMBARCACOES (rodada 045): `embarcacao=a,b,c` devolve a UNIAO das sessoes das
+            # embarcacoes MARCADAS (o cliente que ve varias: "selecionar uma, mais de uma ou todas");
+            # `*` = todas as que este usuario pode ver. Sem o parametro segue a regra de sempre (422).
+            bruto = (parse_qs(urlparse(self.path).query).get("embarcacao", [""])[0] or "").strip()
+            if not bruto:
                 return self._json(422, {"erro": "informe a embarcacao"})
-            if u["papel"] not in PAPEL_ADMIN and not self._embarcacao_do_cliente(u, emb):
-                return self._json(403, {"erro": "esta embarcacao nao e' da sua empresa"})
+            ids = embarcacoes_do_parametro(parse_qs(urlparse(self.path).query))
+            if ids is None:
+                with conexao() as c:
+                    todos = [r["id"] for r in c.execute("SELECT id FROM embarcacoes").fetchall()]
+                ids = [e for e in todos if pode_ver_embarcacao(u, e)]
+                if not ids:
+                    return self._json(422, {"erro": "sem embarcacao visivel"})
+            for e in ids:
+                if u["papel"] not in PAPEL_ADMIN and not self._embarcacao_do_cliente(u, e):
+                    return self._json(403, {"erro": "esta embarcacao nao e' da sua empresa"})
+            marcas = ",".join("?" * len(ids))
             # avisou o cliente? registra UMA vez por gravacao (gravacao_avisada na auditoria)
             if u["papel"] == "cliente":
                 try:
@@ -4512,19 +4573,19 @@ class Handler(SimpleHTTPRequestHandler):
                 # as abertas passam pelo mesmo enfeite do historico: a tela precisa do estado da
                 # gravacao (e do tempo restante) tambem nas transmissoes que estao' no ar
                 abertas = [self._json_transmissao(dict(x)) for x in c.execute(
-                    """SELECT * FROM transmissoes WHERE embarcacao_id=? AND estado IN ('pedida','no_ar')
-                       ORDER BY criada_em""", (emb,)).fetchall()]
+                    f"""SELECT * FROM transmissoes WHERE embarcacao_id IN ({marcas})
+                       AND estado IN ('pedida','no_ar') ORDER BY criada_em""", ids).fetchall()]
                 hist = [dict(x) for x in c.execute(
-                    """SELECT * FROM transmissoes WHERE embarcacao_id=?
-                       ORDER BY criada_em DESC LIMIT 100""", (emb,)).fetchall()]
+                    f"""SELECT * FROM transmissoes WHERE embarcacao_id IN ({marcas})
+                       ORDER BY criada_em DESC LIMIT 100""", ids).fetchall()]
             teto = tempo_maximo_do_produto()
             oferecidos = [t for t in TEMPOS_DE_TRANSMISSAO if not teto or t <= teto] or [TEMPO_MAXIMO_PADRAO]
             # O tempo NAO e' mais da embarcacao: e' por CAMERA (dono, 09/12/2026 — "isso precisa ser
             # definido por camera, nao por embarcacao e nem por empresa"). O numero que sobra aqui (a
             # embarcacao inteira nao tem um so') e' o teto do PRODUTO — 0 = sem limite. A tela le o
             # tempo de cada sessao pelo `termina_em` dela. Ver `duracao_da_transmissao`.
-            meu_tempo, _ = duracao_da_transmissao(emb, "", u["id"], None)
-            return self._json(200, {"agora": em_iso(), "embarcacao_id": emb,
+            meu_tempo, _ = duracao_da_transmissao(ids[0], "", u["id"], None)
+            return self._json(200, {"agora": em_iso(), "embarcacao_id": ids[0], "embarcacoes": ids,
                                     "tempos": oferecidos,
                                     "tempo_maximo_s": meu_tempo,
                                     "teto_do_produto_s": teto,
@@ -4535,8 +4596,10 @@ class Handler(SimpleHTTPRequestHandler):
                                     # operacao recebe a TRILHA (o que foi gravado na embarcacao, com o
                                     # tamanho e quando cada arquivo saiu) — nunca o arquivo alheio.
                                     ("gravacoes_prontas" if u["papel"] == "cliente" else "gravacoes"):
-                                        (gravacoes_prontas_do_cliente(u["email"], emb)
-                                         if u["papel"] == "cliente" else gravacoes_da_embarcacao(emb)),
+                                        (gravacoes_prontas_do_cliente(
+                                            u["email"], ids[0] if len(ids) == 1 else "")
+                                         if u["papel"] == "cliente"
+                                         else [g for e in ids for g in gravacoes_da_embarcacao(e)]),
                                     "abertas": abertas,
                                     "historico": [self._json_transmissao(t) for t in hist]},
                               {"Cache-Control": "no-store"})
@@ -4993,12 +5056,19 @@ class Handler(SimpleHTTPRequestHandler):
         if rota == "/api/cameras":
             if not u:
                 return self._json(401, {"erro": "entre no sistema"})
-            emb = parse_qs(urlparse(self.path).query).get("embarcacao", [None])[0]
+            # O SELETOR DE EMBARCACOES (rodada 045): `embarcacao=a,b,c` devolve a UNIAO das cameras
+            # marcadas; sem o parametro (ou `*`), todas as que o usuario pode ver — o de sempre.
+            emb = embarcacoes_do_parametro(parse_qs(urlparse(self.path).query))
             mt = caminhos_do_mediamtx()      # local + lado terra
             saida = []
             with conexao() as c:
-                sql = "SELECT * FROM cameras WHERE ativo=1" + (" AND embarcacao_id=?" if emb else "")
-                for cam in c.execute(sql, ((emb,) if emb else ())).fetchall():
+                if emb is None:
+                    sql, par = "SELECT * FROM cameras WHERE ativo=1", ()
+                else:
+                    sql = ("SELECT * FROM cameras WHERE ativo=1 AND embarcacao_id IN ("
+                           + ",".join("?" * len(emb)) + ")")
+                    par = tuple(emb)
+                for cam in c.execute(sql, par).fetchall():
                     if not pode_ver_camera(u, cam):
                         continue
                     if u["papel"] == PAPEL_OBSERVADOR and not pode_o_observador_ver(cam):
@@ -5029,7 +5099,7 @@ class Handler(SimpleHTTPRequestHandler):
                 # listada, e o bordo nao escreve no banco daqui. Para operador/admin, mostra tambem
                 # o caminho VIVO do mediamtx sem cadastro — e' o caso do PC de captura que subiu e
                 # ainda nao foi cadastrado. Cliente NAO ve isto (nao ha contrato a verificar).
-                if u["papel"] in PAPEL_ADMIN and not emb:
+                if u["papel"] in PAPEL_ADMIN and emb is None:
                     conhecidos = {x[0] for x in c.execute("SELECT fluxo_id FROM cameras").fetchall()}
                     for nome, p in mt.items():
                         if nome in conhecidos or not (p.get("ready") and p.get("tracks")):
@@ -5831,9 +5901,15 @@ class Handler(SimpleHTTPRequestHandler):
                     if str(ja["nome"]).strip() == str(d["nome"]).strip():
                         return self._json(200, {"id": d["id"], "nome": d["nome"], "ja_existia": True})
                     return self._json(409, {"erro": "cliente ja existe com outro nome"})
-                c.execute("INSERT INTO clientes (id,nome) VALUES (?,?)", (d["id"], d["nome"]))
+                # O ENDERECO DO LADO TERRA DA EMPRESA (rodada 045): o PADRAO das embarcacoes dela —
+                # a que tiver o proprio endereco vence (`endereco_do_terra`). Vazio = o da instalacao.
+                terra_url = str(d.get("terra_url") or "").strip().rstrip("/")
+                if terra_url and not terra_url.startswith(("http://", "https://")):
+                    return self._json(422, {"erro": "terra_url tem que começar com http:// ou https://"})
+                c.execute("INSERT INTO clientes (id,nome,terra_url) VALUES (?,?,?)",
+                          (d["id"], d["nome"], terra_url))
             auditar(u, "criar_cliente", d["id"], self.client_address[0])
-            return self._json(201, {"id": d["id"], "nome": d["nome"]})
+            return self._json(201, {"id": d["id"], "nome": d["nome"], "terra_url": terra_url})
         if rota == "/api/embarcacoes":
             # D4 (dono, 25/11/2026): cadastrar embarcacao e' do ADMIN.
             if not pode_configurar(u):
@@ -5859,6 +5935,7 @@ class Handler(SimpleHTTPRequestHandler):
             # EDITAR EMPRESA (dono, 25/11/2026, verbatim: "nao vejo onde editar as cameras,
             # embarcacoes e clientes"). Nome e IDENTIFICADOR — D3 = "renomeavel", com a transacao nos
             # filhos (`renomear_identificador`). A trilha de auditoria guarda de -> para.
+            # Rodada 045: entra tambem o ENDERECO DO LADO TERRA da empresa (o padrao das embarcacoes).
             if not pode_configurar(u):
                 return self._json(403, {"erro": "so' o admin edita empresa"})
             cid = rota[len("/api/clientes/"):-len("/editar")]
@@ -5873,6 +5950,16 @@ class Handler(SimpleHTTPRequestHandler):
                 with conexao() as c:
                     c.execute("UPDATE clientes SET nome=? WHERE id=?", (nome, cid))
                 mudou.append("nome")
+            # O ENDERECO DO LADO TERRA DA EMPRESA (rodada 045). Vazio ZERA o da empresa (as
+            # embarcacoes dela voltam a cair no da instalacao) — e' o jeito de desfazer.
+            if "terra_url" in d:
+                terra = str(d.get("terra_url") or "").strip().rstrip("/")
+                if terra and not terra.startswith(("http://", "https://")):
+                    return self._json(422, {"erro": "terra_url tem que começar com http:// ou https://"})
+                if terra != str(linha["terra_url"] or "").strip().rstrip("/"):
+                    with conexao() as c:
+                        c.execute("UPDATE clientes SET terra_url=? WHERE id=?", (terra, cid))
+                    mudou.append("terra_url")
             id_novo = str(d.get("id_novo") or d.get("novo_id") or "").strip()
             if id_novo and id_novo != cid:
                 r = renomear_identificador("clientes", cid, id_novo)
@@ -7783,8 +7870,7 @@ class Handler(SimpleHTTPRequestHandler):
         except (TypeError, ValueError):
             return self._json(422, {"erro": "maquinas_max tem que ser um número (quantos PCs usam)"})
         with conexao() as c:
-            linha_emb = c.execute("SELECT terra_url FROM embarcacoes WHERE id=?", (emb,)).fetchone()
-            if not linha_emb:
+            if not c.execute("SELECT 1 FROM embarcacoes WHERE id=?", (emb,)).fetchone():
                 return self._json(422, {"erro": "embarcacao_id inexistente",
                                         "dica": "cadastre a embarcação antes de gerar a licença"})
             chave = licenca_modulo.gerar()
@@ -7800,7 +7886,9 @@ class Handler(SimpleHTTPRequestHandler):
                 self.client_address[0])
         # O que o admin COPIA e entrega ao cliente e' a chave COM o endereco daquela embarcacao: e' o
         # que faz o bordo achar o lado terra sem ninguem configurar IP no PC de captura (decisao D3).
-        terra = str(linha_emb["terra_url"] or "").strip().rstrip("/")
+        # O ENDERECO EFETIVO (rodada 045): embarcacao -> empresa -> o da instalacao. E' o que a chave
+        # leva ao bordo (D3) — e o unico caminho, porque o bordo nao descobre endereco novo sozinho.
+        terra = endereco_do_terra(emb)
         return self._json(201, {"id": ident, "chave": licenca_modulo.gerar_token(chave, terra, emb),
                                 "chave_base": chave, "embarcacao_id": emb, "terra_url": terra,
                                 "validade_tipo": tipo, "validade_em": quando, "maquinas_max": maquinas,

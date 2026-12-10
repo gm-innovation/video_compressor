@@ -2940,8 +2940,11 @@ function areaDasEmpresas(t, empresas, semEmpresa) {
     const linha = document.createElement('div'); linha.className = 'linha-form'; caixa.appendChild(linha);
     const id = campo(linha, 'em-id', 'Identificador (ex.: petrobras)', '');
     const nome = campo(linha, 'em-nome', 'Nome da empresa', '');
+    /* O endereco do lado terra da EMPRESA (rodada 045): o padrao das embarcacoes dela. Vazio = o da
+       instalacao. Pode ser definido agora ou depois, no "editar". */
+    const terra = campo(linha, 'em-terra', 'Endereço do lado terra (https://… — vazio = o da instalação)', '');
     caixa.appendChild(botao('Cadastrar empresa', 'marca', async () => {
-      const r = await api('/api/clientes', { method: 'POST', body: JSON.stringify({ id: id.value.trim(), nome: nome.value }) });
+      const r = await api('/api/clientes', { method: 'POST', body: JSON.stringify({ id: id.value.trim(), nome: nome.value, terra_url: terra.value.trim() }) });
       if (r.ok) A.empresaId = id.value.trim();
       await atualizar();
       mostrarRecado(r.ok ? 'empresa cadastrada: ' + r.corpo.id : 'recusado: ' + JSON.stringify(r.corpo), !r.ok);
@@ -2958,6 +2961,12 @@ function areaDasEmpresas(t, empresas, semEmpresa) {
     caixa.appendChild(notaDe(e.resumo.embarcacoes + ' embarcação(ões) · ' + e.resumo.cameras + ' câmera(s) · '
       + e.resumo.no_ar + ' no ar'
       + (e.resumo.achadas_pela_varredura ? ' · ' + e.resumo.achadas_pela_varredura + ' achada(s) pela varredura' : '')));
+    /* O ENDERECO DO LADO TERRA DA EMPRESA (rodada 045, dono 09/12/2026): "preciso poder definir se o
+       endereco vai ser por embarcacao ou por empresa". E' o PADRAO das embarcacoes dela — a que tiver o
+       proprio endereco vence. Vazio = o da instalacao (a nossa VPS). */
+    caixa.appendChild(notaDe(e.terra_url
+      ? ('Lado terra da empresa: ' + e.terra_url + ' — vale para as embarcações que não têm o próprio.')
+      : 'Lado terra da empresa: o da instalação (as embarcações podem ter o próprio).'));
     const acoes = document.createElement('div'); acoes.className = 'linha-form';
     acoes.appendChild(botao('Abrir', 'marca', () => { A.empresaId = e.id; desenhar(true); }));
     if (A.usuario.papel === 'admin') {
@@ -2965,6 +2974,8 @@ function areaDasEmpresas(t, empresas, semEmpresa) {
         { chave: 'nome', rotulo: 'Nome da empresa', valor: e.nome, max: 120 },
         { chave: 'id_novo', rotulo: 'Identificador (renomeável)', valor: e.id, max: 64,
           dica: 'D3: o identificador é renomeável — a troca é transacional nos vínculos' },
+        { chave: 'terra_url', rotulo: 'Endereço do lado terra da empresa (https://… — vazio = o da instalação)',
+          valor: e.terra_url || '', max: 200 },
       ], async (corpo) => {
         const r = await api('/api/clientes/' + encodeURIComponent(e.id) + '/editar',
                             { method: 'POST', body: JSON.stringify(corpo) });
@@ -2996,6 +3007,9 @@ async function areaDaEmpresa(t, empresa) {
     barra.appendChild(botao('editar empresa', 'mini', () => formularioDeEdicao(t, [
       { chave: 'nome', rotulo: 'Nome da empresa', valor: empresa.nome, max: 120 },
       { chave: 'id_novo', rotulo: 'Identificador (renomeável)', valor: empresa.id, max: 64 },
+      { chave: 'terra_url', rotulo: 'Endereço do lado terra (https://… — vazio = o da instalação)',
+        valor: empresa.terra_url || '', max: 200,
+        dica: 'vale para as embarcações desta empresa que não têm o próprio endereço' },
     ], async (corpo) => {
       const r = await api('/api/clientes/' + encodeURIComponent(empresa.id) + '/editar',
                           { method: 'POST', body: JSON.stringify(corpo) });
