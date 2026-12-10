@@ -1,6 +1,6 @@
 /* Admin do projeto e do sistema: acompanhamento (§6) + administracao (clientes, embarcacoes,
    cameras, usuarios, analises, auditoria, saude). Le e escreve tudo pela API do produto. */
-const A = { usuario: null, resumo: null, clientes: [], usuarios: [], verificarCredencial: false, sistema: null, cameras: [], embarcacoes: [], licencas: [], tela: 'empresas', timer: null, chaveRevelada: null, marca: null, radarForm: null, radarAviso: null, prontidao: null, config: null, empresaId: null, arvore: null, hd: null, teto: {}, mudancaNova: false };
+const A = { usuario: null, resumo: null, clientes: [], usuarios: [], verificarCredencial: false, sistema: null, cameras: [], embarcacoes: [], licencas: [], tela: 'empresas', timer: null, chaveRevelada: null, marca: null, radarForm: null, radarAviso: null, prontidao: null, config: null, empresaId: null, embarcacaoId: null, arvore: null, hd: null, teto: {}, mudancaNova: false };
 const $ = (id) => document.getElementById(id);
 const limpar = (el) => { while (el.firstChild) el.removeChild(el.firstChild); };
 const esc = (s) => String(s === null || s === undefined ? '' : s);
@@ -2994,8 +2994,25 @@ async function telaEmpresas(t) {
   A.arvore = r.corpo || { empresas: [], embarcacoes_sem_empresa: [] };
   const empresas = A.arvore.empresas || [];
   const escolhida = empresas.find((e) => e.id === A.empresaId);
-  if (escolhida) { await areaDaEmpresa(t, escolhida); return; }
+  if (escolhida) {
+    /* A TELA DA EMBARCACAO (rodada 049): o cartao compacto abre a tela DESTA embarcacao — o mesmo
+       padrao da tela da empresa. A embarcacao tem de ser DESTA empresa (senao cai de volta na empresa). */
+    const escolhidaEmb = (escolhida.embarcacoes || []).find((e) => e.id === A.embarcacaoId);
+    if (escolhidaEmb) { areaDaEmbarcacao(t, escolhida, escolhidaEmb); return; }
+    await areaDaEmpresa(t, escolhida); return;
+  }
   areaDasEmpresas(t, empresas, A.arvore.embarcacoes_sem_empresa || []);
+}
+
+/* A TELA DA EMBARCACAO (rodada 049 — dono, 10/12/2026: "para acessar o restante tem que clicar nele e
+   abrir a tela"). Tudo o que saiu do cartao vive AQUI, e o corpo e' o MESMO (`cartaoCompletoDaEmbarcacao`
+   — o antigo cartao, movido, nao reescrito): o editar (com a foto), o HD do radar, a licenca, a
+   varredura e a grade de cameras. O "← voltar" devolve para a empresa. */
+function areaDaEmbarcacao(t, empresa, emb) {
+  const barra = document.createElement('div'); barra.className = 'linha-form';
+  barra.appendChild(botao('← voltar para ' + empresa.nome, 'mini', () => { A.embarcacaoId = null; desenhar(true); }));
+  t.appendChild(barra);
+  t.appendChild(cartaoCompletoDaEmbarcacao(emb));
 }
 
 function areaDasEmpresas(t, empresas, semEmpresa) {
@@ -3010,7 +3027,7 @@ function areaDasEmpresas(t, empresas, semEmpresa) {
     const terra = campo(linha, 'em-terra', 'Endereço do lado terra (https://… — vazio = o da instalação)', '');
     caixa.appendChild(botao('Cadastrar empresa', 'marca', async () => {
       const r = await api('/api/clientes', { method: 'POST', body: JSON.stringify({ id: id.value.trim(), nome: nome.value, terra_url: terra.value.trim() }) });
-      if (r.ok) A.empresaId = id.value.trim();
+      if (r.ok) { A.empresaId = id.value.trim(); A.embarcacaoId = null; }
       await atualizar();
       mostrarRecado(r.ok ? 'empresa cadastrada: ' + r.corpo.id : 'recusado: ' + JSON.stringify(r.corpo), !r.ok);
     }));
@@ -3045,7 +3062,7 @@ function areaDasEmpresas(t, empresas, semEmpresa) {
       ? ('Lado terra da empresa: ' + e.terra_url + ' — vale para as embarcações que não têm o próprio.')
       : 'Lado terra da empresa: o da instalação (as embarcações podem ter o próprio).'));
     const acoes = document.createElement('div'); acoes.className = 'linha-form';
-    acoes.appendChild(botao('Abrir', 'marca', () => { A.empresaId = e.id; desenhar(true); }));
+    acoes.appendChild(botao('Abrir', 'marca', () => { A.empresaId = e.id; A.embarcacaoId = null; desenhar(true); }));
     if (A.usuario.papel === 'admin') {
       acoes.appendChild(botao('editar', 'mini', () => formularioDeEdicao(caixa, [
         { chave: 'nome', rotulo: 'Nome da empresa', valor: e.nome, max: 120 },
@@ -3059,7 +3076,7 @@ function areaDasEmpresas(t, empresas, semEmpresa) {
       ], async (corpo) => {
         const r = await api('/api/clientes/' + encodeURIComponent(e.id) + '/editar',
                             { method: 'POST', body: JSON.stringify(corpo) });
-        if (r.ok && r.corpo && r.corpo.id) A.empresaId = r.corpo.id;
+        if (r.ok && r.corpo && r.corpo.id) { A.empresaId = r.corpo.id; A.embarcacaoId = null; }
         await atualizar();
         mostrarRecado(r.ok ? ('empresa atualizada: ' + ((r.corpo && r.corpo.id) || e.id) +
           (((r.corpo || {}).mudou || []).length ? ' (' + r.corpo.mudou.join(', ') + ')' : ' (nada a mudar)'))
@@ -3083,7 +3100,7 @@ function areaDasEmpresas(t, empresas, semEmpresa) {
 
 async function areaDaEmpresa(t, empresa) {
   const barra = document.createElement('div'); barra.className = 'linha-form';
-  barra.appendChild(botao('← todas as empresas', 'mini', () => { A.empresaId = null; desenhar(true); }));
+  barra.appendChild(botao('← todas as empresas', 'mini', () => { A.empresaId = null; A.embarcacaoId = null; desenhar(true); }));
   if (A.usuario.papel === 'admin') {
     barra.appendChild(botao('editar empresa', 'mini', () => formularioDeEdicao(t, [
       { chave: 'nome', rotulo: 'Nome da empresa', valor: empresa.nome, max: 120 },
@@ -3097,7 +3114,7 @@ async function areaDaEmpresa(t, empresa) {
     ], async (corpo) => {
       const r = await api('/api/clientes/' + encodeURIComponent(empresa.id) + '/editar',
                           { method: 'POST', body: JSON.stringify(corpo) });
-      if (r.ok && r.corpo && r.corpo.id) A.empresaId = r.corpo.id;
+      if (r.ok && r.corpo && r.corpo.id) { A.empresaId = r.corpo.id; A.embarcacaoId = null; }
       await atualizar();
       mostrarRecado(r.ok ? ('empresa atualizada: ' + ((r.corpo && r.corpo.id) || empresa.id))
         : 'recusado: ' + ((r.corpo && r.corpo.erro) || JSON.stringify(r.corpo)), !r.ok);
@@ -3335,7 +3352,53 @@ function avisoDeVersao(cfg) {
   return '';
 }
 
+/* O CARTAO DA EMBARCACAO, COMPACTO (rodada 049 — dono, 10/12/2026: "os cards das embarcacoes devem
+   exibir apenas foto, nome da embarcacao e dados de saude, para acessar o restante tem que clicar nele
+   e abrir a tela"). O cartao passa a mostrar SO' a FOTO, o NOME (com o selo de estado) e o PAINEL DE
+   SAUDE — e o cartao INTEIRO e' clicavel: abre a TELA da embarcacao (`A.embarcacaoId`), onde vive todo
+   o resto (o editar, o HD do radar, a licenca, a varredura e as cameras). Medido: o cartao da
+   embarcacao com foto + 7 cameras mede 4031 px; assim fica em ~406 px.
+   O clique num controle DE DENTRO do painel (o "ver o JSON do bordo") NAO navega — o dialogo e' o que
+   o admin pediu. Clicar no menu zera o `A.embarcacaoId` (volta para a lista de empresas). */
 function cartaoDaEmbarcacao(emb) {
+  const caixa = document.createElement('div');
+  caixa.className = 'cartao-embarcacao cartao-embarcacao-compacto';
+  caixa.dataset.emb = emb.id;
+  /* Acessivel e operavel pelo teclado: o cartao e' um BOTAO grande (Enter/Espaco abrem a tela). */
+  caixa.tabIndex = 0;
+  caixa.setAttribute('role', 'button');
+  caixa.title = 'abrir a embarcação — HD, licença, câmeras e edição';
+  const abrir = () => { A.embarcacaoId = emb.id; desenhar(true); };
+  caixa.addEventListener('click', (ev) => {
+    if (ev.target.closest && ev.target.closest('button, a, input, select, textarea, dialog')) return;
+    abrir();
+  });
+  caixa.addEventListener('keydown', (ev) => {
+    if (ev.key !== 'Enter' && ev.key !== ' ' && ev.key !== 'Spacebar') return;
+    if (ev.target.closest && ev.target.closest('button, a, input, select, textarea')) return;
+    ev.preventDefault(); abrir();
+  });
+  /* A FOTO DA EMBARCACAO (rodada 048). O `?v=` e' a HORA da troca (senao o navegador guardaria a velha). */
+  if (emb.tem_foto) {
+    const foto = document.createElement('img'); foto.className = 'foto-embarcacao';
+    foto.alt = 'foto de ' + emb.nome;
+    foto.src = '/api/embarcacoes/' + encodeURIComponent(emb.id) + '/foto?v=' + encodeURIComponent(emb.foto_em || '');
+    caixa.appendChild(foto);
+  }
+  const h = document.createElement('h2');
+  h.appendChild(document.createTextNode(emb.nome + ' — ' + emb.id + '  '));
+  const se = emb.saude && emb.saude.estado;
+  h.appendChild(seloDe(tomDaSaude(se), se === 'ok' ? 'saúde ok' : (se === 'atencao' ? 'atenção'
+    : (se ? 'problema' : 'sem retorno do bordo'))));
+  caixa.appendChild(h);
+  /* OS DADOS DE SAUDE (o painel da 047 — o mesmo que o timer de 60 s atualiza pelo `.saude-emb[data-emb]`). */
+  caixa.appendChild(painelDeSaude(emb, (A.teto || {})[emb.id] || { chaves: [], aplicadas: [] }));
+  return caixa;
+}
+
+/* O CONTEUDO COMPLETO DA EMBARCACAO (era o cartao ate' a rodada 048): agora vive na TELA da embarcacao,
+   que abre ao clicar no cartao compacto. O corpo nao mudou — o que mudou foi ONDE ele e' montado. */
+function cartaoCompletoDaEmbarcacao(emb) {
   const caixa = document.createElement('div'); caixa.className = 'cartao-embarcacao';
   caixa.dataset.emb = emb.id;
   const h = document.createElement('h2');
@@ -3950,7 +4013,8 @@ async function recarregarCartaoDaEmbarcacao(embId) {
   if (r.ok) A.arvore = r.corpo || { empresas: [], embarcacoes_sem_empresa: [] };
   const emb = acharEmbarcacao(embId);
   if (!emb) return false;
-  no.replaceWith(cartaoDaEmbarcacao(emb));
+  /* Na TELA da embarcacao (rodada 049) o no' e' o cartao COMPLETO; na lista da empresa, o compacto. */
+  no.replaceWith(A.embarcacaoId === embId ? cartaoCompletoDaEmbarcacao(emb) : cartaoDaEmbarcacao(emb));
   A.marca = assinaturaTelas();
   return true;
 }
@@ -3967,6 +4031,7 @@ $('btn-atualizar').addEventListener('click', atualizar);
 document.querySelectorAll('.item[data-tela]').forEach((b) => b.addEventListener('click', () => {
   A.tela = b.dataset.tela;
   A.empresaId = null;   // clicar no menu volta para a LISTA de empresas (sai de dentro do cliente)
+  A.embarcacaoId = null;   // ...e tambem sai de dentro da EMBARCACAO (rodada 049)
   A.chaveRevelada = null;   // e a chave revelada nao fica pendurada na tela
   document.querySelectorAll('.item[data-tela]').forEach((x) => x.classList.toggle('on', x === b));
   desenhar(true);   // troca de tela pelo menu sempre redesenha

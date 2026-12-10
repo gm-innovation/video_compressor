@@ -162,6 +162,11 @@ def main() -> int:
                    pag.locator(".saude-emb button", has_text="ver o JSON do bordo").count() == 1)
 
             print("\n== 2. o admin comeca a digitar no cartao (sem salvar) e o bordo manda retrato novo ==")
+            # RODADA 049: o cartao da embarcacao ficou COMPACTO (foto + nome + saude), entao o campo de
+            # digitar (o nome da camera) mudou para a TELA da embarcacao. A garantia da 047 e' a mesma —
+            # e agora e' mais forte: o timer de 60 s nao pode apagar o que o admin digita NA TELA.
+            pag.locator(".cartes-embarcacoes .cartao-embarcacao").first.click()
+            pag.wait_for_selector("button:has-text('voltar')", timeout=ESPERA)
             campo_nome = pag.locator("input.nome-camera").first
             campo_nome.fill("Proa de teste (nao salva)")
             campo_nome.blur()

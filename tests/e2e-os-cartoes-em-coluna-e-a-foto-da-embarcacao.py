@@ -319,9 +319,16 @@ def main() -> int:
                                    ".gridTemplateColumns")
             n_col = len([x for x in colunas.split(" ") if x.strip()])
             checar("o grid das embarcacoes tem 2 colunas numa janela de 1440 px", n_col == 2, colunas)
+            # RODADA 049: o cartao da embarcacao ficou COMPACTO (foto + nome + saude) e o conteudo
+            # completo (o editar, a foto, o HD, a licenca, as cameras) mudou para a TELA da embarcacao,
+            # que abre ao clicar no cartao. Este teste antigo passou a ENTRAR na embarcacao antes de
+            # procurar o formulario — a garantia dele (o formulario no topo, a foto no topo) e' a mesma.
             cartao = pag.locator(".cartes-embarcacoes .cartao-embarcacao").first
+            cartao.click()
+            pag.wait_for_selector(".linha-form button:has-text('voltar')", timeout=ESPERA)
+            cartao = pag.locator(".cartao-embarcacao").first
             cartao.locator("button", has_text="editar embarcação").first.click()
-            pag.wait_for_selector(".cartes-embarcacoes .cartao-embarcacao .form-edicao", timeout=ESPERA)
+            pag.wait_for_selector(".cartao-embarcacao .form-edicao", timeout=ESPERA)
             filhos = cartao.evaluate("c => [...c.children].map(n => n.tagName + '.' + (n.className || ''))")
             i_h2 = next((i for i, n in enumerate(filhos) if n.startswith("H2")), -1)
             checar("o formulario de editar a EMBARCACAO nasce logo ABAIXO DO TITULO (o defeito medido: era o 12o)",

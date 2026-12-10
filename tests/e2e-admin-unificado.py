@@ -212,6 +212,12 @@ def main() -> int:
             pag.locator(".cartao-empresa").filter(has_text="Petrobras").locator("text=Abrir").first.click()
             checar("a pagina da empresa abre com a embarcacao dela",
                    esperar_texto(pag, "PSV LECSOR I"), palco(pag)[:200].replace("\n", " | "))
+            # RODADA 049: o cartao da embarcacao ficou COMPACTO (so' foto + nome + saude) e o conteudo
+            # completo (o resumo, a chave, as cameras) mudou para a TELA da embarcacao, que abre ao clicar.
+            pag.locator(".cartes-embarcacoes .cartao-embarcacao").filter(has_text="PSV LECSOR I").first.click()
+            pag.wait_for_selector("button:has-text('voltar')", timeout=20000)
+            checar("o cartao da embarcacao abre a TELA dela (rodada 049)",
+                   "voltar" in palco(pag).lower(), palco(pag)[:120].replace("\n", " | "))
             checar("a embarcacao carrega o resumo de cameras",
                    "Câmeras: 2" in palco(pag), palco(pag)[:300].replace("\n", " | "))
             checar("e o campo de gerar a CHAVE fica na embarcacao (dono: 'gero a chave na embarcacao')",

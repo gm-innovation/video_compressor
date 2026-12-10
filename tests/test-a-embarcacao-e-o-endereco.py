@@ -151,6 +151,10 @@ def main() -> int:
             pag.fill("#eb-nome", "Embarcação do Endereço")
             pag.fill("#eb-terra", END)
             pag.click("text=Cadastrar embarcação")
+            # RODADA 049: o cartao da embarcacao ficou COMPACTO — a nota "Lado terra desta embarcacao"
+            # mudou para a TELA da embarcacao, que abre ao clicar no cartao. Clicar antes de procurar.
+            pag.wait_for_selector(".cartes-embarcacoes .cartao-embarcacao", timeout=ESPERA)
+            pag.locator(".cartes-embarcacoes .cartao-embarcacao").filter(has_text=EMB).first.click()
             pag.wait_for_function(
                 "() => document.querySelector('#tela').innerText.includes('Lado terra desta embarcação')",
                 timeout=ESPERA)

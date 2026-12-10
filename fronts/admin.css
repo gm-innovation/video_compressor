@@ -76,6 +76,12 @@ dialog.json-bordo pre.json-do-bordo{background:#070c14;border:1px solid var(--bo
 .cartes-empresas{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:12px;align-items:start}
 .cartes-embarcacoes{display:grid;grid-template-columns:repeat(auto-fill,minmax(560px,1fr));gap:12px;align-items:start}
 .cartes-empresas .cartao-empresa,.cartes-embarcacoes .cartao-embarcacao{margin:0}
+/* O CARTAO COMPACTO DA EMBARCACAO (rodada 049): so' foto + nome + saude, e o cartao INTEIRO abre a tela
+   da embarcacao. O cursor de mao e o realce no passar o mouse dizem isso sem precisar de mais um botao. */
+.cartao-embarcacao-compacto{cursor:pointer}
+.cartao-embarcacao-compacto:hover{border-left-color:var(--azul);box-shadow:0 2px 10px rgba(0,0,0,.18)}
+.cartao-embarcacao-compacto:focus-visible{outline:2px solid var(--azul);outline-offset:2px}
+.cartao-embarcacao-compacto .foto-embarcacao{height:120px}
 .logo-empresa{display:block;max-width:150px;max-height:54px;object-fit:contain;margin:0 0 8px}
 .foto-embarcacao{display:block;width:100%;height:160px;object-fit:cover;border-radius:8px;margin:0 0 10px}
 .campo-imagem{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:6px 0 2px}
