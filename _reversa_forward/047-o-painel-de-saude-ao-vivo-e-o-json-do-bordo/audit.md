@@ -50,7 +50,7 @@ verdade, **13 checagens, 0 falhas**:
 
 ## 5. Fecho (sync)
 
-- Commit **`<sha>`** no `main`. **Sem bump/release** (a regra do dono).
+- Commit **`cd3cb86`** no `main`. **Sem bump/release** (a regra do dono).
 - Deploy terra (VPS 8085): `admin/admin.js` + `fronts/admin.css` (backups `*.antes-047`, `node --check`,
   `/api/saude`). **Sem** migração (não há mudança de banco).
 - Vault + Reversa `sync`.

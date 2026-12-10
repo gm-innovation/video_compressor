@@ -1,8 +1,8 @@
 {
   "schema-version": 1,
-  "feature-dir": "_reversa_forward/046-a-marca-do-admin-vence-o-anuncio",
-  "feature-id": "046-a-marca-do-admin-vence-o-anuncio",
-  "short-name": "a-marca-do-admin-vence-o-anuncio",
+  "feature-dir": "_reversa_forward/047-o-painel-de-saude-ao-vivo-e-o-json-do-bordo",
+  "feature-id": "047-o-painel-de-saude-ao-vivo-e-o-json-do-bordo",
+  "short-name": "o-painel-de-saude-ao-vivo-e-o-json-do-bordo",
   "started-at": "2026-12-10T00:00:00-03:00",
   "updated-at": "2026-12-10T00:00:00-03:00",
   "current-stage": "sync",
@@ -15,19 +15,19 @@
     "audit"
   ],
   "artifacts": {
-    "requirements": "_reversa_forward/046-a-marca-do-admin-vence-o-anuncio/requirements.md",
-    "roadmap": "_reversa_forward/046-a-marca-do-admin-vence-o-anuncio/roadmap.md",
-    "actions": "_reversa_forward/046-a-marca-do-admin-vence-o-anuncio/actions.md",
-    "audit": "_reversa_forward/046-a-marca-do-admin-vence-o-anuncio/audit.md"
+    "requirements": "_reversa_forward/047-o-painel-de-saude-ao-vivo-e-o-json-do-bordo/requirements.md",
+    "roadmap": "_reversa_forward/047-o-painel-de-saude-ao-vivo-e-o-json-do-bordo/roadmap.md",
+    "actions": "_reversa_forward/047-o-painel-de-saude-ao-vivo-e-o-json-do-bordo/actions.md",
+    "audit": "_reversa_forward/047-o-painel-de-saude-ao-vivo-e-o-json-do-bordo/audit.md"
   },
-  "hermes-plan": ".hermes/plans/2026-12-10-camera-sem-sinal-nao-aparece-na-tela.md",
+  "hermes-plan": ".hermes/plans/2026-12-10-o-painel-de-saude-ao-vivo-e-o-json-do-bordo.md",
   "feature-anterior": {
-    "feature-dir": "_reversa_forward/045-o-seletor-de-embarcacoes-e-o-endereco-do-terra",
-    "short-name": "o-seletor-de-embarcacoes-e-o-endereco-do-terra"
+    "feature-dir": "_reversa_forward/046-a-marca-do-admin-vence-o-anuncio",
+    "short-name": "a-marca-do-admin-vence-o-anuncio"
   },
-  "round": "sem versao nova (VERSION segue 0.66.0) — a marca do admin ('transmite / nao transmite') vence o anuncio do bordo: a camera desativada no admin nao volta sozinha para a tela do cliente",
-  "note": "Dono verbatim: 'na area do admin eu devo poder marcar a camera se transmite ou nao' + 'fiz a selecao de uma embarcacao e apareceu novamente a AFN-USB na tela de transmissoes ao vivo'. CAUSA (medida na VPS): nao era a selecao — o _anuncio_bordo (ground/api.py) gravava ativo=excluded.ativo, entao o anuncio periodico do bordo desfazia a marca do admin em ~3 min (desativada 12:35:21, reanunciada 12:38:41 -> ativo=1). CORRECAO: coluna nova cameras.ativo_definido_pelo_admin (padrao do tipo_definido_pelo_admin); ao marcar no admin grava-se ativo+ativo_definido_pelo_admin=1, e o _anuncio_bordo passa a ativo=CASE WHEN cameras.ativo_definido_pelo_admin=1 THEN cameras.ativo ELSE excluded.ativo END — onde o admin decidiu o bordo nao manda mais; onde ninguem decidiu o bordo segue propondo. O cartao da camera passa ao vocabulario do dono ('transmite'/'nao transmitir'; mesma rota). VETADO pelo dono: a deteccao automatica por TELA PRETA (fica so a marca manual). Provas vermelho->verde: tests/test-a-camera-que-o-admin-desativou-nao-volta.py (15/15; vermelho = 6 falhas, entre elas 'o anuncio NAO trouxe a camera de volta (ativo segue 1)'). Regressao 042/043/044/045 + e2e-admin-unificado verde; vermelho PRE-EXISTENTE test-camera-desativar (2, identico no HEAD). Commit 68b3dca; deploy na VPS (backups *.antes-046, migracao cameras.ativo_definido_pelo_admin PRESENTE, /api/saude 200); conferido de fora em 187.127.60.250:8085; vault 20-runbooks/2026-12-10-a-marca-do-admin-vence-o-anuncio-do-bordo-046.md; SEM release (regra do dono).",
-  "feature": "a-marca-do-admin-vence-o-anuncio",
+  "round": "sem versao nova (VERSION segue 0.66.0) — o painel de saude da embarcacao se atualiza SOZINHO a cada 60 s (refresco cirurgico: troca so' o no' `.saude-emb[data-emb]`, nunca o cartao) e o JSON cru do bordo fica visivel num botao com <dialog> + copiar",
+  "note": "Dono verbatim: 'preciso que essas informacoes sejam atualizadas automaticamente a cada 60s, e tambem preciso poder visualizar o json enviado pelo bordo com essas informacoes'. CAUSA (medida na sonda scratch/sonda-047-painel.py, no navegador de verdade): nao era a coleta nem a rota — a tela 'Empresas e configuracao' esta em TELAS_DE_FORMULARIO (admin/admin.js:113) e o auto-refresh de 15 s retorna cedo nela (:184-195, de proposito: nao apagar o que o admin digita), entao o painel congelava ate' alguem apertar 'Atualizar' (CPU 10% seguia 10% sozinho depois de 20 s e virava 90% no clique manual). CORRECAO: timer de 60 s (o ritmo do intervalo_da_saude do bordo) que le /api/empresas e troca SO' o no' do painel (.saude-emb[data-emb]) de cada cartao — nunca o cartao; guarda digitandoNaTela(); a IDADE do retrato aparece ('ha 12 min'); e o botao 'ver o JSON do bordo' abre o retrato CRU (atual.retrato, que a rota GET /api/saude-do-bordo ja' entregava — saude_bordo.retrato, ground/api.py:2428/:4714) num <dialog> com copiar; sem rota nova e sem mudanca no bordo. Provas vermelho->verde: tests/e2e-o-painel-de-saude-ao-vivo-e-o-json-do-bordo.py (13/13; vermelho = painel congelado, sem idade, sem botao). Regressao 042-046 verde (e2e-admin-unificado, e2e-grade-no-icone, e2e-o-seletor-de-embarcacoes, test-a-camera-que-o-admin-desativou-nao-volta, test-teto-por-camera, test-o-botao-ligar-todas). Commit cd3cb86; deploy na VPS (backups *.antes-047, node --check, sem migracao, /api/saude 200); conferido de fora em 187.127.60.250:8085; vault 20-runbooks/2026-12-10-o-painel-de-saude-ao-vivo-e-o-json-do-bordo-047.md; SEM release (regra do dono).",
+  "feature": "o-painel-de-saude-ao-vivo-e-o-json-do-bordo",
   "closed-features": [
     {
       "feature-dir": "_reversa_forward/012-tela-de-gravacoes-os-seis-ajustes",
@@ -140,6 +140,13 @@
       "round": "sem versao nova (VERSION segue 0.66.0)",
       "closed-at": "2026-12-10",
       "note": "commit fcff3be; deploy na VPS (backups *.antes-045, migracao clientes.terra_url); vault d0eb1e0; sem release (regra do dono: nao empacotar antes do teste dele)"
+    },
+    {
+      "feature-dir": "_reversa_forward/046-a-marca-do-admin-vence-o-anuncio",
+      "short-name": "a-marca-do-admin-vence-o-anuncio",
+      "round": "sem versao nova (VERSION segue 0.66.0)",
+      "closed-at": "2026-12-10",
+      "note": "commit 68b3dca (+ aea1d4f do sync); deploy na VPS (backups *.antes-046, migracao cameras.ativo_definido_pelo_admin); vault 10fcb85; sem release (regra do dono)"
     }
   ],
   "paused-features": [
@@ -175,5 +182,5 @@
       "note": "D1-D4 PUBLICADAS (commit 97ebbdf, release v0.64.0): o rele do gravador e por camera. D5 (a agulha da fita) ABERTO — nao medido (a sonda no navegador real parou no login do app). Pausada em 09/12/2026 para abrir a 036 a pedido do dono (a troca de camera avisa + a grafia)."
     }
   ],
-  "nota": "Dono verbatim: 'na area do admin eu devo poder marcar a camera se transmite ou nao' + 'fiz a selecao de uma embarcacao e apareceu novamente a AFN-USB na tela de transmissoes ao vivo'. CAUSA (medida na VPS): nao era a selecao — o _anuncio_bordo (ground/api.py) gravava ativo=excluded.ativo, entao o anuncio periodico do bordo desfazia a marca do admin em ~3 min (desativada 12:35:21, reanunciada 12:38:41 -> ativo=1). CORRECAO: coluna nova cameras.ativo_definido_pelo_admin (padrao do tipo_definido_pelo_admin); ao marcar no admin grava-se ativo+ativo_definido_pelo_admin=1, e o _anuncio_bordo passa a ativo=CASE WHEN cameras.ativo_definido_pelo_admin=1 THEN cameras.ativo ELSE excluded.ativo END — onde o admin decidiu o bordo nao manda mais; onde ninguem decidiu o bordo segue propondo. O cartao da camera passa ao vocabulario do dono ('transmite'/'nao transmitir'; mesma rota). VETADO pelo dono: a deteccao automatica por TELA PRETA (fica so a marca manual). Provas vermelho->verde: tests/test-a-camera-que-o-admin-desativou-nao-volta.py (15/15; vermelho = 6 falhas, entre elas 'o anuncio NAO trouxe a camera de volta (ativo segue 1)'). Regressao 042/043/044/045 + e2e-admin-unificado verde; vermelho PRE-EXISTENTE test-camera-desativar (2, identico no HEAD). Commit 68b3dca; deploy na VPS (backups *.antes-046, migracao cameras.ativo_definido_pelo_admin PRESENTE, /api/saude 200); conferido de fora em 187.127.60.250:8085; vault 20-runbooks/2026-12-10-a-marca-do-admin-vence-o-anuncio-do-bordo-046.md; SEM release (regra do dono)."
+  "nota": "Dono verbatim: 'preciso que essas informacoes sejam atualizadas automaticamente a cada 60s, e tambem preciso poder visualizar o json enviado pelo bordo com essas informacoes'. CAUSA (medida na sonda scratch/sonda-047-painel.py, no navegador de verdade): nao era a coleta nem a rota — a tela 'Empresas e configuracao' esta em TELAS_DE_FORMULARIO (admin/admin.js:113) e o auto-refresh de 15 s retorna cedo nela (:184-195, de proposito: nao apagar o que o admin digita), entao o painel congelava ate' alguem apertar 'Atualizar' (CPU 10% seguia 10% sozinho depois de 20 s e virava 90% no clique manual). CORRECAO: timer de 60 s (o ritmo do intervalo_da_saude do bordo) que le /api/empresas e troca SO' o no' do painel (.saude-emb[data-emb]) de cada cartao — nunca o cartao; guarda digitandoNaTela(); a IDADE do retrato aparece ('ha 12 min'); e o botao 'ver o JSON do bordo' abre o retrato CRU (atual.retrato, que a rota GET /api/saude-do-bordo ja' entregava — saude_bordo.retrato, ground/api.py:2428/:4714) num <dialog> com copiar; sem rota nova e sem mudanca no bordo. Provas vermelho->verde: tests/e2e-o-painel-de-saude-ao-vivo-e-o-json-do-bordo.py (13/13; vermelho = painel congelado, sem idade, sem botao). Regressao 042-046 verde (e2e-admin-unificado, e2e-grade-no-icone, e2e-o-seletor-de-embarcacoes, test-a-camera-que-o-admin-desativou-nao-volta, test-teto-por-camera, test-o-botao-ligar-todas). Commit cd3cb86; deploy na VPS (backups *.antes-047, node --check, sem migracao, /api/saude 200); conferido de fora em 187.127.60.250:8085; vault 20-runbooks/2026-12-10-o-painel-de-saude-ao-vivo-e-o-json-do-bordo-047.md; SEM release (regra do dono)."
 }
