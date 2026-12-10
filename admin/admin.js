@@ -3398,31 +3398,191 @@ function cartaoDaEmbarcacao(emb) {
 
 /* O CONTEUDO COMPLETO DA EMBARCACAO (era o cartao ate' a rodada 048): agora vive na TELA da embarcacao,
    que abre ao clicar no cartao compacto. O corpo nao mudou — o que mudou foi ONDE ele e' montado. */
+/* UMA SEÇÃO DA TELA DA EMBARCAÇÃO (rodada 050). Cinco seções com título substituem a pilha de doze
+   blocos irmãos que o dono chamou de "bem bagunçada" (medido: 1188 x 2136 px, 12 filhos sem `<h3>`).
+   Cada seção é `section.bloco-emb[data-secao]` com `header > h3 + .conta` e um `.corpo`. */
+function blocoDaEmbarcacao(nome, titulo, conta) {
+  const s = document.createElement('section');
+  s.className = 'bloco-emb'; s.dataset.secao = nome;
+  const cab = document.createElement('header');
+  const h = document.createElement('h3'); h.textContent = titulo; cab.appendChild(h);
+  const c = document.createElement('span'); c.className = 'conta'; c.textContent = conta || '';
+  cab.appendChild(c);
+  s.appendChild(cab);
+  const corpo = document.createElement('div'); corpo.className = 'corpo'; s.appendChild(corpo);
+  return { secao: s, corpo, cab, conta: c };
+}
+
+/* UMA LINHA DE AÇÃO: rótulo · controle · explicação. Substitui a `.linha-form` que dividia em partes
+   IGUAIS e espremia a explicação em 33% da linha (medido: a nota da varredura com 34 px de altura e a
+   frase cortada no meio). */
+function linhaDeAcao(rotulo, controles, explicacao) {
+  const l = document.createElement('div'); l.className = 'linha-acao';
+  const r = document.createElement('div'); r.className = 'rot'; r.textContent = rotulo; l.appendChild(r);
+  const c = document.createElement('div'); c.className = 'ctrl';
+  for (const x of [].concat(controles)) if (x) c.appendChild(x);
+  l.appendChild(c);
+  const e = document.createElement('div'); e.className = 'exp';
+  if (explicacao) e.appendChild(typeof explicacao === 'string' ? document.createTextNode(explicacao) : explicacao);
+  l.appendChild(e);
+  return l;
+}
+
+/* A FAIXA DE NÚMEROS DO BLOCO DE GRAVAÇÃO (rodada 050 — emenda do dono, verbatim, 10/12/2026: "o bloco
+   de gravação precisa também de quantidade de espaço utilizado, não apenas percentual"). O `%` que
+   aparecia sozinho era do DISCO INTEIRO; aqui ficam os GB: o que a GRAVAÇÃO ocupa (`hd_radar_bytes`, na
+   mesma régua da cota: 1024³, como em `textoDaGravacao`), o que o disco tem livre e o estado. Sem
+   retrato = "sem medida" — nunca um zero com cara de saúde. */
+function faixaDaGravacao(emb) {
+  const s = emb.saude || {};
+  const cx = document.createElement('div'); cx.className = 'numeros';
+  const GB = 1024 * 1024 * 1024;
+  const numero = (v) => {
+    if (v === null || v === undefined || v === '' || Number.isNaN(Number(v))) return null;
+    /* vírgula decimal e ponto de milhar, como o dono viu no mockup aprovado ("12,3 GB", "1.000,0 GB") */
+    const [inteiro, decimal] = Number(v).toFixed(1).split('.');
+    return inteiro.replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ',' + decimal;
+  };
+  const grau = (pct) => (pct === null ? '' : (pct >= 90 ? ' ruim' : (pct >= 80 ? ' alerta' : '')));
+  const card = (rot, valor, unidade, sub, pct) => {
+    const c = document.createElement('div'); c.className = 'num-card';
+    const r = document.createElement('div'); r.className = 'rot'; r.textContent = rot; c.appendChild(r);
+    const v = document.createElement('div'); v.className = 'val'; v.textContent = valor || '—';
+    if (unidade && valor) { const u = document.createElement('small'); u.textContent = unidade; v.appendChild(u); }
+    c.appendChild(v);
+    const sb = document.createElement('div'); sb.className = 'sub'; sb.textContent = sub || ''; c.appendChild(sb);
+    if (pct !== null && pct !== undefined && !Number.isNaN(pct)) {
+      const barra = document.createElement('div'); barra.className = 'barra' + grau(pct);
+      const i = document.createElement('i'); i.style.width = Math.max(0, Math.min(100, pct)) + '%';
+      barra.appendChild(i); c.appendChild(barra);
+    }
+    cx.appendChild(c);
+    return c;
+  };
+
+  /* 1 — o que a GRAVAÇÃO ocupa (a pergunta do dono) */
+  const bytes = s.hd_radar_bytes;
+  const mediu = !(bytes === null || bytes === undefined || bytes === '');
+  const usadoGb = mediu ? Number(bytes) / GB : null;
+  const cota = (s.hd_escolha_cota_gb === null || s.hd_escolha_cota_gb === undefined || s.hd_escolha_cota_gb === '')
+    ? null : Number(s.hd_escolha_cota_gb);
+  const pctCota = (mediu && cota) ? 100 * usadoGb / cota : null;
+  card('Usado pela gravação', mediu ? numero(usadoGb) : null, 'GB',
+    mediu ? (cota ? 'de ' + numero(cota) + ' GB de cota · ' + Math.round(pctCota) + '%'
+                  : 'sem cota definida (usa o disco inteiro)')
+          : 'o bordo ainda não mandou o retrato', pctCota);
+
+  /* 2 — o disco do radar: livre, total e o que já está ocupado */
+  const livre = (s.disco_livre_gb !== undefined && s.disco_livre_gb !== null) ? s.disco_livre_gb : s.hd_radar_livre_gb;
+  const total = (s.disco_total_gb !== undefined && s.disco_total_gb !== null) ? s.disco_total_gb : s.hd_radar_total_gb;
+  const pctDisco = (s.disco_usado_pct !== undefined && s.disco_usado_pct !== null)
+    ? s.disco_usado_pct : s.hd_radar_usado_pct;
+  const usadoDisco = (total !== null && total !== undefined && livre !== null && livre !== undefined)
+    ? Number(total) - Number(livre) : null;
+  card('Livre no disco do radar', numero(livre), 'GB',
+    (livre !== null && total !== null && total !== undefined && livre !== undefined)
+      ? 'de ' + numero(total) + ' GB' + (usadoDisco !== null ? ' · ' + numero(usadoDisco) + ' GB usados (' + numero(pctDisco) + '%)' : '')
+      : 'o bordo ainda não mediu o disco',
+    (pctDisco !== null && pctDisco !== undefined) ? Number(pctDisco) : null);
+
+  /* 3 — a gravação contínua, no estado REAL do bordo */
+  const gravando = (s.discos || []).find((d) => d && d.gravando);
+  card('Gravação contínua', gravando ? 'gravando' : ((s.discos || []).length ? 'parada' : null), '',
+    gravando ? 'no HD do radar · gravador no ar' : ((s.discos || []).length ? 'o gravador não está no ar' : 'sem retrato do bordo'),
+    null);
+  return cx;
+}
+
 function cartaoCompletoDaEmbarcacao(emb) {
   const caixa = document.createElement('div'); caixa.className = 'cartao-embarcacao';
   caixa.dataset.emb = emb.id;
-  const h = document.createElement('h2');
-  h.appendChild(document.createTextNode(emb.nome + ' — ' + emb.id + '  '));
-  const se = emb.saude && emb.saude.estado;
-  h.appendChild(seloDe(tomDaSaude(se), se === 'ok' ? 'saúde ok' : (se === 'atencao' ? 'atenção'
-    : (se ? 'problema' : 'sem retorno do bordo'))));
+
+  /* ---------- CABEÇALHO ---------- */
+  const cabecalho = document.createElement('div'); cabecalho.className = 'cab-emb';
   /* A FOTO DA EMBARCACAO no cartao (rodada 048, dono 10/12/2026: "quero poder inserir a foto da
      embarcacao"). O `?v=` e' a HORA da troca (senao o navegador guardaria a foto velha). */
   if (emb.tem_foto) {
     const foto = document.createElement('img'); foto.className = 'foto-embarcacao';
     foto.alt = 'foto de ' + emb.nome;
     foto.src = '/api/embarcacoes/' + encodeURIComponent(emb.id) + '/foto?v=' + encodeURIComponent(emb.foto_em || '');
-    caixa.appendChild(foto);
+    cabecalho.appendChild(foto);
   }
-  caixa.appendChild(h);
-  if (emb.terra_url) {
-    caixa.appendChild(notaDe('Lado terra desta embarcação: ' + emb.terra_url
-      + ' — é este endereço que a chave leva para o PC de captura.'));
-  }
-  /* EDITAR a embarcação (dono, 25/11/2026): nome e IDENTIFICADOR (D3, renomeável). D4: só admin. */
+  const ide = document.createElement('div'); ide.className = 'cab-id';
+  const h = document.createElement('h2');
+  h.textContent = emb.nome + ' — ' + emb.id + ' ';
+  const se = emb.saude && emb.saude.estado;
+  h.appendChild(seloDe(tomDaSaude(se), se === 'ok' ? 'saúde ok' : (se === 'atencao' ? 'atenção'
+    : (se ? 'problema' : 'sem retorno do bordo'))));
+  ide.appendChild(h);
+  /* O RESUMO que ficava como uma nota solta no fim do cartão vem para o cabeçalho — é "qual é esta
+     embarcação", não uma seção. */
+  const meta = document.createElement('div'); meta.className = 'meta';
+  const separa = () => {
+    if (!meta.childNodes.length) return;
+    const sp = document.createElement('span'); sp.className = 'seg'; sp.textContent = '·'; meta.appendChild(sp);
+  };
+  /* "5 câmeras" — o NÚMERO em destaque e o rótulo colado nele */
+  const pedaco = (valor, rotulo, colado) => {
+    if (valor === null || valor === undefined || valor === '') return;
+    separa();
+    const s = document.createElement('span');
+    const b = document.createElement('b'); b.textContent = String(valor); s.appendChild(b);
+    s.appendChild(document.createTextNode((colado ? '' : ' ') + rotulo));
+    meta.appendChild(s);
+  };
+  /* "app 0.66.0" — o rótulo primeiro e o VALOR em destaque */
+  const pedacoAoContrario = (rotulo, valor) => {
+    if (valor === null || valor === undefined || valor === '') return;
+    separa();
+    const s = document.createElement('span');
+    s.appendChild(document.createTextNode(rotulo + ' '));
+    const b = document.createElement('b'); b.textContent = String(valor); s.appendChild(b);
+    meta.appendChild(s);
+  };
+  const r = emb.resumo || {};
+  pedaco(r.cameras, 'câmeras');
+  pedaco(r.no_ar, 'no ar');
+  pedaco(r.ativas, 'ativas');
+  pedaco(r.envios_mortos, 'envios mortos');
+  pedaco(r.achadas_pela_varredura, 'achadas pela varredura');
+  const vApp = (emb.saude || {}).versao_app;
+  pedacoAoContrario('app', vApp);
+  ide.appendChild(meta);
+  cabecalho.appendChild(ide);
+  const acoesDoTopo = document.createElement('div'); acoesDoTopo.className = 'cab-acoes';
+  cabecalho.appendChild(acoesDoTopo);
+  caixa.appendChild(cabecalho);
+
+  /* O FORMULÁRIO DE EDITAR abre aqui — logo abaixo do cabeçalho, na largura toda do bloco (rodada 048). */
+  const zonaDoForm = document.createElement('div'); zonaDoForm.className = 'zona-form';
+  caixa.appendChild(zonaDoForm);
+
+  /* ---------- AS CINCO SEÇÕES ---------- */
+  const secTransmissao = blocoDaEmbarcacao('transmissao', 'Transmissão');
+  const secGravacao = blocoDaEmbarcacao('gravacao', 'Gravação · HD do radar');
+  const secCameras = blocoDaEmbarcacao('cameras', 'Câmeras',
+    (emb.cameras || []).length + ' encontradas · ' + ((emb.resumo || {}).no_ar || 0) + ' no ar');
+  /* "expandir todos": com as câmeras recolhidas o admin vê a frota inteira de uma vez; quando ele quer
+     conferir os ajustes de todas, um clique abre todas (e outro recolhe). */
+  const btExpandir = botao('expandir todos', 'mini', () => {
+    const cams = Array.from(secCameras.corpo.querySelectorAll('details.cam'));
+    /* só alterna quando TODAS já estão abertas — com uma ou duas abertas o clique continua sendo
+       "expandir todos" (senão o botão fecharia justamente o que o admin quis ver) */
+    const todosAbertos = cams.length > 0 && cams.every((d) => d.open);
+    for (const d of cams) d.open = !todosAbertos;
+    btExpandir.textContent = todosAbertos ? 'expandir todos' : 'recolher todos';
+  });
+  btExpandir.className = 'acao mini sec-mini';
+  secCameras.cab.appendChild(btExpandir);
+  const secSaude = blocoDaEmbarcacao('saude', 'Saúde do PC de captura');
+  const secLicenca = blocoDaEmbarcacao('licenca', 'Licença do PC de captura');
+  for (const s of [secTransmissao, secGravacao, secCameras, secSaude, secLicenca]) caixa.appendChild(s.secao);
+  /* a emenda do dono: quantidade, não só percentual — os GB vêm antes do painel do HD */
+  secGravacao.corpo.appendChild(faixaDaGravacao(emb));
+  /* EDITAR a embarcação (dono, 25/11/2026): nome e IDENTIFICADOR (D3, renomeável). D4: só admin.
+     O botão vive no CABEÇALHO (à direita) e o formulário abre logo abaixo dele, na largura toda. */
   if (A.usuario.papel === 'admin') {
-    const ae = document.createElement('div'); ae.className = 'linha-form';
-    ae.appendChild(botao('editar embarcação', 'mini', () => formularioDeEdicao(caixa, [
+    acoesDoTopo.appendChild(botao('editar embarcação', 'sec', () => formularioDeEdicao(zonaDoForm, [
       { chave: 'nome', rotulo: 'Nome da embarcação', valor: emb.nome, max: 120 },
       { chave: 'id_novo', rotulo: 'Identificador (renomeável)', valor: emb.id, max: 64 },
       { chave: 'terra_url', rotulo: 'Endereço do lado terra (https://… — vazio = o da instalação)',
@@ -3437,12 +3597,11 @@ function cartaoCompletoDaEmbarcacao(emb) {
       mostrarRecado(r.ok ? ('embarcação atualizada: ' + ((r.corpo && r.corpo.id) || emb.id))
         : 'recusado: ' + ((r.corpo && r.corpo.erro) || JSON.stringify(r.corpo)), !r.ok);
     })));
-    caixa.appendChild(ae);
     /* O TETO DE TRANSMISSÃO SAIU DAQUI (dono, 09/12/2026: "isso precisa ser definido por câmera, não
        por embarcação e nem por empresa"). O campo agora vive no CARTÃO DE CADA CÂMERA — a mesma chave
        (`teto_s`), publicada com o `camera_id` da câmera — e vazio = sem limite (a transmissão segue
-       enquanto a tela do cliente estiver aberta). Ver `cartaoDaCamera`. */
-    caixa.appendChild(notaDe('o teto de transmissão é por câmera — veja o cartão de cada câmera abaixo'));
+       enquanto a tela do cliente estiver aberta). Ver `cartaoDaCamera`. A nota mora na seção Câmeras. */
+    secCameras.corpo.appendChild(notaDe('o teto de transmissão é por câmera — veja o cartão de cada câmera abaixo'));
 
     /* REFAZER VARREDURA (dono, 26/11/2026): "nesta tela preciso também de um botão para refazer
        varredura, para que caso tenha sido removida uma câmera por engano, ou não estão aparecendo
@@ -3461,17 +3620,17 @@ function cartaoCompletoDaEmbarcacao(emb) {
       mostrarRecado(r.ok ? ('varredura pedida ao PC de captura (v' + (((r.corpo || {}).versao) || '?')
         + '): ele inclui só as câmeras que faltam') : 'recusado: ' + JSON.stringify(r.corpo), !r.ok);
     });
+    btVarrer.className = 'acao sec';
     /* O que o botão faz, nas palavras do dono — para ninguém achar que ele "remonta" a configuração. */
     btVarrer.title = 'só entram as câmeras que ainda não aparecem; nada já configurado é mexido';
-    cv.appendChild(btVarrer);
-    cv.appendChild(notaDe('só entram as câmeras que ainda não aparecem; nada já configurado é mexido.'));
-    const notaVarrer = document.createElement('span'); notaVarrer.className = 'nota';
+    secTransmissao.corpo.appendChild(linhaDeAcao('Varredura das câmeras', btVarrer,
+      'Só entram as câmeras que ainda não aparecem; nada já configurado é mexido.'));
+    const notaVarrer = document.createElement('div'); notaVarrer.className = 'nota';
     notaVarrer.textContent = pedidoVarrer
       ? ('pedido: ' + pedidoVarrer.valor + (aplicVarrer && aplicVarrer.versao >= pedidoVarrer.versao
           ? ' — o bordo: ' + (aplicVarrer.motivo || 'aplicado') : ' — aguardando o bordo'))
       : 'nunca pedido';
-    cv.appendChild(notaVarrer);
-    caixa.appendChild(cv);
+    secTransmissao.corpo.appendChild(notaVarrer);
 
     /* GRAVAÇÃO CONTÍNUA DO RADAR (dono, 26/11/2026: "sim, botão ligar/desligar + indicador"). A chave é da
        EMBARCAÇÃO (quem grava é o PC de captura dela) e o valor é 0/1; o bordo OLHA, aplica e confirma. O
@@ -3492,8 +3651,8 @@ function cartaoCompletoDaEmbarcacao(emb) {
           : 'recusado: ' + ((r.corpo && r.corpo.erro) || JSON.stringify(r.corpo)), !r.ok);
       });
     btGrav.title = 'o radar grava o tempo todo no HD do PC de captura; quando o disco enche, o bloco mais antigo sai';
-    cg.appendChild(btGrav);
-    const notaGrav = document.createElement('span'); notaGrav.className = 'nota';
+    if (desejaGrav && gravLigada) btGrav.className = 'acao perigo';
+    const notaGrav = document.createElement('div'); notaGrav.className = 'nota';
     notaGrav.textContent = desejaGrav
       ? ((gravLigada ? 'gravação contínua: publicada LIGADA' : 'gravação contínua: publicada DESLIGADA') + ' — '
         + (aplicGrav && aplicGrav.versao >= desejaGrav.versao
@@ -3502,8 +3661,22 @@ function cartaoCompletoDaEmbarcacao(emb) {
             : 'aguardando o bordo')
         + avisoDeVersao(cfgGrav))
       : 'gravação contínua do radar: nada publicado (nasce DESLIGADA)';
-    cg.appendChild(notaGrav);
-    caixa.appendChild(cg);
+    /* O ESTADO EM CHIPS (rodada 050): a nota crua do bordo era uma parede de texto no meio dos botões;
+       agora o resumo é legível num relance e o texto técnico vive no `<details>`. */
+    const chipsGrav = document.createElement('div'); chipsGrav.className = 'chips';
+    chipsGrav.appendChild(seloDe(desejaGrav ? (gravLigada ? 'ok' : 'neutro') : 'neutro',
+      desejaGrav ? (gravLigada ? 'publicada LIGADA' : 'publicada DESLIGADA') : 'nada publicado'));
+    chipsGrav.appendChild(seloDe(aplicGrav && desejaGrav && aplicGrav.versao >= desejaGrav.versao ? 'ok' : 'neutro',
+      aplicGrav && desejaGrav && aplicGrav.versao >= desejaGrav.versao
+        ? 'bordo: ' + (String(aplicGrav.valor) === '1' ? 'gravando' : 'parada') : 'bordo: aguardando'));
+    if (vApp) chipsGrav.appendChild(seloDe('neutro', 'app ' + vApp));
+    const detGrav = document.createElement('details'); detGrav.className = 'resumo';
+    const sumGrav = document.createElement('summary'); sumGrav.textContent = 'detalhe técnico do bordo';
+    const preGrav = document.createElement('pre'); preGrav.textContent = notaGrav.textContent;
+    detGrav.appendChild(sumGrav); detGrav.appendChild(preGrav);
+    secTransmissao.corpo.appendChild(linhaDeAcao('Gravação contínua do radar', btGrav,
+      'O radar de óleo grava sem parar no HD do bordo, independente de quem está assistindo.'));
+    secTransmissao.corpo.appendChild(linhaDeAcao('Estado publicado', chipsGrav, detGrav));
 
     /* QUAL DISCO E QUANTO DELE (dono, 27/11/2026: "precisamos definir qual disco e quanto dele será
        utilizado para gravação" / "o PC mede e propõe" / cota em GB / "um disco só fica nele, com dois ou
@@ -3702,18 +3875,20 @@ function cartaoCompletoDaEmbarcacao(emb) {
          de "sem câmeras" fica UMA vez, na lista de câmeras abaixo. */
       if (camsDaEmb.length) painel.appendChild(c2.c);
     }
-    caixa.appendChild(painel);
-    if (ehAdmin) caixa.appendChild(acoes);
+    secGravacao.corpo.appendChild(painel);
+    if (ehAdmin) secGravacao.corpo.appendChild(acoes);
   }
-  caixa.appendChild(notaDe('Câmeras: ' + emb.resumo.cameras + ' · no ar: ' + emb.resumo.no_ar
-    + ' · ativas: ' + emb.resumo.ativas
-    + (emb.resumo.envios_mortos ? ' · envios mortos: ' + emb.resumo.envios_mortos + ' (motivo na telemetria)' : '')
-    + (emb.resumo.achadas_pela_varredura ? ' · achadas pela varredura: ' + emb.resumo.achadas_pela_varredura : '')));
+  /* O RESUMO da embarcação (câmeras / no ar / ativas / envios mortos) subiu para o CABEÇALHO — aqui
+     virava uma nota solta no meio do cartão. */
   /* A config publicada desta embarcação (a MESMA que o bloco da gravação contínua leu lá dentro): o painel
      de saúde usa ela para ACUSAR o app de captura velho (o dono, 26/11/2026). `cfgGrav` nasce dentro do
      bloco do admin, então aqui se lê de novo de A.teto — a fonte é a mesma. */
-  caixa.appendChild(painelDeSaude(emb, (A.teto || {})[emb.id] || { chaves: [], aplicadas: [] }));
-  caixa.appendChild(fichaLicenca(emb));
+  secSaude.corpo.appendChild(painelDeSaude(emb, (A.teto || {})[emb.id] || { chaves: [], aplicadas: [] }));
+  if (emb.terra_url) {
+    secLicenca.corpo.appendChild(notaDe('Lado terra desta embarcação: ' + emb.terra_url
+      + ' — é este endereço que a chave leva para o PC de captura.'));
+  }
+  secLicenca.corpo.appendChild(fichaLicenca(emb));
   const cams = document.createElement('div'); cams.className = 'cartes-cameras';
   for (const c of emb.cameras) cams.appendChild(cartaoDaCamera(c, emb));
   if (!emb.cameras.length) {
@@ -3721,7 +3896,7 @@ function cartaoCompletoDaEmbarcacao(emb) {
       + 'manda as câmeras encontradas com o nome do dispositivo — elas aparecem aqui, com o nome, para '
       + 'você configurar e ligar.'));
   }
-  caixa.appendChild(cams);
+  secCameras.corpo.appendChild(cams);
   return caixa;
 }
 
@@ -3793,11 +3968,96 @@ function caixaDaChave(chave) {
   return d;
 }
 
+/* ============================================================================ O PLAYER DE TESTE DA CÂMERA
+   (rodada 050 — emenda do dono, verbatim, 10/12/2026: "nas câmeras poderia poder abrir um player para eu
+   testar, ao invés de eu precisar abrir o monitoramento da frota para ver ao vivo").
+
+   Ele NÃO inventa um caminho de vídeo: reusa `ligarCameraNoAdmin` (pede a sessão ao bordo) e
+   `window.Video.ligar` (o mesmo player do Monitoramento da frota), e ao fechar chama
+   `pararCameraNoAdmin` — a câmera não fica ligada por esquecimento. O bordo só transmite com alguém
+   assistindo, então a janela diz "aguardando o bordo ligar esta câmera…" em vez de mostrar tela preta
+   muda, e enquanto espera relê a árvore a cada 4 s (o bordo leva alguns segundos). */
+function abrirPlayerAoVivo(c, emb) {
+  const velho = document.getElementById('player-ao-vivo-da-camera');
+  if (velho) { try { velho.close(); } catch (e) { /* já fechada */ } velho.remove(); }
+  const dlg = document.createElement('dialog');
+  dlg.className = 'janela-ao-vivo'; dlg.id = 'player-ao-vivo-da-camera';
+  dlg.dataset.cam = c.id; dlg.dataset.emb = (emb || {}).id || '';
+  const cab = document.createElement('header');
+  const t = document.createElement('h3');
+  t.textContent = (c.rotulo || c.id)
+    + ((c.tipo && c.tipo !== 'camera') ? ' · ' + String(c.tipo).toUpperCase() : '');
+  cab.appendChild(t);
+  cab.appendChild(botao('parar e fechar', 'sec', () => dlg.close()));
+  dlg.appendChild(cab);
+  const corpo = document.createElement('div'); corpo.className = 'corpo';
+  const v = document.createElement('video');
+  v.muted = true; v.autoplay = true; v.playsInline = true; v.className = 'video-ao-vivo';
+  corpo.appendChild(v);
+  const aviso = document.createElement('div'); aviso.className = 'aviso-ao-vivo';
+  corpo.appendChild(aviso);
+  dlg.appendChild(corpo);
+  document.body.appendChild(dlg);
+
+  const ligar = () => {
+    const id = 'adm-cam-' + c.id;
+    v.dataset.admId = id;
+    try { window.Video.ligar(id, c.id, v); } catch (e) { /* sem player: fica o aviso */ }
+    aviso.className = 'aviso-ao-vivo no-ar';
+    aviso.textContent = 'no ar — a transmissão para quando você fechar esta janela';
+  };
+  if (c.no_ar) ligar();
+  else {
+    aviso.textContent = 'aguardando o bordo ligar esta câmera… (a imagem sobe em alguns segundos)';
+    ligarCameraNoAdmin(c.id, null, null);
+  }
+  const tique = setInterval(async () => {
+    const tid = SESSAO_AO_VIVO[c.id];
+    if (tid) {
+      api('/api/transmissao/' + tid + '/batimento', { method: 'POST', body: '{}' })
+        .catch(() => { /* volta no próximo */ });
+    }
+    if (v.dataset.admId) return;              /* já está tocando: nada a reler */
+    const r = await api('/api/empresas');
+    if (!r.ok) return;
+    const arv = r.corpo || {};
+    let achada = null;
+    const procurar = (cams) => { for (const x of (cams || [])) if (x.id === c.id) achada = x; };
+    for (const e of (arv.empresas || [])) for (const b of (e.embarcacoes || [])) procurar(b.cameras);
+    for (const b of (arv.embarcacoes_sem_empresa || [])) procurar(b.cameras);
+    if (achada && achada.no_ar) ligar();
+  }, 4000);
+
+  let fechou = false;
+  const fim = () => {
+    if (fechou) return;
+    fechou = true;
+    clearInterval(tique);
+    if (v.dataset.admId) { try { window.Video.parar(v.dataset.admId); } catch (e) { /* sem player */ } }
+    if (SESSAO_AO_VIVO[c.id]) pararCameraNoAdmin(c.id, null, null);
+    dlg.remove();
+  };
+  dlg.addEventListener('close', fim);
+  dlg.addEventListener('cancel', fim);
+  dlg.showModal();
+}
+
 function cartaoDaCamera(c, emb) {
-  const caixa = document.createElement('div'); caixa.className = 'cartao-camera' + (c.no_ar ? ' no-ar' : '');
+  /* A CÂMERA É UM `<details>` (rodada 050 — o dono: a tela estava "bagunçada e alguns elementos
+     espremidos"; com 7 câmeras abertas a seção media 1140 px de 2136, 53% do cartão). A LINHA DE CIMA
+     fica sempre visível: nome, fluxo, selos e o "testar ao vivo"; os ajustes abrem ali mesmo. Nada foi
+     removido — o que era a parede de campos virou o corpo recolhível. */
+  const caixa = document.createElement('details'); caixa.className = 'cartao-camera cam' + (c.no_ar ? ' no-ar' : '');
   /* Marcador ESTÁVEL do cartão: é o que deixa recarregar SÓ este cartão depois de uma ação (e devolver
      o foco no campo certo depois de um redesenho). Sem ele, dez cartões seriam indistinguíveis. */
   caixa.dataset.cam = c.id; caixa.dataset.emb = emb.id;
+  const sum = document.createElement('summary'); sum.className = 'cam-topo';
+  /* O `<summary>` abre/fecha ao clique — mas o NOME é um campo de texto: clicar nele (para digitar) não
+     pode recolher a câmera. Controles de dentro do resumo não alternam o `<details>`. */
+  sum.addEventListener('click', (ev) => {
+    if (ev.target.closest('input, button, select, textarea, a')) ev.preventDefault();
+  });
+  caixa.appendChild(sum);
   const topo = document.createElement('div'); topo.className = 'linha-form linha-nome';
   const nome = document.createElement('input');
   nome.type = 'text'; nome.value = c.rotulo || ''; nome.maxLength = 120; nome.className = 'nome-camera';
@@ -3812,7 +4072,7 @@ function cartaoDaCamera(c, emb) {
     if (r.ok) mostrarRecado('nome salvo e publicado para o PC de captura: ' + r.corpo.rotulo, false);
     else mostrarRecado('recusado: ' + ((r.corpo && r.corpo.erro) || JSON.stringify(r.corpo)), true);
   }));
-  caixa.appendChild(topo);
+  sum.appendChild(topo);
 
   const selos = document.createElement('div'); selos.className = 'linha-selos';
   selos.appendChild(seloDe(c.no_ar ? 'ok' : 'neutro', c.no_ar ? 'no ar' : 'fora do ar'));
@@ -3827,11 +4087,26 @@ function cartaoDaCamera(c, emb) {
      empresas — radar de óleo e FLIR. O selo deixa o admin conferir num relance o que ele declarou. */
   if (c.tipo === 'radar') selos.appendChild(seloDe('alerta', 'radar de óleo'));
   else if (c.tipo === 'flir') selos.appendChild(seloDe('alerta', 'FLIR (térmica)'));
-  caixa.appendChild(selos);
+  sum.appendChild(selos);
+  /* EMENDA DO DONO (10/12/2026, verbatim): "nas câmeras poderia poder abrir um player para eu testar, ao
+     invés de eu precisar abrir o monitoramento da frota para ver ao vivo". O botão abre o player da
+     CÂMERA aqui mesmo, sem sair da tela — os mesmos `ligarCameraNoAdmin`/`pararCameraNoAdmin` do
+     Monitoramento da frota, para não haver dois caminhos de vídeo. */
+  const btVivo = botao('▶ testar ao vivo', 'mini', (ev) => {
+    if (ev && ev.stopPropagation) ev.stopPropagation();
+    abrirPlayerAoVivo(c, emb);
+  });
+  btVivo.className = 'acao mini b-vivo';
+  btVivo.title = 'abre a imagem desta câmera agora, sem ir para o monitoramento da frota';
+  sum.appendChild(btVivo);
+
+  /* o corpo recolhível: o que antes era uma parede de campos abertos */
+  const corpo = document.createElement('div'); corpo.className = 'cam-corpo';
+  caixa.appendChild(corpo);
 
   const enc = c.encoder || {};
   const alvo = String(c.alvo || '').replace(/k$/i, '');
-  caixa.appendChild(notaDe('fluxo ' + c.fluxo_id + ' · qualidade de envio ' + (alvo || '—') + ' kbps'
+  corpo.appendChild(notaDe('fluxo ' + c.fluxo_id + ' · qualidade de envio ' + (alvo || '—') + ' kbps'
     + (enc.codec ? ' · ' + enc.codec + (enc.resolucao ? ' ' + enc.resolucao : '') + (enc.fps ? ' ' + enc.fps + ' fps' : '') : '')
     + ' · ' + (c.estado && c.estado.estado ? c.estado.estado
         + (Number(c.estado.gravando_medido || 0) ? (Number(c.estado.gravando || 0) ? ' (gravando a bordo)' : '') : '') : 'sem retorno do bordo')
@@ -3841,7 +4116,7 @@ function cartaoDaCamera(c, emb) {
     + (c.leitores ? ' · ' + c.leitores + ' espectador(es) aqui' : '')));
   const des = (c.config.desejada || []).map((x) => x.chave + '=' + x.valor + ' (v' + x.versao + ')').join(' · ');
   const apl = (c.config.aplicada || []).map((x) => x.chave + '=' + x.valor + (x.motivo ? ' [' + x.motivo + ']' : '')).join(' · ');
-  caixa.appendChild(notaDe('publicado ao bordo: ' + (des || 'nada ainda') + (apl ? '  |  o bordo aplicou: ' + apl : '')));
+  corpo.appendChild(notaDe('publicado ao bordo: ' + (des || 'nada ainda') + (apl ? '  |  o bordo aplicou: ' + apl : '')));
 
   const acoes = document.createElement('div'); acoes.className = 'linha-form';
   acoes.appendChild(botao(c.ativo ? 'não transmitir' : 'transmitir', 'mini', async () => {
@@ -3956,7 +4231,7 @@ function cartaoDaCamera(c, emb) {
         : 'recusado: ' + ((r.corpo && r.corpo.erro) || JSON.stringify(r.corpo)), !r.ok);
     }));
   }
-  caixa.appendChild(acoes);
+  corpo.appendChild(acoes);
   return caixa;
 }
 
@@ -3984,6 +4259,9 @@ async function recarregarCartao(camId) {
   const achado = acharNaArvore(camId);
   if (!achado) return false;
   const novo = cartaoDaCamera(achado.camera, achado.emb);
+  /* O `<details>` da câmera (rodada 050): se estava aberto, o novo nasce aberto — quem acabou de mexer
+     num campo não vê a câmera se fechar sozinha. */
+  if (no.tagName === 'DETAILS' && no.open) novo.open = true;
   no.replaceWith(novo);
   A.marca = assinaturaTelas();   // a tela já reflete o que acabou de ser lido: o timer não precisa avisar
   return true;
@@ -4013,8 +4291,12 @@ async function recarregarCartaoDaEmbarcacao(embId) {
   if (r.ok) A.arvore = r.corpo || { empresas: [], embarcacoes_sem_empresa: [] };
   const emb = acharEmbarcacao(embId);
   if (!emb) return false;
-  /* Na TELA da embarcacao (rodada 049) o no' e' o cartao COMPLETO; na lista da empresa, o compacto. */
-  no.replaceWith(A.embarcacaoId === embId ? cartaoCompletoDaEmbarcacao(emb) : cartaoDaEmbarcacao(emb));
+  /* Na TELA da embarcacao (rodada 049) o no' e' o cartao COMPLETO; na lista da empresa, o compacto.
+     Rodada 050: as câmeras que estavam ABERTAS continuam abertas depois do redesenho. */
+  const abertas = new Set(Array.from(no.querySelectorAll('details.cam[open]')).map((d) => d.dataset.cam));
+  const novo = A.embarcacaoId === embId ? cartaoCompletoDaEmbarcacao(emb) : cartaoDaEmbarcacao(emb);
+  for (const d of novo.querySelectorAll('details.cam')) if (abertas.has(d.dataset.cam)) d.open = true;
+  no.replaceWith(novo);
   A.marca = assinaturaTelas();
   return true;
 }

@@ -88,3 +88,84 @@ dialog.json-bordo pre.json-do-bordo{background:#070c14;border:1px solid var(--bo
 .campo-imagem label{flex:0 0 100%;font-size:12px;color:var(--texto2)}
 .campo-imagem input[type=file]{font-size:12px;color:var(--texto2);max-width:280px}
 .previa-imagem{width:104px;height:62px;object-fit:contain;border-radius:8px;border:1px solid var(--borda2);background:#0b1220}
+
+/* ---------------- A RENOVAÇÃO DA TELA DA EMBARCAÇÃO (rodada 050, dono 10/12/2026) ----------------
+   O pedido, verbatim: "a tela de detalhes da embarcação está bem bagunçada e alguns elementos
+   espremidos, precisa criar um plano de renovação de UI/UX". O que estava medido: cartão de 1188 x
+   2136 px com 12 filhos diretos e NENHUMA seção, câmeras ocupando 1140 px (53% do cartão) e a nota da
+   varredura espremida em 33% da linha (34 px de altura, frase cortada no meio). Agora: cabeçalho
+   (foto 96 px + nome + meta + "editar" à direita) e CINCO seções com título — Transmissão · Gravação ·
+   Câmeras · Saúde · Licença — com as linhas de ação em colunas fixas (240 · controle · explicação). */
+.cab-emb{display:grid;grid-template-columns:96px minmax(0,1fr) auto;gap:14px;align-items:center;margin:0 0 10px}
+.cab-emb .foto-embarcacao{width:96px;height:96px;margin:0;border-radius:10px;object-fit:cover}
+.cab-id{min-width:0}
+.cab-id h2{margin:0 0 5px;font-size:19px;line-height:1.25;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.cab-emb .meta{display:flex;flex-wrap:wrap;gap:6px;font-size:12.5px;color:var(--texto2)}
+.cab-emb .meta b{color:var(--texto);font-weight:700}
+.cab-emb .meta .seg{color:#3b4a63}
+.cab-acoes{display:flex;gap:8px;align-items:center}
+.zona-form:empty{display:none}
+.bloco-emb{border-top:1px solid var(--borda);padding:12px 0 2px}
+.bloco-emb > header{display:flex;align-items:baseline;gap:10px;margin:0 0 8px}
+.bloco-emb h3{margin:0;font-size:12.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--texto2);
+  font-family:'Space Grotesk',sans-serif;font-weight:700}
+.bloco-emb .conta{margin-left:auto;font-size:12px;color:var(--texto2)}
+.bloco-emb .corpo{display:flex;flex-direction:column;gap:8px}
+.linha-acao{display:grid;grid-template-columns:240px minmax(0,1fr);gap:4px 14px;align-items:center;padding:4px 0}
+.linha-acao .rot{font-size:12.5px;color:var(--texto2)}
+.linha-acao .ctrl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;min-width:0}
+.linha-acao .exp{grid-column:2;font-size:12.5px;color:var(--texto2);line-height:1.45}
+.linha-acao .exp:empty{display:none}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+details.resumo{font-size:12px;color:var(--texto2)}
+details.resumo summary{cursor:pointer}
+details.resumo pre{margin:6px 0 0;padding:8px 10px;background:#0b1220;border:1px solid var(--borda);
+  border-radius:8px;font-size:11.5px;white-space:pre-wrap;word-break:break-word;color:var(--texto2)}
+/* a emenda do dono — quantidade, não só percentual — em três números de GB */
+.numeros{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:2px 0 4px}
+.numeros .num-card{background:var(--painel);border:1px solid var(--borda);border-radius:10px;padding:10px 12px;min-width:0}
+.numeros .rot{font-size:11.5px;letter-spacing:.04em;text-transform:uppercase;color:var(--texto2)}
+.numeros .val{font-size:23px;font-weight:700;font-family:'Space Grotesk',sans-serif;margin-top:2px;line-height:1.15}
+.numeros .val small{font-size:13px;font-weight:600;color:var(--texto2);margin-left:4px}
+.numeros .sub{font-size:11.5px;color:var(--texto2);margin-top:3px;line-height:1.35}
+.barra{height:5px;border-radius:99px;background:#16202f;margin-top:8px;overflow:hidden}
+.barra i{display:block;height:100%;background:var(--azul)}
+.barra.alerta i{background:#f59e0b}
+.barra.ruim i{background:var(--ruim)}
+/* AS CÂMERAS EM `<details>`: a linha de cima sempre visível, os ajustes recolhidos */
+.cartao-embarcacao .cartes-cameras{grid-template-columns:repeat(auto-fill,minmax(520px,1fr));align-items:start}
+.cam-corpo{align-items:stretch}
+.cam-corpo > button{width:auto;align-self:flex-start}
+details.cam.cartao-camera{padding:0}
+details.cam > summary.cam-topo{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding:8px 10px;
+  cursor:pointer;list-style:none}
+details.cam > summary.cam-topo::-webkit-details-marker{display:none}
+details.cam > summary.cam-topo::before{content:'▸';color:var(--texto2);font-size:13px;line-height:1;
+  transition:transform .15s ease}
+details.cam[open] > summary.cam-topo::before{transform:rotate(90deg)}
+details.cam > summary.cam-topo .linha-nome{display:flex;flex:1 1 140px;min-width:120px;gap:8px;
+  align-items:center;margin:0}
+details.cam > summary.cam-topo .linha-nome input{min-width:110px;width:100%}
+/* os botoes do corpo com largura NATURAL (nao esticados na celula do grid) */
+.cam-corpo .linha-form > button{justify-self:start;width:auto}
+details.cam > summary.cam-topo .linha-selos{margin:0}
+details.cam > summary.cam-topo .b-vivo{flex:0 0 auto}
+details.cam > summary.cam-topo button{white-space:nowrap}
+.cam-corpo{padding:2px 10px 10px;display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--borda);
+  margin-top:6px;padding-top:8px}
+/* hierarquia dos botões: primário (marca) · secundário · perigo */
+button.acao.sec{background:#182231;border-color:var(--borda2)}
+button.acao.perigo{background:#2a1214;border-color:#5c1f22;color:#fca5a5}
+button.acao.sec-mini{padding:4px 9px;font-size:11.5px;background:#182231;border-color:var(--borda2)}
+/* O PLAYER DE TESTE DA CÂMERA (emenda do dono: "nas câmeras poderia poder abrir um player para eu
+   testar, ao invés de eu precisar abrir o monitoramento da frota para ver ao vivo") */
+dialog.janela-ao-vivo{background:var(--painel2);color:var(--texto);border:1px solid var(--borda2);
+  border-radius:14px;width:min(860px,94vw);max-width:860px;padding:0}
+dialog.janela-ao-vivo::backdrop{background:rgba(4,7,12,.72)}
+dialog.janela-ao-vivo header{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--borda)}
+dialog.janela-ao-vivo header h3{margin:0;font-size:15px;font-family:'Space Grotesk',sans-serif;flex:1}
+dialog.janela-ao-vivo .corpo{padding:14px 16px 16px}
+dialog.janela-ao-vivo video.video-ao-vivo{display:block;width:100%;aspect-ratio:16/9;background:#05080e;
+  border-radius:10px;border:1px solid var(--borda)}
+dialog.janela-ao-vivo .aviso-ao-vivo{margin-top:10px;font-size:13px;color:var(--texto2)}
+dialog.janela-ao-vivo .aviso-ao-vivo.no-ar{color:var(--ok)}

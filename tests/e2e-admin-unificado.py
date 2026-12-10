@@ -218,8 +218,10 @@ def main() -> int:
             pag.wait_for_selector("button:has-text('voltar')", timeout=20000)
             checar("o cartao da embarcacao abre a TELA dela (rodada 049)",
                    "voltar" in palco(pag).lower(), palco(pag)[:120].replace("\n", " | "))
-            checar("a embarcacao carrega o resumo de cameras",
-                   "Câmeras: 2" in palco(pag), palco(pag)[:300].replace("\n", " | "))
+            # RODADA 050: o resumo saiu da nota solta no fim do cartao e virou a linha de META do cabecalho.
+            meta = pag.locator(".cartao-embarcacao .cab-emb .meta").first.inner_text()
+            checar("a embarcacao carrega o resumo de cameras (no cabecalho, rodada 050)",
+                   "2 câmeras" in meta and "0 no ar" in meta and "2 ativas" in meta, meta)
             checar("e o campo de gerar a CHAVE fica na embarcacao (dono: 'gero a chave na embarcacao')",
                    "Gerar chave" in palco(pag))
 
@@ -250,8 +252,11 @@ def main() -> int:
             checar("e o cartao tem o menu de TIPO, vindo no valor atual da camera",
                    carta_cam01.locator('select[data-papel="tipo"]').input_value() == "camera",
                    f"{carta_cam01.locator('select[data-papel=\"tipo\"]').input_value()!r}")
+            # roda 050: o texto do ajuste vive no corpo RECOLHIDO do `<details>` — o inner_text do palco
+            # nao o alcanca, entao a leitura e' do card inteiro (textContent).
+            texto_cam = carta_cam01.text_content() or ""
             checar("e a qualidade aparece por extenso na ficha (sem 'k kbps')",
-                   "800 kbps" in corpo and "k kbps" not in corpo)
+                   "800 kbps" in texto_cam and "k kbps" not in texto_cam)
 
             print("\n== 4. dar NOME a camera publica o nome para o PC de captura ==")
             carta_varredura.locator("input.nome-camera").fill("Proa de boreste")
@@ -269,6 +274,13 @@ def main() -> int:
                    bool(rotulo) and rotulo[0] == "Proa de boreste", f"{rotulo}")
 
             print("\n== 5. escolher a qualidade de envio publica o alvo daquela camera ==")
+            # rodada 050: a camera nasce RECOLHIDA — o menu da qualidade vive no corpo do `<details>`,
+            # entao abrir a camera e' parte do caminho do admin (nao e' afrouxar a checagem).
+            for i in range(pag.locator(".cartao-camera").count()):
+                d = pag.locator(".cartao-camera").nth(i)
+                if not d.evaluate("n => n.open"):
+                    d.locator("summary.cam-topo").click(position={"x": 5, "y": 12})
+            pag.wait_for_timeout(300)
             carta_cam01.locator('select[data-papel="alvo"]').select_option("500")
             carta_cam01.locator("text=aplicar qualidade").click()
             checar("a tela confirma a qualidade publicada",

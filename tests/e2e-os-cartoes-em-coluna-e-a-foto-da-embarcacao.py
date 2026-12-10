@@ -329,13 +329,27 @@ def main() -> int:
             cartao = pag.locator(".cartao-embarcacao").first
             cartao.locator("button", has_text="editar embarcação").first.click()
             pag.wait_for_selector(".cartao-embarcacao .form-edicao", timeout=ESPERA)
-            filhos = cartao.evaluate("c => [...c.children].map(n => n.tagName + '.' + (n.className || ''))")
-            i_h2 = next((i for i, n in enumerate(filhos) if n.startswith("H2")), -1)
-            checar("o formulario de editar a EMBARCACAO nasce logo ABAIXO DO TITULO (o defeito medido: era o 12o)",
-                   i_h2 >= 0 and "form-edicao" in (filhos[i_h2 + 1] if len(filhos) > i_h2 + 1 else ""),
-                   str(filhos[:4]))
-            checar("e a FOTO fica acima do titulo (o topo do cartao)",
-                   i_h2 == 1 and filhos[0].startswith("IMG"), str(filhos[:3]))
+            # RODADA 050: a tela ganhou CABECALHO (foto + nome + meta) e cinco secoes. O que a 048 exigia
+            # continua valendo — o formulario nasce no TOPO, logo abaixo do cabecalho, antes de qualquer
+            # secao (era o 12o filho) — e a foto vai no cabecalho, a esquerda do nome.
+            onde = cartao.evaluate("""c => {
+                const f = c.querySelector('.form-edicao'), cab = c.querySelector('.cab-emb');
+                const sec = c.querySelector('section.bloco-emb');
+                if (!f) return null;
+                return {depois_do_cabecalho: f.getBoundingClientRect().top >= cab.getBoundingClientRect().bottom - 2,
+                        antes_da_1a_secao: f.getBoundingClientRect().top < sec.getBoundingClientRect().top};
+            }""")
+            checar("o formulario de editar a EMBARCACAO nasce logo ABAIXO DO CABECALHO (o defeito medido: era o 12o)",
+                   bool(onde) and onde["depois_do_cabecalho"] and onde["antes_da_1a_secao"], str(onde))
+            foto_no_cab = cartao.evaluate("""c => {
+                const i = c.querySelector('img.foto-embarcacao'), h2 = c.querySelector('h2');
+                return i ? {no_cabecalho: !!i.closest('.cab-emb'),
+                            a_esquerda_do_nome: i.getBoundingClientRect().left < h2.getBoundingClientRect().left}
+                         : null;
+            }""")
+            checar("e a FOTO fica no CABECALHO, a esquerda do nome",
+                   bool(foto_no_cab) and foto_no_cab["no_cabecalho"] and foto_no_cab["a_esquerda_do_nome"],
+                   str(foto_no_cab))
 
             print("\n== B4. a foto da embarcacao (subir pelo formulario e ver no cartao) ==")
             campo_foto = cartao.locator(".form-edicao input[type=file]")
@@ -348,7 +362,8 @@ def main() -> int:
             nat = cartao.locator("img.foto-embarcacao").first.evaluate("i => i.naturalWidth")
             checar("e a foto CARREGOU de verdade (naturalWidth > 0)", nat and nat > 0, f"naturalWidth={nat}")
             larg = cartao.locator("img.foto-embarcacao").first.evaluate("i => Math.round(i.getBoundingClientRect().width)")
-            checar("a foto ocupa a largura do cartao (nao e' um selo perdido)", larg and larg > 300, f"{larg}px")
+            checar("a foto fica QUADRADA no cabecalho (96 px), nao um selo perdido nem a faixa de 160 px de antes",
+                   bool(larg) and 80 <= larg <= 120, f"{larg}px")
 
             print("\n== B5. sem erro de javascript ==")
             checar("nenhum erro de JS na jornada inteira", not erros, "; ".join(erros[:3]))

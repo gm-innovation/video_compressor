@@ -305,6 +305,12 @@ def main() -> int:
             if not achou:
                 nota("empresas na tela: " + " | ".join(pag.locator(".cartao-empresa").all_inner_texts())[:300])
                 return 1
+            # RODADA 049/050: o cartao da LISTA e' compacto (so' foto + nome + saude); o bloco da
+            # gravacao continua (com a linha "publicada LIGADA") vive na TELA da embarcacao. Um clique a
+            # mais abre a tela — a checagem continua a mesma, no conteudo de verdade.
+            if not pag.locator(f"{cartao} button:has-text('voltar')").count():
+                pag.locator(cartao).first.click()
+                pag.wait_for_selector("button:has-text('voltar')", timeout=20000)
             pag.wait_for_function(
                 "s => /publicada LIGADA/.test((document.querySelector(s) || {}).textContent || '')",
                 arg=cartao, timeout=20000)
@@ -366,6 +372,12 @@ def main() -> int:
                 except Exception:  # noqa: BLE001
                     pag.click('button.item[data-tela="empresas"]')
                     pag.wait_for_selector(".cartao-empresa", timeout=10000)
+            # RODADA 049/050: o cartao da LISTA e' compacto (foto + nome + saude); o painel do HD, a cota
+            # e o seletor de disco vivem na TELA da embarcacao — um clique abre (o conteudo e' o mesmo).
+            if not pag.locator(f"{cartao} button:has-text('voltar')").count():
+                pag.locator(cartao).first.click()
+                pag.wait_for_selector("button:has-text('voltar')", timeout=20000)
+                pag.wait_for_timeout(400)
             pag.wait_for_function(
                 "s => /disco do radar/.test((document.querySelector(s) || {}).textContent || '')",
                 arg=cartao, timeout=20000)
@@ -376,9 +388,21 @@ def main() -> int:
                    "o cartão mostra a REDE medida agora (o dono: 'não tem disco e nem rede')")
             # 029/2 (dono, 08/12/2026: "cota de gravacao continua duplicada"): a cota NAO se repete na
             # linha de saude — ela vive 1x, no campo "cota de gravacao" do cartao do disco.
-            exigir(t9.lower().count("cota") == 1,
-                   "e a cota NAO se repete no cartao (vive 1x, no campo da escolha); veio %dx"
-                   % t9.lower().count("cota"))
+            # 029/2 — a DUPLICAÇÃO que o dono viu era a cota aparecendo TAMBÉM no painel de saúde. Na tela
+            # nova (050) a cota tem dois lugares com papéis distintos: o contexto de uso no bloco de
+            # gravação ("de 50,0 GB de cota · 25%", a emenda do dono) e o CAMPO que a escolhe. O painel de
+            # saúde continua sem repetir nada.
+            por_secao = pag.evaluate("""() => {
+                const t = (s) => ((document.querySelector('.cartao-embarcacao section.bloco-emb[data-secao='
+                                    + s + '] .corpo') || {}).innerText || '').toLowerCase();
+                return {saude: t('saude'), gravacao: t('gravacao')};
+            }""")
+            exigir(por_secao["saude"].count("cota") == 0,
+                   "e a cota NAO se repete no painel de SAUDE (era a duplicacao de 08/12); veio %dx"
+                   % por_secao["saude"].count("cota"))
+            exigir(por_secao["gravacao"].count("cota") >= 1 and por_secao["gravacao"].count("cota") <= 2,
+                   "a cota aparece no bloco de GRAVACAO so' como contexto de uso e como o campo da escolha"
+                   " (veio %dx)" % por_secao["gravacao"].count("cota"))
 
             # ---- 10. QUAL DISCO E QUANTO DELE: o admin escolhe da lista MEDIDA pelo próprio PC ---------
             sel9 = f"#hd-disco-{EMB}"
