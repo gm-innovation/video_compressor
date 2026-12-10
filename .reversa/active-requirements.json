@@ -1,8 +1,8 @@
 {
   "schema-version": 1,
-  "feature-dir": "_reversa_forward/047-o-painel-de-saude-ao-vivo-e-o-json-do-bordo",
-  "feature-id": "047-o-painel-de-saude-ao-vivo-e-o-json-do-bordo",
-  "short-name": "o-painel-de-saude-ao-vivo-e-o-json-do-bordo",
+  "feature-dir": "_reversa_forward/048-os-cartoes-em-coluna-e-a-foto-da-embarcacao",
+  "feature-id": "048-os-cartoes-em-coluna-e-a-foto-da-embarcacao",
+  "short-name": "os-cartoes-em-coluna-e-a-foto-da-embarcacao",
   "started-at": "2026-12-10T00:00:00-03:00",
   "updated-at": "2026-12-10T00:00:00-03:00",
   "current-stage": "sync",
@@ -15,19 +15,19 @@
     "audit"
   ],
   "artifacts": {
-    "requirements": "_reversa_forward/047-o-painel-de-saude-ao-vivo-e-o-json-do-bordo/requirements.md",
-    "roadmap": "_reversa_forward/047-o-painel-de-saude-ao-vivo-e-o-json-do-bordo/roadmap.md",
-    "actions": "_reversa_forward/047-o-painel-de-saude-ao-vivo-e-o-json-do-bordo/actions.md",
-    "audit": "_reversa_forward/047-o-painel-de-saude-ao-vivo-e-o-json-do-bordo/audit.md"
+    "requirements": "_reversa_forward/048-os-cartoes-em-coluna-e-a-foto-da-embarcacao/requirements.md",
+    "roadmap": "_reversa_forward/048-os-cartoes-em-coluna-e-a-foto-da-embarcacao/roadmap.md",
+    "actions": "_reversa_forward/048-os-cartoes-em-coluna-e-a-foto-da-embarcacao/actions.md",
+    "audit": "_reversa_forward/048-os-cartoes-em-coluna-e-a-foto-da-embarcacao/audit.md"
   },
-  "hermes-plan": ".hermes/plans/2026-12-10-o-painel-de-saude-ao-vivo-e-o-json-do-bordo.md",
+  "hermes-plan": ".hermes/plans/2026-12-10-o-formulario-de-editar-no-topo-do-bloco.md",
   "feature-anterior": {
-    "feature-dir": "_reversa_forward/046-a-marca-do-admin-vence-o-anuncio",
-    "short-name": "a-marca-do-admin-vence-o-anuncio"
+    "feature-dir": "_reversa_forward/047-o-painel-de-saude-ao-vivo-e-o-json-do-bordo",
+    "short-name": "o-painel-de-saude-ao-vivo-e-o-json-do-bordo"
   },
-  "round": "sem versao nova (VERSION segue 0.66.0) — o painel de saude da embarcacao se atualiza SOZINHO a cada 60 s (refresco cirurgico: troca so' o no' `.saude-emb[data-emb]`, nunca o cartao) e o JSON cru do bordo fica visivel num botao com <dialog> + copiar",
-  "note": "Dono verbatim: 'preciso que essas informacoes sejam atualizadas automaticamente a cada 60s, e tambem preciso poder visualizar o json enviado pelo bordo com essas informacoes'. CAUSA (medida na sonda scratch/sonda-047-painel.py, no navegador de verdade): nao era a coleta nem a rota — a tela 'Empresas e configuracao' esta em TELAS_DE_FORMULARIO (admin/admin.js:113) e o auto-refresh de 15 s retorna cedo nela (:184-195, de proposito: nao apagar o que o admin digita), entao o painel congelava ate' alguem apertar 'Atualizar' (CPU 10% seguia 10% sozinho depois de 20 s e virava 90% no clique manual). CORRECAO: timer de 60 s (o ritmo do intervalo_da_saude do bordo) que le /api/empresas e troca SO' o no' do painel (.saude-emb[data-emb]) de cada cartao — nunca o cartao; guarda digitandoNaTela(); a IDADE do retrato aparece ('ha 12 min'); e o botao 'ver o JSON do bordo' abre o retrato CRU (atual.retrato, que a rota GET /api/saude-do-bordo ja' entregava — saude_bordo.retrato, ground/api.py:2428/:4714) num <dialog> com copiar; sem rota nova e sem mudanca no bordo. Provas vermelho->verde: tests/e2e-o-painel-de-saude-ao-vivo-e-o-json-do-bordo.py (13/13; vermelho = painel congelado, sem idade, sem botao). Regressao 042-046 verde (e2e-admin-unificado, e2e-grade-no-icone, e2e-o-seletor-de-embarcacoes, test-a-camera-que-o-admin-desativou-nao-volta, test-teto-por-camera, test-o-botao-ligar-todas). Commit cd3cb86; deploy na VPS (backups *.antes-047, node --check, sem migracao, /api/saude 200); conferido de fora em 187.127.60.250:8085; vault 20-runbooks/2026-12-10-o-painel-de-saude-ao-vivo-e-o-json-do-bordo-047.md; SEM release (regra do dono).",
-  "feature": "o-painel-de-saude-ao-vivo-e-o-json-do-bordo",
+  "round": "sem versao nova (VERSION segue 0.66.0) — na tela admin>Empresas e configuracoes: os cartoes de empresa e de embarcacao em COLUNA (3 e 2 por linha), o formulario de editar nasce no TOPO do bloco, e a foto da embarcacao / a logo da empresa sobem pelo formulario, ficam no banco (BLOB) e aparecem no cartao do dono",
+  "note": "Dono verbatim: 'em admin>Empresas e configuracoes, preciso de cards das empresas, ao acessar a empresa, seleciono a embarcacao. quando clico em editar embarcacao, os campos de edicao aparecem na parte inferior, mas devem aparecer no topo do bloco' · 'quero os cards em coluna, em linha ocupa muito espaco sem necessidade, e quero poder inserir a foto da embarcacao' · 'okay, aprovado, mas quero inserir a logo da empresa no card da empresa e a foto da embarcacao no card da embarcacao'. CAUSA (medida no navegador real, 1440x900, util 1224 px): o .form-edicao era o ULTIMO filho do bloco (caixa.appendChild, admin/admin.js:2929) — 12o de 12 no cartao da embarcacao (y=1020 contra y=404 do titulo) e 5o de 5 no da empresa; e os cartoes de empresa/embarcacao tinham 1188 px de largura, 1 por linha. CORRECAO (A — tela): formularioDeEdicao entrega com titulo.insertAdjacentElement('afterend', f) (logo abaixo do h2, nos 3 chamadores); as listas ganham grade — .cartes-empresas (repeat(auto-fill,minmax(330px,1fr)), 3 colunas de 388 px) e .cartes-embarcacoes (minmax(560px,1fr), 2 de 588 px), com o cartao da embarcacao inteiro refluindo. CORRECAO (B — imagem): clientes.logo/embarcacoes.foto sao BLOB (no banco; teto de 4 MB; o tipo sai da ASSINATURA JPEG/PNG/WebP, nao do Content-Type), com as rotas gemeas POST/GET /api/(embarcacoes|clientes)/<id>/(foto|logo) — escrita so admin, corpo cru = os bytes (sem multipart), corpo vazio tira a imagem, GET com Content-Type + Cache-Control: private, max-age=60, 404 sem imagem e 404 cross-empresa; e o BLOB NUNCA vai no JSON — sem_blob() troca foto/logo pelo sinal tem_foto/tem_logo em toda rota de SELECT * (arvore_do_painel, GET /api/embarcacoes, GET /api/clientes; o ground/producao.py filtra o foto). O BORDO NAO MUDA (a imagem e' do lado terra). Provas vermelho->verde: tests/e2e-os-cartoes-em-coluna-e-a-foto-da-embarcacao.py (26/26; vermelho = rota da imagem 404, formulario 12o filho, cartoes de 1188 px) + regressao 046/047 + e2e-admin-unificado/e2e-saude-e-desempenho-na-area + 7 testes de servidor, zero regressao nova. Commit 6fdc2d3; deploy na VPS (*.antes-048; migracao das 6 colunas rodada no boot — PRAGMA confirma foto/foto_tipo/foto_em e logo/logo_tipo/logo_em; py_compile+node --check OK; /api/saude 200); conferido de fora em 187.127.60.250:8085 (GET .../foto sem login = 401, POST .../logo = 403); vault 20-runbooks/2026-12-10-os-cartoes-em-coluna-e-a-foto-da-embarcacao-048.md (7858cf3); SEM release (regra do dono).",
+  "feature": "os-cartoes-em-coluna-e-a-foto-da-embarcacao",
   "closed-features": [
     {
       "feature-dir": "_reversa_forward/012-tela-de-gravacoes-os-seis-ajustes",
@@ -147,6 +147,13 @@
       "round": "sem versao nova (VERSION segue 0.66.0)",
       "closed-at": "2026-12-10",
       "note": "commit 68b3dca (+ aea1d4f do sync); deploy na VPS (backups *.antes-046, migracao cameras.ativo_definido_pelo_admin); vault 10fcb85; sem release (regra do dono)"
+    },
+    {
+      "feature-dir": "_reversa_forward/047-o-painel-de-saude-ao-vivo-e-o-json-do-bordo",
+      "short-name": "o-painel-de-saude-ao-vivo-e-o-json-do-bordo",
+      "round": "sem versao nova (VERSION segue 0.66.0) — o painel de saude da embarcacao se atualiza SOZINHO a cada 60 s (refresco cirurgico: troca so' o no' `.saude-emb[data-emb]`, nunca o cartao) e o JSON cru do bordo fica visivel num botao com <dialog> + copiar",
+      "closed-at": "2026-12-10",
+      "note": "o painel de saude se atualiza sozinho (60 s, refresco cirurgico) e o JSON cru do bordo fica visivel num botao com <dialog> + copiar. Publicada: commit cd3cb86 + sync 8c10a3e, deploy na VPS (*.antes-047), vault d05bf22. SEM release (regra do dono)."
     }
   ],
   "paused-features": [
