@@ -298,7 +298,7 @@ const SUBS = {
   cameras: ['Câmeras', 'Câmera do produto aponta para um fluxo publicado; nunca guarda credencial de câmera.'],
   tempo: ['Tempo real', 'Como está a compressão, a velocidade de envio e a banda consumida e economizada, atualizando a cada 2 segundos.'],
   producao: ['Produção', 'Cards por embarcação e câmera: enviando/parado, média de compressão, banda utilizada e economizada, horas de streaming e disponibilidade — com filtro de período.'],
-  usuarios: ['Usuários', 'Só o administrador cadastra. Papéis: cliente (vê a empresa; o escopo por embarcação é definido em "escopo de acesso"), operador, administrador, técnico (captura a bordo) e observador (vê todas as empresas, só leitura).'],
+  usuarios: ['Usuários', 'Só o administrador cadastra, escolhendo o PAPEL (ele define onde a pessoa enxerga) e, no papel cliente, a EMPRESA. A coluna "Onde enxerga" diz se o acesso é TOTAL (todas as empresas), por EMPRESA (todas as embarcações dela) ou por EMBARCAÇÃO (só as marcadas) — clicar na linha abre o escopo e as embarcações da empresa.'],
   analises: ['Análises de vídeo', 'Contagem e eventos sobem de bordo (Fase 5) — sem agente a bordo a tela fica vazia.'],
   auditoria: ['Auditoria', 'Quem viu qual câmera, quando — e o que foi negado.'],
   marcas: ['Marcas e zonas', 'A linha de contagem e as zonas de risco que o agente de bordo usa, desenhadas aqui.'],
@@ -1002,113 +1002,387 @@ function telaTempoReal(t) {
   timerTempo = setInterval(() => { if (A.tela === 'tempo') carregar(); }, 2000);
 }
 
+/* ============================ A ÁREA DE USUÁRIOS (rodada 051) ============================
+   O dono, 10/12/2026, verbatim: "precisamos trabalhar agora na área de usuários, está meio bagunçado,
+   não sei qual papel é utilizado para cada tipo de usuário, não consigo diferenciar por empresa,
+   embarcação ou total". Três correções, e a REGRA DE PERMISSÃO NÃO MUDA (quem manda continua sendo
+   `pode_ver_embarcacao` no servidor):
+     1. o PAPEL e a EMPRESA são ESCOLHIDOS (select) — nunca digitados — e os cinco papéis viram cartões
+        que dizem onde enxergam, se operam e se configuram;
+     2. a tabela ganha a coluna "Onde enxerga", com as três naturezas: TOTAL, EMPRESA e EMBARCAÇÃO;
+     3. o escopo abre DENTRO da linha, não num painel no fim da página. */
+
+/* Os cinco papéis, no vocabulário do dono. Fonte: `ground/api.py` (PAPEIS_VE_TUDO, PAPEL_ADMIN,
+   PAPEL_CONFIGURA) e `pode_ver_embarcacao` — a legenda descreve o que o servidor JÁ faz. */
+const PAPEIS = [
+  { valor: 'cliente', rotulo: 'cliente',
+    enxerga: 'uma empresa — todas as embarcações dela, ou só as que você marcar',
+    opera: 'sim (transmissão e ao vivo)', configura: 'não' },
+  { valor: 'operador', rotulo: 'operador',
+    enxerga: 'todas as empresas e todas as embarcações',
+    opera: 'sim', configura: 'não' },
+  { valor: 'admin', rotulo: 'administrador',
+    enxerga: 'todas as empresas e todas as embarcações',
+    opera: 'sim', configura: 'sim (empresa, embarcação, câmera, usuário)' },
+  { valor: 'tecnico', rotulo: 'técnico',
+    enxerga: 'a conta do PC de captura (a bordo)',
+    opera: 'a bancada ("Enviar vídeo")', configura: 'não' },
+  { valor: 'observador', rotulo: 'observador',
+    enxerga: 'todas as empresas — só o radar de óleo e a FLIR',
+    opera: 'não (somente leitura)', configura: 'não' },
+];
+
+function papelInfo(valor) {
+  return PAPEIS.find((p) => p.valor === valor) || { valor, rotulo: valor, enxerga: '', opera: '', configura: '' };
+}
+
+/* Um `<select>` com rótulo — irmão do `campo()`, que só faz `<input>`. */
+function selecao(pai, id, rotulo, opcoes, valor) {
+  const d = document.createElement('div');
+  const l = document.createElement('label'); l.textContent = rotulo; l.setAttribute('for', id);
+  const s = document.createElement('select'); s.id = id;
+  for (const o of opcoes) {
+    const op = document.createElement('option'); op.value = o.valor; op.textContent = o.rotulo; s.appendChild(op);
+  }
+  if (valor !== undefined && valor !== null) s.value = valor;
+  d.appendChild(l); d.appendChild(s); pai.appendChild(d); return s;
+}
+
+/* O TEXTO da coluna "Onde enxerga" — a resposta literal à queixa. Devolve principal + selo + subtítulo. */
+function textoDoEscopo(l) {
+  const emp = l.empresa_nome || '';
+  const total = Number(l.total_da_empresa || 0);
+  if (l.escopo === 'todas_as_empresas') {
+    return l.papel === 'observador'
+      ? { principal: 'Todas as empresas', selo: 'leitura', tom: 'alerta', sub: 'só radar de óleo e FLIR' }
+      : { principal: 'Todas as empresas', selo: 'total', tom: 'ok', sub: 'não depende de empresa' };
+  }
+  if (l.escopo === 'bordo') {
+    return { principal: 'PC de captura (bordo)', selo: 'bancada', tom: 'ok', sub: 'a conta que captura' };
+  }
+  if (!emp) {
+    return { principal: '— sem empresa', selo: 'incompleto', tom: 'ruim',
+             sub: 'cliente sem empresa não enxerga nada' };
+  }
+  const n = Number(l.concedidas || 0);
+  if (l.escopo === 'todas_as_embarcacoes_da_empresa') {
+    return { principal: emp, selo: 'todas as embarcações', tom: 'ok',
+             sub: total + (total === 1 ? ' embarcação na empresa' : ' embarcações na empresa') };
+  }
+  if (l.escopo === 'uma_embarcacao_da_empresa') {
+    return { principal: emp, selo: '1 de ' + total, tom: 'alerta', sub: 'uma embarcação marcada' };
+  }
+  return { principal: emp, selo: n + ' de ' + total, tom: 'alerta', sub: 'algumas embarcações marcadas' };
+}
+
+function celulaDoEscopo(l) {
+  const t = textoDoEscopo(l);
+  const c = document.createElement('div'); c.className = 'escopo-cel';
+  const topo = document.createElement('div'); topo.className = 'escopo-topo';
+  const forte = document.createElement('b'); forte.textContent = t.principal;
+  topo.appendChild(forte);
+  topo.appendChild(seloDe(t.tom, t.selo));
+  c.appendChild(topo);
+  if (t.sub) { const s = document.createElement('div'); s.className = 'escopo-sub'; s.textContent = t.sub; c.appendChild(s); }
+  return c;
+}
+
 function telaUsuarios(t) {
   if (A.usuario.papel !== 'admin') { t.appendChild(recado('Somente o administrador do sistema vê e cria usuários.', true)); return; }
+
+  /* --- 1. a carteira em três números (Fase 5) ------------------------------------------------ */
+  const porPapel = {};
+  for (const u of A.usuarios) porPapel[u.papel] = (porPapel[u.papel] || 0) + 1;
+  const veemTudo = (porPapel.operador || 0) + (porPapel.admin || 0) + (porPapel.observador || 0);
+  const empresasComUsuario = new Set(A.usuarios.map((u) => u.cliente_id).filter(Boolean));
+  const numeros = document.createElement('div'); numeros.className = 'numeros';
+  const conta = (rot, val, sub) => {
+    const c = document.createElement('div'); c.className = 'num-card';
+    const r = document.createElement('div'); r.className = 'rot'; r.textContent = rot;
+    const v = document.createElement('div'); v.className = 'val'; v.textContent = String(val);
+    const s = document.createElement('div'); s.className = 'sub'; s.textContent = sub;
+    c.appendChild(r); c.appendChild(v); c.appendChild(s); numeros.appendChild(c);
+  };
+  conta('Usuários', A.usuarios.length,
+    (porPapel.cliente || 0) + ' cliente(s) · ' + ((porPapel.tecnico || 0)) + ' técnico(s)');
+  conta('Enxergam tudo', veemTudo, (porPapel.admin || 0) + ' administrador(es) · '
+    + (porPapel.operador || 0) + ' operador(es) · ' + (porPapel.observador || 0) + ' observador(es)');
+  conta('Empresas com usuário', empresasComUsuario.size,
+    A.clientes.filter((c) => empresasComUsuario.has(c.id)).map((c) => c.nome).join(' · ') || 'nenhuma');
+  t.appendChild(numeros);
+
+  /* --- 2. o cadastro guiado (Fases 1 e 4) ---------------------------------------------------- */
   const caixa = document.createElement('div'); caixa.className = 'caixa-form';
   caixa.appendChild(Object.assign(document.createElement('h2'), { textContent: 'Novo usuário' }));
-  // Quem cria usuário é o administrador — não existe cadastro pelo próprio usuário (dono, 17/11/2026).
-  caixa.appendChild(recado('Quem cadastra usuários é o administrador. Não existe cadastro pelo próprio usuário: '
-    + 'quem não estiver aqui não entra. "técnico" é a conta de quem captura a bordo (vê "Enviar vídeo" na bancada).', false));
+  // A frase "não existe cadastro pelo próprio usuário" e' contrato (tests/test-app-unico-por-papel.py):
+  // a tela diz isso desde 19/11/2026 e continua dizendo — agora com a escolha do papel e da empresa.
+  caixa.appendChild(recado('Quem cadastra usuários é o administrador. Não existe cadastro pelo próprio usuário. '
+    + 'Escolha o papel — ele define onde a pessoa enxerga — e, no papel cliente, a empresa.', false));
+
+  const cartoes = document.createElement('div'); cartoes.className = 'papeis';
+  const alvos = [];
+  for (const p of PAPEIS) {
+    const c = document.createElement('button'); c.type = 'button'; c.className = 'papel-card';
+    c.dataset.papel = p.valor;
+    const n = document.createElement('div'); n.className = 'papel-nome'; n.textContent = p.rotulo;
+    const e = document.createElement('div'); e.className = 'papel-linha'; e.textContent = 'enxerga: ' + p.enxerga;
+    const o = document.createElement('div'); o.className = 'papel-linha';
+    o.textContent = 'opera: ' + p.opera + ' · configura: ' + p.configura;
+    c.appendChild(n); c.appendChild(e); c.appendChild(o);
+    cartoes.appendChild(c); alvos.push(c);
+  }
+  caixa.appendChild(cartoes);
+
   const linha = document.createElement('div'); linha.className = 'linha-form'; caixa.appendChild(linha);
   const email = campo(linha, 'u-email', 'E-mail', '');
   const nome = campo(linha, 'u-nome', 'Nome', '');
-  const papel = campo(linha, 'u-papel', 'Papel (cliente | operador | admin | tecnico | observador)', 'cliente');
-  const cli = campo(linha, 'u-cliente', 'Cliente (só para papel cliente)', '');
-  const onde = document.createElement('div'); caixa.appendChild(onde);
-  caixa.appendChild(botao('Criar usuário', 'marca', async () => {
-    const r = await api('/api/usuarios', { method: 'POST', body: JSON.stringify({ email: email.value.trim(), nome: nome.value,
-      papel: papel.value.trim(), cliente_id: cli.value.trim() || null }) });
+  const papel = selecao(linha, 'u-papel', 'Papel', PAPEIS.map((p) => ({ valor: p.valor, rotulo: p.rotulo })), 'cliente');
+  const empresa = selecao(linha, 'u-empresa', 'Empresa (papel cliente)',
+    [{ valor: '', rotulo: '— escolha a empresa —' }]
+      .concat(A.clientes.map((c) => ({ valor: c.id, rotulo: c.nome }))), '');
+
+  const resumo = document.createElement('div'); resumo.className = 'papel-resumo';
+  caixa.appendChild(resumo);
+  const pintarPapel = () => {
+    const p = papelInfo(papel.value);
+    for (const c of alvos) c.classList.toggle('ativo', c.dataset.papel === papel.value);
+    resumo.textContent = p.rotulo + ' — enxerga ' + p.enxerga + '; opera ' + p.opera + '; configura ' + p.configura + '.';
+    // a EMPRESA só existe para o papel cliente: quem vê tudo não pertence a empresa nenhuma
+    empresa.parentElement.style.display = (papel.value === 'cliente') ? '' : 'none';
+    if (papel.value !== 'cliente') empresa.value = '';
+  };
+  papel.onchange = pintarPapel;
+  for (const c of alvos) c.onclick = () => { papel.value = c.dataset.papel; pintarPapel(); };
+  pintarPapel();
+
+  const acoes = document.createElement('div'); acoes.className = 'linha-acao-simples';
+  acoes.appendChild(botao('Criar usuário', 'marca', async () => {
+    if (papel.value === 'cliente' && !empresa.value) {
+      mostrarRecado('escolha a EMPRESA: um cliente sem empresa não enxerga nada.', true); return;
+    }
+    const r = await api('/api/usuarios', { method: 'POST', body: JSON.stringify({
+      email: email.value.trim(), nome: nome.value, papel: papel.value,
+      cliente_id: papel.value === 'cliente' ? empresa.value : null }) });
     await atualizar();
-    if (r.ok) mostrarRecado('usuário criado: ' + r.corpo.email
+    if (r.ok) mostrarRecado('usuário criado: ' + r.corpo.email + ' (' + papel.value + ')'
       + (r.corpo.supabase && r.corpo.supabase !== 'ok' && r.corpo.supabase !== 'atualizado'
-        ? ' — ATENÇÃO: a credencial não subiu para o Supabase (' + r.corpo.supabase + '); use "redefinir senha" quando a rede voltar'
+        ? ' — ATENÇÃO: a credencial não subiu para o Supabase (' + r.corpo.supabase
+          + '); use "redefinir senha" quando a rede voltar'
         : ''), false, r.corpo.senha_inicial);
     else mostrarRecado('recusado: ' + JSON.stringify(r.corpo), true);
   }));
-  // A credencial do login é a do Supabase: quem não tem lá não consegue entrar, mesmo com senha
-  // local. "verificar" pergunta ao Supabase UMA vez (é rede: só quando o operador pede).
-  const verificar = botao('verificar credenciais no Supabase', 'mini', async () => {
+  // A credencial do login é a do Supabase: quem não tem lá não entra, mesmo com senha local.
+  acoes.appendChild(botao('verificar credenciais no Supabase', 'mini', async () => {
     const r = await api('/api/usuarios?credencial=1');
     if (r.ok && r.corpo) { A.usuarios = r.corpo.usuarios || A.usuarios; A.verificarCredencial = true; }
     else mostrarRecado('não deu para verificar agora: ' + JSON.stringify(r.corpo || {}), true);
     atualizar();
-  });
-  onde.appendChild(verificar);
+  }));
+  caixa.appendChild(acoes);
   t.appendChild(caixa);
-  t.appendChild(tabela([{ rotulo: 'E-mail', campo: 'email' }, { rotulo: 'Nome', campo: 'nome' }, { rotulo: 'Papel', campo: 'papel' },
-    { rotulo: 'Cliente', campo: 'cliente_id' }, { rotulo: 'Ativo', valor: (l) => (l.ativo ? 'sim' : 'não') },
-    { rotulo: 'Credencial', valor: (l) => (l.supabase === true ? 'ok' : l.supabase === false ? 'NÃO (não entra)' : 'não verificado') },
-    { rotulo: 'Sessões', campo: 'sessoes' }, { rotulo: 'Criado', campo: 'criado_em' },
-    { rotulo: 'Ação', valor: (l) => {
-        const c = document.createElement('span');
-        c.appendChild(botao(l.ativo ? 'desativar' : 'ativar', 'mini', async () => {
-          const r = await api('/api/usuarios/' + encodeURIComponent(l.id) + '/ativo', { method: 'POST', body: JSON.stringify({ ativo: !l.ativo }) });
-          if (!r.ok) alert(JSON.stringify(r.corpo)); await atualizar();
-        }));
-        if (l.papel === 'cliente' || l.papel === 'observador') {
-          c.appendChild(botao('escopo de acesso', 'mini', () => abrirEscopo(l)));
-        }
-        c.appendChild(botao('redefinir senha', 'mini', async () => {
-          const r = await api('/api/usuarios/' + encodeURIComponent(l.id) + '/senha', { method: 'POST', body: JSON.stringify({}) });
-          if (!r.ok) return mostrarRecado('recusado: ' + JSON.stringify(r.corpo), true);
-          mostrarRecado('senha nova de ' + r.corpo.email, false, r.corpo.senha_nova);
-          if (String(r.corpo.supabase || '').startsWith('falhou') || r.corpo.supabase === 'sem_chave_servico') {
-            mostrarRecado('ATENÇÃO: a senha nova não subiu para o Supabase (' + r.corpo.supabase + ') — nesta rede o login do usuário pode falhar', true);
-          }
-          await atualizar();
-        }));
-        return c;
-      } }], A.usuarios, 'nenhum usuário'));
-  const painel = document.createElement('div');
-  painel.id = 'escopo-de-acesso';
-  t.appendChild(painel);
+
+  /* --- 3. a tabela com a coluna "Onde enxerga" (Fases 2, 3 e 5) ------------------------------ */
+  const filtros = document.createElement('div'); filtros.className = 'filtros-usuarios';
+  const fEmp = selecao(filtros, 'us-filtro-empresa', 'Empresa',
+    [{ valor: '', rotulo: 'todas as empresas' },
+     { valor: '__total', rotulo: 'quem enxerga tudo' }]
+      .concat(A.clientes.map((c) => ({ valor: c.id, rotulo: c.nome }))), '');
+  const fPapel = selecao(filtros, 'us-filtro-papel', 'Papel',
+    [{ valor: '', rotulo: 'todos os papéis' }]
+      .concat(PAPEIS.map((p) => ({ valor: p.valor, rotulo: p.rotulo }))), '');
+  t.appendChild(filtros);
+  const alvoTabela = document.createElement('div');
+  t.appendChild(alvoTabela);
+  fEmp.onchange = () => montarTabelaUsuarios(alvoTabela);
+  fPapel.onchange = () => montarTabelaUsuarios(alvoTabela);
+  montarTabelaUsuarios(alvoTabela);
 }
 
-// ESCOPO DE ACESSO do cliente (dono, 19/11/2026: os quatro tipos). O banco guarda o vinculo explicito
-// (`usuario_embarcacoes`); sem vinculo nenhum o cliente ve todas as embarcacoes da propria empresa.
-// O papel `observador` (Petrobras) nao recebe vinculo: ele ve todas as empresas, so leitura.
-async function abrirEscopo(u) {
-  const alvo = document.getElementById('escopo-de-acesso');
-  if (!alvo) return;
-  const r = await api('/api/usuarios/' + encodeURIComponent(u.id) + '/embarcacoes');
-  if (!r.ok) { mostrarRecado('não deu para ler o escopo: ' + JSON.stringify(r.corpo || {}), true); return; }
-  const d = r.corpo || {};
+/* A TABELA. Construída à mão (e não pelo `tabela()`) porque cada linha abre um DETALHE logo abaixo dela:
+   é o escopo no lugar de quem lê, não num painel no fim da página (medido: o painel antigo nascia em
+   y=711 enquanto a tabela terminava em 710). */
+function montarTabelaUsuarios(alvo) {
   alvo.innerHTML = '';
-  const cx = document.createElement('div');
-  cx.className = 'caixa-form';
-  cx.appendChild(Object.assign(document.createElement('h2'), { textContent: 'Escopo de acesso — ' + u.email }));
-  if (d.escopo === 'todas_as_empresas') {
-    cx.appendChild(recado('Este usuário é o OBSERVADOR (tipo 4): vê todas as embarcações de todas as empresas, '
-      + 'e SOMENTE LEITURA — não configura, não cadastra e não opera.', false));
-  } else {
-    const marcas = [];
-    for (const e of (d.embarcacoes || [])) {
-      const lab = document.createElement('label');
-      lab.style.display = 'block';
-      const ck = document.createElement('input');
-      ck.type = 'checkbox';
-      ck.checked = !!e.concedida;
-      ck.dataset.emb = e.id;
-      lab.appendChild(ck);
-      lab.appendChild(document.createTextNode(' ' + e.nome + ' (' + e.id + ')'));
-      cx.appendChild(lab);
-      marcas.push(ck);
-    }
-    if (!(d.embarcacoes || []).length) cx.appendChild(recado('Esta empresa ainda não tem embarcação cadastrada.', true));
-    cx.appendChild(botao('Salvar escopo', 'marca', async () => {
-      const ids = marcas.filter((c) => c.checked).map((c) => c.dataset.emb);
-      const s = await api('/api/usuarios/' + encodeURIComponent(u.id) + '/embarcacoes',
-        { method: 'POST', body: JSON.stringify({ embarcacao_ids: ids }) });
-      if (!s.ok) return mostrarRecado('recusado: ' + JSON.stringify(s.corpo), true);
-      mostrarRecado('escopo salvo: ' + (s.corpo.vinculos
-        ? s.corpo.vinculos + ' embarcação(ões) concedida(s) a este cliente'
-        : 'sem vínculo — o cliente vê todas as embarcações da própria empresa'), false);
-      abrirEscopo(u);
-    }));
-    cx.appendChild(recado('Nenhuma marcada = TODAS as embarcações da empresa (tipo 3). Uma marcada = uma '
-      + 'embarcação (tipo 1). Algumas marcadas = algumas (tipo 2).', false));
+  const fEmp = document.getElementById('us-filtro-empresa');
+  const fPapel = document.getElementById('us-filtro-papel');
+  const emp = fEmp ? fEmp.value : '';
+  const pap = fPapel ? fPapel.value : '';
+  const linhas = A.usuarios.filter((l) => {
+    if (pap && l.papel !== pap) return false;
+    if (!emp) return true;
+    if (emp === '__total') return l.escopo === 'todas_as_empresas' || l.escopo === 'bordo';
+    return l.cliente_id === emp;
+  });
+
+  const verCredencial = A.usuarios.some((l) => l.supabase !== null && l.supabase !== undefined);
+  const colunas = ['E-mail', 'Nome', 'Papel', 'Onde enxerga', 'Ativo'];
+  if (verCredencial) colunas.push('Credencial');
+  colunas.push('Sessões', 'Ação');
+
+  const rolagem = document.createElement('div'); rolagem.className = 'rolagem';
+  const tab = document.createElement('table'); tab.className = 'tabela tabela-usuarios';
+  const thead = document.createElement('thead'); const trh = document.createElement('tr');
+  for (const c of colunas) {
+    const th = document.createElement('th'); th.textContent = c;
+    if (c === 'Ação') th.className = 'col-acao';
+    trh.appendChild(th);
   }
-  alvo.appendChild(cx);
+  thead.appendChild(trh); tab.appendChild(thead);
+  const tbody = document.createElement('tbody');
+
+  if (!linhas.length) {
+    const tr = document.createElement('tr'); const td = document.createElement('td');
+    td.colSpan = colunas.length; td.textContent = 'nenhum usuário com esse filtro';
+    td.style.color = 'var(--texto2)'; tr.appendChild(td); tbody.appendChild(tr);
+  }
+
+  for (const l of linhas) {
+    const tr = document.createElement('tr');
+    tr.className = 'usuario'; tr.dataset.uid = l.id; tr.dataset.papel = l.papel;
+    tr.dataset.empresa = l.cliente_id || '';
+    tr.title = 'clique para ver e editar o escopo de acesso';
+
+    const tdEmail = document.createElement('td'); const b = document.createElement('b');
+    b.textContent = l.email; tdEmail.appendChild(b); tr.appendChild(tdEmail);
+    const tdNome = document.createElement('td'); tdNome.textContent = l.nome || ''; tr.appendChild(tdNome);
+    const tdPapel = document.createElement('td');
+    const pp = document.createElement('span'); pp.className = 'papel-tag'; pp.textContent = papelInfo(l.papel).rotulo;
+    tdPapel.appendChild(pp); tr.appendChild(tdPapel);
+    const tdEsc = document.createElement('td'); tdEsc.appendChild(celulaDoEscopo(l)); tr.appendChild(tdEsc);
+    const tdAtivo = document.createElement('td');
+    tdAtivo.appendChild(seloDe(l.ativo ? 'ok' : 'ruim', l.ativo ? 'sim' : 'não')); tr.appendChild(tdAtivo);
+    if (verCredencial) {
+      const tdCred = document.createElement('td');
+      if (l.supabase === true) tdCred.appendChild(seloDe('ok', 'ok'));
+      else if (l.supabase === false) tdCred.appendChild(seloDe('ruim', 'não entra'));
+      else tdCred.textContent = '—';
+      tr.appendChild(tdCred);
+    }
+    const tdSes = document.createElement('td'); tdSes.textContent = String(l.sessoes || 0); tr.appendChild(tdSes);
+    const tdAcao = document.createElement('td'); tdAcao.className = 'col-acao';
+    const c = document.createElement('span'); c.className = 'acoes-linha';
+    c.appendChild(botao(l.ativo ? 'desativar' : 'ativar', 'mini', async () => {
+      const r = await api('/api/usuarios/' + encodeURIComponent(l.id) + '/ativo',
+        { method: 'POST', body: JSON.stringify({ ativo: !l.ativo }) });
+      if (!r.ok) alert(JSON.stringify(r.corpo)); await atualizar();
+    }));
+    c.appendChild(botao('redefinir senha', 'mini', async () => {
+      const r = await api('/api/usuarios/' + encodeURIComponent(l.id) + '/senha',
+        { method: 'POST', body: JSON.stringify({}) });
+      if (!r.ok) return mostrarRecado('recusado: ' + JSON.stringify(r.corpo), true);
+      mostrarRecado('senha nova de ' + r.corpo.email, false, r.corpo.senha_nova);
+      if (String(r.corpo.supabase || '').startsWith('falhou') || r.corpo.supabase === 'sem_chave_servico') {
+        mostrarRecado('ATENÇÃO: a senha nova não subiu para o Supabase (' + r.corpo.supabase
+          + ') — nesta rede o login do usuário pode falhar', true);
+      }
+      await atualizar();
+    }));
+    tdAcao.appendChild(c); tr.appendChild(tdAcao);
+
+    tr.addEventListener('click', (ev) => {
+      if (ev.target.closest('button,a,input,select,textarea')) return;
+      abrirDetalheDoUsuario(l, tr, colunas.length);
+    });
+    tbody.appendChild(tr);
+  }
+  tab.appendChild(tbody); rolagem.appendChild(tab); alvo.appendChild(rolagem);
+}
+
+/* O DETALHE na própria linha. Para o cliente: as embarcações da empresa com caixas (nada marcado = todas,
+   a regra de 19/11/2026, escrita aqui). Para o observador: o que ele vê, sem caixa nenhuma. Para os que
+   enxergam tudo: a frase que explica — em vez de um botão que promete o que não entrega. */
+async function abrirDetalheDoUsuario(u, tr, ncolunas) {
+  const ja = tr.nextElementSibling;
+  if (ja && ja.classList.contains('linha-detalhe') && ja.dataset.uid === u.id) {
+    ja.remove(); tr.classList.remove('aberta'); return;
+  }
+  const antigo = document.querySelector('tr.linha-detalhe');
+  if (antigo) {
+    const trAntigo = antigo.previousElementSibling;
+    antigo.remove();
+    if (trAntigo) trAntigo.classList.remove('aberta');
+  }
+  const d = document.createElement('tr'); d.className = 'linha-detalhe'; d.dataset.uid = u.id;
+  const td = document.createElement('td'); td.colSpan = ncolunas; d.appendChild(td);
+  tr.insertAdjacentElement('afterend', d); tr.classList.add('aberta');
+  td.textContent = 'lendo o escopo…';
+
+  const t = textoDoEscopo(u);
+  const cx = document.createElement('div'); cx.className = 'detalhe-escopo';
+  const cab = document.createElement('div'); cab.className = 'detalhe-cab';
+  cab.textContent = 'Escopo de acesso — ' + u.email + ' (' + papelInfo(u.papel).rotulo + ')';
+  cx.appendChild(cab);
+
+  if (u.papel !== 'cliente' || u.escopo === 'todas_as_empresas' || u.escopo === 'bordo') {
+    td.innerHTML = '';
+    if (u.papel === 'observador') {
+      cx.appendChild(recado('O observador vê todas as embarcações de TODAS as empresas e é SOMENTE LEITURA: '
+        + 'só o radar de óleo e a FLIR, e não configura, não cadastra e não opera. Não recebe vínculo por '
+        + 'embarcação — por isso não há caixa para marcar.', false));
+    } else if (u.papel === 'tecnico') {
+      cx.appendChild(recado('A conta do PC de captura (a bordo): ela captura e envia o vídeo na bancada '
+        + '("Enviar vídeo") e não entra no admin. Escopo por embarcação é só do papel cliente.', false));
+    } else {
+      cx.appendChild(recado('Este papel enxerga TODAS as empresas e todas as embarcações (' + t.selo
+        + '). O escopo por embarcação só vale para o papel cliente — aqui não há o que marcar.', false));
+    }
+    td.appendChild(cx); return;
+  }
+
+  const r = await api('/api/usuarios/' + encodeURIComponent(u.id) + '/embarcacoes');
+  td.innerHTML = '';
+  if (!r.ok) {
+    cx.appendChild(recado('não deu para ler o escopo: ' + JSON.stringify(r.corpo || {}), true));
+    td.appendChild(cx); return;
+  }
+  const dados = r.corpo || {};
+  const lista = dados.embarcacoes || [];
+  if (!dados.empresa_nome && u.empresa_nome) dados.empresa_nome = u.empresa_nome;
+  cx.appendChild(Object.assign(document.createElement('div'), {
+    className: 'detalhe-empresa',
+    textContent: 'Empresa: ' + (u.empresa_nome || dados.empresa_nome || '(sem empresa)')
+      + ' · ' + lista.length + (lista.length === 1 ? ' embarcação cadastrada' : ' embarcações cadastradas') }));
+
+  const todas = document.createElement('label'); todas.className = 'ck-todas';
+  const ck0 = document.createElement('input'); ck0.type = 'checkbox'; ck0.id = 'us-todas-' + u.id;
+  ck0.checked = !lista.some((e) => e.concedida);
+  todas.appendChild(ck0);
+  todas.appendChild(document.createTextNode(' todas as embarcações desta empresa (nenhuma marcada = todas)'));
+  cx.appendChild(todas);
+
+  const grade = document.createElement('div'); grade.className = 'grade-emb-ck';
+  const caixas = [];
+  for (const e of lista) {
+    const lab = document.createElement('label'); lab.className = 'ck-emb';
+    const ck = document.createElement('input'); ck.type = 'checkbox';
+    ck.checked = !!e.concedida && !ck0.checked;
+    ck.disabled = ck0.checked;
+    ck.dataset.emb = e.id; ck.id = 'us-emb-' + u.id + '-' + e.id;
+    lab.appendChild(ck);
+    lab.appendChild(document.createTextNode(' ' + e.nome));
+    lab.appendChild(Object.assign(document.createElement('span'), { className: 'ck-id', textContent: ' ' + e.id }));
+    grade.appendChild(lab); caixas.push(ck);
+  }
+  cx.appendChild(grade);
+  ck0.onchange = () => {
+    for (const k of caixas) { k.disabled = ck0.checked; if (ck0.checked) k.checked = false; }
+  };
+  cx.appendChild(notaDe('Marcar nenhuma = todas as embarcações da empresa (o padrão). Uma ou algumas = só elas. '
+    + 'A empresa nunca muda por aqui: o vínculo não amplia empresa.'));
+
+  const acoes = document.createElement('div'); acoes.className = 'linha-acao-simples';
+  acoes.appendChild(botao('Salvar escopo', 'marca', async () => {
+    const ids = caixas.filter((k) => k.checked).map((k) => k.dataset.emb);
+    const s = await api('/api/usuarios/' + encodeURIComponent(u.id) + '/embarcacoes',
+      { method: 'POST', body: JSON.stringify({ embarcacao_ids: ids }) });
+    if (!s.ok) return mostrarRecado('recusado: ' + JSON.stringify(s.corpo), true);
+    mostrarRecado('escopo salvo: ' + (s.corpo.vinculos
+      ? s.corpo.vinculos + ' embarcação(ões) concedida(s) a este cliente'
+      : 'sem vínculo — o cliente vê todas as embarcações da própria empresa'), false);
+    await atualizar();
+  }));
+  cx.appendChild(acoes);
+  td.appendChild(cx);
 }
 
 function telaAnalises(t) {

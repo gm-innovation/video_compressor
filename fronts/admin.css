@@ -169,3 +169,97 @@ dialog.janela-ao-vivo video.video-ao-vivo{display:block;width:100%;aspect-ratio:
   border-radius:10px;border:1px solid var(--borda)}
 dialog.janela-ao-vivo .aviso-ao-vivo{margin-top:10px;font-size:13px;color:var(--texto2)}
 dialog.janela-ao-vivo .aviso-ao-vivo.no-ar{color:var(--ok)}
+
+
+
+/* ============================ ÁREA DE USUÁRIOS (rodada 051) ============================
+
+   Pedido do dono, verbatim (10/12/2026): "está meio bagunçado, não sei qual papel é utilizado para cada
+
+   tipo de usuário, não consigo diferenciar por empresa, embarcação ou total". O que era campo de texto
+
+   vira escolha; o que era id cru vira "Onde enxerga"; o que era painel no fim da página vira detalhe na
+
+   própria linha. */
+
+/* O `<select>` do admin nunca teve estilo (o `fronts/estilo.css` pinta de BRANCO e o admin nao o carrega):
+   aqui ele fica igual aos campos de texto. */
+#tela select{width:100%;padding:8px 30px 8px 9px;background:#0b1220;border:1px solid var(--borda2);
+  border-radius:9px;color:var(--texto);font:inherit;appearance:none;-webkit-appearance:none;
+  background-image:linear-gradient(45deg,transparent 50%,var(--texto2) 50%),
+                   linear-gradient(135deg,var(--texto2) 50%,transparent 50%);
+  background-position:calc(100% - 17px) 52%,calc(100% - 12px) 52%;
+  background-size:5px 5px,5px 5px;background-repeat:no-repeat;cursor:pointer}
+#tela select option{background:#0b1220;color:var(--texto)}
+/* `fronts/vms.css` poe `input{width:100%}` — e isso pega o CHECKBOX: ele virava um bloco enorme e empurrava
+   o texto para o fim da linha. Caixa de marcar tem tamanho proprio. */
+#tela input[type=checkbox],#tela input[type=radio]{width:auto;flex:0 0 auto;padding:0;margin:0;
+  accent-color:var(--marca);cursor:pointer}
+.papeis{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:8px;margin:10px 0 4px}
+
+.papel-card{text-align:left;cursor:pointer;background:var(--painel2);border:1px solid var(--borda);
+
+  border-radius:10px;padding:9px 11px;color:var(--texto);font:inherit}
+
+.papel-card:hover{border-color:var(--borda2)}
+
+.papel-card.ativo{border-color:var(--marca);box-shadow:inset 0 0 0 1px var(--marca)}
+
+.papel-card .papel-nome{font-weight:700;font-size:13.5px;text-transform:capitalize;margin-bottom:3px}
+
+.papel-card .papel-linha{font-size:11.5px;color:var(--texto2);line-height:1.35}
+
+.papel-resumo{margin:8px 0 2px;font-size:12.5px;color:var(--texto2);border-left:2px solid var(--marca);
+
+  padding-left:9px}
+
+.linha-acao-simples{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px}
+
+.filtros-usuarios{display:flex;gap:10px;margin:14px 0 8px;flex-wrap:wrap}
+
+.filtros-usuarios>div{min-width:190px}
+
+.filtros-usuarios label{display:block;font-size:12px;color:var(--texto2);margin-bottom:3px}
+
+/* "Onde enxerga": o nome da empresa/do total em destaque, o selo ao lado, o detalhe embaixo */
+
+.escopo-cel{min-width:0}
+
+.escopo-topo{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+
+.escopo-topo b{font-size:13px}
+
+.escopo-sub{font-size:11.5px;color:var(--texto2);margin-top:2px}
+
+.papel-tag{font-size:12.5px;font-weight:600;color:var(--texto)}
+
+/* a LINHA abre o detalhe logo abaixo dela (não um painel no fim da página) */
+
+.tabela-usuarios tbody tr.usuario{cursor:pointer}
+
+.tabela-usuarios tbody tr.usuario:hover{background:rgba(255,255,255,.03)}
+
+.tabela-usuarios tbody tr.usuario.aberta{background:rgba(226,96,74,.08)}
+
+.tabela-usuarios tbody tr.usuario.aberta td:first-child{box-shadow:inset 2px 0 0 var(--marca)}
+
+.tabela-usuarios td.col-acao{white-space:nowrap}
+
+.acoes-linha{display:flex;gap:6px;flex-wrap:wrap}
+
+.tabela-usuarios tr.linha-detalhe td{padding:0;border-bottom:1px solid var(--borda2)}
+
+.detalhe-escopo{padding:11px 14px 13px;background:rgba(13,20,32,.55)}
+
+.detalhe-cab{font-weight:700;font-size:13px;margin-bottom:7px}
+
+.detalhe-empresa{font-size:12.5px;color:var(--texto2);margin-bottom:7px}
+
+.ck-todas{display:flex;gap:7px;align-items:center;font-size:13px;margin:6px 0}
+
+.grade-emb-ck{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:5px 10px;margin:6px 0}
+
+.ck-emb{display:flex;gap:7px;align-items:center;font-size:13px;min-width:0;white-space:nowrap}
+
+.ck-emb .ck-id{font-size:11px;color:var(--texto2)}
+

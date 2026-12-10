@@ -5239,9 +5239,35 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._json(401, {"erro": "so o administrador do sistema"})
             with conexao() as c:
                 linhas = c.execute("""SELECT u.id,u.email,u.nome,u.papel,u.cliente_id,u.ativo,u.criado_em,
-                                      (SELECT count(*) FROM sessoes s WHERE s.usuario_id=u.id) AS sessoes
-                                      FROM usuarios u ORDER BY u.papel, u.email""").fetchall()
+                                      cl.nome AS empresa_nome,
+                                      (SELECT count(*) FROM sessoes s WHERE s.usuario_id=u.id) AS sessoes,
+                                      (SELECT count(*) FROM usuario_embarcacoes ue WHERE ue.usuario_id=u.id)
+                                        AS concedidas,
+                                      (SELECT count(*) FROM embarcacoes e WHERE e.cliente_id=u.cliente_id)
+                                        AS total_da_empresa
+                                      FROM usuarios u LEFT JOIN clientes cl ON cl.id = u.cliente_id
+                                      ORDER BY u.papel, u.email""").fetchall()
             usuarios = [dict(x) for x in linhas]
+            # O ESCOPO de cada usuario em UMA palavra (rodada 051, dono 10/12/2026: "nao consigo diferenciar por
+            # empresa, embarcacao ou total"). A tela precisa dizer de quem ele enxerga — e a fonte e' a MESMA
+            # regra da `pode_ver_embarcacao`, nao uma segunda opiniao:
+            #   operador/admin/observador -> todas as empresas (PAPEIS_VE_TUDO)
+            #   tecnico                  -> a conta do PC de captura (bordo)
+            #   cliente sem vinculo      -> todas as embarcacoes da propria empresa
+            #   cliente com vinculo      -> uma/algumas embarcacoes da propria empresa
+            for linha in usuarios:
+                papel = str(linha["papel"])
+                if papel in PAPEIS_VE_TUDO:
+                    linha["escopo"] = "todas_as_empresas"
+                elif papel == "tecnico":
+                    linha["escopo"] = "bordo"
+                elif papel == "cliente":
+                    n = int(linha["concedidas"] or 0)
+                    linha["escopo"] = ("todas_as_embarcacoes_da_empresa" if n == 0
+                                       else ("uma_embarcacao_da_empresa" if n == 1
+                                             else "algumas_embarcacoes_da_empresa"))
+                else:
+                    linha["escopo"] = ""
             # `?credencial=1` pergunta ao Supabase quais e-mails existem la (UMA listagem, nao uma
             # por linha). Sem o parametro a resposta sai na hora e a coluna vem "não verificado" —
             # a tela do admin nao pode depender de rede para desenhar.
