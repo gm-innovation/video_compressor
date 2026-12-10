@@ -87,8 +87,11 @@ async function abrir() {
   /* "LIGAR TODAS" e' do CLIENTE (rodada 043): o observador (tipo 4) e' de LEITURA — o servidor devolve
      403 em `/iniciar` (`tests/test-ao-vivo-do-admin-ligar-parar-e-gravando-a-bordo.py`) — e a operacao
      nao tem a carteira de uma empresa (o escopo dela e' TUDO, e "ligar todas" viraria a frota inteira). */
+  /* RODADA 053 (dono, 10/12/2026: "na area do observador e' onde e' mais importante poder ligar todas as
+     transmissoes ao mesmo tempo"): o OBSERVADOR tambem tem os dois botoes. O que ele alcanca e' o radar de
+     oleo e a camera FLIR — o limite e' de TIPO, e quem o garante e' o SERVIDOR (`pode_o_observador_ver`). */
   for (const id of ['btn-ligar-todas', 'btn-desligar-todas']) {
-    const el = $(id); if (el) el.classList.toggle('oculto', eu.corpo.papel !== 'cliente');
+    const el = $(id); if (el) el.classList.toggle('oculto', !['cliente', 'observador'].includes(eu.corpo.papel));
   }
   $('conta-papel').textContent = TIPOS_DE_CLIENTE[S.escopo]
     || (eu.corpo.papel === 'cliente' ? 'Cliente' : 'Operação LECSOR');
@@ -121,7 +124,18 @@ async function abrirObservador() {
   /* O observador (tipo 4) NAO tem grade: a tela dele e' o radar ao vivo, entao o botao de grade sai
      (rodada 044 — antes eram os quatro botoes de layout escondidos + o "Automatico" renomeado). */
   const bGrade = $('btn-grade'); if (bGrade) bGrade.classList.add('oculto');
-  for (const id of ['btn-ligar-todas', 'btn-desligar-todas']) { const x = $(id); if (x) x.classList.add('oculto'); }
+  /* RODADA 053: os dois botoes FICAM (o pedido do dono, 10/12/2026) — e o que ele alcanca e' o radar de oleo
+     e a camera FLIR das embarcacoes marcadas; o servidor recusa qualquer outra camera. */
+  for (const id of ['btn-ligar-todas', 'btn-desligar-todas']) { const x = $(id); if (x) x.classList.remove('oculto'); }
+  const bL = $('btn-ligar-todas');
+  if (bL) bL.title = 'Ligar o radar de óleo e a câmera FLIR das embarcações marcadas';
+  const bD = $('btn-desligar-todas');
+  if (bD) bD.title = 'Desligar as transmissões do radar de óleo e da FLIR que são suas';
+  /* O QUE ELE ENXERGA, DITO NA TELA (dono, 10/12/2026: "só precisa deixar claro que o observador só enxerga
+     as imagens do radar de óleo e câmera flir"). O chip da conta e o subtítulo dizem isso — o subtítulo se
+     repinta em `desenharTela()`, que consulta esta mesma marca. */
+  const chip = $('conta-papel');
+  if (chip) chip.textContent = 'Observador (Petrobras/IBAMA) · radar de óleo e FLIR de todas as empresas';
   const itVis = document.querySelector('.lateral .item[data-tela="visualizar"]');
   if (itVis) itVis.innerHTML = '<span class="ic">🛰</span>Radar ao vivo';
   const em = await api('/api/embarcacoes');
@@ -2677,7 +2691,10 @@ function desenharTela() {
   const [titulo, sub] = TELAS[S.tela] || TELAS.visualizar;
   const emb = nomeDaEmbarcacao();
   $('titulo-tela').textContent = titulo;
-  $('sub-tela').textContent = sub + (emb ? ' · ' + emb : '');
+  /* O OBSERVADOR ENXERGA RADAR DE OLEO E FLIR — E ISSO E' DITO NA TELA (dono, 10/12/2026). */
+  const subDoObservador = S.papel === 'observador' && S.tela === 'visualizar'
+    ? 'Você vê o radar de óleo e a câmera FLIR de todas as embarcações — e nada mais.' : sub;
+  $('sub-tela').textContent = subDoObservador + (emb ? ' · ' + emb : '');
   $('controles').classList.toggle('oculto', S.tela !== 'visualizar');
   $('hd-filtro').classList.toggle('oculto', S.tela !== 'gravacoes');
   /* O SELETOR DE CAMERA e' da tela de Gravacoes e desenha ANTES da fita (a fita usa a camera da vez). */
@@ -3115,8 +3132,19 @@ async function ligarTodasAsCameras(botao) {
   if (b) { b.disabled = true; b.textContent = 'ligando\u2026'; }
   let noAr = 0, jaEstavam = 0, falhas = 0, total = 0;
   try {
-    /* SEM `embarcacao`: o servidor devolve TODAS as cameras do escopo do cliente de uma vez */
-    const d = await api('/api/cameras');
+    /* SEM `embarcacao`: o servidor devolve TODAS as cameras do escopo do cliente de uma vez.
+       O OBSERVADOR E' A EXCECAO (rodada 053): o escopo dele e' `todas_as_empresas` — sem o filtro, um clique
+       pediria a frota do mundo. O botao dele cobre AS EMBARCACOES MARCADAS no seletor (o que ele esta'
+       olhando); sem nada marcado, nao ha o que ligar e ele avisa. O que volta sao so' radar de oleo e FLIR
+       (o servidor filtra pelo tipo, e recusa qualquer outra camera). */
+    const soMarcadas = (S.papel === 'observador');
+    const emb = soMarcadas ? embarcacoesDaConsulta() : '';
+    if (soMarcadas && emb === null) {
+      if (b) { b.disabled = false; b.textContent = ROTULO_LIGAR_TODAS; }
+      alert('marque pelo menos uma embarcação no seletor para ligar o radar de óleo e a FLIR');
+      return { noAr: 0, jaEstavam: 0, falhas: 0, total: 0 };
+    }
+    const d = await api('/api/cameras' + (emb ? '?embarcacao=' + encodeURIComponent(emb) : ''));
     const cams = (d.corpo || {}).cameras || [];
     total = cams.length;
     for (let i = 0; i < cams.length; i++) {

@@ -6566,10 +6566,17 @@ class Handler(SimpleHTTPRequestHandler):
             # estiver aberta a sessao vive (`batimento`), e fechando a janela a camera PARA (a regra de ouro
             # continua: sem plateia o bordo nao transmite). Nada de "ligar" que fica no ar sem ninguem.
             eh_operacao = bool(u) and u["papel"] in ("admin", "operador", "tecnico")
-            if not (self._papel_cliente(u) or eh_operacao):
-                return self._json(403, {"erro": "quem inicia a transmissao e' o cliente — ou a operacao "
+            # O OBSERVADOR TAMBEM PEDE (rodada 053, dono 10/12/2026: "na area do observador e' onde e' mais
+            # importante poder ligar todas as transmissoes ao mesmo tempo"). Ele continua vendo SO' o radar de
+            # oleo e a camera FLIR: o limite dele e' de TIPO, e quem garante isso e' a checagem de
+            # `pode_o_observador_ver` mais abaixo — `pode_ver_camera` so' diz "a embarcacao e' visivel", e para
+            # o observador isso vale para TODAS as empresas (a visao dele e' `todas_as_empresas`).
+            eh_observador = bool(u) and u["papel"] == PAPEL_OBSERVADOR
+            if not (self._papel_cliente(u) or eh_operacao or eh_observador):
+                return self._json(403, {"erro": "quem inicia a transmissao e' o cliente, o observador "
+                                                "(radar de oleo e FLIR) ou a operacao "
                                                 "(admin/operador/tecnico) acompanhando"})
-            quem = "operacao" if eh_operacao else "cliente"
+            quem = "operacao" if eh_operacao else ("observador" if eh_observador else "cliente")
             d = self._corpo()
             cam_id = str(d.get("camera_id") or "").strip()
             if not cam_id:
@@ -6582,6 +6589,14 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._json(422, {"erro": "esta camera esta desativada"})
             if not pode_ver_camera(u, cam):
                 return self._json(403, {"erro": "esta camera nao e' da sua empresa"})
+            # O LIMITE DO OBSERVADOR E' DE TIPO, NAO DE PAPEL (rodada 053): ele pede o radar de oleo e a
+            # camera FLIR de qualquer embarcacao de qualquer empresa — e NENHUMA outra camera. Sem esta
+            # checagem o `pode_ver_camera` (que para ele e' "tudo") deixaria o observador abrir uma camera
+            # comum pelo id, furando a regra da 0.19.0 (dono, 25/11/2026: "petrobras ou ibama pode acessar
+            # todas as embarcacoes de todas as empresas, mas apenas do radar de oleo e camera flir se tiver").
+            if u["papel"] == PAPEL_OBSERVADOR and not pode_o_observador_ver(cam):
+                return self._json(403, {"erro": "o observador (Petrobras/IBAMA) pede apenas o radar de oleo e a "
+                                                "camera FLIR — esta camera nao e' dele"})
             # O TEMPO E' DO ADMIN E E' POR CAMERA (dono, 09/12/2026: "nao tem tempo do proprio cliente,
             # quem define o tempo e' o admin" e "isso precisa ser definido por camera"). O `teto_s`
             # publicado para ESTA camera manda; vazio = SEM LIMITE (a sessao vive enquanto a tela

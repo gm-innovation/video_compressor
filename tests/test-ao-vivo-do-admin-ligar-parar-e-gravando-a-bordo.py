@@ -19,7 +19,9 @@ O que se prova aqui, com o servidor de verdade (sem câmera física — a bancad
      porque a sessão DELE sustenta ("o admin é a plateia");
   3) a Auditoria guarda que quem ligou foi a OPERAÇÃO (`transmissao_pedida — operacao`);
   4) o admin PARA a câmera e o desejo volta a `parar`;
-  5) um papel sem permissão (observador) continua RECUSADO (403);
+  5) o OBSERVADOR (Petrobras/IBAMA) PEDE transmissão (rodada 053, dono 10/12/2026: "na área do observador
+     é onde é mais importante poder ligar todas as transmissões ao mesmo tempo") — e continua RECUSADO (403)
+     numa CÂMERA COMUM: o limite dele é de TIPO (radar de óleo e FLIR), não de papel;
   6) o bordo conta `gravando` no `/api/estado-real` → o monitoramento mostra "gravando a bordo: 1 câmera";
   7) sem a chave `gravando` no estado real a tela diz "NÃO MEDIDO" (nunca "desligado" sem medida);
   8) o botão da gravação contínua publica a chave (`gravacao_continua=1`) e o bordo APLICA de verdade
@@ -218,10 +220,47 @@ def main() -> int:
         checar("sem a plateia do admin o desejo volta a PARAR (fechou, a camera para)",
                d1.get("desejo") == "parar", f"{d1}")
 
-        print("\n== 4. quem nao pode, nao pode\n")
+        print("\n== 4. o observador pede o radar e a FLIR — e so' isso\n")
         cod, r = pedir("POST", f"{base}/api/transmissao/iniciar", {"camera_id": "cam-radar"}, cookie=tok_obs)
-        checar("o observador (Petrobras/IBAMA) continua RECUSADO (403)",
-               cod == 403 and "cliente" in str(r.get("erro") or ""), f"{cod} {r}")
+        t_obs = (r or {}).get("transmissao") or {}
+        checar("o observador PEDE o radar de oleo (201) — antes a rota respondia 403",
+               cod == 201 and t_obs.get("usuario_email") == OBSERVADOR, f"{cod} {str(r)[:150]}")
+        checar("e a sessao nasce 'pedida', do observador", t_obs.get("estado") == "pedida"
+               and t_obs.get("usuario_email") == OBSERVADOR, f"{t_obs.get('estado')} {t_obs.get('usuario_email')}")
+        cod, desejo = pedir("GET", f"{base}/api/estado-desejado?embarcacao_id={EMB}", token=TOKEN)
+        cams = (desejo or {}).get("cameras") or []
+        d_obs = next((x for x in cams if x.get("camera_id") == "cam-radar"), {})
+        checar("a plateia do observador sustenta o LIGAR no bordo",
+               d_obs.get("desejo") == "ligar" and OBSERVADOR in str(d_obs.get("motivo") or ""), f"{d_obs}")
+        con = sqlite3.connect(str(banco))
+        try:
+            con.row_factory = sqlite3.Row
+            tr = dict(con.execute("SELECT email,alvo FROM auditoria_acesso WHERE acao='transmissao_pedida' "
+                                  "ORDER BY rowid DESC LIMIT 1").fetchone() or {})
+        finally:
+            con.close()
+        checar("a Auditoria registra o pedido do OBSERVADOR",
+               str(tr.get("email") or "") == OBSERVADOR and "observador" in str(tr.get("alvo") or ""),
+               f"{tr.get('email')} / {tr.get('alvo')}")
+        cod, r = pedir("POST", f"{base}/api/transmissao/{t_obs['id']}/encerrar", {}, cookie=tok_obs)
+        checar("e ele encerra a propria sessao (200)", cod == 200, f"{cod} {r}")
+
+        # A CAMERA COMUM: o observador NAO pede (o limite e' de TIPO). Sem esta checagem, o
+        # `pode_ver_camera` (que para ele e' "tudo") deixaria abrir qualquer camera pelo id.
+        con = sqlite3.connect(str(banco))
+        try:
+            con.execute("""INSERT OR REPLACE INTO cameras
+                           (id,embarcacao_id,rotulo,fluxo_id,local,ativo,ip,porta,protocolo,canal,alvo,tipo)
+                           VALUES ('cam-comum',?,'Camera do convés','cam-comum','',1,'','','dshow','',1500,'camera')""",
+                        (EMB,))
+            con.commit()
+        finally:
+            con.close()
+        cod, r = pedir("POST", f"{base}/api/transmissao/iniciar", {"camera_id": "cam-comum"}, cookie=tok_obs)
+        checar("mas uma CAMERA COMUM e' RECUSADA (403) — o limite e' de tipo, nao de papel",
+               cod == 403 and "FLIR" in str(r.get("erro") or ""), f"{cod} {r}")
+        cod, r = pedir("POST", f"{base}/api/transmissao/iniciar", {"camera_id": "cam-radar"}, cookie=tok_admin)
+        checar("o admin continua pedindo (201)", cod == 201, f"{cod} {str(r)[:120]}")
 
         print("\n== 5. o bordo conta 'gravando' e o MONITORAMENTO mostra\n")
         cod, _ = pedir("POST", f"{base}/api/estado-real",
