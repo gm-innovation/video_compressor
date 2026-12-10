@@ -1,8 +1,8 @@
 {
   "schema-version": 1,
-  "feature-dir": "_reversa_forward/051-o-escopo-dos-usuarios",
-  "feature-id": "051-o-escopo-dos-usuarios",
-  "short-name": "o-escopo-dos-usuarios",
+  "feature-dir": "_reversa_forward/052-o-botao-redefinir-senha",
+  "feature-id": "052-o-botao-redefinir-senha",
+  "short-name": "o-botao-redefinir-senha",
   "started-at": "2026-12-10T00:00:00-03:00",
   "updated-at": "2026-12-10T00:00:00-03:00",
   "current-stage": "sync",
@@ -15,19 +15,19 @@
     "audit"
   ],
   "artifacts": {
-    "requirements": "_reversa_forward/051-o-escopo-dos-usuarios/requirements.md",
-    "roadmap": "_reversa_forward/051-o-escopo-dos-usuarios/roadmap.md",
-    "actions": "_reversa_forward/051-o-escopo-dos-usuarios/actions.md",
-    "audit": "_reversa_forward/051-o-escopo-dos-usuarios/audit.md"
+    "requirements": "_reversa_forward/052-o-botao-redefinir-senha/requirements.md",
+    "roadmap": "_reversa_forward/052-o-botao-redefinir-senha/roadmap.md",
+    "actions": "_reversa_forward/052-o-botao-redefinir-senha/actions.md",
+    "audit": "_reversa_forward/052-o-botao-redefinir-senha/audit.md"
   },
-  "hermes-plan": ".hermes/plans/2026-12-10-o-escopo-dos-usuarios.md",
+  "hermes-plan": ".hermes/plans/2026-12-10-o-botao-redefinir-senha.md",
   "feature-anterior": {
-    "feature-dir": "_reversa_forward/050-a-renovacao-da-tela-da-embarcacao",
-    "short-name": "a-renovacao-da-tela-da-embarcacao"
+    "feature-dir": "_reversa_forward/051-o-escopo-dos-usuarios",
+    "short-name": "o-escopo-dos-usuarios"
   },
-  "round": "sem versao nova (VERSION segue 0.66.0) — na area de USUARIOS do admin: o papel e a empresa sao ESCOLHIDOS (select + cartoes que dizem onde enxergam/operam/configuram), a tabela ganha a coluna 'Onde enxerga' com as tres naturezas (total · empresa · embarcacao) e o escopo abre DENTRO da linha",
-  "note": "Dono verbatim (10/12/2026): 'precisamos trabalhar agora na area de usuarios, esta meio bagunçado, nao sei qual papel e' utilizado para cada tipo de usuario, nao consigo diferenciar por empresa, embarcacao ou total'; aprovado com 'prossiga' (plano .hermes/plans/2026-12-10-o-escopo-dos-usuarios.md). CAUSA (medida na sonda scratch/mede-051-usuarios.py, navegador real 1440x900, area util 1224 px, carteira de 2 empresas / 5 embarcacoes / 7 usuarios): os QUATRO campos do cadastro eram INPUT[text] de 281 px — inclusive PAPEL e CLIENTE (o papel aceitava qualquer string; a empresa exigia decorar o id); a tabela tinha 9 colunas e NENHUMA dizia onde a pessoa enxerga, a coluna 'Cliente' mostrava o id cru e ficava VAZIA em 4 das 7 linhas; um cliente com TODAS as embarcacoes e outro com 2 DE 4 eram LINHAS VISUALMENTE IDENTICAS; o escopo abria num painel ABAIXO da tabela (y=711 enquanto a tabela terminava em 710) com caixas de 1154 px; e o observador tinha um botao 'escopo de acesso' que abria so' um recado. CORRECAO: `const PAPEIS` (5 papeis com enxerga/opera/configura), `selecao()` cria <select>, `textoDoEscopo()`/`celulaDoEscopo()` montam a coluna 'Onde enxerga', `telaUsuarios` vira 3 numeros da carteira + cartoes de papel + cadastro com selects + filtros por empresa/papel, `montarTabelaUsuarios()` monta 7 colunas com tr.usuario[data-uid] e `abrirDetalheDoUsuario()` insere tr.linha-detalhe LOGO ABAIXO da linha clicada (caixa mestra 'todas as embarcacoes desta empresa', nada marcado = todas; observador sem caixa e somente leitura; admin/operador/tecnico recebem a frase que explica). O servidor ganhou so' LEITURA em GET /api/usuarios: empresa_nome (join clientes), concedidas, total_da_empresa e o campo `escopo` derivado da MESMA regra do pode_ver_embarcacao (todas_as_empresas · bordo · todas_as_embarcacoes_da_empresa · uma_embarcacao_da_empresa · algumas_embarcacoes_da_empresa). NENHUM papel e NENHUMA autorizacao mudaram. Estilo que a tela expunha: o admin nao carrega fronts/estilo.css, entao <select> nascia BRANCO (#tela select agora tem o desenho dos campos) e fronts/vms.css poe input{width:100%}, o que fazia a CAIXA DE MARCAR virar um bloco enorme empurrando o texto para o fim da linha (#tela input[type=checkbox] tem tamanho proprio). Provas: tests/e2e-o-escopo-dos-usuarios.py (NOVO, 31 checagens, 0 falhas — papel/empresa SELECT; cliente sem empresa recusado e NAO criado; coluna com total/leitura/todas as embarcacoes/2 de 4/bordo; as duas linhas de cliente deixam de ser identicas; detalhe entre a linha e a proxima (652 = 595+57); caixa mestra desabilita as 4; observador sem caixa; salvar 1 embarcacao muda a linha para '1 de 4' e o banco fica com exatamente 1 concedida; filtros; 3 numeros; 0 estouro; 0 erro de JS); PROVA VERMELHA com git stash de admin.js+api.py+admin.css (4 FALHAs nomeadas e a sonda medindo 4 INPUT[text] e 9 colunas); REGRESSAO VERDE: test-escopos-de-acesso, test-cadastro-so-pelo-admin, test_app-unico-por-papel (que pegou uma regressao REAL: a frase 'Quem cadastra usuarios e' o administrador. Nao existe cadastro pelo proprio usuario' e' contrato desde 19/11/2026 e foi restaurada), test_captura_no_admin, e2e-admin-unificado e e2e-a-renovacao-da-tela-da-embarcacao (050). Commit 14ed8b2; deploy na VPS (backups *.antes-051 na tela e ground-py.antes-051 nos .py do ground/; admin.js e api.py com o MESMO sha256 local, node --check e py_compile OK, pipeline-api active, /api/saude e /admin/ 200) e conferido DE FORA em 187.127.60.250:8085 (marcadores novos no admin.js/css; GET /api/usuarios sem login = 401). SEM release (regra do dono).",
-  "feature": "o-escopo-dos-usuarios",
+  "round": "sem versao nova (VERSION segue 0.66.0) — o botao 'redefinir senha' passa a responder ONDE o admin esta olhando: aviso FIXO no canto com a senha nova (copiar/fechar), que nao e' apagado pelo redesenho; o mesmo para ativar/desativar, salvar escopo e o cadastro",
+  "note": "Dono verbatim (10/12/2026, com print da tela real da VPS): 'estou clicando em redefinir senha e nao consigo, nada acontece'. DEFEITO DA 051, na mesma tela. CAUSA (medida na sonda scratch/mede-051b-senha.py, navegador real 1440x900): o POST /api/usuarios/<id>/senha respondia 200 e a senha ERA redefinida, mas a resposta era escrita com mostrarRecado, que poe o texto no TOPO de #tela (y~112) enquanto o admin olha a tabela (y~729) — a resposta nascia FORA DA VISTA; e o await atualizar(), que vinha DEPOIS, redesenha #tela inteira e APAGAVA o recado: no DOM, nenhuma senha nova. O mesmo valia para desativar/ativar (o antigo so' fazia alert quando FALHAVA) e para salvar escopo. CORRECAO: `avisoFlutuante(texto, erro, senha)` — aviso FIXO no canto superior direito (position:fixed, z-index 9999), com a senha num <code> + botao copiar e o texto 'anote agora: ela aparece uma unica vez', que NAO e' apagado pelo redesenho e so' sai no 'fechar'; as tres acoes da linha e o cadastro passam a avisar por ali, com o redesenho ANTES do aviso; aviso VERMELHO quando o Supabase nao recebeu a credencial (sem_chave_servico / falhou...). PROVAS: vermelho com git stash de admin.js+admin.css = 4 FALHAs nomeadas; verde tests/e2e-o-escopo-dos-usuarios.py grupo G novo = 37 checagens; regressao 0 falhas (test-app-unico-por-papel, test-cadastro-so-pelo-admin, test-escopos-de-acesso, e2e-admin-unificado, test_captura_no_admin). Nenhuma rota, papel ou autorizacao mudou.",
+  "feature": "o-botao-redefinir-senha",
   "closed-features": [
     {
       "feature-dir": "_reversa_forward/012-tela-de-gravacoes-os-seis-ajustes",
@@ -175,6 +175,13 @@
       "round": "sem versao nova (VERSION segue 0.66.0) — a TELA da embarcacao vira cabecalho + cinco secoes, com os GB da gravacao e o player ao vivo por camera",
       "closed-at": "2026-12-10",
       "note": "commit 02f3a94; sync 31231fe; deploy na VPS (backups *.antes-050); vault 3ea9edb; sem release (regra do dono). Prova: tests/e2e-a-renovacao-da-tela-da-embarcacao.py 34 checagens (cartao 1601 px era 2136; cameras 328 px era 1140); vermelho com git stash = 12 filhos sem secao."
+    },
+    {
+      "feature-dir": "_reversa_forward/051-o-escopo-dos-usuarios",
+      "short-name": "o-escopo-dos-usuarios",
+      "round": "sem versao nova (VERSION segue 0.66.0) — a area de usuarios escolhe papel e empresa, diz 'Onde enxerga' em cada linha e abre o escopo DENTRO da linha",
+      "closed-at": "2026-12-10",
+      "note": "commit 14ed8b2; sync 4d137bb; deploy na VPS (backups *.antes-051 e ground-py.antes-051); sem release (regra do dono). Prova: tests/e2e-o-escopo-dos-usuarios.py 37 checagens (prova vermelha x3 com git stash). GET /api/usuarios so' de LEITURA (empresa_nome, concedidas, total_da_empresa, escopo derivado da MESMA regra do pode_ver_embarcacao): NENHUM papel e NENHUMA autorizacao mudaram. DEFEITO CONHECIDO, corrigido na 052: o botao 'redefinir senha' nao dava sinal de vida (o recado nascia no TOPO da tela, fora da vista, e o redesenho o apagava)."
     }
   ],
   "paused-features": [
@@ -210,5 +217,5 @@
       "note": "D1-D4 PUBLICADAS (commit 97ebbdf, release v0.64.0): o rele do gravador e por camera. D5 (a agulha da fita) ABERTO — nao medido (a sonda no navegador real parou no login do app). Pausada em 09/12/2026 para abrir a 036 a pedido do dono (a troca de camera avisa + a grafia)."
     }
   ],
-  "nota": "a 051 fechou a 050: a area de usuarios agora escolhe papel e empresa, diz 'Onde enxerga' em cada linha e abre o escopo dentro da linha — sem mudar nenhuma regra de permissao."
+  "nota": "a 052 corrige o defeito que a 051 introduziu: o botao 'redefinir senha' agora responde onde o admin esta olhando, com a senha nova a vista."
 }
