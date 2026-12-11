@@ -1,6 +1,6 @@
 /* Admin do projeto e do sistema: acompanhamento (§6) + administracao (clientes, embarcacoes,
    cameras, usuarios, analises, auditoria, saude). Le e escreve tudo pela API do produto. */
-const A = { usuario: null, resumo: null, clientes: [], usuarios: [], verificarCredencial: false, sistema: null, cameras: [], embarcacoes: [], licencas: [], tela: 'frota', timer: null, timerFrota: null, chaveRevelada: null, marca: null, radarForm: null, radarAviso: null, prontidao: null, config: null, empresaId: null, embarcacaoId: null, arvore: null, hd: null, teto: {}, mudancaNova: false, frota: null };
+const A = { usuario: null, resumo: null, clientes: [], usuarios: [], verificarCredencial: false, sistema: null, cameras: [], embarcacoes: [], licencas: [], tela: 'frota', timer: null, timerFrota: null, chaveRevelada: null, marca: null, radarForm: null, radarAviso: null, prontidao: null, config: null, empresaId: null, embarcacaoId: null, arvore: null, hd: null, teto: {}, mudancaNova: false, frota: null, frotaEscopo: { empresa: '', embarcacao: '' } };
 const $ = (id) => document.getElementById(id);
 const limpar = (el) => { while (el.firstChild) el.removeChild(el.firstChild); };
 const esc = (s) => String(s === null || s === undefined ? '' : s);
@@ -2914,7 +2914,7 @@ function dashConexao(qual, estado, detalhe) {
   return c;
 }
 
-function dashItemDaEmbarcacao(e, linhas) {
+function dashItemDaEmbarcacao(e, linhas, aoAbrir) {
   const item = document.createElement('div');
   item.className = 'dash-item ' + (e.estado ? dashTomDoEstado(e.estado) : '');
   const nome = document.createElement('div'); nome.className = 'nome';
@@ -2950,6 +2950,11 @@ function dashItemDaEmbarcacao(e, linhas) {
   if (alvo) {
     acoes.appendChild(botao('Ver ao vivo (' + e.no_ar + ' no ar)', 'mini', () => abrirAoVivo(linhas, alvo.emb)));
   }
+  /* ABRIR A EMBARCAÇÃO (dono, 11/12/2026: o nível 3): desce um nível e mostra o dashboard DESTE bordo. */
+  if (aoAbrir) {
+    item.classList.add('clique');
+    acoes.appendChild(botao('abrir a embarcação →', 'mini', aoAbrir));
+  }
   /* A TELEMETRIA POR CÂMERA/ENCODER (dono, 24/11/2026: "informações de telemetria do computador") NA
      GAVETA: o dashboard fica limpo e o número continua a um clique — sem tabela solta e sem duplicar. */
   const individuais = e.individual || [];
@@ -2977,6 +2982,36 @@ function dashItemDaEmbarcacao(e, linhas) {
   return item;
 }
 
+/* CARTÃO DE EMPRESA (nível 1 → clica e abre a empresa) e CARTÃO DE CÂMERA (nível 3). */
+function dashItemDaEmpresa(e, aoClicar) {
+  const item = document.createElement('div');
+  item.className = 'dash-item clique' + (e.estado ? ' ' + dashTomDoEstado(e.estado) : '');
+  const topo = document.createElement('div'); topo.className = 'linha-emb';
+  const nome = document.createElement('span'); nome.className = 'nome'; nome.textContent = e.nome || e.id;
+  topo.append(nome, dashSelo(e.estado));
+  const nums = document.createElement('div'); nums.className = 'numeros';
+  nums.textContent = (e.embarcacoes || 0) + ' embarcação(ões) · ' + (e.no_ar || 0) + ' de ' +
+    (e.cameras || 0) + ' câmeras no ar';
+  const det = document.createElement('div'); det.className = 'emb';
+  det.textContent = (e.ok || 0) + ' ok · ' + (e.atencao || 0) + ' atenção · ' + (e.problema || 0) + ' crítico';
+  const abrir = document.createElement('div'); abrir.className = 'abrir'; abrir.textContent = 'abrir a empresa →';
+  item.append(topo, nums, det, abrir);
+  item.addEventListener('click', () => aoClicar());
+  return item;
+}
+function dashItemDaCamera(c) {
+  const item = document.createElement('div');
+  item.className = 'dash-item ' + (c.no_ar ? 'ok' : 'problema');
+  const topo = document.createElement('div'); topo.className = 'linha-emb';
+  const nome = document.createElement('span'); nome.className = 'nome'; nome.textContent = c.rotulo || c.id;
+  topo.append(nome, dashSelo(c.no_ar ? 'ok' : 'problema'));
+  const det = document.createElement('div'); det.className = 'emb';
+  det.textContent = (c.no_ar ? 'no ar' : 'fora do ar') + (c.tipo ? ' · ' + c.tipo : '') +
+    (c.ativo ? '' : ' · desativada');
+  item.append(topo, det);
+  return item;
+}
+
 /* ================================================================================================
    055 — O MONITORAMENTO (dono, 11/12/2026). O pedido: dash COMPLETO de bater o olho, com cada
    ocorrência marcada por CAUSA (sistema / equipamento / internet do cliente), alertas em tempo real e
@@ -3001,16 +3036,60 @@ function _bloco(container, assinatura, montar) {
   montar(container);
 }
 
+/* ================================================================================================
+   OS TRÊS NÍVEIS DO MONITORAMENTO (dono, 11/12/2026: "o dashboard geral e um para cada empresa e para
+   cada embarcação"). O MESMO corpo do servidor responde aos 3 — o recorte é do servidor. `A.frotaEscopo`
+   guarda onde estamos: vazio = a frota inteira; {empresa} = uma empresa; {empresa, embarcacao} = um bordo.
+   Clicar num cartão DESCE o nível; a trilha (o caminho "Monitoramento › Empresa › Embarcação") sobe.
+   ================================================================================================ */
+function urlFrota() {
+  const e = A.frotaEscopo || {};
+  const q = [];
+  if (e.empresa) q.push('empresa=' + encodeURIComponent(e.empresa));
+  if (e.embarcacao) q.push('embarcacao=' + encodeURIComponent(e.embarcacao));
+  return '/api/frota-resumo' + (q.length ? '?' + q.join('&') : '');
+}
+function irParaFrota(empresa, embarcacao) {
+  A.frotaEscopo = { empresa: empresa || '', embarcacao: embarcacao || '' };
+  A.tela = 'frota';
+  desenhar(true);
+}
+function linkTrilha(texto, aoClicar) {
+  const a = document.createElement('a'); a.className = 'volta'; a.href = '#';
+  a.textContent = texto;
+  a.addEventListener('click', (ev) => { ev.preventDefault(); aoClicar(); });
+  return a;
+}
+
 async function telaFrota(t) {
-  const [r, arv] = await Promise.all([api('/api/frota-resumo'), api('/api/empresas')]);
+  const r = await api(urlFrota());
   if (!r.ok) { t.appendChild(recado('não consegui ler o dashboard: ' + JSON.stringify(r.corpo), true)); return; }
-  const F = { refs: {}, linhas: [] };
+  const d = r.corpo || {};
+  const nivel = d.nivel || 'frota';
+  const F = { refs: {}, linhas: [], nivel: nivel, escopo: d.escopo || {} };
   A.frota = F;
-  if (arv.ok) {
-    const corpo = arv.corpo || {};
-    for (const e of (corpo.empresas || [])) for (const b of (e.embarcacoes || [])) F.linhas.push({ empresa: e.nome, emb: b });
-    for (const b of (corpo.embarcacoes_sem_empresa || [])) F.linhas.push({ empresa: 'sem empresa', emb: b });
+  for (const e of (d.empresas || [])) F.linhas.push({ empresa: e.nome, emb: e });
+
+  /* --- a trilha: mostra o caminho e deixa subir um nível --- */
+  const trilha = document.createElement('div'); trilha.className = 'trilha';
+  if (nivel === 'frota') {
+    const b = document.createElement('b'); b.textContent = 'Monitoramento (frota)';
+    trilha.append(b, document.createTextNode(' · todas as empresas'));
+  } else {
+    trilha.appendChild(linkTrilha('Monitoramento (frota)', () => irParaFrota('', '')));
+    trilha.appendChild(document.createTextNode(' › '));
+    if (nivel === 'embarcacao') {
+      trilha.appendChild(linkTrilha(F.escopo.empresa_nome || 'empresa',
+        () => irParaFrota(F.escopo.empresa_id, '')));
+      trilha.appendChild(document.createTextNode(' › '));
+      const b = document.createElement('b'); b.textContent = F.escopo.embarcacao_nome || 'embarcação';
+      trilha.appendChild(b);
+    } else {
+      const b = document.createElement('b'); b.textContent = F.escopo.empresa_nome || 'empresa';
+      trilha.appendChild(b);
+    }
   }
+  t.appendChild(trilha);
 
   /* --- cabeçalho estável (mesma altura sempre): o ponto, o veredito e a linha "quando" --- */
   const topo = document.createElement('div'); topo.className = 'dash-topo';
@@ -3047,47 +3126,72 @@ async function telaFrota(t) {
   /* --- KPI --- */
   const fila = document.createElement('div'); fila.className = 'dash-fila'; t.appendChild(fila); F.refs.kpis = fila;
 
-  /* --- grade: câmeras por embarcação + distribuição --- */
-  const grade = document.createElement('div'); grade.className = 'dash-grade';
-  const cardCam = dashCard('Câmeras por embarcação', 'no ar / total');
-  const barras = document.createElement('div'); barras.className = 'dash-barras'; cardCam.appendChild(barras);
-  const cardDist = dashCard('Distribuição geral', 'pelo último retrato de cada bordo');
-  const dist = document.createElement('div'); cardDist.appendChild(dist);
-  grade.append(cardCam, cardDist); t.appendChild(grade);
-  F.refs.barras = barras; F.refs.dist = dist;
+  if (nivel === 'embarcacao') {
+    /* --- NÍVEL 3 (embarcação): as câmeras do bordo + as auto-correções dele --- */
+    const grade = document.createElement('div'); grade.className = 'dash-grade';
+    const cardCam = dashCard('Câmeras', 'no ar / total deste bordo');
+    const cams = document.createElement('div'); cams.className = 'grade-cam'; cardCam.appendChild(cams);
+    const cardAuto = dashCard('Auto-correções ("tela preta")', 'desta embarcação');
+    const auto = document.createElement('div'); cardAuto.appendChild(auto);
+    grade.append(cardCam, cardAuto); t.appendChild(grade);
+    F.refs.cams = cams; F.refs.auto = auto;
+  } else {
+    /* --- NÍVEL 1 e 2 (frota / empresa): câmeras por embarcação + distribuição --- */
+    const grade = document.createElement('div'); grade.className = 'dash-grade';
+    const cardCam = dashCard('Câmeras por embarcação', 'no ar / total');
+    const barras = document.createElement('div'); barras.className = 'dash-barras'; cardCam.appendChild(barras);
+    const cardDist = dashCard(nivel === 'empresa' ? 'Distribuição da empresa' : 'Distribuição geral',
+      'pelo último retrato de cada bordo');
+    const dist = document.createElement('div'); cardDist.appendChild(dist);
+    grade.append(cardCam, cardDist); t.appendChild(grade);
+    F.refs.barras = barras; F.refs.dist = dist;
 
-  /* --- disponibilidade (7 dias) --- */
-  const cardDisp = dashCard('Disponibilidade (7 dias)', 'medida pelo retrato que o bordo mandou (nada estimado)');
-  const disp = document.createElement('div'); cardDisp.appendChild(disp);
-  cardDisp.appendChild(notaDe('Cada retrato é classificado pelo mesmo semáforo do painel. Cobertura = dias com pelo menos um retrato ÷ 7; incidente = dia com retrato classificado como problema (o silêncio do bordo conta como problema).'));
-  t.appendChild(cardDisp); F.refs.disp = disp;
+    /* --- disponibilidade (7 dias) — só no nível da frota --- */
+    if (nivel === 'frota') {
+      const cardDisp = dashCard('Disponibilidade (7 dias)', 'medida pelo retrato que o bordo mandou (nada estimado)');
+      const disp = document.createElement('div'); cardDisp.appendChild(disp);
+      cardDisp.appendChild(notaDe('Cada retrato é classificado pelo mesmo semáforo do painel. Cobertura = dias com pelo menos um retrato ÷ 7; incidente = dia com retrato classificado como problema (o silêncio do bordo conta como problema).'));
+      t.appendChild(cardDisp); F.refs.disp = disp;
+    }
 
-  /* --- diagnóstico de conexões --- */
-  const cardConc = dashCard('Diagnóstico de conexões', 'o terra nunca abre conexão para o bordo');
-  const diag = document.createElement('div'); diag.className = 'dash-diag'; cardConc.appendChild(diag);
-  t.appendChild(cardConc); F.refs.diag = diag;
+    /* --- AS AUTO-CORREÇÕES (a "tela preta") — dono, 11/12/2026 --- */
+    const cardAuto = dashCard('Auto-correções ("tela preta")',
+      nivel === 'empresa' ? 'desta empresa (quedas de envio medidas no terra)' : 'quando a imagem caiu e o sistema corrigiu sozinho');
+    const auto = document.createElement('div'); cardAuto.appendChild(auto); t.appendChild(cardAuto); F.refs.auto = auto;
+  }
 
-  /* --- AS AUTO-CORREÇÕES (a "tela preta") — dono, 11/12/2026 --- */
-  const cardAuto = dashCard('Auto-correções ("tela preta")', 'quando a imagem caiu e o sistema corrigiu sozinho');
-  const auto = document.createElement('div'); cardAuto.appendChild(auto); t.appendChild(cardAuto); F.refs.auto = auto;
+  /* --- diagnóstico de conexões (frota e embarcação) --- */
+  if (nivel !== 'empresa') {
+    const cardConc = dashCard('Diagnóstico de conexões', 'o terra nunca abre conexão para o bordo');
+    const diag = document.createElement('div'); diag.className = 'dash-diag'; cardConc.appendChild(diag);
+    t.appendChild(cardConc); F.refs.diag = diag;
+  }
 
-  /* --- embarcações + alertas --- */
+  /* --- a lista + os alertas (o "de baixo" muda de nome por nível) --- */
   const grade2 = document.createElement('div'); grade2.className = 'dash-grade dash-detalhe';
-  const cardEmbs = dashCard('Embarcações', 'pior estado primeiro');
-  const embs = document.createElement('div'); embs.className = 'dash-lista'; cardEmbs.appendChild(embs);
   const cardAl = dashCard('Alertas', 'o que fazer está em cada linha'); cardAl.className += ' dash-alertas';
   const alertas = document.createElement('div'); alertas.className = 'dash-lista'; cardAl.appendChild(alertas);
-  grade2.append(cardEmbs, cardAl); t.appendChild(grade2);
-  F.refs.embs = embs; F.refs.embsTitulo = cardEmbs.querySelector('h3');
   F.refs.alertas = alertas; F.refs.alertasTitulo = cardAl.querySelector('h3');
+  if (nivel === 'embarcacao') {
+    grade2.className += ' dash-um'; grade2.append(cardAl);
+  } else {
+    const rotuloDeBaixo = nivel === 'frota' ? 'Empresas' : 'Embarcações';
+    const cardBaixo = dashCard(rotuloDeBaixo, nivel === 'frota'
+      ? 'pior estado primeiro — clique para abrir a empresa'
+      : 'pior estado primeiro — clique para abrir a embarcação');
+    const baixo = document.createElement('div'); baixo.className = 'dash-lista'; cardBaixo.appendChild(baixo);
+    grade2.append(cardBaixo, cardAl);
+    F.refs.baixo = baixo; F.refs.baixoTitulo = cardBaixo.querySelector('h3');
+  }
+  t.appendChild(grade2);
 
-  aplicarFrota(F, r.corpo || {});
+  aplicarFrota(F, d);
 }
 
-/* Atualiza o monitoramento: SÓ o que mudou (o topo fica parado). `forcar` = clique/entrada. */
+/* Atualiza o monitoramento: SÓ o que mudou (o topo fica parado). */
 async function atualizarFrota() {
   if (!A.frota || A.tela !== 'frota') return;
-  const r = await api('/api/frota-resumo');
+  const r = await api(urlFrota());
   if (!r.ok) { statusAtualizar('não consegui ler o dashboard'); return; }
   aplicarFrota(A.frota, r.corpo || {});
   statusAtualizar('atualizado ' + agora());
@@ -3100,9 +3204,14 @@ function aplicarFrota(F, d) {
   const pior = alertas.some((a) => a.estado === 'problema') || embs.some((e) => e.estado === 'problema')
     ? 'problema' : (alertas.length || embs.some((e) => e.estado === 'alerta') ? 'alerta'
       : (embs.length && !embs.some((e) => !e.estado) ? 'ok' : ''));
+  const nivel = F.nivel || 'frota';
+  const alvo = nivel === 'frota' ? 'Frota'
+    : (nivel === 'empresa' ? (F.escopo.empresa_nome || 'Empresa')
+      : (F.escopo.embarcacao_nome || 'Embarcação'));
   F.refs.ponto.className = 'dash-ponto ' + (pior || '');
-  _texto(F.refs.h2, pior === 'problema' ? 'Frota com problema'
-    : (pior === 'alerta' ? 'Frota em atenção' : (pior === 'ok' ? 'Frota operacional' : 'Frota sem dado do bordo')));
+  _texto(F.refs.h2, pior === 'problema' ? alvo + ' com problema'
+    : (pior === 'alerta' ? alvo + ' em atenção'
+      : (pior === 'ok' ? alvo + ' operacional' : alvo + ' sem dado do bordo')));
   _texto(F.refs.quando, 'atualizado ' + dashQuando(d.agora) + ' · auto-refresh 5 s · o bordo reportou '
     + dashQuando((d.conexoes || {}).ultimo_retrato_em));
 
@@ -3116,29 +3225,48 @@ function aplicarFrota(F, d) {
     ref.box.classList.toggle('ruim', n > 0);
   }
 
-  /* KPI */
-  _bloco(F.refs.kpis, k, (c) => {
-    c.appendChild(dashKpi('⚓', 'Embarcações', String(k.embarcacoes || 0),
-      (k.ok || 0) + ' ok · ' + (k.atencao || 0) + ' atenção · ' + (k.problema || 0) + ' crítico', null, pior));
-    c.appendChild(dashKpi('🎥', 'Câmeras no ar', (k.cameras_no_ar || 0) + ' / ' + (k.cameras || 0),
-      'das câmeras cadastradas', k.cameras ? 100 * (k.cameras_no_ar || 0) / k.cameras : 0,
-      k.cameras && k.cameras_no_ar === k.cameras ? 'ok' : 'atencao'));
-    c.appendChild(dashKpi('🖥', 'Computadores de captura', (k.bordo_reportando || 0) + ' / ' + (k.embarcacoes || 0),
-      'com retrato recebido', k.embarcacoes ? 100 * (k.bordo_reportando || 0) / k.embarcacoes : 0,
-      (k.bordo_reportando || 0) === (k.embarcacoes || 0) ? 'ok' : 'problema'));
-    c.appendChild(dashKpi('📡', 'Fluxos no mediamtx', String(k.fluxos_no_ar || 0), 'prontos no lado terra', null, 'neutro'));
-    c.appendChild(dashKpi((k.alertas ? '⛔' : '✅'), 'Alertas', String(k.alertas || 0),
-      'sinais fora do limiar', null, k.alertas ? 'problema' : 'ok'));
-  });
+  /* KPI — no nível da embarcação os números são do BORDO (CPU/mem/disco/gravando) */
+  const pct = (v) => (v === null || v === undefined ? '—' : String(Math.round(v)));
+  const tom = (v, a, b) => (v === null || v === undefined ? 'neutro' : (v >= b ? 'problema' : (v >= a ? 'atencao' : 'ok')));
+  if (nivel === 'embarcacao') {
+    const e = embs[0] || {};
+    _bloco(F.refs.kpis, [e.id, e.cpu_pct, e.memoria_pct, e.disco_usado_pct, e.no_ar, e.cameras, e.gravando_a_bordo, e.gravacao_medida, pior], (c) => {
+      c.appendChild(dashKpi('🎥', 'Câmeras no ar', (e.no_ar || 0) + ' / ' + (e.cameras || 0), 'deste bordo',
+        e.cameras ? 100 * (e.no_ar || 0) / e.cameras : 0, (e.cameras && e.no_ar === e.cameras) ? 'ok' : 'atencao'));
+      c.appendChild(dashKpi('🖥', 'CPU do bordo', pct(e.cpu_pct), e.cpu_pct == null ? 'não medido' : '%', e.cpu_pct, tom(e.cpu_pct, 75, 90)));
+      c.appendChild(dashKpi('💾', 'Memória', pct(e.memoria_pct), e.memoria_pct == null ? 'não medido' : '%', e.memoria_pct, tom(e.memoria_pct, 75, 90)));
+      c.appendChild(dashKpi('🗄', 'Disco (gravação)', pct(e.disco_usado_pct), e.disco_usado_pct == null ? 'não medido'
+        : (e.disco_livre_gb != null ? (Math.round(e.disco_livre_gb) + ' GB livre') : '%'), e.disco_usado_pct, tom(e.disco_usado_pct, 75, 90)));
+      c.appendChild(dashKpi(e.gravacao_medida ? '🔴' : '⚪', 'Gravando a bordo',
+        e.gravacao_medida ? ((e.gravando_a_bordo || 0) + ' / ' + (e.cameras || 0)) : '—',
+        e.gravacao_medida ? 'câmeras' : 'não medido',
+        e.gravacao_medida && e.cameras ? 100 * (e.gravando_a_bordo || 0) / e.cameras : null,
+        e.gravacao_medida ? ((e.gravando_a_bordo || 0) > 0 ? 'ok' : 'atencao') : 'neutro'));
+    });
+  } else {
+    _bloco(F.refs.kpis, k, (c) => {
+      c.appendChild(dashKpi('⚓', 'Embarcações', String(k.embarcacoes || 0),
+        (k.ok || 0) + ' ok · ' + (k.atencao || 0) + ' atenção · ' + (k.problema || 0) + ' crítico', null, pior));
+      c.appendChild(dashKpi('🎥', 'Câmeras no ar', (k.cameras_no_ar || 0) + ' / ' + (k.cameras || 0),
+        'das câmeras cadastradas', k.cameras ? 100 * (k.cameras_no_ar || 0) / k.cameras : 0,
+        k.cameras && k.cameras_no_ar === k.cameras ? 'ok' : 'atencao'));
+      c.appendChild(dashKpi('🖥', 'Computadores de captura', (k.bordo_reportando || 0) + ' / ' + (k.embarcacoes || 0),
+        'com retrato recebido', k.embarcacoes ? 100 * (k.bordo_reportando || 0) / k.embarcacoes : 0,
+        (k.bordo_reportando || 0) === (k.embarcacoes || 0) ? 'ok' : 'problema'));
+      c.appendChild(dashKpi('📡', 'Fluxos no mediamtx', String(k.fluxos_no_ar || 0), 'prontos no lado terra', null, 'neutro'));
+      c.appendChild(dashKpi((k.alertas ? '⛔' : '✅'), 'Alertas', String(k.alertas || 0),
+        'sinais fora do limiar', null, k.alertas ? 'problema' : 'ok'));
+    });
+  }
 
-  /* câmeras por embarcação */
-  _bloco(F.refs.barras, embs.map((e) => [e.id, e.no_ar, e.cameras]), (c) => {
+  /* câmeras por embarcação (níveis frota/empresa) */
+  if (F.refs.barras) _bloco(F.refs.barras, embs.map((e) => [e.id, e.no_ar, e.cameras]), (c) => {
     if (embs.length) for (const e of embs) c.appendChild(dashBarraItem(e.nome, e.no_ar + ' / ' + e.cameras, e.no_ar, e.cameras));
     else c.appendChild(notaDe('nenhuma embarcação cadastrada ainda'));
   });
 
-  /* distribuição geral */
-  _bloco(F.refs.dist, [k.ok, k.atencao, k.problema], (c) => c.appendChild(dashRosca([
+  /* distribuição (níveis frota/empresa) */
+  if (F.refs.dist) _bloco(F.refs.dist, [k.ok, k.atencao, k.problema], (c) => c.appendChild(dashRosca([
     { rotulo: 'ok', quantos: k.ok || 0, cor: '#22c55e' },
     { rotulo: 'em atenção', quantos: k.atencao || 0, cor: '#f59e0b' },
     { rotulo: 'crítico', quantos: k.problema || 0, cor: '#ef4444' }])));
@@ -3152,7 +3280,7 @@ function aplicarFrota(F, d) {
     for (const campo of ['retratos', 'problema', 'alerta', 'ok']) { alvo[campo] += Number(dia[campo] || 0); somas[campo] += Number(dia[campo] || 0); }
   }
   porDia.sort((a, b) => (a.dia < b.dia ? -1 : 1));
-  _bloco(F.refs.disp, [embs.map((e) => (e.disponibilidade || {}).retratos), porDia], (c) => {
+  if (F.refs.disp) _bloco(F.refs.disp, [embs.map((e) => (e.disponibilidade || {}).retratos), porDia], (c) => {
     c.appendChild(metricasDaDisponibilidade(embs, porDia, somas));
     c.appendChild(barrasDosDias(porDia));
   });
@@ -3160,14 +3288,15 @@ function aplicarFrota(F, d) {
   /* diagnóstico de conexões */
   const cx = d.conexoes || {};
   const idadeRetrato = cx.ultimo_retrato_em ? (Date.now() - Date.parse(cx.ultimo_retrato_em)) / 1000 : null;
-  _bloco(F.refs.diag, cx, (c) => {
+  if (F.refs.diag) _bloco(F.refs.diag, cx, (c) => {
     c.appendChild(dashConexao('Bordo → terra (retrato)', idadeRetrato === null ? 'problema'
       : (idadeRetrato < 180 ? 'ok' : (idadeRetrato < 600 ? 'atencao' : 'problema')),
       'último retrato ' + dashQuando(cx.ultimo_retrato_em)));
     c.appendChild(dashConexao('Bordo → terra (vídeo)', (cx.fluxos_no_ar || 0) > 0 ? 'ok' : 'atencao',
       (cx.fluxos_no_ar || 0) + ' fluxo(s) no ar · última ingestão ' + dashQuando(cx.ultima_ingestao_em)));
     c.appendChild(dashConexao('Terra → bordo', 'ok', 'sem porta aberta no bordo: o terra só responde o que o bordo pergunta'));
-    c.appendChild(dashConexao('Câmeras (todas as embarcações)', k.cameras && k.cameras_no_ar === k.cameras ? 'ok' : 'atencao',
+    c.appendChild(dashConexao(nivel === 'embarcacao' ? 'Câmeras deste bordo' : 'Câmeras (todas as embarcações)',
+      k.cameras && k.cameras_no_ar === k.cameras ? 'ok' : 'atencao',
       (k.cameras_no_ar || 0) + ' de ' + (k.cameras || 0) + ' no ar'));
   });
 
@@ -3186,14 +3315,17 @@ function aplicarFrota(F, d) {
       ac.medido ? (ac.pct === null ? 'sem eventos' : ac.pct + '% corrigidas') : 'sem telemetria'));
     c.appendChild(box);
     c.appendChild(notaDe(ac.medido
-      ? 'O sistema reinicia o encode que cai e reabre a câmera que "dorme" mandando quadro preto. A contagem vem da telemetria do bordo (medicoes).'
+      ? (ac.escopo === 'envio'
+        ? 'Neste recorte a prova é a queda do ENVIO medida no lado terra (ingestoes): "caiu" = um envio desta câmera terminou em erro; "corrigidas" = a câmera voltou ao ar sozinha depois. A telemetria de reinício do bordo é do conjunto.'
+        : 'O sistema reinicia o encode que cai e reabre a câmera que "dorme" mandando quadro preto. A contagem vem da telemetria do bordo (medicoes).')
       : 'Sem telemetria de auto-correção no período — a tela não inventa zero.'));
   });
 
   /* embarcações + alertas */
   F._dados = d;
+  const empresas = d.empresas || [];
+  const cameras = d.cameras || [];
   F.refs.alertasTitulo.innerHTML = 'Alertas (' + alertas.length + ') <span class="de">com a causa em cada linha</span>';
-  F.refs.embsTitulo.innerHTML = 'Embarcações (' + embs.length + ') <span class="de">pior estado primeiro</span>';
   _bloco(F.refs.alertas, [alertas.length, alertas.slice(0, 12).map((a) => [a.embarcacao, a.sinal, a.estado, a.valor, causaDe(a)])], (c) => {
     if (alertas.length) {
       for (const a of alertas.slice(0, 12)) {
@@ -3216,10 +3348,27 @@ function aplicarFrota(F, d) {
       c.appendChild(vazio);
     }
   });
-  _bloco(F.refs.embs, embs.map((e) => [e.id, e.estado, e.cpu_pct, e.memoria_pct, e.no_ar, e.cameras, e.gravando_a_bordo, e.versao_app]), (c) => {
-    if (embs.length) for (const e of embs) c.appendChild(dashItemDaEmbarcacao(e, F.linhas));
-    else c.appendChild(notaDe('nenhuma embarcação cadastrada ainda'));
-  });
+  /* a lista do nível e a grade de câmeras do bordo */
+  if (nivel === 'frota') {
+    if (F.refs.baixoTitulo) F.refs.baixoTitulo.innerHTML = 'Empresas (' + empresas.length +
+      ') <span class="de">pior estado primeiro — clique para abrir a empresa</span>';
+    if (F.refs.baixo) _bloco(F.refs.baixo, [empresas.map((e) => [e.id, e.estado, e.embarcacoes, e.no_ar, e.cameras, e.problema, e.atencao])], (c) => {
+      if (!empresas.length) { c.appendChild(notaDe('nenhuma empresa cadastrada ainda')); return; }
+      for (const e of empresas) c.appendChild(dashItemDaEmpresa(e, () => irParaFrota(e.id, '')));
+    });
+  } else if (nivel === 'empresa') {
+    if (F.refs.baixoTitulo) F.refs.baixoTitulo.innerHTML = 'Embarcações (' + embs.length +
+      ') <span class="de">pior estado primeiro — clique para abrir a embarcação</span>';
+    if (F.refs.baixo) _bloco(F.refs.baixo, embs.map((e) => [e.id, e.estado, e.cpu_pct, e.memoria_pct, e.no_ar, e.cameras, e.gravando_a_bordo, e.versao_app]), (c) => {
+      if (embs.length) for (const e of embs) c.appendChild(dashItemDaEmbarcacao(e, F.linhas, () => irParaFrota(F.escopo.empresa_id, e.id)));
+      else c.appendChild(notaDe('nenhuma embarcação cadastrada ainda'));
+    });
+  } else if (F.refs.cams) {
+    _bloco(F.refs.cams, cameras.map((c) => [c.id, c.no_ar, c.ativo]), (c) => {
+      if (cameras.length) for (const cam of cameras) c.appendChild(dashItemDaCamera(cam));
+      else c.appendChild(notaDe('nenhuma câmera cadastrada neste bordo'));
+    });
+  }
 }
 
 function metricasDaDisponibilidade(embs, porDia, somas) {
@@ -4730,6 +4879,7 @@ document.querySelectorAll('.item[data-tela]').forEach((b) => b.addEventListener(
   A.empresaId = null;   // clicar no menu volta para a LISTA de empresas (sai de dentro do cliente)
   A.embarcacaoId = null;   // ...e tambem sai de dentro da EMBARCACAO (rodada 049)
   A.chaveRevelada = null;   // e a chave revelada nao fica pendurada na tela
+  A.frotaEscopo = { empresa: '', embarcacao: '' };   // clicar no menu volta para a FROTA (nível 1)
   document.querySelectorAll('.item[data-tela]').forEach((x) => x.classList.toggle('on', x === b));
   desenhar(true);   // troca de tela pelo menu sempre redesenha
 }));

@@ -2263,7 +2263,7 @@ def disponibilidade_7d(embarcacao_id: str, dias: int = 7) -> dict:
             "retratos": sum(d["retratos"] for d in dias_saida)}
 
 
-def auto_correcoes(dias: int = 7) -> dict:
+def auto_correcoes(dias: int = 7, embarcacao_id: str = "", empresa_id: str = "") -> dict:
     """Quantas vezes a imagem caiu (o encode caiu / a câmera mandou quadro preto) e o SISTEMA CORRIGIU.
 
     Dono (11/12/2026): "quantas vezes a tela ficou preta e o nosso sistema conseguiu corrigir". A prova
@@ -2272,10 +2272,61 @@ def auto_correcoes(dias: int = 7) -> dict:
     (`medicoes.valor` = "cam-01: reinicio #7 apos queda…"). Aqui a telemetria vira número: `caiu` = cada
     evento detectado; `corrigidas` = os que o sistema reiniciou/reabriu sozinho. Nada é estimado — onde não
     houve medição, sai 0 com `medido: False` (a tela escreve "não medido").
+
+    RECORTE POR EMBARCAÇÃO/EMPRESA (dono, 11/12/2026: "um para cada empresa e para cada embarcação"): a
+    telemetria de reinício do bordo (`medicoes`) NÃO tem embarcação — é do conjunto. Quando um recorte é
+    pedido, a prova passa a ser a QUEDA DO ENVIO medida no lado terra (`ingestoes`, que TEM `camera_id`):
+    `caiu` = um envio daquela câmera terminou em `erro`; `corrigidas` = a câmera voltou ao ar sozinha
+    depois. É a mesma história (a imagem caiu e o sistema reabriu), medida no terra, por embarcação.
     """
     dias = max(1, int(dias))
     agora = dt.datetime.now(dt.timezone.utc)
     inicio = (agora - dt.timedelta(days=dias)).replace(hour=0, minute=0, second=0, microsecond=0)
+    if embarcacao_id or empresa_id:
+        try:
+            with conexao() as c:
+                if embarcacao_id:
+                    cams = [r["id"] for r in c.execute(
+                        "SELECT id FROM cameras WHERE embarcacao_id=?", (embarcacao_id,))]
+                else:
+                    cams = [r["id"] for r in c.execute(
+                        "SELECT id FROM cameras WHERE embarcacao_id IN "
+                        "(SELECT id FROM embarcacoes WHERE cliente_id=?)", (empresa_id,))]
+                if not cams:
+                    return {"medido": False, "escopo": "envio", "motivo": "sem câmeras no escopo",
+                            "caiu": 0, "corrigidas": 0, "hoje": 0, "pct": None, "por_dia": []}
+                marcadores = ",".join("?" * len(cams))
+                linhas = c.execute(
+                    f"SELECT camera_id, estado, atualizado_em FROM ingestoes WHERE camera_id IN ({marcadores}) "
+                    "AND atualizado_em >= ? ORDER BY camera_id, atualizado_em",
+                    (*cams, inicio.isoformat(timespec="seconds"))).fetchall()
+        except Exception as e:  # noqa: BLE001
+            return {"medido": False, "escopo": "envio", "motivo": f"{type(e).__name__}: {e}",
+                    "caiu": 0, "corrigidas": 0, "hoje": 0, "pct": None, "por_dia": []}
+        por_dia_rec: dict[str, dict] = {}
+        pendente: dict[str, str] = {}
+        caiu_r = corrigidas_r = 0
+        for r in linhas:
+            cam = r["camera_id"]
+            est = (r["estado"] or "").lower()
+            quando = r["atualizado_em"] or ""
+            if est == "erro":
+                dia = quando[:10]
+                alvo = por_dia_rec.setdefault(dia, {"dia": dia, "caiu": 0, "corrigidas": 0})
+                alvo["caiu"] += 1
+                caiu_r += 1
+                pendente[cam] = quando
+            elif est in ("no_ar", "iniciando") and cam in pendente:
+                dia = (pendente[cam] or quando)[:10]
+                alvo = por_dia_rec.setdefault(dia, {"dia": dia, "caiu": 0, "corrigidas": 0})
+                alvo["corrigidas"] += 1
+                corrigidas_r += 1
+                pendente.pop(cam, None)
+        hoje = agora.date().isoformat()
+        return {"medido": True, "escopo": "envio", "janela_dias": dias, "caiu": caiu_r,
+                "corrigidas": corrigidas_r, "hoje": (por_dia_rec.get(hoje) or {}).get("corrigidas", 0),
+                "pct": (round(100.0 * corrigidas_r / caiu_r) if caiu_r else None),
+                "por_dia": sorted(por_dia_rec.values(), key=lambda x: x["dia"])}
     por_dia: dict[str, dict] = {}
     caiu = corrigidas = 0
     try:
@@ -2315,8 +2366,16 @@ def _disco_do_radar(s: dict) -> dict:
                 discos[0] if discos else {})
 
 
-def resumo_da_frota(usuario) -> dict:
-    """O corpo do dashboard do admin, montado de uma vez (a tela não faz 6 chamadas)."""
+def resumo_da_frota(usuario, empresa: str = "", embarcacao: str = "") -> dict:
+    """O corpo do dashboard do admin, montado de uma vez (a tela não faz 6 chamadas).
+
+    O MESMO corpo responde aos TRÊS NÍVEIS (dono, 11/12/2026: "o dashboard geral e um para cada empresa e
+    para cada embarcação"): sem recorte = a frota; `empresa=<id>` = só aquela empresa; `embarcacao=<id>` =
+    só aquela embarcação. O recorte é do SERVIDOR (KPIs, alertas, auto-correções e listas saem restritos) —
+    a tela só desenha. O campo `nivel` diz à tela qual desenho montar e `escopo` traz os nomes para a trilha.
+    """
+    empresa = (empresa or "").strip()
+    embarcacao = (embarcacao or "").strip()
     arv = arvore_do_painel(usuario)
     agora = em_iso()
     with conexao() as c:
@@ -2325,9 +2384,42 @@ def resumo_da_frota(usuario) -> dict:
     fluxos_no_ar = len([p for p in caminhos_do_mediamtx().values() if p.get("ready")])
     embarcacoes: list = []
     alertas: list = []
-    grupos = [(e.get("nome") or "", e.get("embarcacoes") or []) for e in (arv.get("empresas") or [])]
-    grupos.append(("(sem empresa)", arv.get("embarcacoes_sem_empresa") or []))
-    for nome_empresa, embs_do_grupo in grupos:
+    # O RESUMO DAS EMPRESAS vai SEMPRE (sem recorte): é o que o nível "frota" usa para os cartões e o que
+    # mostra, numa olhada, qual empresa puxa a frota para baixo. Conta pelo `saude.estado` de cada bordo.
+    empresas_resumo: list = []
+    for e in (arv.get("empresas") or []):
+        minhas = e.get("embarcacoes") or []
+        cams = [c for x in minhas for c in (x.get("cameras") or [])]
+        o = len([x for x in minhas if ((x.get("saude") or {}).get("estado") or "") == "ok"])
+        a = len([x for x in minhas if ((x.get("saude") or {}).get("estado") or "") in ("atencao", "alerta")])
+        p = len([x for x in minhas if ((x.get("saude") or {}).get("estado") or "") == "problema"])
+        empresas_resumo.append({
+            "id": e.get("id") or "", "nome": e.get("nome") or "", "tem_logo": bool(e.get("tem_logo")),
+            "embarcacoes": len(minhas), "cameras": len(cams),
+            "no_ar": len([c for c in cams if c.get("no_ar")]), "ok": o, "atencao": a, "problema": p,
+            "estado": ("problema" if p else ("atencao" if a else ("ok" if minhas else "")))})
+    sem = arv.get("embarcacoes_sem_empresa") or []
+    if sem:
+        cams = [c for x in sem for c in (x.get("cameras") or [])]
+        empresas_resumo.append({
+            "id": "", "nome": "(sem empresa)", "tem_logo": False, "embarcacoes": len(sem),
+            "cameras": len(cams), "no_ar": len([c for c in cams if c.get("no_ar")]),
+            "ok": len([x for x in sem if ((x.get("saude") or {}).get("estado") or "") == "ok"]),
+            "atencao": len([x for x in sem if ((x.get("saude") or {}).get("estado") or "") in ("atencao", "alerta")]),
+            "problema": len([x for x in sem if ((x.get("saude") or {}).get("estado") or "") == "problema"]),
+            "estado": ""})
+    empresas_resumo.sort(key=lambda e: ({"problema": 0, "atencao": 1, "ok": 2, "": 3}.get(e["estado"], 3),
+                                        e["nome"]))
+    # O RECORTE: monta os grupos (empresa_id, nome, embarcações) e filtra pelo nível pedido.
+    grupos = [(e.get("id") or "", e.get("nome") or "", e.get("embarcacoes") or [])
+              for e in (arv.get("empresas") or [])]
+    grupos.append(("", "(sem empresa)", sem))
+    if empresa:
+        grupos = [(gid, gnome, ge) for (gid, gnome, ge) in grupos if gid == empresa]
+    if embarcacao:
+        grupos = [(gid, gnome, [x for x in ge if x.get("id") == embarcacao])
+                  for (gid, gnome, ge) in grupos]
+    for _gid, nome_empresa, embs_do_grupo in grupos:
         for emb in embs_do_grupo:
             s = emb.get("saude") or {}
             r = emb.get("resumo") or {}
@@ -2381,16 +2473,23 @@ def resumo_da_frota(usuario) -> dict:
             item["gravando_a_bordo"] = gravando
             item["gravacao_medida"] = bool(medido)
             embarcacoes.append(item)
+            # AS CAUSAS POR EMBARCAÇÃO (dono, 11/12/2026): o cartão de cada bordo mostra quantos alertas
+            # são do sistema, do equipamento e da internet — o mesmo recorte da faixa, agora por embarcação.
+            causas_emb = {"sistema": 0, "equipamento": 0, "internet": 0}
             for sinal in (s.get("sinais") or []):
                 if (sinal.get("estado") or "ok") == "ok":
                     continue
+                causa = sinal.get("causa") or "sistema"
+                if causa in causas_emb:
+                    causas_emb[causa] += 1
                 alertas.append({"embarcacao_id": emb["id"], "embarcacao": emb["nome"],
                                 "empresa": nome_empresa,
                                 "sinal": sinal.get("sinal") or "", "estado": sinal.get("estado") or "",
                                 "valor": sinal.get("valor"), "unidade": sinal.get("unidade") or "",
-                                "causa": sinal.get("causa") or "sistema",
+                                "causa": causa,
                                 "o_que_fazer": sinal.get("o_que_fazer") or "",
                                 "em": s.get("em") or ""})
+            item["causas"] = causas_emb
     ordem = {"problema": 0, "alerta": 1, "atencao": 1, "ok": 2, "": 3}
     embarcacoes.sort(key=lambda e: (ordem.get(e["estado"], 3), e["nome"]))
     alertas.sort(key=lambda a: (ordem.get(a["estado"], 3), a["embarcacao"]))
@@ -2401,11 +2500,36 @@ def resumo_da_frota(usuario) -> dict:
     # o vocabulário do semáforo é ok / atencao / problema (a tela escreve "Atenção" para 'atencao')
     atencao = len([e for e in embarcacoes if e["estado"] in ("atencao", "alerta")])
     problema = len([e for e in embarcacoes if e["estado"] == "problema"])
-    return {"agora": agora, "kpis": {
+    # O NÍVEL e o ESCOPO (para a trilha e para a tela escolher o desenho) + as CÂMERAS da embarcação
+    # selecionada (o nível 3 desenha a grade de câmeras do bordo).
+    nivel = "embarcacao" if embarcacao else ("empresa" if empresa else "frota")
+    escopo = {"empresa_id": empresa, "empresa_nome": "", "embarcacao_id": embarcacao,
+              "embarcacao_nome": ""}
+    cameras: list = []
+    todos_grupos = [("", "(sem empresa)", sem)] + [(e.get("id") or "", e.get("nome") or "",
+                                                    e.get("embarcacoes") or [])
+                                                   for e in (arv.get("empresas") or [])]
+    for gid, gnome, embs in todos_grupos:
+        for x in embs:
+            achou_emp = (gid and gid == empresa) or (embarcacao and x.get("id") == embarcacao)
+            if achou_emp and not escopo["empresa_nome"]:
+                escopo["empresa_nome"] = gnome
+            if embarcacao and x.get("id") == embarcacao:
+                escopo["embarcacao_nome"] = x.get("nome") or ""
+                cameras = [{"id": c.get("id") or "", "rotulo": c.get("rotulo") or c.get("nome") or "",
+                            "fluxo_id": c.get("fluxo_id") or "", "no_ar": bool(c.get("no_ar")),
+                            "ativo": bool(c.get("ativo")), "tipo": c.get("tipo") or ""}
+                           for c in (x.get("cameras") or [])]
+            elif gid and gid == empresa and not escopo["empresa_nome"]:
+                escopo["empresa_nome"] = gnome
+    return {"agora": agora, "nivel": nivel, "escopo": escopo, "kpis": {
                 "embarcacoes": len(embarcacoes), "cameras": total_cams, "cameras_no_ar": total_no_ar,
                 "bordo_reportando": reportando, "fluxos_no_ar": fluxos_no_ar, "alertas": len(alertas),
                 "ok": ok, "atencao": atencao, "problema": problema},
             "embarcacoes": embarcacoes, "alertas": alertas,
+            # As empresas só fazem sentido no nível de cima; nos recortes vão restritas (a tela não usa).
+            "empresas": (empresas_resumo if not (empresa or embarcacao) else []),
+            "cameras": cameras,
             "conexoes": {
                 # TERRA -> BORDO: quem fala é o bordo (o terra nunca abre conexão para o PC de captura).
                 # BORDO -> TERRA: o caminho de vídeo — a última ingestão e os fluxos vivos no mediamtx.
@@ -2413,8 +2537,9 @@ def resumo_da_frota(usuario) -> dict:
                 "ultima_ingestao_em": ult_ingestao or "",
                 "fluxos_no_ar": fluxos_no_ar},
             # AS AUTO-CORREÇÕES (dono, 11/12/2026): quantas vezes a imagem caiu / a câmera mandou quadro
-            # preto e o sistema reiniciou/reabriu sozinho. Vem da telemetria `medicoes` (fonte real).
-            "auto_correcoes": auto_correcoes(7)}
+            # preto e o sistema reiniciou/reabriu sozinho. Sem recorte, vem da telemetria `medicoes` do
+            # conjunto; com recorte, da queda de envio medida no lado terra para as câmeras do escopo.
+            "auto_correcoes": auto_correcoes(7, embarcacao_id=embarcacao, empresa_id=empresa)}
 
 
 # ---------------------------------------------------------------------------------------------
@@ -5306,7 +5431,16 @@ class Handler(SimpleHTTPRequestHandler):
             if not (u and u["papel"] in PAPEL_ADMIN):
                 return self._json(401, {"erro": "entre no sistema"})
             try:
-                return self._json(200, resumo_da_frota(u), {"Cache-Control": "no-store"})
+                # O RECORTE POR NÍVEL (dono, 11/12/2026: "o dashboard geral e um para cada empresa e
+                # para cada embarcação"): a MESMA leitura responde aos 3 níveis — sem recorte (frota),
+                # `?empresa=<id>` (empresa) ou `?embarcacao=<id>` (embarcação). O servidor recorta de
+                # verdade (não é a tela escondendo linhas): os KPIs, os alertas e as auto-correções
+                # saem restritos ao escopo pedido.
+                q = parse_qs(urlparse(self.path).query)
+                emp = (q.get("empresa", [""])[0] or "").strip()
+                emb = (q.get("embarcacao", [""])[0] or "").strip()
+                return self._json(200, resumo_da_frota(u, empresa=emp, embarcacao=emb),
+                                  {"Cache-Control": "no-store"})
             except Exception as e:  # noqa: BLE001
                 return self._json(500, {"erro": f"nao consegui montar o dashboard "
                                                 f"({type(e).__name__}: {e})"})

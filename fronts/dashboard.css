@@ -166,3 +166,19 @@ body.dash-min .dash-fila{margin-bottom:0}
 body.tela-cheia .lateral{display:none}
 body.tela-cheia .cabecalho{display:none}
 body.tela-cheia .area-tela{padding:12px}
+
+/* ============================================================================================
+   056 — OS TRES NIVEIS (dono, 11/12/2026: "o dashboard geral e um para cada empresa e para cada
+   embarcacao"). A trilha diz em que nivel estamos; os cartoes de baixo descem um nivel no clique.
+   ============================================================================================ */
+.trilha{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--texto2);margin:0 0 10px;padding-left:2px}
+.trilha a.volta{color:var(--marca);text-decoration:none;cursor:pointer}
+.trilha a.volta:hover{text-decoration:underline}
+.trilha b{color:var(--texto);font-weight:600}
+.dash-detalhe.dash-um{grid-template-columns:1fr}
+.dash-item.clique{cursor:pointer}
+.dash-item.clique:hover{background:var(--borda2)}
+.dash-item .abrir{font-size:11px;color:var(--marca);margin-top:5px}
+.linha-emb{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.grade-cam{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.grade-cam .dash-item{margin:0}

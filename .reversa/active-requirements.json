@@ -1,10 +1,10 @@
 {
   "schema-version": 1,
-  "feature-dir": "_reversa_forward/055-o-monitoramento-da-frota",
-  "feature-id": "055-o-monitoramento-da-frota",
-  "short-name": "o-monitoramento-da-frota",
+  "feature-dir": "_reversa_forward/056-os-tres-niveis-do-monitoramento",
+  "feature-id": "056-os-tres-niveis-do-monitoramento",
+  "short-name": "os-tres-niveis-do-monitoramento",
   "started-at": "2026-12-11T00:00:00-03:00",
-  "updated-at": "2026-12-11T09:30:00-03:00",
+  "updated-at": "2026-12-11T10:30:00-03:00",
   "current-stage": "sync",
   "stages-completed": [
     "requirements",
@@ -15,19 +15,18 @@
     "audit"
   ],
   "artifacts": {
-    "requirements": "_reversa_forward/055-o-monitoramento-da-frota/requirements.md",
-    "roadmap": "_reversa_forward/055-o-monitoramento-da-frota/roadmap.md",
-    "actions": "_reversa_forward/055-o-monitoramento-da-frota/actions.md",
-    "audit": "_reversa_forward/055-o-monitoramento-da-frota/audit.md"
+    "requirements": "_reversa_forward/056-os-tres-niveis-do-monitoramento/requirements.md",
+    "roadmap": "_reversa_forward/056-os-tres-niveis-do-monitoramento/roadmap.md",
+    "actions": "_reversa_forward/056-os-tres-niveis-do-monitoramento/actions.md",
+    "audit": "_reversa_forward/056-os-tres-niveis-do-monitoramento/audit.md"
   },
-  "hermes-plan": ".hermes/plans/2026-12-11-monitoramento-da-frota.md",
   "feature-anterior": {
-    "feature-dir": "_reversa_forward/054-gravacoes-por-embarcacao",
-    "short-name": "gravacoes-por-embarcacao"
+    "feature-dir": "_reversa_forward/055-o-monitoramento-da-frota",
+    "short-name": "o-monitoramento-da-frota"
   },
   "round": "sem versao nova (VERSION segue 0.66.0)",
-  "note": "Dono verbatim (11/12/2026, com 2 prints: o sidebar e a tela de hoje): \"'Monitoramento (frota)' deve vir antes de 'Empresas e configuracao', o monitoramento deve ser a tela inicial do app admin. preciso que a tela de monitoramento seja simples de entender e preciso de todos os alertas em tempo real, qualquer erro ou problema que aconteca eu preciso saber antes do cliente, preciso de informacoes claras de tudo que esta acontecendo e por que. preciso saber por exemplo quantas vezes a tela ficou preta e o nosso sistema conseguiu corrigir\". MEDIDO ANTES (arquivo:linha): o sidebar nasce com 'Empresas e configuracao' ativo ACIMA de Monitoramento (admin/index.html:118-121) e A.tela='empresas' (admin/admin.js:3); a tela tem 7 blocos (admin/admin.js:2975-3128); o refresh e por relogio (15 s/60 s, admin/admin.js:103,109), sem push; os dados sao de GET /api/frota-resumo -> resumo_da_frota (ground/api.py:2278,5244); o alerta e DERIVADO no servidor (ground/api.py:2347-2367); o bordo JA reinicia o encode que cai e conta reinicios (board/agent.py:106-121) e o cliente ja reconecta (app/app.js:470,715) — mas a contagem de 'tela preta corrigida' NAO existe exposta. DONO RESPONDEU (11/12/2026, fechando o clarify): D1 'o nosso codigo reinicia o encode quando detecta tela preta' (a deteccao JA existe — ground/ingestao.py blackdetect + ground/enviar_para_vps.py reabre sozinho, SEM_PRETO_S=2); D2 'por enquanto alerta na tela'; D3 NAO e' reducao de blocos — 'um dashboard completo' com CLASSIFICACAO DE CAUSA (sistema / equipamento / internet do cliente); e abriu D4 (colapsar o sidebar + dashboard em tela inteira, monitor dedicado) e D5 (o topo nao pode 'sobe e desce' com o cronometro; a atualizacao tem de ser INCREMENTAL, nao remontar a tela toda). 13 RFs, 0 [DUVIDA] pendente. Aguardando o 'aprovado'.",
-  "feature": "o-monitoramento-da-frota",
+  "note": "Dono verbatim (11/12/2026): \"preciso do dashboard geral e de um para cada empresa e para cada embarcacao\" e, antes disso, \"quero que crie a imagem antes para vermos se vai ficar bom, depois vamos ao codigo\". MEDIDO ANTES: a leitura era uma so e ACHATAVA tudo (resumo_da_frota, grupos em ground/api.py:2330) — nao havia recorte por empresa/embarcacao; a telemetria de reinicio do bordo (board/agent.py:92) NAO sobe para o terra, mas a queda de ENVIO existe por camera (ingestoes). MEDIDO DEPOIS: um corpo, tres niveis (nivel + escopo), recorte no servidor, as cameras do bordo, a auto-correcao por envio no recorte e a trilha na tela. Prova HTTP 28/28 (vermelho 23 com git stash) + prova visual no navegador real. 7 RFs, 0 [DUVIDA].",
+  "feature": "os-tres-niveis-do-monitoramento",
   "closed-features": [
     {
       "feature-dir": "_reversa_forward/012-tela-de-gravacoes-os-seis-ajustes",
@@ -203,6 +202,13 @@
       "round": "sem versao nova (VERSION segue 0.66.0)",
       "closed-at": "2026-12-11",
       "note": "A tela de Gravacoes do observador virou POR EMBARCACAO: arvore no menu COLAPSANDO por nivel (correcao do dono), abas escondidas fora de Gravacoes, a camera comum so' para o cliente, o limite por TIPO do observador no ponto unico (pode_ver_camera) e o teto de 12 por clique no Ligar todas. 3 correcoes publicadas (efd2492/7c97f8e, 3df1b30, a72a095) e deployadas; teste-emb-lecsor apagada."
+    },
+    {
+      "feature-dir": "_reversa_forward/055-o-monitoramento-da-frota",
+      "short-name": "o-monitoramento-da-frota",
+      "round": "sem versao nova (VERSION segue 0.66.0)",
+      "closed-at": "2026-12-11",
+      "note": "o Monitoramento (frota) vira a porta de entrada do admin. Commit 6081eb1; deploy na VPS (4 arquivos, sha256 identico); vault b85f7fa; sem release (regra do dono). Prova 28/28 (vermelho 23 com git stash) + prova visual."
     }
   ],
   "paused-features": [
@@ -238,5 +244,5 @@
       "note": "D1-D4 PUBLICADAS (commit 97ebbdf, release v0.64.0): o rele do gravador e por camera. D5 (a agulha da fita) ABERTO — nao medido (a sonda no navegador real parou no login do app). Pausada em 09/12/2026 para abrir a 036 a pedido do dono (a troca de camera avisa + a grafia)."
     }
   ],
-  "nota": "A 055 poe o Monitoramento (frota) como tela inicial do admin, com a faixa de CAUSA (sistema/equipamento/internet do cliente) em cada alerta, o cartao de AUTO-CORRECOES ('tela preta') medido da telemetria, o colapsar do menu e a tela cheia, o topo ESTAVEL e a atualizacao INCREMENTAL (nao remonta a tela). Prova HTTP 28/28 (vermelho 23 com git stash) + prova visual no navegador real. Sem bump/release ate o teste do dono."
+  "nota": "A 056 desdobra o Monitoramento (055) em TRES NIVEIS: a frota, uma empresa e uma embarcacao. O MESMO corpo do servidor responde aos tres (nivel + escopo) e o recorte e' do servidor; a trilha na tela desce no clique do cartao e sobe no clique do caminho. A auto-correcao por bordo/empresa e' a QUEDA DE ENVIO medida no terra (ingestoes; a telemetria de reinicio do bordo e' do conjunto). Sem bump/release ate o teste do dono."
 }
