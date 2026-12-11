@@ -1,10 +1,10 @@
 {
   "schema-version": 1,
-  "feature-dir": "_reversa_forward/058-radar-do-gravador-le-o-rele",
-  "feature-id": "058-radar-do-gravador-le-o-rele",
-  "short-name": "avisos-que-falam",
+  "feature-dir": "_reversa_forward/059-o-dashboard-do-bordo",
+  "feature-id": "059-o-dashboard-do-bordo",
+  "short-name": "o-dashboard-do-bordo",
   "started-at": "2026-12-11T00:00:00-03:00",
-  "updated-at": "2026-12-11T14:20:00-03:00",
+  "updated-at": "2026-12-11T18:30:00-03:00",
   "current-stage": "sync",
   "stages-completed": [
     "requirements",
@@ -15,16 +15,23 @@
     "audit"
   ],
   "artifacts": {
-    "requirements": "_reversa_forward/058-radar-do-gravador-le-o-rele/requirements.md",
-    "roadmap": "_reversa_forward/058-radar-do-gravador-le-o-rele/roadmap.md",
-    "actions": "_reversa_forward/058-radar-do-gravador-le-o-rele/actions.md",
-    "audit": "_reversa_forward/058-radar-do-gravador-le-o-rele/audit.md"
+    "requirements": "_reversa_forward/059-o-dashboard-do-bordo/requirements.md",
+    "roadmap": "_reversa_forward/059-o-dashboard-do-bordo/roadmap.md",
+    "actions": "_reversa_forward/059-o-dashboard-do-bordo/actions.md",
+    "audit": "_reversa_forward/059-o-dashboard-do-bordo/audit.md"
   },
-  "feature-anterior": "057-avisos-que-falam",
-  "round": "sem versao nova (VERSION segue 0.66.0)",
-  "note": "Dono verbatim (11/12/2026): \"por que esta critico?\" (a grade de cameras do nivel 3 pintava TODA camera nao-ao-vivo de Critico) e \"aqui tambem... qual o alerta?\" (o cartao de causa dizia so '1 alerta'). MEDIDO ANTES: `no_ar` (mediamtx) decidia so' a cor (admin.js:3004); o `cameras[]` nao levava o `estado_bordo` (api.py:2519); o cartao so' contava (admin.js:3118-3122); o CPU do bordo oscila em volta de 75% e o cartao piscava a cada ~1 min. DEPOIS: a grade usa o ESTADO do bordo (tomDaCamera), o cartao nomeia o sinal (SINAL_NOME/nomeDoSinal, ate 3) e a JANELA de 300 s segura o alerta (_sinais_com_janela) sem mexer no KPI. Prova HTTP 16/16 (vermelho 14 com git stash) + prova visual no navegador real. 5 RFs, 0 [DUVIDA].",
-  "feature": "avisos-que-falam",
+  "feature-anterior": "058-radar-do-gravador-le-o-rele",
+  "round": "sem versao nova (VERSION segue 0.67.0)",
+  "note": "Dono verbatim (11/12/2026): *\"preciso que voce melhore o dashboard no app de captura, aquele negocio esta horrivel! crie uma imagem antes de gerar o codigo\"* e *\"na gravacao preciso saber quanto no total ja' esta' gravado, nao so' no dia, preciso saber o que esta' gravando e o que esta' sendo transmitido, quanto esta' consumindo de internet no mes\"*. A primeira dobra do bordo virou os QUATRO numeros do pedido (gravado no total / gravando / transmitindo / internet no mes); nasceu a rail de cameras com gravando e transmitindo em COLUNAS separadas e o gravado no total por camera; nasceu o card da internet do mes (numero, media/dia, hoje, acumulado, serie dia a dia) e o do acervo; o resto caiu numa GAVETA. A medida mensal de rede e' um LIVRO-DIARIO novo (ground/consumo_de_rede.py) que sobe no /api/bordo. 7 criterios, 0 [DUVIDA]. Prova: tests/test-dashboard-do-bordo-o-que-grava-e-o-que-transmite.py verde (vermelho 24 com git stash) + a pagina REAL no Chrome. SEM bump/release ate' o teste do dono.",
+  "feature": "o-dashboard-do-bordo",
   "closed-features": [
+    {
+      "feature-dir": "_reversa_forward/058-radar-do-gravador-le-o-rele",
+      "short-name": "avisos-que-falam",
+      "round": "sem versao nova (VERSION segue 0.66.0)",
+      "closed-at": "2026-12-11",
+      "note": "Dono verbatim (11/12/2026): \"por que esta critico?\" (a grade de cameras do nivel 3 pintava TODA camera nao-ao-vivo de Critico) e \"aqui tambem... qual o alerta?\" (o cartao de causa dizia so '1 alerta'). MEDIDO ANTES: `no_ar` (mediamtx) decidia so' a cor (admin.js:3004); o `cameras[]` nao levava o `estado_bordo` (api.py:2519); o cartao so' contava (admin.js:3118-3122); o CPU do bordo oscila em volta de 75% e o cartao piscava a cada ~1 min. DEPOIS: a grade usa o ESTADO do bordo (tomDaCamera), o cartao nomeia o sinal (SINAL_NOME/nomeDoSinal, ate 3) e a JANELA de 300 s segura o alerta (_sinais_com_janela) sem mexer no KPI. Prova HTTP 16/16 (vermelho 14 com git stash) + prova visual no navegador real. 5 RFs, 0 [DUVIDA]."
+    },
     {
       "feature-dir": "_reversa_forward/012-tela-de-gravacoes-os-seis-ajustes",
       "short-name": "tela-de-gravacoes-os-seis-ajustes",
@@ -248,5 +255,5 @@
       "note": "D1-D4 PUBLICADAS (commit 97ebbdf, release v0.64.0): o rele do gravador e por camera. D5 (a agulha da fita) ABERTO — nao medido (a sonda no navegador real parou no login do app). Pausada em 09/12/2026 para abrir a 036 a pedido do dono (a troca de camera avisa + a grafia)."
     }
   ],
-  "nota": "A 057 faz os AVISOS falarem e nao piscarem: a grade de cameras do nivel 3 passa a usar o ESTADO do bordo (parada/desativada neutras; erro/sem_entrada criticas), o cartao de causa nomeia o sinal ('1 alerta · CPU 80%') e o alerta fica preso por JANELA_ALERTA_S=300 s, sem mexer no KPI do retrato mais novo. Sem bump/release ate o teste do dono."
+  "nota": "A 059 melhora o dashboard do app de captura: a primeira dobra passa a ser gravado no total / gravando / transmitindo / internet no mes, com a rail de cameras (gravando e transmitindo em colunas separadas) e o acervo; o detalhe (licenca, terra, agente, IP, saude fina) vai para uma gaveta. Sem bump/release ate' o teste do dono."
 }

@@ -8184,6 +8184,20 @@ class Handler(SimpleHTTPRequestHandler):
                 saida.append(g)
         return saida
 
+    def _internet_do_bordo(self) -> dict:
+        """O CONSUMO DE INTERNET DESTA MAQUINA NO MES (dono, 11/12/2026).
+
+        O livro-diario do `ground/consumo_de_rede.py`, alimentado na MESMA rodada que sobe a saude para
+        o lado terra. Sem livro ainda (a versao que mede acabou de subir), devolve o resumo com o
+        motivo: a tela diz "nao medido" — nunca um zero com cara de saude.
+        """
+        try:
+            import consumo_de_rede
+            return dict(consumo_de_rede.resumo() or {})
+        except Exception as e:  # noqa: BLE001
+            return {"medido": False, "dias": [],
+                    "motivo": f"nao consegui ler o consumo de rede ({type(e).__name__})"}
+
     def _gravacao_do_bordo(self) -> dict:
         """O estado do gravador full-time do radar — o que o admin liga (`LECSOR_GRAVACAO_CONTINUA`)."""
         try:
@@ -8319,6 +8333,9 @@ class Handler(SimpleHTTPRequestHandler):
             "publicadas": list(varredura.get("publicadas") or []),
             "no_ar": self._no_ar_do_bordo(),
             "saude": saude,
+            # O CONSUMO DE INTERNET DO MES (dono, 11/12/2026: "quanto esta consumindo de internet no
+            # mes"): o livro-diario do `ground/consumo_de_rede.py`, alimentado na MESMA rodada da saude.
+            "internet": self._internet_do_bordo(),
             # O que esta maquina faz AGORA (transmitindo / gravando / os dois), o que ela MEDIU e a
             # configuracao local que ela mesma fez depois da chave (dono, 23/11/2026).
             "processos": self._processos_do_bordo(),

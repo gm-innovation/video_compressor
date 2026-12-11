@@ -354,22 +354,30 @@ def main() -> int:
               };
             }""")
             print("       ", json.dumps(painel, ensure_ascii=False))
-            checar("o dashboard do bordo tem os QUATRO numeros (CPU, memoria, disco, rede)",
-                   painel["quantos"] == 4 and any("CPU" in r for r in painel["rotulos"]), str(painel["rotulos"]))
+            # O PEDIDO DO DONO (11/12/2026, verbatim): "na gravacao preciso saber quanto no total ja'
+            # esta' gravado, nao so' no dia, preciso saber o que esta' gravando e o que esta' sendo
+            # transmitido, quanto esta' consumindo de internet no mes". A primeira dobra deixou de ser
+            # CPU/memoria/disco/rede (que desceram para a ficha de saude): agora sao os quatro numeros
+            # do pedido — `#painel` guarda exatamente essa fileira.
+            quatro_do_pedido = ["Gravado no total", "Gravando agora", "Transmitindo agora", "Internet no m\u00eas"]
+            checar("o dashboard do bordo tem os QUATRO numeros do pedido do dono",
+                   painel["quantos"] == 4 and all(r in painel["rotulos"] for r in quatro_do_pedido),
+                   str(painel["rotulos"]))
             checar("cada numero vem com um estado (verde/ambar/vermelho)",
                    all(e in ("ok", "atencao", "problema", "neutro") for e in painel["estados"]),
                    str(painel["estados"]))
-            checar("os cartoes trazem a barra de progresso do Dock Check", painel["barra"] >= 3,
-                   str(painel["barra"]))
+            checar("os cartoes que medem uma fracao trazem a barra de progresso do Dock Check",
+                   painel["barra"] >= 2, str(painel["barra"]))
             checar("a primeira dobra tem o cabecalho com a bolinha de saude",
                    painel["topo"] and painel["ponto"], painel["topoTexto"])
             # 5 rotas desde a 0.25.0: as 4 antigas + "Abre junto com o Windows" (dono, 26/11/2026: "o app
             # precisa sempre ligar automaticamente junto com o computador") — a linha do boot É medida.
             checar("a primeira dobra tem o diagnostico de conexoes (5 rotas, com o boot no Windows)",
                    len(painel["conexoes"]) == 5, str(painel["conexoes"]))
-            checar("a CPU tem VALOR (nao e' um '—' sem motivo)",
-                   painel["numeros"][0] not in ("", "—") or "não medido" in bordo.inner_text("body")[:4000],
-                   painel["numeros"][0])
+            checar("os numeros de CPU/memoria/disco/rede desceram para a ficha de saude (nao se perderam)",
+                   "CPU" in bordo.inner_text("body").upper()
+                   and "MEM\u00d3RIA" in bordo.inner_text("body").upper(),
+                   painel["rotulos"][0] if painel["rotulos"] else "")
             checar("o painel mostra a camada INDIVIDUAL por camera/encoder", painel["individual"])
             checar("o painel do bordo nao vaza segredo", not painel["segredo"])
             bordo.close()

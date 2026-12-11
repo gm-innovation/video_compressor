@@ -138,14 +138,54 @@
   /* o número grande do KPI aceita a unidade pequena ao lado (o dashboard.css não define isto) */
   .dash-kpi .num small { font-size: 14px; font-weight: 600; color: #9fb0d0; margin-left: 4px; }
   .dash-kpi, .dash-card, .dash-conexao, .dash-rosca { color: #e8eefc; }
+
+  /* ---- O DESENHO NOVO DO DASHBOARD (059, dono 11/12/2026): a primeira dobra, a rail de câmeras, a
+     internet do mês e a gaveta do detalhe. Nada de linguagem nova: usa o `.dash-*` do dashboard.css. ---- */
+  .topo-bordo { display:flex; align-items:baseline; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+  .topo-bordo h1 { margin:0 0 10px; }
+  .topo-bordo .sub { font-size:12.5px; color:#9fb0d0; white-space:nowrap; overflow:hidden;
+                     text-overflow:ellipsis; max-width:70vw; }
+  #rail-card, #internet-card, #acervo-card { margin: 12px 0; }
+  .tab-cam { width:100%; border-collapse:collapse; font-size:13px; table-layout:fixed; }
+  .tab-cam th { font-size:10.5px; color:#9fb0d0; text-transform:uppercase; letter-spacing:.05em;
+                text-align:left; padding:0 8px 7px; border-bottom:1px solid var(--borda); font-weight:600; }
+  .tab-cam th.n, .tab-cam th.sv, .tab-cam th.acervo { text-align:right; }
+  .tab-cam td { padding:9px 8px; border-bottom:1px solid var(--borda); white-space:nowrap;
+                overflow:hidden; text-overflow:ellipsis; vertical-align:middle; }
+  .tab-cam tr:last-child td { border-bottom:0; }
+  .tab-cam td.n { text-align:right; font-variant-numeric:tabular-nums; }
+  .tab-cam td.n small { color:#9fb0d0; font-weight:600; margin-left:3px; font-size:11px; }
+  .tab-cam td.nome { font-weight:600; }
+  .tab-cam td.tipo { font-size:11px; color:#9fb0d0; text-transform:uppercase; letter-spacing:.04em; }
+  .tab-cam td.acervo { text-align:right; font-variant-numeric:tabular-nums; }
+  .tab-cam td.acervo .pequeno { font-size:11px; color:#9fb0d0; }
+  .novo { margin-left:6px; padding:1px 7px; border-radius:99px; font-size:10px; font-weight:700;
+          text-transform:uppercase; letter-spacing:.05em; color:#fed7aa; background:#3a2410;
+          border:1px solid #6b4415; }
+  #internet .dash-dias { height:74px; margin-top:14px; }
+  #internet .pe-do-mes { margin-top:10px; padding-top:9px; border-top:1px solid var(--borda);
+                         font-size:12px; color:#9fb0d0; }
+  #acervo .vol { display:grid; grid-template-columns:1fr auto; gap:3px 10px; font-size:12.5px; margin-top:2px; }
+  #acervo .vol + .vol { margin-top:9px; }
+  #acervo .vol .trilha { grid-column:1 / -1; height:7px; border-radius:99px; background:#1b2434;
+                         overflow:hidden; display:flex; }
+  #acervo .vol .trilha i { display:block; height:100%; }
+  #acervo .pe-do-acervo { margin-top:11px; padding-top:9px; border-top:1px solid var(--borda);
+                          font-size:12px; color:#9fb0d0; }
+  .gaveta { background:var(--painel); border:1px solid var(--borda); border-radius:12px;
+            padding:10px 14px; margin-top:12px; }
+  .gaveta summary { cursor:pointer; font-size:12.5px; color:#9fb0d0; }
+  .gaveta[open] summary { margin-bottom:12px; }
+  .gaveta .grade { margin-bottom:0; }
 </style>
 </head>
 <body>
 <div class="carta">
-  <h1>Bordo — PC de captura <span id="selo-geral" class="selo neutro">conferindo…</span></h1>
-  <p class="sub">Esta máquina é autônoma: varre as câmeras locais, olha as flags do lado terra, obedece e
-  publica o cadastro. Ninguém precisa entrar aqui — a configuração e o acesso são feitos no painel do
-  admin e na tela do cliente, no lado terra.</p>
+  <div class="topo-bordo">
+    <h1>Bordo — PC de captura <span id="selo-geral" class="selo neutro">conferindo…</span></h1>
+    <span class="sub">autônoma: varre as câmeras, olha as flags do lado terra e publica o cadastro —
+      quem configura é o admin</span>
+  </div>
 
   <div class="aviso" id="recado"></div>
 
@@ -155,9 +195,31 @@
   <div id="dash-topo" class="dash-topo"></div>
 
   <!-- DASHBOARD (dono, 24/11/2026): a primeira dobra é o que se lê de longe. -->
+  <!-- A PRIMEIRA DOBRA (dono, 11/12/2026): *"na gravação preciso saber quanto no total já está gravado,
+       não só no dia, preciso saber o que está gravando e o que está sendo transmitido, quanto está
+       consumindo de internet no mês"*. Quatro números grandes: acervo, gravando, transmitindo e o mês. -->
   <div class="dash-fila" id="painel"></div>
 
+  <!-- A RAIL DE CÂMERAS: GRAVANDO e TRANSMITINDO em COLUNAS SEPARADAS + o gravado no total de cada uma. -->
+  <div class="dash-card" id="rail-card">
+    <h3>O que está gravando e o que está sendo transmitido, câmera por câmera
+      <span class="de">medido nesta máquina agora · o IP e a senha não saem daqui</span></h3>
+    <div id="rail"><span class="fraco">conferindo…</span></div>
+  </div>
+
+  <!-- INTERNET DO MÊS: o livro-diário (`saude/consumo-da-rede.json`), alimentado a cada rodada da saúde. -->
+  <div class="dash-card" id="internet-card">
+    <h3>Internet desta máquina no mês <span class="de">o que o bordo mediu subindo — vídeo e cadastro</span></h3>
+    <div id="internet"><span class="fraco">conferindo…</span></div>
+  </div>
+
   <div id="dash-diag" class="dash-grade"></div>
+
+  <!-- O ACERVO: o tamanho de tudo o que está gravado e a regra do cliente (baixa e, ao sair, apaga). -->
+  <div class="dash-card" id="acervo-card">
+    <h3>Acervo desta máquina <span class="de">o cliente baixa; ao sair, os arquivos são apagados</span></h3>
+    <div id="acervo"><span class="fraco">conferindo…</span></div>
+  </div>
 
   <!-- AS CURVAS (dono, 24/11/2026): "quero um dashboard de verdade!" — a EVOLUÇÃO no tempo. Cada rodada
        de saúde (60 s) é um ponto da série que ESTA máquina grava; aqui ela vira gráfico. Sem série ainda,
@@ -190,6 +252,9 @@
   </div>
   <div class="curva-nota" id="curva-nota">—</div>
 
+  <details class="gaveta" id="gaveta">
+    <summary>Ver o detalhe desta máquina — licença, envio ao lado terra, agente de ordens, varredura das
+      câmeras, câmeras de rede (IP), saúde e desempenho</summary>
   <div class="grade">
     <div class="bloco">
       <h2>O que está acontecendo agora <span id="selo-agora" class="selo neutro">—</span></h2>
@@ -265,6 +330,7 @@
       <div id="configuracao" class="fraco"></div>
     </div>
   </div>
+  </details>
 
   <div class="pe">
     <span id="atualizado">—</span>
@@ -492,7 +558,10 @@ async function carregar() {
   ficha($('ficha-saude'), linhasSaude);
   /* a primeira dobra do Dock Check: bolinha de saúde + diagnóstico de conexões + por câmera/encoder */
   pintarDashboardDoBordo(d);
-  pintarPainel(s);
+  pintarPainel(d, s);
+  pintarRail(d, s);
+  pintarInternet(d);
+  pintarAcervo(d, s);
   pintarIndividual(s);
 
   // ----- o que está acontecendo agora (os processos) -------------------------------------------
@@ -760,7 +829,8 @@ function estadoDe(v, par) {
   return x >= par[1] ? 'ruim' : (x >= par[0] ? 'atencao' : 'ok');
 }
 
-const ICONE_DO_TILE = { 'CPU': '⚙', 'Memória': '🧠', 'Disco': '💾', 'Rede (subindo)': '📶' };
+const ICONE_DO_TILE = { 'CPU': '⚙', 'Memória': '🧠', 'Disco': '💾', 'Rede (subindo)': '📶',
+  'Gravado no total': '💾', 'Gravando agora': '⏺', 'Transmitindo agora': '📡', 'Internet no mês': '🌐' };
 const TOM_DO_ESTADO = { ok: 'ok', atencao: 'atencao', ruim: 'problema', neutro: 'neutro' };
 const COR_DO_FUNDO = { ok: '#0f2a1a', atencao: '#2a2310', problema: '#2a1214' };
 const COR_DA_BARRA = { ok: '#22c55e', atencao: '#f59e0b', problema: '#ef4444' };
@@ -907,49 +977,329 @@ function barraDoBordo(nome, conta, noAr, total) {
 
 const um1 = (v) => (v === null || v === undefined || v === '' ? '—' : Number(v).toFixed(1));
 
-function pintarPainel(s) {
+/* ---------------------------------------------------------------------------------------------------
+   A PRIMEIRA DOBRA (059, dono 11/12/2026, verbatim): *"na gravação preciso saber quanto no total já
+   está gravado, não só no dia, preciso saber o que está gravando e o que está sendo transmitido,
+   quanto está consumindo de internet no mês"*. Quatro números, nesta ordem: o acervo, quem grava,
+   quem transmite e o mês. Nada é estimado aqui: o que não foi medido sai como "não medido".
+   --------------------------------------------------------------------------------------------------- */
+const TRANSMITINDO = { transmitindo: true, 'transmitindo e gravando': true, 'no ar': true };
+
+function acervoDe(d) {
+  /* TODAS as gravações full-time desta máquina (o radar + o que o admin marcou) — nunca só uma. */
+  const lista = (Array.isArray(d.gravacoes) && d.gravacoes.length) ? d.gravacoes
+                : (d.gravacao ? [d.gravacao] : []);
+  const bytes = lista.reduce((s, g) => s + (Number(g.bytes) || 0), 0);
+  const blocos = lista.reduce((s, g) => s + (Number(g.blocos) || 0), 0);
+  const desde = lista.map((g) => g.primeiro || g.acervo_comeca_em || '').filter(Boolean).sort()[0] || '';
+  return { lista: lista, bytes: bytes, blocos: blocos, desde: desde };
+}
+
+function deBytes(v) {
+  const n = Number(v);
+  if (!isFinite(n) || n <= 0) return '—';
+  if (n >= 1099511627776) return (n / 1099511627776).toFixed(2) + ' TB';
+  if (n >= 1073741824) return (n / 1073741824).toFixed(2) + ' GB';
+  if (n >= 1048576) return (n / 1048576).toFixed(1) + ' MB';
+  return (n / 1024).toFixed(0) + ' KB';
+}
+
+function deMb(v) {
+  /* O livro-diário do consumo mede em MB (`ground/consumo_de_rede.py`). */
+  const n = Number(v);
+  if (v === null || v === undefined || v === '' || !isFinite(n)) return '—';
+  if (n >= 1024) return (n / 1024).toFixed(1) + ' GB';
+  return n.toFixed(0) + ' MB';
+}
+
+function pilula(texto, tom) {
+  const s = document.createElement('span');
+  s.className = 'dash-selo ' + (tom || 'neutro');
+  s.textContent = texto;
+  return s;
+}
+
+function nomesDe(lista, campo) {
+  return lista.map((x) => String(x[campo] || x.rotulo || x.fluxo || '').trim()).filter(Boolean).join(' · ');
+}
+
+function pintarPainel(d, s) {
   const painel = $('painel');
   if (!painel) return;
   painel.innerHTML = '';
-  s = s || {};
-  const g = s.global || {};
-  const naoMedido = s.nao_medido || {};
-  const discos = s.discos || g.discos || [];
-  /* Só entra na escolha do "pior volume" o disco que TEM medida: uma linha sem `usado_pct` (volume que não
-     deu para medir) não pode virar um cartão "—" com cara de saúde (dono, 27/11/2026). */
-  const comMedida = discos.filter((x) => x && x.usado_pct !== null && x.usado_pct !== undefined);
-  const pior = comMedida.reduce((a, x) => (Number(x.usado_pct) > Number(a && a.usado_pct) ? x : a), null);
-  const rede = (s.rede && s.rede.total) || g.rede || {};
-  const semCpu = naoMedido.cpu_memoria;
+  d = d || {}; s = s || {};
+  const ac = acervoDe(d);
+  const proc = Array.isArray(d.processos) ? d.processos : [];
+  const indiv = Array.isArray(s.individual) ? s.individual : [];
+  const transmite = proc.filter((p) => TRANSMITINDO[p.estado]);
+  const gravando = ac.lista.filter((g) => g.gravando === true);
+  const net = d.internet || {};
+  const cameras = Math.max(ac.lista.length, indiv.length, 1);
 
-  const cpu = s.cpu_pct;
-  painel.appendChild(tile('CPU', cpu === null || cpu === undefined ? '—' : um1(cpu), '%',
-    estadoDe(cpu, LIMIARES.cpu),
-    semCpu ? ('não medido: ' + semCpu) : 'medida instantânea desta máquina',
-    cpu === null || cpu === undefined ? null : cpu));
+  /* 1) GRAVADO NO TOTAL — o pedido: "no total, não só no dia". */
+  painel.appendChild(tile('Gravado no total', deBytes(ac.bytes), null,
+    ac.bytes ? 'ok' : 'neutro',
+    ac.lista.length
+      ? (ac.blocos ? ac.blocos + ' blocos' : 'sem bloco ainda') +
+        (ac.desde ? ' · desde ' + hora(ac.desde) : '') +
+        ' · ' + ac.lista.length + ' câmera(s) gravando full-time'
+      : 'nenhuma câmera marcada para gravar — quem marca é o admin',
+    (ac.lista.length && ac.lista[0].cota_usada_pct !== null && ac.lista[0].cota_usada_pct !== undefined)
+      ? ac.lista[0].cota_usada_pct : null));
 
-  const mem = s.memoria_pct;
-  const disp = (s.memoria_disponivel_mb !== undefined ? s.memoria_disponivel_mb : s.memoria_livre_mb);
-  const total = g.memoria_total_mb;
-  painel.appendChild(tile('Memória', mem === null || mem === undefined ? '—' : um1(mem), '%',
-    estadoDe(mem, LIMIARES.memoria),
-    (disp === null || disp === undefined ? 'sem medida'
-      : 'disponível ' + um1(disp / 1000) + ' GB' + (total ? ' de ' + um1(total / 1000) + ' GB' : '')),
-    mem === null || mem === undefined ? null : mem));
+  /* 2) GRAVANDO AGORA — medida do gravador (`gravando`), nunca o desejo do admin. */
+  painel.appendChild(tile('Gravando agora', gravando.length + ' de ' + ac.lista.length, 'câmeras',
+    ac.lista.length ? (gravando.length ? 'ok' : 'atencao') : 'neutro',
+    gravando.length ? nomesDe(gravando, 'camera_rotulo')
+      : (ac.lista.length ? 'nenhuma está gravando: ' +
+          String(ac.lista[0].motivo || ac.lista[0].motivo_de_nao_subir || 'o gravador não está de pé')
+        : 'nenhuma câmera marcada para gravar'),
+    ac.lista.length ? Math.round(100 * gravando.length / ac.lista.length) : null));
 
-  painel.appendChild(tile('Disco', pior ? um1(pior.usado_pct) : '—', '%',
-    estadoDe(pior && pior.usado_pct, LIMIARES.disco),
-    (pior ? (pior.nome || 'volume') + ' — ' + um1(pior.livre_gb) + ' GB livres do total'
-          : 'nenhum volume medido'),
-    pior ? pior.usado_pct : null));
+  /* 3) TRANSMITINDO AGORA — o vivo que o cliente (ou o admin) pediu. */
+  painel.appendChild(tile('Transmitindo agora', transmite.length + ' de ' + cameras, 'câmeras',
+    transmite.length ? 'ok' : 'neutro',
+    transmite.length ? nomesDe(transmite, 'rotulo')
+      : 'nada no ar: só sobe o que o cliente ou o admin pedir',
+    Math.round(100 * transmite.length / cameras)));
 
-  const env = rede.enviado_mbps;
-  painel.appendChild(tile('Rede (subindo)', env === undefined ? '—' : um1(env), 'Mbps', 'neutro',
-    (env === undefined ? 'sem psutil: rede não medida'
-      : 'baixando ' + um1(rede.recebido_mbps) + ' Mbps · ' +
-        (rede.intervalo_s === null || rede.intervalo_s === undefined ? 'primeira leitura'
-          : 'média de ' + numero(rede.intervalo_s, 0, ' s'))),
+  /* 4) INTERNET NO MÊS — o livro-diário desta máquina (nasceu agora: o passado não foi medido). */
+  painel.appendChild(tile('Internet no mês', net.medido ? deMb(net.subido_mb) : '—', null,
+    net.medido ? (net.subido_mb > 0 ? 'ok' : 'neutro') : 'neutro',
+    net.medido
+      ? ('recebidos ' + deMb(net.recebido_mb) + ' · média ' + deMb(net.media_por_dia_mb) + '/dia · ' +
+         net.dias_medidos + ' dia(s) medidos' + (net.desde ? ' · desde ' + hora(net.desde + 'T00:00:00') : ''))
+      : ('não medido — ' + (net.motivo || 'o bordo ainda não fechou nenhum dia de consumo')),
     null));
+}
+
+/* A RAIL DE CÂMERAS — "o que está gravando e o que está sendo transmitido", câmera por câmera, com o
+   GRAVADO NO TOTAL de cada uma. Cruza o gravador (`d.gravacoes`), a camada individual da saúde
+   (`s.individual`) e os processos (`d.processos`). Sem medida, a célula diz "—" — nunca um zero. */
+function pintarRail(d, s) {
+  const alvo = $('rail');
+  if (!alvo) return;
+  d = d || {}; s = s || {};
+  alvo.innerHTML = '';
+  const ac = acervoDe(d);
+  const indiv = Array.isArray(s.individual) ? s.individual : [];
+  const proc = Array.isArray(d.processos) ? d.processos : [];
+  const chave = (x) => String(x.rotulo || x.camera_rotulo || x.camera || x.camera_id || x.fluxo || '')
+    .trim().toLowerCase();
+  const porChave = new Map();
+  const guarda = (k) => { if (!porChave.has(k)) porChave.set(k, {}); return porChave.get(k); };
+  for (const g of ac.lista) { const k = chave(g); if (k) guarda(k).g = g; }
+  for (const i of indiv) { const k = chave(i); if (k) guarda(k).i = i; }
+  for (const p of proc) {
+    const k = chave(p);
+    if (!k) continue;
+    let chaveFinal = k;
+    if (!porChave.has(k)) {
+      let achado = '';
+      for (const kk of porChave.keys()) { if (kk.includes(k) || k.includes(kk)) { achado = kk; break; } }
+      if (achado) chaveFinal = achado;
+    }
+    guarda(chaveFinal).p = p;
+  }
+  if (!porChave.size) {
+    const vazio = document.createElement('div');
+    vazio.className = 'fraco';
+    vazio.textContent = 'Nenhuma câmera medida por esta máquina ainda.';
+    alvo.appendChild(vazio);
+    return;
+  }
+  const t = document.createElement('table');
+  t.className = 'tab-cam';
+  t.innerHTML = '<colgroup><col style="width:20%"><col style="width:13%"><col style="width:13%">' +
+    '<col style="width:11%"><col style="width:8%"><col style="width:21%"><col style="width:14%"></colgroup>' +
+    '<thead><tr><th>câmera</th><th>gravando</th><th>transmitindo</th><th class="n">bitrate</th>' +
+    '<th class="n">fps</th><th class="acervo">gravado no total</th>' +
+    '<th class="sv">último bloco</th></tr></thead>';
+  const corpo = document.createElement('tbody');
+  for (const [k, v] of porChave) {
+    const tr = document.createElement('tr');
+    const g = v.g, i = v.i, p = v.p;
+    tr.appendChild(celula(g ? (g.camera_rotulo || g.camera || k) : (i ? (i.rotulo || i.camera_id || k) : k), 'nome'));
+    // GRAVANDO
+    const cg = document.createElement('td');
+    if (g) {
+      cg.appendChild(pilula(g.gravando === true ? 'gravando' : (g.ligada === false ? 'desligada' : 'não'),
+        g.gravando === true ? 'ok' : 'neutro'));
+      const motivo = g.motivo || g.motivo_de_nao_subir || '';
+      if (motivo) cg.title = motivo;
+    } else { cg.textContent = '—'; cg.title = 'esta câmera não está marcada para gravar (quem marca é o admin)'; }
+    tr.appendChild(cg);
+    // TRANSMITINDO
+    const ct = document.createElement('td');
+    const estadoI = String((i && i.estado) || '').toLowerCase();
+    /* Quem manda no "transmitindo" e' o PROCESSO (a mesma fonte do tile la' em cima): o `individual` so'
+       entra quando nao ha processo. Assim a rail e o numero grande nunca se contradizem. */
+    let noAr = false;
+    if (p) { noAr = !!TRANSMITINDO[p.estado]; }
+    else if (i) {
+      noAr = (estadoI.indexOf('no_ar') >= 0 || estadoI.indexOf('no ar') >= 0 ||
+              estadoI.indexOf('iniciando') >= 0);
+    }
+    if (p || i) { ct.appendChild(pilula(noAr ? 'no ar' : 'parada', noAr ? 'ok' : 'neutro')); }
+    else { ct.textContent = '—'; }
+    tr.appendChild(ct);
+    // BITRATE / FPS
+    const kb = (i && i.kbps !== undefined && i.kbps !== null) ? i.kbps : (p ? p.kbps : null);
+    tr.appendChild(numeroCelula(kb, 'kbps'));
+    tr.appendChild(numeroCelula(i ? i.fps : null, 'fps'));
+    // GRAVADO NO TOTAL
+    const ca = document.createElement('td'); ca.className = 'acervo';
+    if (g && (Number(g.bytes) > 0 || Number(g.blocos) > 0)) {
+      const b = document.createElement('b'); b.textContent = deBytes(g.bytes);
+      const peq = document.createElement('div'); peq.className = 'pequeno';
+      peq.textContent = (Number(g.blocos) || 0) + ' blocos' + (g.primeiro ? ' · desde ' + hora(g.primeiro) : '');
+      ca.append(b, peq);
+    } else { ca.textContent = '—'; }
+    tr.appendChild(ca);
+    // ÚLTIMO BLOCO
+    const cu = document.createElement('td'); cu.className = 'sv';
+    const ultimo = g ? (g.ultimo_bloco_em || g.ultimo || '') : '';
+    cu.textContent = ultimo ? hora(ultimo) : '—';
+    if (g && g.segundos_sem_bloco !== null && g.segundos_sem_bloco !== undefined) {
+      cu.title = 'há ' + Math.round(Number(g.segundos_sem_bloco)) + ' s sem fechar bloco';
+    }
+    tr.appendChild(cu);
+    corpo.appendChild(tr);
+  }
+  t.appendChild(corpo);
+  alvo.appendChild(t);
+}
+
+function celula(texto, classe) {
+  const td = document.createElement('td');
+  if (classe) td.className = classe;
+  td.textContent = texto;
+  return td;
+}
+
+function numeroCelula(v, sufixo) {
+  const td = document.createElement('td'); td.className = 'n';
+  if (v === null || v === undefined || v === '' || !isFinite(Number(v))) { td.textContent = '—'; return td; }
+  const b = document.createElement('b');
+  b.textContent = (sufixo === 'fps' ? Number(v).toFixed(1) : Number(v).toLocaleString('pt-BR'));
+  const s = document.createElement('small'); s.textContent = sufixo;
+  td.append(b, s);
+  return td;
+}
+
+/* A INTERNET DO MÊS — o número, a média por dia e a série dia a dia (as torres). Sem livro ainda, a
+   tela diz "não medido" com o motivo: nunca um zero com cara de saúde. */
+function pintarInternet(d) {
+  const alvo = $('internet');
+  if (!alvo) return;
+  alvo.innerHTML = '';
+  const net = (d || {}).internet || {};
+  if (!net.medido) {
+    const vazio = document.createElement('div');
+    vazio.className = 'fraco';
+    vazio.textContent = 'não medido — ' + (net.motivo || 'esta máquina ainda não fechou nenhum dia de consumo') +
+      '. O contador de rede do sistema é acumulado desde a instalação: o mês começa a ser somado a partir daqui.';
+    alvo.appendChild(vazio);
+    return;
+  }
+  const metricas = document.createElement('div'); metricas.className = 'dash-metricas';
+  const cartoes = [
+    [deMb(net.subido_mb), 'subidos em ' + (net.mes || '—')],
+    [deMb(net.recebido_mb), 'recebidos em ' + (net.mes || '—')],
+    [deMb(net.media_por_dia_mb), 'média por dia'],
+    [deMb(net.hoje_mb), 'hoje'],
+    [deMb(net.acumulado_mb), 'acumulado desde ' + (net.desde || '—')],
+  ];
+  for (const [valor, rotulo] of cartoes) {
+    const c = document.createElement('div'); c.className = 'dash-metrica';
+    const b = document.createElement('b'); b.textContent = valor;
+    const s = document.createElement('span'); s.textContent = rotulo;
+    c.append(b, s); metricas.appendChild(c);
+  }
+  alvo.appendChild(metricas);
+  const dias = Array.isArray(net.dias) ? net.dias : [];
+  if (dias.length) {
+    const maximo = Math.max.apply(null, dias.map((x) => Number(x.subido_mb) || 0)) || 1;
+    const caixa = document.createElement('div'); caixa.className = 'dash-dias';
+    for (const x of dias) {
+      const dia = document.createElement('div'); dia.className = 'dia';
+      const qtd = document.createElement('span'); qtd.className = 'qtd';
+      qtd.textContent = deMb(x.subido_mb);
+      const torre = document.createElement('div'); torre.className = 'torre';
+      const barra = document.createElement('i');
+      barra.style.height = Math.max(4, Math.round(100 * (Number(x.subido_mb) || 0) / maximo)) + '%';
+      barra.style.background = '#3b82f6';
+      torre.appendChild(barra);
+      const rot = document.createElement('b'); rot.textContent = String(x.dia || '').slice(8, 10);
+      dia.append(qtd, torre, rot);
+      caixa.appendChild(dia);
+    }
+    alvo.appendChild(caixa);
+  }
+  const pe = document.createElement('div'); pe.className = 'pe-do-mes';
+  pe.textContent = (dias.length ? 'GB subidos por dia em ' + (net.mes || '—') + ' (' + net.dias_medidos +
+    ' dia(s) medidos) · ' : '') + 'é a subida do vídeo ao vivo e do retrato desta máquina. ' +
+    'O passado não foi medido: o contador do sistema é acumulado desde a instalação.';
+  alvo.appendChild(pe);
+}
+
+/* O ACERVO — o tamanho do que está gravado, câmera por câmera, e os discos onde ele mora. */
+function pintarAcervo(d, s) {
+  const alvo = $('acervo');
+  if (!alvo) return;
+  d = d || {}; s = s || {};
+  alvo.innerHTML = '';
+  const ac = acervoDe(d);
+  if (!ac.lista.length) {
+    const vazio = document.createElement('div');
+    vazio.className = 'fraco';
+    vazio.textContent = 'Nenhuma câmera marcada para gravar. Quem marca é o admin (o radar de óleo e as ' +
+      'câmeras que ele escolher).';
+    alvo.appendChild(vazio);
+    return;
+  }
+  for (const g of ac.lista) {
+    const l = document.createElement('div'); l.className = 'vol';
+    const n = document.createElement('span');
+    const b = document.createElement('b'); b.textContent = g.camera_rotulo || g.camera || 'câmera';
+    n.appendChild(b);
+    n.appendChild(document.createTextNode(' — ' + deBytes(g.bytes) + ' · ' + (Number(g.blocos) || 0) +
+      ' blocos' + (g.primeiro ? ' · desde ' + hora(g.primeiro) : '') +
+      (g.gravando === true ? '' : ' · PARADO')));
+    const st = document.createElement('span'); st.style.color = '#9fb0d0';
+    st.textContent = g.diretorio || '';
+    l.append(n, st);
+    alvo.appendChild(l);
+  }
+  const discos = (Array.isArray(s.discos) && s.discos.length) ? s.discos
+                : ((s.global || {}).discos || []);
+  for (const vol of discos) {
+    if (!vol || vol.usado_pct === null || vol.usado_pct === undefined) continue;
+    const l = document.createElement('div'); l.className = 'vol';
+    const n = document.createElement('span');
+    const b = document.createElement('b'); b.textContent = vol.nome || 'volume';
+    n.appendChild(b);
+    n.appendChild(document.createTextNode(' — ' + um1(vol.livre_gb) + ' GB livres'));
+    const st = document.createElement('span'); st.style.color = '#9fb0d0';
+    st.textContent = um1(vol.usado_pct) + '% usado';
+    const trilha = document.createElement('div'); trilha.className = 'trilha';
+    const i1 = document.createElement('i');
+    i1.style.width = Math.min(100, Math.max(0, Number(vol.usado_pct))) + '%';
+    i1.style.background = (Number(vol.usado_pct) >= LIMIARES.disco[0]) ? '#f59e0b' : '#22c55e';
+    const i2 = document.createElement('i');
+    i2.style.width = Math.max(0, 100 - Number(vol.usado_pct)) + '%'; i2.style.background = '#334155';
+    trilha.append(i1, i2);
+    l.append(n, st, trilha);
+    alvo.appendChild(l);
+  }
+  const pe = document.createElement('div'); pe.className = 'pe-do-acervo';
+  const cotaGb = ac.lista[0].cota_gb;
+  pe.textContent = deBytes(ac.bytes) + ' no total · ' + ac.blocos + ' blocos' + (ac.desde
+    ? ' · desde ' + hora(ac.desde) : '') + ' · ' +
+    (cotaGb ? 'cota escolhida pelo admin: ' + cotaGb + ' GB (ao encher, sai o bloco mais antigo)' :
+              'sem cota escolhida pelo admin: o anel obedece só à reserva do sistema') +
+    ' · o cliente baixa e, ao sair, os arquivos são apagados';
+  alvo.appendChild(pe);
 }
 
 /* A CAMADA INDIVIDUAL: uma linha por câmera/encoder desta máquina (dono, 24/11/2026). */

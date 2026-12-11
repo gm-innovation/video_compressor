@@ -831,6 +831,15 @@ def enviar_saude(base: str, token: str, emb: str) -> dict:
             _log(f"aviso: nao guardei o ponto do historico da saude ({guardado.get('motivo')})")
     except Exception as e:  # noqa: BLE001
         _log(f"aviso: historico da saude indisponivel ({type(e).__name__}: {e})")
+    # O CONSUMO DE INTERNET DO MES (dono, 11/12/2026: "quanto esta consumindo de internet no mes"): a
+    # MESMA rodada soma o DELTA dos contadores de rede no livro-diario (`ground/consumo_de_rede.py`).
+    # `registrar` nunca levanta — o aviso fica so' no log e o envio da saude segue igual.
+    try:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import consumo_de_rede
+        consumo_de_rede.registrar(retrato)
+    except Exception as e:  # noqa: BLE001
+        _log(f"aviso: consumo de rede nao foi registrado ({type(e).__name__}: {e})")
     try:
         s, r = _http("POST", f"{base}/api/saude-do-bordo", {"embarcacao_id": emb, "retrato": retrato},
                      token=token, timeout=60)
