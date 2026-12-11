@@ -925,6 +925,14 @@ def _desejo_das_cameras(embarcacao_id: str) -> list[dict]:
 # Estados que o bordo conta no `/api/estado-real` (o que REALMENTE esta' no ar na maquina de captura).
 ESTADOS_DO_BORDO = ("no_ar", "parado", "erro", "sem_entrada")
 
+# O que a tela diz quando o bordo conta um estado SEM motivo escrito (11/12/2026). `no_ar` NAO entra:
+# com o bordo dizendo "no ar" e a tela preta, quem vale e' a MEDIDA do fluxo, nunca a palavra dele.
+_NOME_DO_ESTADO_DO_BORDO = {
+    "parado": "parada no bordo (ninguém assistindo)",
+    "erro": "o bordo registrou um erro nesta câmera",
+    "sem_entrada": "o bordo não achou a entrada desta câmera",
+}
+
 
 def guardar_estado_real(embarcacao_id: str, cameras: list, de=None) -> dict:
     """O bordo conta o que esta' no ar (dono, 19/11/2026). Quem manda no "de verdade" e' ele.
@@ -5536,15 +5544,30 @@ class Handler(SimpleHTTPRequestHandler):
                         continue  # tipo 4: radar de oleo e FLIR de todas as empresas, e so' eles
                     p = mt.get(cam["fluxo_id"], {})
                     no_ar = bool(p.get("ready")) and bool(p.get("tracks"))
-                    # por que NAO esta no ar: estado e motivo do ultimo envio (a tela avisa em vez de
-                    # deixar so um quadro preto). Sem endereco de camera, sem credencial, sem porta.
+                    # POR QUE NAO ESTA NO AR — O BORDO E' A FONTE (11/12/2026; licao da 057): quem sabe
+                    # se a camera esta' no ar e por que nao esta' e' o PC de captura (`estado_bordo`).
+                    # A tabela `ingestoes` DESTE lado tem so' os testes locais do terra — e um deles
+                    # ("esta maquina nao e' a de captura") ia para a tela do CLIENTE como se fosse
+                    # defeito do bordo (medido 11/12/2026: `ingestoes` 207, atualizado 10:54).
+                    eb = c.execute("""SELECT estado, motivo FROM estado_bordo
+                                      WHERE camera_id=? ORDER BY atualizado_em DESC LIMIT 1""",
+                                   (cam["fluxo_id"],)).fetchone()
                     ult = c.execute("""SELECT estado, erro, atualizado_em FROM ingestoes
                                        WHERE fluxo_id=? ORDER BY id DESC LIMIT 1""", (cam["fluxo_id"],)).fetchone()
                     motivo = ""
                     if not no_ar:
-                        if not ult:
+                        if eb and (eb["motivo"] or eb["estado"]):
+                            if eb["estado"] == "no_ar":
+                                # o bordo DIZ que esta' no ar, mas o fluxo nao chegou ao mediamtx:
+                                # o que vale e' a MEDIDA — nunca dizer "no ar" com a tela preta.
+                                motivo = "o bordo diz que a câmera está no ar, mas o fluxo não chegou ao terra"
+                            else:
+                                motivo = eb["motivo"] or _NOME_DO_ESTADO_DO_BORDO.get(eb["estado"], "")
+                        elif not ult:
                             motivo = "nenhum envio registrado para esta câmera"
-                        elif ult["erro"]:
+                        elif ult["erro"] and "de captura" not in ult["erro"]:
+                            # o recado de "esta maquina nao e' a de captura" fala DESTE lado, nao da
+                            # camera: mostra-lo ao cliente era dizer que o defeito era do bordo.
                             motivo = ult["erro"]
                         elif ult["estado"] in ("parado", "fim"):
                             motivo = "envio parado"

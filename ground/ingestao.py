@@ -801,11 +801,16 @@ def ligar_camera(camera_id: str) -> dict:
         d = dict(d or {})
         d["dispositivo"] = cadastrado
     disp = d.get("dispositivo") or (fonte.split("dshow:", 1)[1] if "dshow:" in fonte else DISPOSITIVO_PADRAO)
+    # O ID DO CADASTRO VAI JUNTO (11/12/2026 — medido no bordo do dono): sem ele o vivo NAO sabia que
+    # esta camera e' a do GRAVADOR (`_rele_do_gravador(camera_id)`/`dono_da_camera`) e caia no caminho
+    # de abrir o `dshow` + `liberar_camera()` — que e' o que derruba o gravador/relé (log do bordo:
+    # `Could not run graph (sometimes caused by a device already in use by other application)` as
+    # 10:54, no mesmo minuto em que a saida do relé ao terra virou "?" e nunca voltou).
     return ao_vivo(tipo="camera", dispositivo=disp, rotulo=cam["rotulo"], fluxo_id=cam["fluxo_id"],
                    resolucao=d.get("resolucao") or "1280x720", fps=int(d.get("fps_alvo") or 30),
                    bitrate=alvo_cam or d.get("bitrate_alvo") or "1500k",
                    srt_host=d.get("srt_host") or "187.127.60.250", srt_port=int(d.get("srt_port") or 8890),
-                   embarcacao_id=cam["embarcacao_id"])
+                   embarcacao_id=cam["embarcacao_id"], camera_id=cam["id"])
 
 def listar(limite: int = 40) -> list[dict]:
     _migrar_uma_vez()
@@ -1229,6 +1234,17 @@ def ao_vivo(*, tipo: str = "camera", dispositivo: str | None = None, resolucao: 
         # (5 blocos de 1 s e o laco morto — medido no PC real do dono).
         print(f"[envios] a camera {camera_id} e' do gravador (gravacao continua): o vivo le' o rele' "
               f"{_rele_do_gravador(camera_id)}", flush=True)
+    elif tipo == "camera" and _camera_do_gravador(camera_id):
+        # REGRA DURA (11/12/2026, medido no bordo do dono): a camera do GRAVADOR nao passa por aqui —
+        # nem com o laco dele caido. `liberar_camera()` mata quem segura o dispositivo e, no bordo real,
+        # derrubou o gravador/rele' (o envio do radar ao terra morreu no MESMO minuto). Se o rele' esta'
+        # de pe', quem monta a fonte e' `_args_fonte_viva` (le' o rtsp do mediamtx local); se nao esta',
+        # a resposta e' RECUSA com o caminho — quem reergue o gravador e' o supervisor dele.
+        return {"erro": (f'a camera "{dispositivo}" e\' do gravador de HD desta maquina: com o gravador '
+                         "de pe\' o envio ao vivo LE\' o rele\' (rtsp no mediamtx local) e nao abre o "
+                         "dispositivo; com o gravador caido, espere ele voltar — o envio ao vivo NUNCA "
+                         "solta o dispositivo do gravador"),
+                "do_gravador": True}
     elif tipo == "camera":
         # a webcam do Windows (dshow) so abre UMA vez.
         # ORDEM IMPORTA (medido 18/11/2026): primeiro pergunta se ha' ENVIO VIVO segurando a camera;
@@ -1350,6 +1366,29 @@ def liberar_camera(dispositivo: str | None = None, espera: float = 1.5) -> dict:
             pass
         time.sleep(espera)  # o Windows leva um instante para soltar o dispositivo apos o kill
     return {"dispositivo": nome, "liberados": len(pids), "pids": pids}
+
+
+def _camera_do_gravador(camera_id: str | None) -> bool:
+    """Esta camera e' de ALGUM gravador desta maquina (`hd_cameras`), esteja o laco de pe' ou nao?
+
+    REGRA DURA (11/12/2026, medido no bordo do dono): a camera do gravador NUNCA pode passar por
+    `liberar_camera()` — e' ele que mata quem segura o dispositivo e, no bordo real, derrubou o
+    gravador/rele' (gravador.log/`saida ? kbps` no repasse, 10:54, no mesmo minuto do
+    `Could not run graph ... device already in use`). Diferente de `_rele_do_gravador`, aqui nao se
+    pergunta se o rele' esta' servindo: pergunta-se se a camera e' do gravador — por isso vale
+    tambem com o laco caido (quem sobe o gravador de novo e' o supervisor dele, nao o envio ao vivo).
+    """
+    alvo = str(camera_id or "").strip()
+    if not alvo:
+        return False
+    try:
+        import gravacao_continua as gc
+        if gc.dono_da_camera(alvo):
+            return True
+        interno = gc.nome_da_camera_do_cadastro(alvo)
+        return bool(interno) and interno in (gc.cameras_de_gravacao() or [])
+    except Exception:  # noqa: BLE001 — sem o modulo da gravacao nao ha' camera de gravador
+        return False
 
 
 def _rele_do_gravador(camera_id: str | None) -> str:

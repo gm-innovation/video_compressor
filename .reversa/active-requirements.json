@@ -1,10 +1,10 @@
 {
   "schema-version": 1,
-  "feature-dir": "_reversa_forward/057-avisos-que-falam",
-  "feature-id": "057-avisos-que-falam",
+  "feature-dir": "_reversa_forward/058-radar-do-gravador-le-o-rele",
+  "feature-id": "058-radar-do-gravador-le-o-rele",
   "short-name": "avisos-que-falam",
   "started-at": "2026-12-11T00:00:00-03:00",
-  "updated-at": "2026-12-11T13:10:00-03:00",
+  "updated-at": "2026-12-11T14:20:00-03:00",
   "current-stage": "sync",
   "stages-completed": [
     "requirements",
@@ -15,15 +15,12 @@
     "audit"
   ],
   "artifacts": {
-    "requirements": "_reversa_forward/057-avisos-que-falam/requirements.md",
-    "roadmap": "_reversa_forward/057-avisos-que-falam/roadmap.md",
-    "actions": "_reversa_forward/057-avisos-que-falam/actions.md",
-    "audit": "_reversa_forward/057-avisos-que-falam/audit.md"
+    "requirements": "_reversa_forward/058-radar-do-gravador-le-o-rele/requirements.md",
+    "roadmap": "_reversa_forward/058-radar-do-gravador-le-o-rele/roadmap.md",
+    "actions": "_reversa_forward/058-radar-do-gravador-le-o-rele/actions.md",
+    "audit": "_reversa_forward/058-radar-do-gravador-le-o-rele/audit.md"
   },
-  "feature-anterior": {
-    "feature-dir": "_reversa_forward/056-os-tres-niveis-do-monitoramento",
-    "short-name": "os-tres-niveis-do-monitoramento"
-  },
+  "feature-anterior": "057-avisos-que-falam",
   "round": "sem versao nova (VERSION segue 0.66.0)",
   "note": "Dono verbatim (11/12/2026): \"por que esta critico?\" (a grade de cameras do nivel 3 pintava TODA camera nao-ao-vivo de Critico) e \"aqui tambem... qual o alerta?\" (o cartao de causa dizia so '1 alerta'). MEDIDO ANTES: `no_ar` (mediamtx) decidia so' a cor (admin.js:3004); o `cameras[]` nao levava o `estado_bordo` (api.py:2519); o cartao so' contava (admin.js:3118-3122); o CPU do bordo oscila em volta de 75% e o cartao piscava a cada ~1 min. DEPOIS: a grade usa o ESTADO do bordo (tomDaCamera), o cartao nomeia o sinal (SINAL_NOME/nomeDoSinal, ate 3) e a JANELA de 300 s segura o alerta (_sinais_com_janela) sem mexer no KPI. Prova HTTP 16/16 (vermelho 14 com git stash) + prova visual no navegador real. 5 RFs, 0 [DUVIDA].",
   "feature": "avisos-que-falam",

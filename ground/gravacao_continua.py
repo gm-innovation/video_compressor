@@ -1315,8 +1315,8 @@ def resumo(nome: str = "") -> dict:
             # O RELE' (dono, 27/11/2026): com ele a camera que o gravador ja' segura tambem alimenta o
             # vivo — a tela mostra que o vivo NAO esta' abrindo o dispositivo. `de_pe` e' a MEDIDA do
             # laco (o desejo e' `ligada`), e e' o que o `garantir()` usa para reerguer.
-            "relay": relay_ligado(), "relay_fluxo": (fluxo_do_relay() if relay_ligado() else ""),
-            "relay_url": (url_do_relay() if relay_ligado() else ""), "gravador_de_pe": gravador_de_pe(),
+            "relay": relay_ligado(), "relay_fluxo": (fluxo_do_relay(nome) if relay_ligado() else ""),
+            "relay_url": (url_do_relay(nome) if relay_ligado() else ""), "gravador_de_pe": gravador_de_pe(nome),
             # A IDENTIDADE do laco (dono, 27/11/2026): a tela e o catalogo de terra mostram QUEM e' o
             # gravador — sem isto, um pid sozinho nao diz se o laco de agora e' o mesmo que subiu. Junto
             # vai o que a tela precisava para nao so' dizer "parado": quando foi o ultimo bloco e o
