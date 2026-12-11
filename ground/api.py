@@ -2263,6 +2263,46 @@ def disponibilidade_7d(embarcacao_id: str, dias: int = 7) -> dict:
             "retratos": sum(d["retratos"] for d in dias_saida)}
 
 
+def auto_correcoes(dias: int = 7) -> dict:
+    """Quantas vezes a imagem caiu (o encode caiu / a câmera mandou quadro preto) e o SISTEMA CORRIGIU.
+
+    Dono (11/12/2026): "quantas vezes a tela ficou preta e o nosso sistema conseguiu corrigir". A prova
+    já existia — o bordo REINICIA o encode que cai (`board/agent.py`) e REABRE a câmera quando ela "dorme"
+    mandando quadro preto (`enviar_para_vps.py`), e cada reinício vira uma linha na telemetria
+    (`medicoes.valor` = "cam-01: reinicio #7 apos queda…"). Aqui a telemetria vira número: `caiu` = cada
+    evento detectado; `corrigidas` = os que o sistema reiniciou/reabriu sozinho. Nada é estimado — onde não
+    houve medição, sai 0 com `medido: False` (a tela escreve "não medido").
+    """
+    dias = max(1, int(dias))
+    agora = dt.datetime.now(dt.timezone.utc)
+    inicio = (agora - dt.timedelta(days=dias)).replace(hour=0, minute=0, second=0, microsecond=0)
+    por_dia: dict[str, dict] = {}
+    caiu = corrigidas = 0
+    try:
+        with conexao() as c:
+            linhas = c.execute("SELECT valor, data FROM medicoes WHERE data >= ?", (inicio.isoformat(timespec="seconds"),)).fetchall()
+    except Exception as e:  # noqa: BLE001
+        return {"medido": False, "motivo": f"{type(e).__name__}: {e}", "caiu": 0, "corrigidas": 0, "por_dia": []}
+    for linha in linhas:
+        v = (linha["valor"] or "").lower()
+        evento = any(t in v for t in ("reinici", "reiniciado", "quadro preto", "tela preta", "reabr", "apos queda"))
+        if not evento:
+            continue
+        dia = (linha["data"] or "")[:10]
+        alvo = por_dia.setdefault(dia, {"dia": dia, "caiu": 0, "corrigidas": 0})
+        alvo["caiu"] += 1
+        caiu += 1
+        # o sistema corrigiu: reiniciou o encode / reabriu a camera sozinho
+        if "reinici" in v or "reabr" in v:
+            alvo["corrigidas"] += 1
+            corrigidas += 1
+    hoje = agora.date().isoformat()
+    dias_saida = sorted(por_dia.values(), key=lambda x: x["dia"])
+    return {"medido": True, "janela_dias": dias, "caiu": caiu, "corrigidas": corrigidas,
+            "hoje": (por_dia.get(hoje) or {}).get("corrigidas", 0),
+            "pct": (round(100.0 * corrigidas / caiu) if caiu else None), "por_dia": dias_saida}
+
+
 def _disco_do_radar(s: dict) -> dict:
     """O disco onde a gravacao do radar acontece, do jeito que o retrato mediu.
 
@@ -2348,6 +2388,7 @@ def resumo_da_frota(usuario) -> dict:
                                 "empresa": nome_empresa,
                                 "sinal": sinal.get("sinal") or "", "estado": sinal.get("estado") or "",
                                 "valor": sinal.get("valor"), "unidade": sinal.get("unidade") or "",
+                                "causa": sinal.get("causa") or "sistema",
                                 "o_que_fazer": sinal.get("o_que_fazer") or "",
                                 "em": s.get("em") or ""})
     ordem = {"problema": 0, "alerta": 1, "atencao": 1, "ok": 2, "": 3}
@@ -2370,7 +2411,10 @@ def resumo_da_frota(usuario) -> dict:
                 # BORDO -> TERRA: o caminho de vídeo — a última ingestão e os fluxos vivos no mediamtx.
                 "ultimo_retrato_em": max([e["em"] for e in embarcacoes if e["em"]] or [""]),
                 "ultima_ingestao_em": ult_ingestao or "",
-                "fluxos_no_ar": fluxos_no_ar}}
+                "fluxos_no_ar": fluxos_no_ar},
+            # AS AUTO-CORREÇÕES (dono, 11/12/2026): quantas vezes a imagem caiu / a câmera mandou quadro
+            # preto e o sistema reiniciou/reabriu sozinho. Vem da telemetria `medicoes` (fonte real).
+            "auto_correcoes": auto_correcoes(7)}
 
 
 # ---------------------------------------------------------------------------------------------
@@ -2388,11 +2432,25 @@ LIMIARES_DE_SAUDE = {
 }
 
 
+# A CAUSA de cada sinal (dono, 11/12/2026): "o que e' problema do sistema, o que e' problema de
+# equipamento, o que e' problema de internet (cliente)". E' o que deixa o operador saber DE QUEM e' o
+# problema batendo o olho — sem isso, "fora do limiar" nao diz se ele corre atras ou se e' o cliente.
+#   sistema    = software/servico da LECSOR (ffmpeg, agente, mediamtx, erros de envio, pedidos do HD)
+#   equipamento= o computador de captura a bordo (CPU, memoria, disco) — hardware do barco
+#   internet   = o enlace bordo<->terra (o bordo parar de reportar e' rede/conexao)
+CAUSA_DE_SAUDE = {
+    "mudo_s": "internet", "cpu_pct": "equipamento", "memoria_pct": "equipamento",
+    "disco_pct": "equipamento", "ffmpeg": "sistema", "agente": "sistema",
+    "mediamtx": "sistema", "erros_24h": "sistema", "pedidos": "sistema",
+}
+
+
 def _sinal(nome: str, valor, estado: str, o_que_fazer: str) -> dict:
     lim = LIMIARES_DE_SAUDE.get(nome, {})
     regra = (f"atenção a partir de {lim['atencao']:g} / problema a partir de {lim['problema']:g} "
              f"{lim.get('unidade', '')}".strip() if lim else "sinal binário: precisa estar ativo")
-    return {"sinal": nome, "valor": valor, "estado": estado, "limiar": regra, "o_que_fazer": o_que_fazer}
+    return {"sinal": nome, "valor": valor, "estado": estado, "limiar": regra,
+            "causa": CAUSA_DE_SAUDE.get(nome, "sistema"), "o_que_fazer": o_que_fazer}
 
 
 def classificar_saude(retrato: dict | None, idade_s: float | None) -> dict:

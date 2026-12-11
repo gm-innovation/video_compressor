@@ -112,13 +112,16 @@
 </section>
 
 <div class="sistema oculto" id="sistema">
-  <aside class="lateral">
-    <div class="marca"><span class="simbolo">L</span><span class="nome">LECSOR · ADMIN</span></div>
+  <aside class="lateral" id="lateral">
+    <div class="marca">
+      <span class="simbolo">L</span><span class="nome">LECSOR · ADMIN</span>
+    </div>
 
     <div class="grupo">Configuração</div>
-    <button class="item on" data-tela="empresas"><span class="ic">🏢</span>Empresas e configuração</button>
-    <!-- DASHBOARD DO ADMIN (dono, 24/11/2026): saúde das máquinas + vídeo ao vivo num lugar só. -->
-    <button class="item" data-tela="frota"><span class="ic">🛰</span>Monitoramento (frota)</button>
+    <!-- DASHBOARD DO ADMIN (dono, 24/11/2026 e 11/12/2026): saúde das máquinas + vídeo ao vivo num lugar
+         só, e agora é a PORTA DE ENTRADA: vem ANTES de "Empresas e configuração" e é a tela inicial. -->
+    <button class="item on" data-tela="frota"><span class="ic">🛰</span>Monitoramento (frota)</button>
+    <button class="item" data-tela="empresas"><span class="ic">🏢</span>Empresas e configuração</button>
 
     <!-- OPERAÇÃO (dono, 25/11/2026: "várias telas redundantes ou sem função efetiva"): só fica o que
          opera o produto. Clientes/Embarcações/Câmeras/Produção/Tempo real vivem DENTRO de "Empresas e
@@ -157,10 +160,17 @@
         <div class="sub" id="sub-tela">Acompanhamento do projeto e estado do sistema, tudo lido do banco.</div>
       </div>
       <div class="controles">
+        <!-- RECOLHER O MENU (dono, 11/12/2026): "preciso poder colapsar o side bar ... para deixar um
+             monitor dedicado". Fica no cabeçalho (não dentro do menu) para continuar visível quando ele
+             estiver recolhido. -->
+        <button class="pil" id="btn-recolher" title="Recolher / expandir o menu" aria-label="Recolher menu">☰</button>
         <a class="pil" href="/app" target="_blank" rel="noopener" style="text-decoration:none">tela do cliente</a>
         <span class="pil" id="relogio-servidor">—</span>
         <span id="status-atualizar" title="estado do ultimo carregamento"></span>
         <button class="pil" id="btn-atualizar">Atualizar</button>
+        <!-- TELA CHEIA (dono, 11/12/2026): "deixar o dashboard em tela inteira, para eu deixar um monitor
+             dedicado a ele" — esconde menu/cabeçalho e deixa só o dashboard. -->
+        <button class="pil" id="btn-tela-cheia" title="Dashboard em tela cheia (monitor dedicado)">⛶</button>
         <button class="pil" id="btn-sair">sair</button>
       </div>
     </header>

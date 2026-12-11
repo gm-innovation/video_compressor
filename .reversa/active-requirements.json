@@ -1,10 +1,10 @@
 {
   "schema-version": 1,
-  "feature-dir": "_reversa_forward/054-gravacoes-por-embarcacao",
-  "feature-id": "054-gravacoes-por-embarcacao",
-  "short-name": "gravacoes-por-embarcacao",
-  "started-at": "2026-12-10T00:00:00-03:00",
-  "updated-at": "2026-12-10T18:00:00-03:00",
+  "feature-dir": "_reversa_forward/055-o-monitoramento-da-frota",
+  "feature-id": "055-o-monitoramento-da-frota",
+  "short-name": "o-monitoramento-da-frota",
+  "started-at": "2026-12-11T00:00:00-03:00",
+  "updated-at": "2026-12-11T09:30:00-03:00",
   "current-stage": "sync",
   "stages-completed": [
     "requirements",
@@ -15,19 +15,19 @@
     "audit"
   ],
   "artifacts": {
-    "requirements": "_reversa_forward/054-gravacoes-por-embarcacao/requirements.md",
-    "roadmap": "_reversa_forward/054-gravacoes-por-embarcacao/roadmap.md",
-    "actions": "_reversa_forward/054-gravacoes-por-embarcacao/actions.md",
-    "audit": "_reversa_forward/054-gravacoes-por-embarcacao/audit.md"
+    "requirements": "_reversa_forward/055-o-monitoramento-da-frota/requirements.md",
+    "roadmap": "_reversa_forward/055-o-monitoramento-da-frota/roadmap.md",
+    "actions": "_reversa_forward/055-o-monitoramento-da-frota/actions.md",
+    "audit": "_reversa_forward/055-o-monitoramento-da-frota/audit.md"
   },
-  "hermes-plan": ".hermes/plans/2026-12-10-gravacoes-do-observador-por-embarcacao.md",
+  "hermes-plan": ".hermes/plans/2026-12-11-monitoramento-da-frota.md",
   "feature-anterior": {
-    "feature-dir": "_reversa_forward/053-ligar-todas-no-observador",
-    "short-name": "ligar-todas-no-observador"
+    "feature-dir": "_reversa_forward/054-gravacoes-por-embarcacao",
+    "short-name": "gravacoes-por-embarcacao"
   },
-  "round": "sem versao nova (VERSION segue 0.66.0) — a tela de Gravacoes do observador passa a ser POR EMBARCACAO, com a arvore do menu COLAPSANDO por nivel (2a versao, correcao do dono)",
-  "note": "Dono verbatim (10/12/2026, com print da tela de Gravacoes): 'a tela de gravacoes do observador esta igual ao do cliente normal, como o observador vai selecionar qual dos radares de qual embarcacao ele quer visualizar/gravar a linha do tempo?'. A solucao e' DELE e foi aprovada: 'e se houvessem sublinks no sidebar? Gravacoes > Empresa1 > Embarcacao1 Embarcacao2 Embarcacao3; Empresa2 > Embarcacao1' — 'aprovado'. MEDIDO ANTES (sonda scratch/mede-053b-gravacoes.py, servidor e navegador de verdade, 3 embarcacoes / 4 catalogos / 9 blocos das 16:05 as 16:11): (M1) o seletor de embarcacoes NAO aparecia em Gravacoes; (M2) o seletor de camera oferecia so' o TIPO (Radar de oleo / Camera FLIR); (M3) a linha do tempo desenhava UMA faixa — '16:05 -> 16:11 · 9 bloco(s) de 1 min · 667 kbps · costurados sem emenda' — com 3 embarcacoes DIFERENTES dentro; (M4) nenhum nome de embarcacao na fita, embora a rota devolvesse os 4 catalogos com embarcacao_nome. CAUSAS: (1) o #embarcacao morava DENTRO de #controles e o desenharTela() escondia #controles em toda tela que nao fosse o Radar ao vivo; (2) chaveDaCamera() e' resumo.camera || resumo.rotulo — a chave e' o TIPO, entao os radares de todos os barcos caiam no mesmo balde. O QUE MUDOU: (1) app/index.html — #embarcacao saiu de #controles (agora irmao) e nasceu #arvore-grav sob o item Gravacoes; (2) app/app.js — desenharArvoreDeGravacoes() (empresa > embarcacao, com 'sem HD publicado'), S.embarcacaoDoHd, embarcacoesDoHd(), carregarHd() mandando ?embarcacao=, desenharTela() decidindo o seletor POR TELA (Radar ao vivo sempre; Gravacoes so' para o CLIENTE com 2+ embarcacoes — no observador a arvore e' a fonte da escolha), a faixa passando a dizer DE QUEM e' o trecho (e nao afirmando 'costurados sem emenda' quando junta barcos), recarregarPelaSelecao() recarregando o HD, e o login terminando com desenharTela() (no Radar ao vivo o atualizar() nunca o chamava — o seletor nascia escondido); (3) ground/api.py — /api/hd/catalogo do observador devolve a EMPRESA de cada embarcacao e o que cada uma TEM publicado (catalogos/tipos) e honra ?embarcacao= (a MESMA regra de escopo do Radar ao vivo); a rota do cliente tambem honra ?embarcacao= e devolve embarcacao_nome; (4) fronts/vms.css — a arvore no menu (nome na linha inteira, aviso abaixo em letra menor: na captura da prova o aviso ao lado espremia o nome em duas linhas). PROVAS: verde = tests/e2e-gravacoes-por-embarcacao.py (NOVO, 18 checagens A-H, com servidor e navegador de verdade); vermelho (git stash do codigo) = 12 FALHAs NOMEADAS, sem excecao. Regressao verde: e2e-o-seletor-de-embarcacoes-do-cliente (15 — ESTE PEGOU uma regressao real: o seletor do cabecalho ficou invisivel no Radar ao vivo, porque o desenharTela() nao era chamado no login; corrigido com desenharTela() no fim do abrir()), e2e-ligar-todas-no-observador, e2e-observador-do-radar, e2e-a-tela-de-gravacoes-como-o-dono-pediu, e2e-a-varredura-da-tela-de-gravacoes, e2e-pagina-unica-de-gravacoes, e2e-os-seis-ajustes-da-tela-de-gravacoes, e2e-gravacoes-cabe-na-tela, e2e-tela-do-radar-hd-do-cliente, test-escopos-de-acesso, test-a-uniao-das-embarcacoes-na-grade = 0 falhas. Pre-existente (IGUAL no HEAD): e2e-hd-do-radar-cliente-pede-trecho — 'a gravacao continua encheu o HD (0 bloco(s)) sem ninguem pedir' (seed do dubl^e do radar). GAP honesto: a Fase 3 do plano (uma fita por embarcacao lado a lado) NAO foi feita — com o sublink ela deixou de ser necessaria. || CORRECAO DO DONO (10/12/2026, com print do sidebar): a 1a versao entregou a arvore SEMPRE ABERTA e ele rejeitou — 'nao e assim, sao sublinks normais de sidebar, tem que colapsar, clica em Gravacoes, mostra os links de empresas, clica nos links das empresas, abre os links das embarcacoes daquela empresa'. A 2a versao: a empresa e' um BOTAO-SUBLINK (seta e contador) e as embarcacoes so' aparecem com a empresa aberta; o estado vive em S.empresasAbertas (abre FECHADA) e a arvore so' existe na tela de Gravacoes. Prova: tests/e2e-gravacoes-por-embarcacao.py com 24 checagens (A: fechada; A2: abre so' a empresa clicada; A3: fecha de novo; a arvore ausente no Radar ao vivo) e prova vermelha de 7 falhas nomeadas no codigo da 1a versao. || CORRECAO 2 (10/12/2026, com 3 prints): (a) as abas 'Linha do tempo'/'Gravado do HD' NAO sao da tela ao vivo — elas apareciam no Radar ao vivo depois de visitar Gravacoes e agora sao escondidas fora da tela de Gravacoes; (b) o limite por TIPO do observador (radar/FLIR) passou a valer no CATALOGO DO HD: o servidor (catalogo_do_observador) nao manda a camera comum e a tela filtra no seletor de camera — a gravacao da camera comum e' do CLIENTE (medido: presente no catalogo do cliente e ausente no do observador). Prova: 30 checagens (blocos I/J) e prova vermelha de 3 falhas nomeadas no codigo anterior. || CORRECAO 3 (11/12/2026, as 3 pendencias do 'prossiga'): (1) VARREDURA DO LIMITE POR TIPO no ponto unico — a regra do observador (so' radar de oleo e FLIR) saiu do /api/cameras (LISTA) e do /iniciar (PEDE) e foi para pode_ver_camera, o unico lugar por onde passa quem PEGA a camera pelo ID: /api/hd/catalogo?camera_id= (403), /api/hd/intervalo (403) e o PLAYER AO VIVO /whep/<camera> (403); cliente/admin sao o controle. Prova: tests/test-o-limite-de-tipo-do-observador.py (15 ok; vermelho via git stash do api.py). (2) O FREIO DO 'LIGAR TODAS' (Fase 3 do plano da 053, P2): teto de 12 transmissoes NOVAS por clique (LIMITE_DE_PEDIDOS_POR_CLIQUE), as ja' abertas nao contam, o resumo diz quantas 'ficaram de fora (limite de 12 por clique)' e clicar de novo continua. DEFEITO pego na propria prova: deFora era const dentro do try e usado fora (ReferenceError silencioso — o botao travava em 'ligando 12 de 12...'); promovido a let. Prova: tests/e2e-o-freio-de-mao-do-ligar-todas.py (7 ok; o numero EXATO do 2o clique NAO se prova no navegador porque o atualizar de 5 s segura o JS e as sessoes passam dos 30 s do vigia — sonda scratch/mede-tempo-iniciar.py: 12 POSTs = 0,6 s fora do navegador; prova-se o TETO por clique e a COBERTURA final 14/14). (3) A EMBARCACAO teste-emb-lecsor (duplicata vazia: 0 cameras, 1 transmissao, 5 configs) APAGADA do banco de producao; backup em /opt/pipeline/backup-teste-emb-lecsor-20261211-110113.json; sobraram bancada, psv-exemplo, teste-psv-2, teste-psv-3. Publicado: commit a72a095; deploy de app/app.js + ground/api.py (sha256 identico, marcadores no ar, pode_o_observador_ver na VPS, pipeline-api active). SEM release.",
-  "feature": "gravacoes-por-embarcacao",
+  "round": "sem versao nova (VERSION segue 0.66.0)",
+  "note": "Dono verbatim (11/12/2026, com 2 prints: o sidebar e a tela de hoje): \"'Monitoramento (frota)' deve vir antes de 'Empresas e configuracao', o monitoramento deve ser a tela inicial do app admin. preciso que a tela de monitoramento seja simples de entender e preciso de todos os alertas em tempo real, qualquer erro ou problema que aconteca eu preciso saber antes do cliente, preciso de informacoes claras de tudo que esta acontecendo e por que. preciso saber por exemplo quantas vezes a tela ficou preta e o nosso sistema conseguiu corrigir\". MEDIDO ANTES (arquivo:linha): o sidebar nasce com 'Empresas e configuracao' ativo ACIMA de Monitoramento (admin/index.html:118-121) e A.tela='empresas' (admin/admin.js:3); a tela tem 7 blocos (admin/admin.js:2975-3128); o refresh e por relogio (15 s/60 s, admin/admin.js:103,109), sem push; os dados sao de GET /api/frota-resumo -> resumo_da_frota (ground/api.py:2278,5244); o alerta e DERIVADO no servidor (ground/api.py:2347-2367); o bordo JA reinicia o encode que cai e conta reinicios (board/agent.py:106-121) e o cliente ja reconecta (app/app.js:470,715) — mas a contagem de 'tela preta corrigida' NAO existe exposta. DONO RESPONDEU (11/12/2026, fechando o clarify): D1 'o nosso codigo reinicia o encode quando detecta tela preta' (a deteccao JA existe — ground/ingestao.py blackdetect + ground/enviar_para_vps.py reabre sozinho, SEM_PRETO_S=2); D2 'por enquanto alerta na tela'; D3 NAO e' reducao de blocos — 'um dashboard completo' com CLASSIFICACAO DE CAUSA (sistema / equipamento / internet do cliente); e abriu D4 (colapsar o sidebar + dashboard em tela inteira, monitor dedicado) e D5 (o topo nao pode 'sobe e desce' com o cronometro; a atualizacao tem de ser INCREMENTAL, nao remontar a tela toda). 13 RFs, 0 [DUVIDA] pendente. Aguardando o 'aprovado'.",
+  "feature": "o-monitoramento-da-frota",
   "closed-features": [
     {
       "feature-dir": "_reversa_forward/012-tela-de-gravacoes-os-seis-ajustes",
@@ -196,6 +196,13 @@
       "round": "sem versao nova (VERSION segue 0.66.0) — o observador liga o radar de oleo e a FLIR de uma vez",
       "closed-at": "2026-12-10",
       "note": "commit e8cbc29; sync a012496; deploy de app/app.js + ground/api.py (backups *.antes-053, pipeline-api active, sha256 identico); sem release. Dono: 'na area do observador e' onde e' mais importante poder ligar todas as transmissoes ao mesmo tempo' + emenda 'so precisa deixar claro que o observador so enxerga as imagens do radar de oleo e camera flir'. O servidor aceita o observador em /api/transmissao/iniciar (quem='observador') com checagem de TIPO (pode_o_observador_ver: radar de oleo e FLIR = 201; camera comum = 403); os botoes aparecem para cliente e observador; 'Ligar todas' cobre as EMBARCACOES MARCADAS; o limite ficou escrito em 3 lugares. Verde 13 + 31 checagens; vermelho 4+4; os 3 vermelhos do lote falham igual no HEAD (diff vazio)."
+    },
+    {
+      "feature-dir": "_reversa_forward/054-gravacoes-por-embarcacao",
+      "short-name": "gravacoes-por-embarcacao",
+      "round": "sem versao nova (VERSION segue 0.66.0)",
+      "closed-at": "2026-12-11",
+      "note": "A tela de Gravacoes do observador virou POR EMBARCACAO: arvore no menu COLAPSANDO por nivel (correcao do dono), abas escondidas fora de Gravacoes, a camera comum so' para o cliente, o limite por TIPO do observador no ponto unico (pode_ver_camera) e o teto de 12 por clique no Ligar todas. 3 correcoes publicadas (efd2492/7c97f8e, 3df1b30, a72a095) e deployadas; teste-emb-lecsor apagada."
     }
   ],
   "paused-features": [
@@ -231,5 +238,5 @@
       "note": "D1-D4 PUBLICADAS (commit 97ebbdf, release v0.64.0): o rele do gravador e por camera. D5 (a agulha da fita) ABERTO — nao medido (a sonda no navegador real parou no login do app). Pausada em 09/12/2026 para abrir a 036 a pedido do dono (a troca de camera avisa + a grafia)."
     }
   ],
-  "nota": "a 054 da' ao observador a escolha POR EMBARCACAO na tela de Gravacoes (arvore no menu, ideia dele) e faz a linha do tempo parar de costurar barcos diferentes numa faixa so'; o cliente com 2+ embarcacoes ganha o mesmo poder pelo seletor do cabecalho. Sem versao nova."
+  "nota": "A 055 poe o Monitoramento (frota) como tela inicial do admin, com a faixa de CAUSA (sistema/equipamento/internet do cliente) em cada alerta, o cartao de AUTO-CORRECOES ('tela preta') medido da telemetria, o colapsar do menu e a tela cheia, o topo ESTAVEL e a atualizacao INCREMENTAL (nao remonta a tela). Prova HTTP 28/28 (vermelho 23 com git stash) + prova visual no navegador real. Sem bump/release ate o teste do dono."
 }

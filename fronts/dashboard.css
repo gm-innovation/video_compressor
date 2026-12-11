@@ -126,3 +126,43 @@ body.dash-min .dash-fila{margin-bottom:0}
 .dash-gaveta th,.dash-gaveta td{text-align:left;padding:4px 10px 4px 0;
   border-bottom:1px solid var(--borda)}
 .dash-gaveta th{color:var(--texto2);font-weight:600}
+
+
+/* ================================================================================================
+   055 — O MONITORAMENTO (dono, 11/12/2026): dash COMPLETO, com a CAUSA de cada ocorrência (sistema /
+   equipamento / internet do cliente), a contagem das auto-correções ("tela preta"), o recolher do menu
+   e a tela cheia para o monitor dedicado. O topo NAO pode se mexer (D5).
+   ================================================================================================ */
+
+/* O topo estavel: altura minima fixa e o "quando" numa linha so (sem sobe-e-desce). */
+.dash-topo .titulo{min-height:44px;align-items:center}
+.dash-topo .titulo>div{min-width:0}
+.dash-topo .quando{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:54vw}
+
+/* A faixa de CAUSAS (sistema / equipamento / internet) — o coracao da D3. */
+.dash-causas{display:grid;grid-template-columns:repeat(auto-fit,minmax(238px,1fr));gap:10px;margin-bottom:12px}
+.dash-causa{display:flex;align-items:center;gap:12px;background:var(--painel);border:1px solid var(--borda);
+  border-left:4px solid var(--ok);border-radius:11px;padding:11px 14px;min-width:0}
+.dash-causa.ruim{border-left-color:var(--ruim);
+  background:linear-gradient(0deg,rgba(239,68,68,.07),rgba(239,68,68,.07)),var(--painel)}
+.dash-causa .ic{font-size:22px;width:34px;text-align:center;flex:0 0 34px}
+.dash-causa .rot{font-size:11.5px;color:var(--texto2);text-transform:uppercase;letter-spacing:.03em;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dash-causa .num{font-size:16.5px;font-weight:700;font-family:'Space Grotesk',sans-serif;margin-top:1px}
+.dash-causa.ruim .num{color:#fca5a5}
+
+/* Os tres numeros da auto-correcao (a "tela preta"). */
+.dash-card .numeros{display:flex;gap:10px;flex-wrap:wrap}
+.num-card{background:var(--painel2);border:1px solid var(--borda);border-radius:10px;padding:9px 15px;
+  text-align:center;min-width:106px;flex:1}
+.num-card .rot{font-size:10.5px;color:var(--texto2);text-transform:uppercase;letter-spacing:.03em}
+.num-card .val{font-size:22px;font-weight:700;font-family:'Space Grotesk',sans-serif;line-height:1.25}
+.num-card .sub{font-size:10.5px;color:var(--texto2)}
+
+/* A lista de alertas rola dentro do card: o resto da tela (o topo) fica parado. */
+.dash-alertas .dash-lista{max-height:600px;overflow:auto}
+
+/* TELA CHEIA (dono, 11/12/2026): um monitor dedicado ao dashboard — some o menu e o cabecalho. */
+body.tela-cheia .lateral{display:none}
+body.tela-cheia .cabecalho{display:none}
+body.tela-cheia .area-tela{padding:12px}

@@ -1,6 +1,6 @@
 /* Admin do projeto e do sistema: acompanhamento (§6) + administracao (clientes, embarcacoes,
    cameras, usuarios, analises, auditoria, saude). Le e escreve tudo pela API do produto. */
-const A = { usuario: null, resumo: null, clientes: [], usuarios: [], verificarCredencial: false, sistema: null, cameras: [], embarcacoes: [], licencas: [], tela: 'empresas', timer: null, chaveRevelada: null, marca: null, radarForm: null, radarAviso: null, prontidao: null, config: null, empresaId: null, embarcacaoId: null, arvore: null, hd: null, teto: {}, mudancaNova: false };
+const A = { usuario: null, resumo: null, clientes: [], usuarios: [], verificarCredencial: false, sistema: null, cameras: [], embarcacoes: [], licencas: [], tela: 'frota', timer: null, timerFrota: null, chaveRevelada: null, marca: null, radarForm: null, radarAviso: null, prontidao: null, config: null, empresaId: null, embarcacaoId: null, arvore: null, hd: null, teto: {}, mudancaNova: false, frota: null };
 const $ = (id) => document.getElementById(id);
 const limpar = (el) => { while (el.firstChild) el.removeChild(el.firstChild); };
 const esc = (s) => String(s === null || s === undefined ? '' : s);
@@ -177,6 +177,9 @@ async function atualizarDados() {
    mudam sozinhos — `gerado_em` do resumo, `uptime_s` do sistema — e a tela era limpa no meio da
    leitura do operador). */
 async function atualizar() {
+  /* O MONITORAMENTO (055) nao passa pelo `desenhar()`: ele atualiza so' o que mudou (ver
+     `atualizarFrota`), para o topo nao se mexer e a tela nao "piscar" a cada rodada. */
+  if (A.tela === 'frota' && A.frota) return atualizarFrota(true);
   await atualizarDados();
   const marca = assinaturaTelas();
   if (marca === A.marca) { statusAtualizar('sem mudan\u00e7as desde ' + agora()); return; }
@@ -188,6 +191,8 @@ async function atualizar() {
 /* O AUTO-REFRESH (o timer de 15 s): NUNCA repinta a tela em que o usu\u00e1rio est\u00e1 trabalhando. Chegou
    coisa nova? S\u00f3 avisa — quem repinta \u00e9 ele, pelo bot\u00e3o "Atualizar". */
 async function atualizarDoRelogio() {
+  /* Idem: no Monitoramento o relogio atualiza so' o que mudou, sem remontar a tela. */
+  if (A.tela === 'frota' && A.frota) return atualizarFrota(false);
   await atualizarDados();
   const marca = assinaturaTelas();
   if (marca === A.marca) { statusAtualizar('sem mudan\u00e7as desde ' + agora()); return; }
@@ -2972,158 +2977,249 @@ function dashItemDaEmbarcacao(e, linhas) {
   return item;
 }
 
+/* ================================================================================================
+   055 — O MONITORAMENTO (dono, 11/12/2026). O pedido: dash COMPLETO de bater o olho, com cada
+   ocorrência marcada por CAUSA (sistema / equipamento / internet do cliente), alertas em tempo real e
+   a contagem das auto-correções ("tela preta"). E duas exigências sobre a atualização: o topo NÃO pode
+   se mexer e a atualização só pode alterar o que mudou. Por isso a tela é montada UMA vez (esqueleto com
+   referências) e cada bloco só é redesenhado quando o dado DAQUELE bloco muda (ver `_bloco`).
+   ================================================================================================ */
+const CAUSAS = {
+  sistema: { rotulo: 'Sistema', icone: '⚙', explica: 'software / serviço LECSOR' },
+  equipamento: { rotulo: 'Equipamento', icone: '🖥', explica: 'computador de captura a bordo' },
+  internet: { rotulo: 'Internet', icone: '📶', explica: 'enlace do cliente (bordo ↔ terra)' },
+};
+function causaDe(a) { return (a && CAUSAS[a.causa]) ? a.causa : 'sistema'; }
+function _texto(el, txt) { if (el && el.textContent !== txt) el.textContent = txt; }
+/* Troca o conteúdo de um bloco SÓ quando a assinatura do dado dele muda (o "alterar apenas o que mudou"
+   do dono). Sem isto o timer remontaria os 7 blocos a cada rodada — que é a queixa dele. */
+function _bloco(container, assinatura, montar) {
+  const s = JSON.stringify(assinatura);
+  if (container._sig === s) return;
+  container._sig = s;
+  limpar(container);
+  montar(container);
+}
+
 async function telaFrota(t) {
-  /* Duas leituras: o resumo do dashboard (números medidos) e a árvore da área (para o "Ver ao vivo",
-     que abre o MESMO player do cliente com o seletor empresa → embarcação → câmeras). */
-  const r = await api('/api/frota-resumo');
+  const [r, arv] = await Promise.all([api('/api/frota-resumo'), api('/api/empresas')]);
   if (!r.ok) { t.appendChild(recado('não consegui ler o dashboard: ' + JSON.stringify(r.corpo), true)); return; }
-  const d = r.corpo || {};
+  const F = { refs: {}, linhas: [] };
+  A.frota = F;
+  if (arv.ok) {
+    const corpo = arv.corpo || {};
+    for (const e of (corpo.empresas || [])) for (const b of (e.embarcacoes || [])) F.linhas.push({ empresa: e.nome, emb: b });
+    for (const b of (corpo.embarcacoes_sem_empresa || [])) F.linhas.push({ empresa: 'sem empresa', emb: b });
+  }
+
+  /* --- cabeçalho estável (mesma altura sempre): o ponto, o veredito e a linha "quando" --- */
+  const topo = document.createElement('div'); topo.className = 'dash-topo';
+  const tit = document.createElement('div'); tit.className = 'titulo';
+  const ponto = document.createElement('span'); ponto.className = 'dash-ponto';
+  const bloco = document.createElement('div');
+  const h2 = document.createElement('h2'); h2.textContent = '—';
+  const quando = document.createElement('p'); quando.className = 'quando'; quando.textContent = '—';
+  bloco.append(h2, quando); tit.append(ponto, bloco);
+  const acoes = document.createElement('div'); acoes.className = 'acoes';
+  acoes.appendChild(botao('⟳ Atualizar', 'mini', () => atualizarFrota(true)));
+  const bMin = botao('Minimizar', 'mini', () => { const m = document.body.classList.toggle('dash-min'); bMin.textContent = m ? 'Expandir' : 'Minimizar'; });
+  acoes.appendChild(bMin);
+  // Tela cheia DENTRO do topo tambem: com o cabecalho escondido o botao do cabecalho some (Escape sai).
+  acoes.appendChild(botao('⛶ tela cheia', 'mini', () => document.body.classList.toggle('tela-cheia')));
+  topo.append(tit, acoes); t.appendChild(topo);
+  F.refs.ponto = ponto; F.refs.h2 = h2; F.refs.quando = quando;
+
+  /* --- faixa de CAUSAS (sistema / equipamento / internet) — o coração da D3 --- */
+  const faixa = document.createElement('div'); faixa.className = 'dash-causas';
+  F.refs.causas = {};
+  for (const chave of ['sistema', 'equipamento', 'internet']) {
+    const c = CAUSAS[chave];
+    const box = document.createElement('div'); box.className = 'dash-causa';
+    const ic = document.createElement('span'); ic.className = 'ic'; ic.textContent = c.icone;
+    const tx = document.createElement('div');
+    const rot = document.createElement('div'); rot.className = 'rot'; rot.textContent = c.rotulo + ' — ' + c.explica;
+    const num = document.createElement('div'); num.className = 'num'; num.textContent = '...';
+    tx.append(rot, num); box.append(ic, tx); faixa.appendChild(box);
+    F.refs.causas[chave] = { box, num };
+  }
+  t.appendChild(faixa);
+
+  /* --- KPI --- */
+  const fila = document.createElement('div'); fila.className = 'dash-fila'; t.appendChild(fila); F.refs.kpis = fila;
+
+  /* --- grade: câmeras por embarcação + distribuição --- */
+  const grade = document.createElement('div'); grade.className = 'dash-grade';
+  const cardCam = dashCard('Câmeras por embarcação', 'no ar / total');
+  const barras = document.createElement('div'); barras.className = 'dash-barras'; cardCam.appendChild(barras);
+  const cardDist = dashCard('Distribuição geral', 'pelo último retrato de cada bordo');
+  const dist = document.createElement('div'); cardDist.appendChild(dist);
+  grade.append(cardCam, cardDist); t.appendChild(grade);
+  F.refs.barras = barras; F.refs.dist = dist;
+
+  /* --- disponibilidade (7 dias) --- */
+  const cardDisp = dashCard('Disponibilidade (7 dias)', 'medida pelo retrato que o bordo mandou (nada estimado)');
+  const disp = document.createElement('div'); cardDisp.appendChild(disp);
+  cardDisp.appendChild(notaDe('Cada retrato é classificado pelo mesmo semáforo do painel. Cobertura = dias com pelo menos um retrato ÷ 7; incidente = dia com retrato classificado como problema (o silêncio do bordo conta como problema).'));
+  t.appendChild(cardDisp); F.refs.disp = disp;
+
+  /* --- diagnóstico de conexões --- */
+  const cardConc = dashCard('Diagnóstico de conexões', 'o terra nunca abre conexão para o bordo');
+  const diag = document.createElement('div'); diag.className = 'dash-diag'; cardConc.appendChild(diag);
+  t.appendChild(cardConc); F.refs.diag = diag;
+
+  /* --- AS AUTO-CORREÇÕES (a "tela preta") — dono, 11/12/2026 --- */
+  const cardAuto = dashCard('Auto-correções ("tela preta")', 'quando a imagem caiu e o sistema corrigiu sozinho');
+  const auto = document.createElement('div'); cardAuto.appendChild(auto); t.appendChild(cardAuto); F.refs.auto = auto;
+
+  /* --- embarcações + alertas --- */
+  const grade2 = document.createElement('div'); grade2.className = 'dash-grade dash-detalhe';
+  const cardEmbs = dashCard('Embarcações', 'pior estado primeiro');
+  const embs = document.createElement('div'); embs.className = 'dash-lista'; cardEmbs.appendChild(embs);
+  const cardAl = dashCard('Alertas', 'o que fazer está em cada linha'); cardAl.className += ' dash-alertas';
+  const alertas = document.createElement('div'); alertas.className = 'dash-lista'; cardAl.appendChild(alertas);
+  grade2.append(cardEmbs, cardAl); t.appendChild(grade2);
+  F.refs.embs = embs; F.refs.embsTitulo = cardEmbs.querySelector('h3');
+  F.refs.alertas = alertas; F.refs.alertasTitulo = cardAl.querySelector('h3');
+
+  aplicarFrota(F, r.corpo || {});
+}
+
+/* Atualiza o monitoramento: SÓ o que mudou (o topo fica parado). `forcar` = clique/entrada. */
+async function atualizarFrota() {
+  if (!A.frota || A.tela !== 'frota') return;
+  const r = await api('/api/frota-resumo');
+  if (!r.ok) { statusAtualizar('não consegui ler o dashboard'); return; }
+  aplicarFrota(A.frota, r.corpo || {});
+  statusAtualizar('atualizado ' + agora());
+}
+
+function aplicarFrota(F, d) {
   const k = d.kpis || {};
   const embs = d.embarcacoes || [];
   const alertas = d.alertas || [];
-  const arv = await api('/api/empresas');
-  const linhas = [];
-  if (arv.ok) {
-    const corpo = arv.corpo || {};
-    for (const e of (corpo.empresas || [])) for (const b of (e.embarcacoes || [])) linhas.push({ empresa: e.nome, emb: b });
-    for (const b of (corpo.embarcacoes_sem_empresa || [])) linhas.push({ empresa: 'sem empresa', emb: b });
-  }
   const pior = alertas.some((a) => a.estado === 'problema') || embs.some((e) => e.estado === 'problema')
-    ? 'problema' : (alertas.length || embs.some((e) => e.estado === 'alerta') ? 'alerta' : (embs.length && !embs.some((e) => !e.estado) ? 'ok' : ''));
+    ? 'problema' : (alertas.length || embs.some((e) => e.estado === 'alerta') ? 'alerta'
+      : (embs.length && !embs.some((e) => !e.estado) ? 'ok' : ''));
+  F.refs.ponto.className = 'dash-ponto ' + (pior || '');
+  _texto(F.refs.h2, pior === 'problema' ? 'Frota com problema'
+    : (pior === 'alerta' ? 'Frota em atenção' : (pior === 'ok' ? 'Frota operacional' : 'Frota sem dado do bordo')));
+  _texto(F.refs.quando, 'atualizado ' + dashQuando(d.agora) + ' · auto-refresh 5 s · o bordo reportou '
+    + dashQuando((d.conexoes || {}).ultimo_retrato_em));
 
-  /* ------------------------------------------------ cabeçalho (bolinha + atualizar/minimizar) */
-  const topo = document.createElement('div'); topo.className = 'dash-topo';
-  const tit = document.createElement('div'); tit.className = 'titulo';
-  tit.appendChild(dashPonto(pior));
-  const bloco = document.createElement('div');
-  const h2 = document.createElement('h2');
-  h2.textContent = pior === 'problema' ? 'Frota com problema'
-    : (pior === 'alerta' ? 'Frota em atenção' : (pior === 'ok' ? 'Frota operacional' : 'Frota sem dado do bordo'));
-  const quando = document.createElement('p'); quando.className = 'quando';
-  quando.textContent = 'atualizado ' + dashQuando(d.agora) + ' · auto-refresh 30 s' +
-    ' · o bordo reportou ' + dashQuando((d.conexoes || {}).ultimo_retrato_em);
-  bloco.append(h2, quando);
-  tit.appendChild(bloco);
-  const acoes = document.createElement('div'); acoes.className = 'acoes';
-  acoes.appendChild(botao('⟳ Atualizar', 'mini', () => desenhar(true)));
-  const bMin = botao('Minimizar', 'mini', () => {
-    const mim = document.body.classList.toggle('dash-min');
-    bMin.textContent = mim ? 'Expandir' : 'Minimizar';
+  /* faixa de causas: conta os alertas por causa */
+  const porCausa = { sistema: 0, equipamento: 0, internet: 0 };
+  for (const a of alertas) { const c = causaDe(a); porCausa[c] = (porCausa[c] || 0) + 1; }
+  for (const chave of ['sistema', 'equipamento', 'internet']) {
+    const ref = F.refs.causas[chave];
+    const n = porCausa[chave] || 0;
+    _texto(ref.num, n === 0 ? '0 — nada a corrigir' : (n + ' alerta' + (n > 1 ? 's' : '')));
+    ref.box.classList.toggle('ruim', n > 0);
+  }
+
+  /* KPI */
+  _bloco(F.refs.kpis, k, (c) => {
+    c.appendChild(dashKpi('⚓', 'Embarcações', String(k.embarcacoes || 0),
+      (k.ok || 0) + ' ok · ' + (k.atencao || 0) + ' atenção · ' + (k.problema || 0) + ' crítico', null, pior));
+    c.appendChild(dashKpi('🎥', 'Câmeras no ar', (k.cameras_no_ar || 0) + ' / ' + (k.cameras || 0),
+      'das câmeras cadastradas', k.cameras ? 100 * (k.cameras_no_ar || 0) / k.cameras : 0,
+      k.cameras && k.cameras_no_ar === k.cameras ? 'ok' : 'atencao'));
+    c.appendChild(dashKpi('🖥', 'Computadores de captura', (k.bordo_reportando || 0) + ' / ' + (k.embarcacoes || 0),
+      'com retrato recebido', k.embarcacoes ? 100 * (k.bordo_reportando || 0) / k.embarcacoes : 0,
+      (k.bordo_reportando || 0) === (k.embarcacoes || 0) ? 'ok' : 'problema'));
+    c.appendChild(dashKpi('📡', 'Fluxos no mediamtx', String(k.fluxos_no_ar || 0), 'prontos no lado terra', null, 'neutro'));
+    c.appendChild(dashKpi((k.alertas ? '⛔' : '✅'), 'Alertas', String(k.alertas || 0),
+      'sinais fora do limiar', null, k.alertas ? 'problema' : 'ok'));
   });
-  acoes.appendChild(bMin);
-  topo.append(tit, acoes);
-  t.appendChild(topo);
 
-  /* ------------------------------------------------ KPI */
-  const fila = document.createElement('div'); fila.className = 'dash-fila';
-  fila.appendChild(dashKpi('⚓', 'Embarcações', String(k.embarcacoes || 0),
-                           (k.ok || 0) + ' ok · ' + (k.atencao || 0) + ' atenção · ' + (k.problema || 0) + ' crítico',
-                           null, pior));
-  fila.appendChild(dashKpi('🎥', 'Câmeras no ar', (k.cameras_no_ar || 0) + ' / ' + (k.cameras || 0),
-                           'das câmeras cadastradas', k.cameras ? 100 * (k.cameras_no_ar || 0) / k.cameras : 0,
-                           k.cameras && k.cameras_no_ar === k.cameras ? 'ok' : 'atencao'));
-  fila.appendChild(dashKpi('🖥', 'Computadores de captura', (k.bordo_reportando || 0) + ' / ' + (k.embarcacoes || 0),
-                           'com retrato recebido', k.embarcacoes ? 100 * (k.bordo_reportando || 0) / k.embarcacoes : 0,
-                           (k.bordo_reportando || 0) === (k.embarcacoes || 0) ? 'ok' : 'problema'));
-  fila.appendChild(dashKpi('📡', 'Fluxos no mediamtx', String(k.fluxos_no_ar || 0), 'prontos no lado terra', null, 'neutro'));
-  fila.appendChild(dashKpi((k.alertas ? '⛔' : '✅'), 'Alertas', String(k.alertas || 0),
-                           'sinais fora do limiar', null, k.alertas ? 'problema' : 'ok'));
-  t.appendChild(fila);
+  /* câmeras por embarcação */
+  _bloco(F.refs.barras, embs.map((e) => [e.id, e.no_ar, e.cameras]), (c) => {
+    if (embs.length) for (const e of embs) c.appendChild(dashBarraItem(e.nome, e.no_ar + ' / ' + e.cameras, e.no_ar, e.cameras));
+    else c.appendChild(notaDe('nenhuma embarcação cadastrada ainda'));
+  });
 
-  /* ------------------------------------------------ câmeras por embarcação + distribuição geral */
-  const grade = document.createElement('div'); grade.className = 'dash-grade';
-  const cardCam = dashCard('Câmeras por embarcação', 'no ar / total');
-  const barras = document.createElement('div'); barras.className = 'dash-barras';
-  if (embs.length) {
-    for (const e of embs) {
-      barras.appendChild(dashBarraItem(e.nome, e.no_ar + ' / ' + e.cameras, e.no_ar, e.cameras));
-    }
-  } else barras.appendChild(notaDe('nenhuma embarcação cadastrada ainda'));
-  cardCam.appendChild(barras);
-  const cardDist = dashCard('Distribuição geral', 'pelo último retrato de cada bordo');
-  cardDist.appendChild(dashRosca([
+  /* distribuição geral */
+  _bloco(F.refs.dist, [k.ok, k.atencao, k.problema], (c) => c.appendChild(dashRosca([
     { rotulo: 'ok', quantos: k.ok || 0, cor: '#22c55e' },
     { rotulo: 'em atenção', quantos: k.atencao || 0, cor: '#f59e0b' },
-    { rotulo: 'crítico', quantos: k.problema || 0, cor: '#ef4444' },
-  ]));
-  grade.append(cardCam, cardDist);
-  t.appendChild(grade);
+    { rotulo: 'crítico', quantos: k.problema || 0, cor: '#ef4444' }])));
 
-  /* ------------------------------------------------ disponibilidade (7 dias) — MEDIDA */
-  const cardDisp = dashCard('Disponibilidade (7 dias)',
-                            'medida pelo retrato que o bordo mandou (nada estimado)');
+  /* disponibilidade 7 dias */
   const somas = { retratos: 0, problema: 0, alerta: 0, ok: 0 };
   const porDia = [];
-  for (const e of embs) {
-    const dd = (e.disponibilidade || {}).dias || [];
-    for (const dia of dd) {
-      let alvo = porDia.find((x) => x.dia === dia.dia);
-      if (!alvo) { alvo = { dia: dia.dia, retratos: 0, problema: 0, alerta: 0, ok: 0 }; porDia.push(alvo); }
-      for (const campo of ['retratos', 'problema', 'alerta', 'ok']) {
-        alvo[campo] += Number(dia[campo] || 0);
-        somas[campo] += Number(dia[campo] || 0);
-      }
-    }
+  for (const e of embs) for (const dia of ((e.disponibilidade || {}).dias || [])) {
+    let alvo = porDia.find((x) => x.dia === dia.dia);
+    if (!alvo) { alvo = { dia: dia.dia, retratos: 0, problema: 0, alerta: 0, ok: 0 }; porDia.push(alvo); }
+    for (const campo of ['retratos', 'problema', 'alerta', 'ok']) { alvo[campo] += Number(dia[campo] || 0); somas[campo] += Number(dia[campo] || 0); }
   }
   porDia.sort((a, b) => (a.dia < b.dia ? -1 : 1));
-  cardDisp.appendChild(metricasDaDisponibilidade(embs, porDia, somas));
-  cardDisp.appendChild(barrasDosDias(porDia));
-  cardDisp.appendChild(notaDe('Cada retrato é classificado pelo mesmo semáforo do painel. Cobertura = ' +
-    'dias com pelo menos um retrato ÷ 7; incidente = dia com retrato classificado como problema ' +
-    '(o silêncio do bordo conta como problema).'));
-  t.appendChild(cardDisp);
+  _bloco(F.refs.disp, [embs.map((e) => (e.disponibilidade || {}).retratos), porDia], (c) => {
+    c.appendChild(metricasDaDisponibilidade(embs, porDia, somas));
+    c.appendChild(barrasDosDias(porDia));
+  });
 
-  /* ------------------------------------------------ diagnóstico de conexões */
-  const cardConc = dashCard('Diagnóstico de conexões', 'o terra nunca abre conexão para o bordo');
-  const diag = document.createElement('div'); diag.className = 'dash-diag';
+  /* diagnóstico de conexões */
   const cx = d.conexoes || {};
   const idadeRetrato = cx.ultimo_retrato_em ? (Date.now() - Date.parse(cx.ultimo_retrato_em)) / 1000 : null;
-  diag.appendChild(dashConexao('Bordo → terra (retrato)', idadeRetrato === null ? 'problema'
-    : (idadeRetrato < 180 ? 'ok' : (idadeRetrato < 600 ? 'atencao' : 'problema')),
-    'último retrato ' + dashQuando(cx.ultimo_retrato_em)));
-  diag.appendChild(dashConexao('Bordo → terra (vídeo)', (cx.fluxos_no_ar || 0) > 0 ? 'ok' : 'atencao',
-    (cx.fluxos_no_ar || 0) + ' fluxo(s) no ar · última ingestão ' + dashQuando(cx.ultima_ingestao_em)));
-  diag.appendChild(dashConexao('Terra → bordo', 'ok',
-    'sem porta aberta no bordo: o terra só responde o que o bordo pergunta'));
-  diag.appendChild(dashConexao('Câmeras (todas as embarcações)', k.cameras && k.cameras_no_ar === k.cameras ? 'ok' : 'atencao',
-    (k.cameras_no_ar || 0) + ' de ' + (k.cameras || 0) + ' no ar'));
-  cardConc.appendChild(diag);
-  t.appendChild(cardConc);
+  _bloco(F.refs.diag, cx, (c) => {
+    c.appendChild(dashConexao('Bordo → terra (retrato)', idadeRetrato === null ? 'problema'
+      : (idadeRetrato < 180 ? 'ok' : (idadeRetrato < 600 ? 'atencao' : 'problema')),
+      'último retrato ' + dashQuando(cx.ultimo_retrato_em)));
+    c.appendChild(dashConexao('Bordo → terra (vídeo)', (cx.fluxos_no_ar || 0) > 0 ? 'ok' : 'atencao',
+      (cx.fluxos_no_ar || 0) + ' fluxo(s) no ar · última ingestão ' + dashQuando(cx.ultima_ingestao_em)));
+    c.appendChild(dashConexao('Terra → bordo', 'ok', 'sem porta aberta no bordo: o terra só responde o que o bordo pergunta'));
+    c.appendChild(dashConexao('Câmeras (todas as embarcações)', k.cameras && k.cameras_no_ar === k.cameras ? 'ok' : 'atencao',
+      (k.cameras_no_ar || 0) + ' de ' + (k.cameras || 0) + ' no ar'));
+  });
 
-  /* ------------------------------------------------ embarcações e alertas */
-  const grade2 = document.createElement('div'); grade2.className = 'dash-grade dash-detalhe';
-  const cardEmbs = dashCard('Embarcações (' + embs.length + ')', 'pior estado primeiro');
-  const lista = document.createElement('div'); lista.className = 'dash-lista';
-  if (embs.length) for (const e of embs) lista.appendChild(dashItemDaEmbarcacao(e, linhas));
-  else lista.appendChild(notaDe('nenhuma embarcação cadastrada ainda'));
-  cardEmbs.appendChild(lista);
-  const cardAl = dashCard('Alertas (' + alertas.length + ')',
-                          alertas.length ? 'o que fazer está em cada linha' : 'nada fora do limiar');
-  cardAl.className += ' dash-alertas';
-  const listaAl = document.createElement('div'); listaAl.className = 'dash-lista';
-  if (alertas.length) {
-    for (const a of alertas.slice(0, 12)) {
-      const item = document.createElement('div');
-      item.className = 'dash-item ' + (a.estado === 'problema' ? 'problema' : 'alerta');
-      const nome = document.createElement('div'); nome.className = 'nome';
-      nome.textContent = (a.embarcacao || '') + ' · ' + (a.sinal || '');
-      const selo = document.createElement('div'); selo.appendChild(dashSelo(a.estado));
-      const det = document.createElement('div'); det.className = 'numeros';
-      det.textContent = (a.valor === null || a.valor === undefined ? 'não medido' : (a.valor + (a.unidade ? ' ' + a.unidade : '')))
-        + (a.o_que_fazer ? ' — ' + a.o_que_fazer : '');
-      const emb = document.createElement('div'); emb.className = 'emb';
-      emb.textContent = (a.empresa || '') + ' · ' + dashQuando(a.em);
-      item.append(nome, selo, det, emb);
-      listaAl.appendChild(item);
+  /* auto-correções (a "tela preta") */
+  const ac = d.auto_correcoes || {};
+  _bloco(F.refs.auto, ac, (c) => {
+    const box = document.createElement('div'); box.className = 'numeros';
+    const mk = (rot, val, sub) => { const n = document.createElement('div'); n.className = 'num-card';
+      const r = document.createElement('div'); r.className = 'rot'; r.textContent = rot;
+      const v = document.createElement('div'); v.className = 'val'; v.textContent = val;
+      const s = document.createElement('div'); s.className = 'sub'; s.textContent = sub;
+      n.append(r, v, s); return n; };
+    box.appendChild(mk('Hoje', ac.medido ? String(ac.hoje || 0) : '—', ac.medido ? 'corrigidas hoje' : 'não medido'));
+    box.appendChild(mk('7 dias', ac.medido ? String(ac.corrigidas || 0) : '—', 'corrigidas sozinho'));
+    box.appendChild(mk('Caiu', ac.medido ? String(ac.caiu || 0) : '—',
+      ac.medido ? (ac.pct === null ? 'sem eventos' : ac.pct + '% corrigidas') : 'sem telemetria'));
+    c.appendChild(box);
+    c.appendChild(notaDe(ac.medido
+      ? 'O sistema reinicia o encode que cai e reabre a câmera que "dorme" mandando quadro preto. A contagem vem da telemetria do bordo (medicoes).'
+      : 'Sem telemetria de auto-correção no período — a tela não inventa zero.'));
+  });
+
+  /* embarcações + alertas */
+  F._dados = d;
+  F.refs.alertasTitulo.innerHTML = 'Alertas (' + alertas.length + ') <span class="de">com a causa em cada linha</span>';
+  F.refs.embsTitulo.innerHTML = 'Embarcações (' + embs.length + ') <span class="de">pior estado primeiro</span>';
+  _bloco(F.refs.alertas, [alertas.length, alertas.slice(0, 12).map((a) => [a.embarcacao, a.sinal, a.estado, a.valor, causaDe(a)])], (c) => {
+    if (alertas.length) {
+      for (const a of alertas.slice(0, 12)) {
+        const item = document.createElement('div');
+        item.className = 'dash-item ' + (a.estado === 'problema' ? 'problema' : 'alerta');
+        const nome = document.createElement('div'); nome.className = 'nome';
+        nome.textContent = (a.embarcacao || '') + ' · ' + (a.sinal || '');
+        const selo = document.createElement('div'); selo.appendChild(dashSelo(a.estado));
+        const det = document.createElement('div'); det.className = 'numeros';
+        det.textContent = (a.valor === null || a.valor === undefined ? 'não medido' : (a.valor + (a.unidade ? ' ' + a.unidade : '')))
+          + (a.o_que_fazer ? ' — ' + a.o_que_fazer : '');
+        const emb = document.createElement('div'); emb.className = 'emb';
+        const causa = CAUSAS[causaDe(a)];
+        emb.textContent = 'causa: ' + causa.rotulo + ' · ' + (a.empresa || '') + ' · ' + dashQuando(a.em);
+        item.append(nome, selo, det, emb); c.appendChild(item);
+      }
+    } else {
+      const vazio = document.createElement('div'); vazio.className = 'dash-vazio';
+      vazio.textContent = 'Nenhum alerta ativo — todos os sinais medidos estão dentro do limiar.';
+      c.appendChild(vazio);
     }
-  } else {
-    const vazio = document.createElement('div'); vazio.className = 'dash-vazio';
-    vazio.textContent = 'Nenhum alerta ativo — todos os sinais medidos estão dentro do limiar.';
-    listaAl.appendChild(vazio);
-  }
-  cardAl.appendChild(listaAl);
-  grade2.append(cardEmbs, cardAl);
-  t.appendChild(grade2);
+  });
+  _bloco(F.refs.embs, embs.map((e) => [e.id, e.estado, e.cpu_pct, e.memoria_pct, e.no_ar, e.cameras, e.gravando_a_bordo, e.versao_app]), (c) => {
+    if (embs.length) for (const e of embs) c.appendChild(dashItemDaEmbarcacao(e, F.linhas));
+    else c.appendChild(notaDe('nenhuma embarcação cadastrada ainda'));
+  });
 }
 
 function metricasDaDisponibilidade(embs, porDia, somas) {
@@ -4618,6 +4714,17 @@ $('form-entrar').addEventListener('submit', entrar);
 $('form-primeiro').addEventListener('submit', primeiroAcesso);
 $('btn-sair').addEventListener('click', async () => { await api('/api/sair', { method: 'POST' }); location.reload(); });
 $('btn-atualizar').addEventListener('click', atualizar);
+/* RECOLHER O MENU e TELA CHEIA (dono, 11/12/2026): "preciso poder colapsar o side bar e deixar o
+   dashboard em tela inteira, para eu deixar um monitor dedicado a ele". O estado do menu fica lembrado. */
+$('btn-recolher').addEventListener('click', () => {
+  const recolhido = document.body.classList.toggle('recolhido');
+  try { localStorage.setItem('lecsor.menu-recolhido', recolhido ? '1' : '0'); } catch (e) {}
+});
+try { if (localStorage.getItem('lecsor.menu-recolhido') === '1') document.body.classList.add('recolhido'); } catch (e) {}
+$('btn-tela-cheia').addEventListener('click', () => document.body.classList.toggle('tela-cheia'));
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') document.body.classList.remove('tela-cheia'); });
+/* O TEMPO REAL DO MONITORAMENTO (055): a cada 5 s atualiza SÓ o que mudou (não remonta a tela). */
+setInterval(() => { if (A.tela === 'frota' && A.frota && !document.hidden) atualizarFrota().catch(() => {}); }, 5000);
 document.querySelectorAll('.item[data-tela]').forEach((b) => b.addEventListener('click', () => {
   A.tela = b.dataset.tela;
   A.empresaId = null;   // clicar no menu volta para a LISTA de empresas (sai de dentro do cliente)
