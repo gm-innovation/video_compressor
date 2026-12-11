@@ -1,0 +1,30 @@
+054 (correcao 3) - o freio do "Ligar todas" e a varredura do limite de tipo no ponto unico
+
+Fecha as 3 pendencias que o dono destravou com "prosiga" (10/12/2026):
+
+1) A VARREDURA DO LIMITE POR TIPO (audit da 054 — melhoria registrada): a regra do observador
+   (so' radar de oleo e FLIR) saiu do `/api/cameras` (que LISTA) e do `/iniciar` (que PEDE) e foi
+   para `pode_ver_camera` — o UNICO lugar por onde todo mundo que pergunta "esta camera e' visivel
+   para este usuario?" passa, inclusive quem PEGA A CAMERA PELO ID: o catalogo do HD
+   (`/api/hd/catalogo?camera_id=`), o download do intervalo (`/api/hd/intervalo`) e o PLAYER AO
+   VIVO (`/whep/<camera>`), que antes ficavam por fora e entregavam a camera comum ao observador.
+   O cliente e o admin sao o CONTROLE (nada muda para eles).
+   Prova: tests/test-o-limite-de-tipo-do-observador.py (15 checagens; vermelho via `git stash push
+   -- ground/api.py`).
+
+2) O FREIO DE MAO DO "LIGAR TODAS" (Fase 3 do plano da 053, P2): o clique pede no maximo 12
+   transmissoes NOVAS por vez (as que ja' estao abertas nao contam contra o teto) e o resumo diz
+   quantas ficaram de fora — clicar de novo continua de onde parou. Constante
+   LIMITE_DE_PEDIDOS_POR_CLIQUE. Defeito pego na propria prova: `deFora` era `const` dentro do
+   `try` e usado fora dele (ReferenceError silencioso no `if (b)` — o botao ficava travado no
+   "ligando 12 de 12..." e o aviso nunca saia); promovido a `let` no topo da funcao.
+   Prova: tests/e2e-o-freio-de-mao-do-ligar-todas.py (7 checagens; observador com 14 radares).
+
+3) A EMBARCACAO DE TESTE `teste-emb-lecsor` (duplicata VAZIA — 0 cameras, 1 transmissao, 5
+   configs) foi apagada do banco de PRODUCAO; backup em
+   /opt/pipeline/backup-teste-emb-lecsor-20261211-110113.json. Sobraram bancada, psv-exemplo,
+   teste-psv-2 e teste-psv-3.
+
+Screenshots e sondas das provas em scratch/ (054-*, 054c-*, run-054c-*).
+
+Sem release/bump — a VERSION segue 0.66.0.

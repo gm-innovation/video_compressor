@@ -1,0 +1,17 @@
+  ok  A. /api/cameras do observador nao tem a camera comum  [200 ['cam-flir', 'cam-radar']]
+  ok  A. e tem o radar e a FLIR  [['cam-flir', 'cam-radar']]
+  ok  B. /api/hd/catalogo?camera_id= da camera comum e' RECUSADO ao observador  [403 {'erro': "esta camera nao e' da sua empresa"}]
+  ok  B. o do radar passa  [200]
+  ok  C. /api/hd/intervalo da camera comum e' RECUSADO ao observador  [403 {'erro': "esta camera nao e' da sua empresa"}]
+  ok  C. o do radar passa pelo filtro (409: o intervalo nao esta' pronto)  [409 {'erro': "o intervalo ainda nao esta' pronto em terra"}]
+  ok  D. o PLAYER AO VIVO /whep da camera comum e' RECUSADO ao observador  [403 {'erro': 'voce nao tem acesso a esta camera'}]
+  ok  D. o do radar NAO e' recusado por permissao  [502]
+  ok  E. /api/transmissao/iniciar da camera comum e' RECUSADO ao observador  [403 {'erro': "esta camera nao e' da sua empresa"}]
+  ok  E. o do radar e' ACEITO (201)  [201 {'ok': True, 'transmissao': {'id': '696e07558415bd26', 'seq': 1, 'embarcacao_id': 'emb-054c', 'camera_id': 'cam-radar', 'fluxo_id': 'cam-radar', 'usuario_email': 'observador@limite054.test', 'segundos_max': 0, 'criada_em': '2026-12-10T20:51:10+00:00', 'batimento_em': '2026-12-10T20:51:10+00:00', 'termina_em': '', 'encerrada_em': '', 'estado': 'pedida', 'motivo': '', 'gravando': False, 'gravacao': {'tem': False, 'bytes': 0, 'segundos': 0, 'gravando': False}, 'segundos_restantes': 0, 'aviso_segundos': 60, 'janela_sem_tela': 60}, 'cortado_pelo_teto': False, 'cortado_pelo_teto_do_produto': False, 'ordem': {'id': 'bd3683b48d2bf69c', 'seq': 1, 'acao': 'iniciar', 'camera_id': 'cam-radar'}}]
+  ok  F. o cliente ve a camera comum (e' a camera, nao um defeito de cadastro)  [200]
+  ok  F. e o player ao vivo dela nao e' recusado para o cliente  [502]
+  ok  F. o admin ve a camera comum (e' a camera, nao um defeito de cadastro)  [200]
+  ok  F. e o player ao vivo dela nao e' recusado para o admin  [502]
+  ok  F. e o cliente a LISTA (nao e' lista quebrada)  [['cam-01', 'cam-02', 'cam-comum', 'cam-flir', 'cam-radar']]
+
+15 checagens ok — o limite de TIPO do observador vale em TODAS as rotas que pegam uma camera pelo id (lista, catalogo, intervalo, PLAYER AO VIVO e pedido de transmissao), e o cliente/admin continuam vendo a camera comum.

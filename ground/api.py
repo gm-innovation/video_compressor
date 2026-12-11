@@ -531,11 +531,28 @@ def endereco_do_terra(embarcacao_id: str = "") -> str:
 def pode_ver_camera(usuario, camera: sqlite3.Row | None) -> bool:
     """Camera visivel = a embarcacao dela e' visivel (a regra esta em `pode_ver_embarcacao`).
 
-    O papel `observador` (tipo 4, Petrobras — plano de 19/11/2026, Fase 4) e' a excecao: ele ve' os
-    radares de oleo de TODAS as empresas e mais nada. Quem decide isso e' quem LISTA (`/api/cameras`),
-    com `eh_camera_de_radar`: aqui a funcao continua sendo so' "a embarcacao e' visivel?".
+    O papel `observador` (tipo 4, Petrobras — plano de 19/11/2026, Fase 4) tem DUAS condicoes: a
+    embarcacao visivel **e** o TIPO da camera (radar de oleo ou FLIR, `pode_o_observador_ver`) — ele ve'
+    os radares e as FLIR de todas as empresas, e mais nada.
+
+    A REGRA DE TIPO MORA AQUI (rodada 054, correcao 3 — o dono, 10/12/2026: *"o observador so' pode ver
+    radar de oleo e camera flir, mas esta' dando a opcao de camera normal tambem ... essa gravacao so'
+    quem tem acesso e' o cliente"*). Antes ela vivia so' no `/api/cameras` (que LISTA) e no
+    `/iniciar` (que PEDE): quem PEGA A CAMERA PELO ID (`/api/hd/catalogo?camera_id=`,
+    `/api/hd/intervalo`, o player `/whep/<camera>` — o fluxo ao vivo!) passava por fora da checagem e
+    entregava a camera comum ao observador. Uma regra, um lugar: quem pergunta "esta camera e' visivel
+    para este usuario?" recebe a resposta completa.
     """
     if camera is None:
+        return False
+    try:
+        papel = str(usuario["papel"]) if usuario is not None else ""
+    except (KeyError, IndexError, TypeError):
+        try:
+            papel = str((usuario or {}).get("papel") or "")
+        except Exception:  # noqa: BLE001
+            papel = ""
+    if papel == PAPEL_OBSERVADOR and not pode_o_observador_ver(camera):
         return False
     return pode_ver_embarcacao(usuario, camera["embarcacao_id"])
 

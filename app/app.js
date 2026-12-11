@@ -3169,12 +3169,15 @@ async function pedirTransmissao(cameraId, botao) {
    devolve 403 em `/iniciar`) e a operacao nao tem a carteira de uma empresa.
    -------------------------------------------------------------------------------------------- */
 const ROTULO_LIGAR_TODAS = '\u25b6 Ligar todas';
+/* O TETO POR CLIQUE do "Ligar todas" (Fase 3 do plano da 053, P2 — dono, 10/12/2026). 12 e' o numero
+   que o plano sugeriu: cabe em qualquer frota que o observador marque e nao afoga um bordo. */
+const LIMITE_DE_PEDIDOS_POR_CLIQUE = 12;
 const ROTULO_DESLIGAR_TODAS = '\u23f9 Desligar todas';
 
 async function ligarTodasAsCameras(botao) {
   const b = botao || $('btn-ligar-todas');
   if (b) { b.disabled = true; b.textContent = 'ligando\u2026'; }
-  let noAr = 0, jaEstavam = 0, falhas = 0, total = 0;
+  let noAr = 0, jaEstavam = 0, falhas = 0, total = 0, deFora = 0;
   try {
     /* SEM `embarcacao`: o servidor devolve TODAS as cameras do escopo do cliente de uma vez.
        O OBSERVADOR E' A EXCECAO (rodada 053): o escopo dele e' `todas_as_empresas` — sem o filtro, um clique
@@ -3191,25 +3194,38 @@ async function ligarTodasAsCameras(botao) {
     const d = await api('/api/cameras' + (emb ? '?embarcacao=' + encodeURIComponent(emb) : ''));
     const cams = (d.corpo || {}).cameras || [];
     total = cams.length;
-    for (let i = 0; i < cams.length; i++) {
-      if (b) b.textContent = 'ligando ' + (i + 1) + ' de ' + cams.length + '\u2026';
+    /* O FREIO DE MAO (Fase 3 do plano da 053 — P2, pedido do dono, 10/12/2026): "a frota inteira" num
+       clique pode afogar o bordo. O teto e' POR CLIQUE (nao para o mundo): o clique pede no maximo N
+       transmissoes NOVAS — as que JA' estao abertas nao contam contra o teto (senao o 2o clique repetiria
+       as mesmas 12 e as outras nunca chegariam) — e o resumo diz quantas ficaram de fora, para o
+       operador clicar de novo e seguir de onde parou. */
+    const abertas = new Set((((S.transmissao || {}).abertas) || []).map((t) => t.camera_id));
+    const pendentes = cams.filter((c) => !abertas.has(c.id));
+    jaEstavam = cams.length - pendentes.length;
+    const fila = pendentes.slice(0, LIMITE_DE_PEDIDOS_POR_CLIQUE);
+    deFora = pendentes.length - fila.length;
+    for (let i = 0; i < fila.length; i++) {
+      if (b) b.textContent = 'ligando ' + (i + 1) + ' de ' + fila.length + '\u2026';
       const r = await api('/api/transmissao/iniciar',
-                          { method: 'POST', body: JSON.stringify({ camera_id: cams[i].id }) });
+                          { method: 'POST', body: JSON.stringify({ camera_id: fila[i].id }) });
       if (!r.ok) { falhas += 1; continue; }
       if (r.corpo && r.corpo.ja_aberta) jaEstavam += 1; else noAr += 1;
     }
+    S.deForaDoLimite = deFora;
   } catch (e) { /* a tela volta a pintar o que o servidor tem */ }
   await carregarTransmissao();
   redesenharTransmissao();
   if (b) {
     b.disabled = false;
     const resumo = noAr + ' no ar \u00b7 ' + jaEstavam + ' j\u00e1 estava' + (jaEstavam === 1 ? '' : 'm')
-      + (falhas ? ' \u00b7 ' + falhas + ' falhou' + (falhas === 1 ? '' : 'ram') : '');
+      + (falhas ? ' \u00b7 ' + falhas + ' falhou' + (falhas === 1 ? '' : 'ram') : '')
+      + (deFora ? ' \u00b7 ' + deFora + ' ficaram de fora (limite de ' + LIMITE_DE_PEDIDOS_POR_CLIQUE
+                  + ' por clique)' : '');
     b.title = resumo;
     b.textContent = resumo;
     setTimeout(() => { if (b.textContent === resumo) b.textContent = ROTULO_LIGAR_TODAS; }, 8000);
   }
-  return { noAr, jaEstavam, falhas, total };
+  return { noAr, jaEstavam, falhas, total, deFora };
 }
 
 /* DESLIGAR TODAS: encerra as MINHAS sessoes (as que o botao de cima abriu, em TODA a carteira) — as

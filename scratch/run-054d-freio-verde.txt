@@ -1,0 +1,12 @@
+  ok  o observador enxerga as 14 cameras do radar  [14]
+  ok  o botao 'Ligar todas' esta' a' vista para o observador
+  1o CLIQUE: "12 no ar · 0 já estavam · 2 ficaram de fora (limite de 12 por clique)" · pedidos que sairam: 12 · banco: {'pedida': 5, 'sem_sinal': 12}
+    timeline 1o: [('00', 4176), ('01', 8316), ('02', 10415), ('03', 13451), ('04', 16515), ('05', 18707), ('06', 20832), ('07', 23276), ('08', 25751), ('09', 28211), ('10', 31205), ('11', 34811)]
+    cliques: [12, 5] · ultimo texto: "5 no ar · 9 já estavam"
+  ok  A. o 1o clique pede 12 (e nao as 14 de uma vez)  [12]
+  ok  B. e o botao DIZ que ficaram de fora (nada de corte silencioso)  [12 no ar · 0 já estavam · 2 ficaram de fora (limite de 12 por clique)]
+  ok  C. NENHUM clique passa do teto de 12  [[12, 5]]
+  ok  D. os cliques cobrem as 14 cameras da frota (nenhuma fica faminta)  [14/14]
+  ok  D. e no fim o botao nao diz mais que 'ficou de fora'  [5 no ar · 9 já estavam]
+
+7 checagens ok — o 'Ligar todas' tem teto de 12 por clique, avisa o que ficou de fora, e repetir o clique cobre a frota inteira sem passar do teto.
