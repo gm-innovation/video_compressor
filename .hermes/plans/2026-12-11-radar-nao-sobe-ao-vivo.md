@@ -121,10 +121,13 @@ publica `motivo = "esta maquina nao e' a de captura…"`.
 `url_do_relay(nome)` no `resumo()`. Teste: dois gravadores, cada catálogo com o SEU `relay_fluxo`
 (o vermelho já é medível hoje: o catálogo do Cam1 publica o relé do radar).
 
-### Fase 4 — o bordo conta a VERDADE sobre o "no ar" (P1)
+### Fase 4 — o bordo conta a VERDADE sobre o "no ar" (P1) — **FEITO (Fase 4b, 11/12/2026)**
 O agente não pode dizer `no_ar` só porque o `ligar` local respondeu 200: a medida do "no ar" tem de ser a
 publicação viva (o mediamtx do bordo / o processo), como já se faz com `gravando_medido`. Sem isso a tela
 mente (item 2) — e é o que fez o radar parecer "no ar" para o admin.
+**Feito:** `_no_ar_medido(fluxo_id)` lê o `/v3/paths/list` do mediamtx DESTA máquina; com a flag ligada e o
+fluxo ausente o bordo conta `erro` com o motivo escrito; sem medida (`None`) o motivo declara a dúvida.
+Prova: `tests/test-o-bordo-conta-o-no-ar-medido.py` (**12/12**, vermelho no HEAD).
 
 ### Fase 5 — prova e fecho (P0)
 Prova de tela no navegador (Playwright, `channel="chrome"`): o radar sai do preto no "testar ao vivo";

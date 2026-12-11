@@ -11,6 +11,9 @@
 | A7 | `ground/gravacao_continua.py` | `resumo(nome)`: `fluxo_do_relay(nome)`/`url_do_relay(nome)`/`gravador_de_pe(nome)`. |
 | A8 | `tests/test-radar-do-gravador-le-o-rele.py` | a prova (16 checks; 10 vermelhos no HEAD). |
 | A9 | `.hermes/plans/2026-12-11-radar-nao-sobe-ao-vivo.md` | o plano (iterado com o dono; "prossiga" em 11/12/2026). |
+| A10 | `ground/agente_de_ordens.py` | nova `_no_ar_medido(fluxo_id)`: lê o `/v3/paths/list` do mediamtx **DESTA máquina** (True/False — `None` sem medida). |
+| A11 | `ground/agente_de_ordens.py` | `aplicar_flag`: com a flag ligada e o fluxo **ausente**, conta `erro` com motivo escrito (antes contava `no_ar` pela memória `LIGADOS`); com o fluxo publicado segue `no_ar`; sem medida, o motivo declara a dúvida. |
+| A12 | `tests/test-o-bordo-conta-o-no-ar-medido.py` | a prova da Fase 4b (12 checks; vermelho no HEAD `bd1a8a6`). |
 
 ## Ordem dos ramos em `ao_vivo` (importa — é a regra dura)
 

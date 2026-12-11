@@ -16,6 +16,11 @@
 5. **O cliente deixa de ler o defeito do terra** — o `motivo` do `/api/cameras` passa a ler
    `estado_bordo`, e o recado `"…de captura"` é filtrado.
 6. **Sem regressão nas provas da 055/056/057** (nenhuma delas toca `ingestao.py`/`gravacao_continua.py`).
+7. **O "no ar" do bordo agora é medido (Fase 4b)** — `_no_ar_medido` lê o `/v3/paths/list` do mediamtx
+   desta máquina: com a flag ligada e o fluxo ausente o bordo conta **`erro`** e o motivo diz que o fluxo
+   não está publicado (medido no teste: `estado="erro"`, payload enviado ao `/api/estado-real`); com o
+   fluxo publicado segue `no_ar`; sem mediamtx o retorno é `None` e o bordo **não** inventa "no ar medido".
+   Isto fecha o caso medido no terra (13:54 `no_ar` no `estado_bordo` com o `path` ausente).
 
 ## 🟡 INFERRED
 
@@ -27,14 +32,14 @@
 
 - **A falha de SRT de 10:14 (`processConnectResponse: CONFUSED … got: ack`)** — sem causa medida e sem
   prevenção. Só o log do bordo, no momento da falha, pode fechar.
-- **Fase 4 do plano** (o bordo medir a publicação em vez de contar por flag, no `agente_de_ordens`) —
-  **não** foi implementada.
-- **O bordo roda 0.64.0**: `ingestao.py`/`gravacao_continua.py` corrigidos aqui só chegam ao bordo com
+- **O bordo mede a publicação no mediamtx LOCAL** — que é o que o `repasse.py` empurra para o terra; uma
+  falha **só no SRT** até o terra (o caso do `got: ack`) não é distinguida por essa medida.
+- **O bordo roda 0.64.0**: `ingestao.py`/`gravacao_continua.py`/`agente_de_ordens.py` corrigidos aqui só chegam ao
   instalador novo. O terra recebe só o `ground/api.py` (o motivo do cliente) — **o vivo do bordo
   continua como está até o dono testar e liberar um instalador.**
 
 ## Veredito
 
-🟢 **CONFIRMED com ressalvas**: a causa do radar cair e não subir está provada e a correção está no
-verde (16/16) — mas **o efeito real no radar só aparece depois do instalador do bordo**, e a segunda
-falha (SRT `got: ack`) segue sem explicação.
+🟢 **CONFIRMED com ressalvas**: a causa do radar cair e não subir está provada e as correções estão no
+verde (**16/16** na 058 e **12/12** na 4b) — mas **o efeito real no radar só aparece depois do instalador
+do bordo**, e a segunda falha (SRT `got: ack`) segue sem explicação.

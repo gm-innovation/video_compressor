@@ -306,6 +306,39 @@ def estado_gravado_do_fluxo(fluxo_id: str) -> str:
         return ""
 
 
+def _no_ar_medido(fluxo_id: str):
+    """O fluxo esta' REALMENTE publicado no mediamtx DESTA maquina? True/False — ou None sem medida.
+
+    Dono (11/12/2026, verbatim): *"pro cliente também não está subindo a imagem do radar de óleo, é um
+    problema crítico!"* e *"cronômetro correndo e tela preta com o aviso novamente"*. A medida do "no ar"
+    TEM de ser a PUBLICACAO VIVA, nunca a memoria `LIGADOS`: a API local responder 200 so' diz que o
+    processo foi aberto — foi assim que o radar ficou `no_ar` para o admin com a tela preta e nenhum
+    publish no terra (medido: `estado_bordo`= `no_ar` as 13:54 e o `path` ausente do mediamtx do terra).
+
+    Medido no bordo (11/12/2026): o vivo publica no mediamtx LOCAL (`srtAddress`/`rtspAddress` em
+    `ground/mediamtx.yml`) e e' o `repasse.py` (`runOnAvailable`) que empurra para o terra — o mesmo
+    processo que mede "saida 1285 kbps" no `repasse-….log`. Se o vivo morre (o `device already in use` do
+    log de 10:54), o `path` desaparece daqui e o repasse perde a entrada: e' ESTA a medida que separa
+    "no ar" de "processo aberto e sem imagem". Sem conseguir medir (None) em terra NAO vira "no ar".
+    """
+    ident = str(fluxo_id or "").strip()
+    if not ident:
+        return None
+    porta = (os.environ.get("LECSOR_PORTA_API_MEDIAMTX") or "9997").strip()
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{porta}/v3/paths/list", timeout=5) as f:
+            itens = json.loads(f.read() or b"{}").get("items") or []
+    except Exception as e:  # noqa: BLE001  (sem mediamtx nesta maquina: nao derruba o atendimento)
+        _log(f"aviso: nao consegui medir o fluxo {ident!r} no mediamtx local ({type(e).__name__}: {e})")
+        return None
+    for it in itens:
+        if str((it or {}).get("name") or "") != ident:
+            continue
+        # `ready` = ha' publicador vivo nesta path; as faixas dizem que ha' VIDEO entrando (nao so' um socket).
+        return bool(it.get("ready")) and bool(it.get("tracks") or it.get("bytesReceived"))
+    return False
+
+
 def aplicar_flag(cameras: list, local: str, base: str, token: str, emb: str) -> dict:
     """Compara a flag de terra com o que ESTA' no ar aqui e age so' na diferenca. Nunca finge sucesso."""
     acoes, reais = [], []
@@ -340,11 +373,26 @@ def aplicar_flag(cameras: list, local: str, base: str, token: str, emb: str) -> 
                 acoes.append({"camera_id": cam_id, "acao": "parar", "ok": False, "erro": erro})
         # o que eu conto e' o que esta' NO AR aqui, medido por mim (nao o que o lado terra esperava)
         fluxo_agora = _ligado(cam_id)
+        # O "no ar" e' a PUBLICACAO VIVA no mediamtx DESTA maquina, nunca a memoria `LIGADOS` (dono,
+        # 11/12/2026): a API local responder 200 so' diz que o processo foi aberto — e foi assim que o
+        # radar ficou `no_ar` aqui com a tela preta e nenhum publish no terra (medido: 13:54).
+        no_ar_medido = _no_ar_medido(fluxo_agora) if fluxo_agora else None
         ultima = [a for a in acoes if a["camera_id"] == cam_id and not a.get("ok")]
+        if fluxo_agora and no_ar_medido is False:
+            estado = "erro"
+            motivo = ("o envio foi aberto nesta maquina, mas o fluxo NAO esta' publicado neste bordo "
+                      "(o mediamtx daqui nao tem o fluxo) — o lado terra nao esta' recebendo imagem")
+        elif fluxo_agora:
+            estado = "no_ar"
+            motivo = ("no ar por ordem de quem assiste" if no_ar_medido
+                      else "no ar por ordem de quem assiste (sem medida do fluxo neste bordo)")
+        elif ultima:
+            estado, motivo = "erro", ultima[-1].get("erro")
+        else:
+            estado, motivo = "parado", "parada (ninguem assistindo)"
         contado = {"camera_id": cam_id,
-                   "estado": "no_ar" if fluxo_agora else ("erro" if ultima else "parado"),
-                   "motivo": (ultima[-1].get("erro") if ultima else
-                              ("no ar por ordem de quem assiste" if fluxo_agora else "parada (ninguem assistindo)")),
+                   "estado": estado,
+                   "motivo": motivo,
                    "fluxo_id": fluxo_agora,
                    "desde": (time.strftime("%Y-%m-%dT%H:%M:%S",
                                            time.localtime(LIGADOS.get(fluxo_agora, {}).get("desde", time.time())))
