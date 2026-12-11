@@ -2136,6 +2136,61 @@ def _tem_saude(embarcacao_id: str) -> bool:
                               (embarcacao_id,)).fetchone())
 
 
+# A JANELA DO ALERTA (dono, 11/12/2026 — "qual o alerta?"): o painel nao pode piscar. Um sinal que passou
+# do limiar UMA vez fica de pe' pela janela inteira, mesmo que o retrato seguinte volte ao 'ok' — o CPU do
+# bordo oscila em volta do limiar e o cartao de causa ligava e desligava a cada ~1 min.
+JANELA_ALERTA_S = 300.0
+
+
+def _sinais_com_janela(embarcacao_id: str, janela_s: float = JANELA_ALERTA_S) -> list:
+    """Os sinais do painel com a JANELA: funde os retratos dos ultimos `janela_s` segundos, por sinal.
+
+    O retrato de REFERENCIA e' o mais novo (define a ordem); dos anteriores dentro da janela, o que estiver
+    PIOR em cada sinal sobe. A identidade do sinal e' `nome#indice` (o `disco_pct` sai um por volume, entao
+    so' o nome colapsaria os discos). Devolve lista vazia quando nao ha' retrato.
+    """
+    agora = dt.datetime.now(dt.timezone.utc)
+    with conexao() as c:
+        linhas = [dict(x) for x in c.execute(
+            "SELECT recebido_em, retrato FROM saude_bordo WHERE embarcacao_id=? "
+            "ORDER BY recebido_em DESC LIMIT 30", (embarcacao_id,)).fetchall()]
+    ordem = {"ok": 0, "atencao": 1, "alerta": 1, "problema": 2}
+    saida: list = []
+    posicao: dict = {}
+    for i, linha in enumerate(linhas):
+        quando = None
+        if linha["recebido_em"]:
+            try:
+                quando = dt.datetime.fromisoformat(linha["recebido_em"])
+                if quando.tzinfo is None:
+                    quando = quando.replace(tzinfo=dt.timezone.utc)
+            except (TypeError, ValueError):
+                quando = None
+        if i > 0 and (quando is None or (agora - quando).total_seconds() > janela_s):
+            break                                              # fora da janela: para de fundir
+        # A idade so' vale para o retrato MAIS NOVO (quem esta' calado); os anteriores, dentro da janela,
+        # chegaram a seu tempo — classificar o antigo pela idade de HOJE inventaria um "mudo_s" falso.
+        if i == 0:
+            idade = max(0.0, (agora - quando).total_seconds()) if quando is not None else None
+        else:
+            idade = 0.0
+        try:
+            retrato = json.loads(linha["retrato"] or "{}")
+        except (TypeError, ValueError):
+            retrato = {}
+        contagem: dict = {}
+        for s in classificar_saude(retrato, idade).get("sinais", []):
+            nome = s.get("sinal") or ""
+            chave = f"{nome}#{contagem.get(nome, 0)}"
+            contagem[nome] = contagem.get(nome, 0) + 1
+            if chave not in posicao:
+                posicao[chave] = len(saida)
+                saida.append(s)
+            elif ordem.get(s.get("estado"), 0) > ordem.get(saida[posicao[chave]].get("estado"), 0):
+                saida[posicao[chave]] = s
+    return saida
+
+
 def _saude_resumida(embarcacao_id: str) -> dict:
     """A saude do bordo DAQUELA embarcacao, para a area unica (sem a serie inteira).
 
@@ -2153,8 +2208,15 @@ def _saude_resumida(embarcacao_id: str) -> dict:
     ff = r.get("ffmpeg") or {}
     dispo = r.get("dispositivos_video") or {}
     varre = r.get("varredura") or {}
+    # A JANELA (dono, 11/12/2026): o painel mostra os sinais dos ultimos `JANELA_ALERTA_S` (o alerta nao
+    # pisca) e o ESTADO do bordo passa a ser o pior deles — assim o cartao da embarcacao, o KPI e o cartao
+    # de causa contam a MESMA historia.
+    sinais_janela = _sinais_com_janela(embarcacao_id) or (at.get("sinais") or [])
+    _ordem = {"ok": 0, "atencao": 1, "alerta": 1, "problema": 2}
+    estado_janela = max((s.get("estado") or "ok" for s in sinais_janela),
+                        key=lambda e: _ordem.get(e, 0), default=(at.get("estado") or ""))
     return {
-        "estado": at.get("estado") or "", "em": at.get("recebido_em") or "",
+        "estado": estado_janela, "em": at.get("recebido_em") or "",
         "maquina": at.get("maquina") or "", "versao_app": at.get("versao_app") or "",
         "so": r.get("so") or "", "gerado_em": r.get("gerado_em") or "",
         "uptime_s": r.get("uptime_s"),
@@ -2193,7 +2255,7 @@ def _saude_resumida(embarcacao_id: str) -> dict:
         "envios_mortos": r.get("envios_mortos") or [],
         "envios_mortos_n": (r.get("banco") or {}).get("envios_mortos") or 0,
         "nao_medido": r.get("nao_medido") or {},
-        "sinais": at.get("sinais") or [],
+        "sinais": sinais_janela,
     }
 
 
@@ -2518,7 +2580,13 @@ def resumo_da_frota(usuario, empresa: str = "", embarcacao: str = "") -> dict:
                 escopo["embarcacao_nome"] = x.get("nome") or ""
                 cameras = [{"id": c.get("id") or "", "rotulo": c.get("rotulo") or c.get("nome") or "",
                             "fluxo_id": c.get("fluxo_id") or "", "no_ar": bool(c.get("no_ar")),
-                            "ativo": bool(c.get("ativo")), "tipo": c.get("tipo") or ""}
+                            "ativo": bool(c.get("ativo")), "tipo": c.get("tipo") or "",
+                            # O ESTADO DO BORDO (dono, 11/12/2026): sem ele a grade do nivel 3 nao
+                            # distingue "parada" (ninguem assistindo) de "erro" — e pintava TODA camera
+                            # que nao estava ao vivo de "Critico". O `no_ar` e' a prontidao do mediamtx;
+                            # o `estado` e' o que o PROPRIO bordo conta (estado_bordo).
+                            "estado": (c.get("estado") or {}).get("estado") or "",
+                            "motivo": (c.get("estado") or {}).get("motivo") or ""}
                            for c in (x.get("cameras") or [])]
             elif gid and gid == empresa and not escopo["empresa_nome"]:
                 escopo["empresa_nome"] = gnome
@@ -2575,6 +2643,8 @@ def _sinal(nome: str, valor, estado: str, o_que_fazer: str) -> dict:
     regra = (f"atenção a partir de {lim['atencao']:g} / problema a partir de {lim['problema']:g} "
              f"{lim.get('unidade', '')}".strip() if lim else "sinal binário: precisa estar ativo")
     return {"sinal": nome, "valor": valor, "estado": estado, "limiar": regra,
+            # A unidade sobe junto (dono, 11/12/2026): o cartao de causa escreve "CPU 79%" e nao "CPU 79".
+            "unidade": lim.get("unidade", ""),
             "causa": CAUSA_DE_SAUDE.get(nome, "sistema"), "o_que_fazer": o_que_fazer}
 
 

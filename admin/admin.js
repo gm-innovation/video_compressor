@@ -2999,15 +2999,30 @@ function dashItemDaEmpresa(e, aoClicar) {
   item.addEventListener('click', () => aoClicar());
   return item;
 }
+/* O TOM DA CÂMERA (dono, 11/12/2026 — "por que está crítico?"): o `no_ar` sozinho pintava de **Crítico**
+   TODA câmera que não estava ao vivo — inclusive a **parada** (ninguém assistindo) e a **desativada**.
+   A régua usa o ESTADO que o PRÓPRIO bordo conta (`estado_bordo`): só `erro`/`sem_entrada` são Crítico;
+   `parado` e desativada são neutros; e o bordo que não responde é "Atenção" (silêncio não é saúde). */
+function tomDaCamera(c) {
+  if (c.no_ar) return { tom: 'ok', texto: 'no ar', selo: 'Operacional' };
+  if (!c.ativo) return { tom: 'neutro', texto: 'desativada', selo: 'Desativada' };
+  const e = c.estado || '';
+  if (e === 'erro') return { tom: 'problema', texto: 'erro no bordo', selo: 'Crítico' };
+  if (e === 'sem_entrada') return { tom: 'problema', texto: 'sem entrada de vídeo', selo: 'Crítico' };
+  if (e === 'parado') return { tom: 'neutro', texto: 'parada (ninguém assistindo)', selo: 'Parada' };
+  return { tom: 'atencao', texto: 'sem retorno do bordo', selo: 'Atenção' };
+}
 function dashItemDaCamera(c) {
+  const t = tomDaCamera(c);
   const item = document.createElement('div');
-  item.className = 'dash-item ' + (c.no_ar ? 'ok' : 'problema');
+  item.className = 'dash-item ' + t.tom;
   const topo = document.createElement('div'); topo.className = 'linha-emb';
   const nome = document.createElement('span'); nome.className = 'nome'; nome.textContent = c.rotulo || c.id;
-  topo.append(nome, dashSelo(c.no_ar ? 'ok' : 'problema'));
+  const selo = document.createElement('span'); selo.className = 'dash-selo ' + t.tom;
+  selo.textContent = t.selo;
+  topo.append(nome, selo);
   const det = document.createElement('div'); det.className = 'emb';
-  det.textContent = (c.no_ar ? 'no ar' : 'fora do ar') + (c.tipo ? ' · ' + c.tipo : '') +
-    (c.ativo ? '' : ' · desativada');
+  det.textContent = t.texto + (c.tipo ? ' · ' + c.tipo : '');
   item.append(topo, det);
   return item;
 }
@@ -3025,6 +3040,18 @@ const CAUSAS = {
   internet: { rotulo: 'Internet', icone: '📶', explica: 'enlace do cliente (bordo ↔ terra)' },
 };
 function causaDe(a) { return (a && CAUSAS[a.causa]) ? a.causa : 'sistema'; }
+/* O NOME CURTO de cada sinal de saúde (dono, 11/12/2026 — "qual o alerta?"): o cartão de causa dizia só
+   "1 alerta" e não QUAL. Aqui o sinal técnico vira o nome que o operador lê, com o valor e a unidade. */
+const SINAL_NOME = {
+  cpu_pct: 'CPU', memoria_pct: 'memória', disco_pct: 'disco', mudo_s: 'sem reportar',
+  erros_24h: 'erros de envio', ffmpeg: 'ffmpeg', agente: 'agente', mediamtx: 'mediamtx',
+  pedidos: 'pedidos do HD',
+};
+function nomeDoSinal(a) {
+  const nome = SINAL_NOME[a && a.sinal] || (a && a.sinal) || 'sinal';
+  const v = (a && a.valor !== null && a.valor !== undefined) ? ' ' + Math.round(a.valor) : '';
+  return nome + v + ((a && a.unidade) || '');
+}
 function _texto(el, txt) { if (el && el.textContent !== txt) el.textContent = txt; }
 /* Troca o conteúdo de um bloco SÓ quando a assinatura do dado dele muda (o "alterar apenas o que mudou"
    do dono). Sem isto o timer remontaria os 7 blocos a cada rodada — que é a queixa dele. */
@@ -3215,13 +3242,15 @@ function aplicarFrota(F, d) {
   _texto(F.refs.quando, 'atualizado ' + dashQuando(d.agora) + ' · auto-refresh 5 s · o bordo reportou '
     + dashQuando((d.conexoes || {}).ultimo_retrato_em));
 
-  /* faixa de causas: conta os alertas por causa */
-  const porCausa = { sistema: 0, equipamento: 0, internet: 0 };
-  for (const a of alertas) { const c = causaDe(a); porCausa[c] = (porCausa[c] || 0) + 1; }
+  /* faixa de causas: conta os alertas por causa E DIZ QUAL (dono, 11/12/2026 — "qual o alerta?") */
   for (const chave of ['sistema', 'equipamento', 'internet']) {
     const ref = F.refs.causas[chave];
-    const n = porCausa[chave] || 0;
-    _texto(ref.num, n === 0 ? '0 — nada a corrigir' : (n + ' alerta' + (n > 1 ? 's' : '')));
+    if (!ref) continue;
+    const doTipo = alertas.filter((a) => causaDe(a) === chave);
+    const n = doTipo.length;
+    const nomes = doTipo.map(nomeDoSinal).slice(0, 3).join(', ');
+    _texto(ref.num, n === 0 ? '0 — nada a corrigir'
+      : (n + ' alerta' + (n > 1 ? 's' : '') + (nomes ? ' · ' + nomes : '')));
     ref.box.classList.toggle('ruim', n > 0);
   }
 

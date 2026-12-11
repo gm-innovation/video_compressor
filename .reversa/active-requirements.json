@@ -1,10 +1,10 @@
 {
   "schema-version": 1,
-  "feature-dir": "_reversa_forward/056-os-tres-niveis-do-monitoramento",
-  "feature-id": "056-os-tres-niveis-do-monitoramento",
-  "short-name": "os-tres-niveis-do-monitoramento",
+  "feature-dir": "_reversa_forward/057-avisos-que-falam",
+  "feature-id": "057-avisos-que-falam",
+  "short-name": "avisos-que-falam",
   "started-at": "2026-12-11T00:00:00-03:00",
-  "updated-at": "2026-12-11T10:30:00-03:00",
+  "updated-at": "2026-12-11T13:10:00-03:00",
   "current-stage": "sync",
   "stages-completed": [
     "requirements",
@@ -15,18 +15,18 @@
     "audit"
   ],
   "artifacts": {
-    "requirements": "_reversa_forward/056-os-tres-niveis-do-monitoramento/requirements.md",
-    "roadmap": "_reversa_forward/056-os-tres-niveis-do-monitoramento/roadmap.md",
-    "actions": "_reversa_forward/056-os-tres-niveis-do-monitoramento/actions.md",
-    "audit": "_reversa_forward/056-os-tres-niveis-do-monitoramento/audit.md"
+    "requirements": "_reversa_forward/057-avisos-que-falam/requirements.md",
+    "roadmap": "_reversa_forward/057-avisos-que-falam/roadmap.md",
+    "actions": "_reversa_forward/057-avisos-que-falam/actions.md",
+    "audit": "_reversa_forward/057-avisos-que-falam/audit.md"
   },
   "feature-anterior": {
-    "feature-dir": "_reversa_forward/055-o-monitoramento-da-frota",
-    "short-name": "o-monitoramento-da-frota"
+    "feature-dir": "_reversa_forward/056-os-tres-niveis-do-monitoramento",
+    "short-name": "os-tres-niveis-do-monitoramento"
   },
   "round": "sem versao nova (VERSION segue 0.66.0)",
-  "note": "Dono verbatim (11/12/2026): \"preciso do dashboard geral e de um para cada empresa e para cada embarcacao\" e, antes disso, \"quero que crie a imagem antes para vermos se vai ficar bom, depois vamos ao codigo\". MEDIDO ANTES: a leitura era uma so e ACHATAVA tudo (resumo_da_frota, grupos em ground/api.py:2330) — nao havia recorte por empresa/embarcacao; a telemetria de reinicio do bordo (board/agent.py:92) NAO sobe para o terra, mas a queda de ENVIO existe por camera (ingestoes). MEDIDO DEPOIS: um corpo, tres niveis (nivel + escopo), recorte no servidor, as cameras do bordo, a auto-correcao por envio no recorte e a trilha na tela. Prova HTTP 28/28 (vermelho 23 com git stash) + prova visual no navegador real. 7 RFs, 0 [DUVIDA].",
-  "feature": "os-tres-niveis-do-monitoramento",
+  "note": "Dono verbatim (11/12/2026): \"por que esta critico?\" (a grade de cameras do nivel 3 pintava TODA camera nao-ao-vivo de Critico) e \"aqui tambem... qual o alerta?\" (o cartao de causa dizia so '1 alerta'). MEDIDO ANTES: `no_ar` (mediamtx) decidia so' a cor (admin.js:3004); o `cameras[]` nao levava o `estado_bordo` (api.py:2519); o cartao so' contava (admin.js:3118-3122); o CPU do bordo oscila em volta de 75% e o cartao piscava a cada ~1 min. DEPOIS: a grade usa o ESTADO do bordo (tomDaCamera), o cartao nomeia o sinal (SINAL_NOME/nomeDoSinal, ate 3) e a JANELA de 300 s segura o alerta (_sinais_com_janela) sem mexer no KPI. Prova HTTP 16/16 (vermelho 14 com git stash) + prova visual no navegador real. 5 RFs, 0 [DUVIDA].",
+  "feature": "avisos-que-falam",
   "closed-features": [
     {
       "feature-dir": "_reversa_forward/012-tela-de-gravacoes-os-seis-ajustes",
@@ -209,6 +209,13 @@
       "round": "sem versao nova (VERSION segue 0.66.0)",
       "closed-at": "2026-12-11",
       "note": "o Monitoramento (frota) vira a porta de entrada do admin. Commit 6081eb1; deploy na VPS (4 arquivos, sha256 identico); vault b85f7fa; sem release (regra do dono). Prova 28/28 (vermelho 23 com git stash) + prova visual."
+    },
+    {
+      "feature-dir": "_reversa_forward/056-os-tres-niveis-do-monitoramento",
+      "short-name": "os-tres-niveis-do-monitoramento",
+      "round": "sem versao nova (VERSION segue 0.66.0)",
+      "closed-at": "2026-12-11",
+      "note": "o Monitoramento (055) se desdobra em TRES NIVEIS — a frota, uma empresa e uma embarcacao: o MESMO corpo responde aos tres (nivel + escopo) e o RECORTE e' do servidor; a trilha desce no clique e sobe no caminho; a auto-correcao por bordo e' a QUEDA DE ENVIO (ingestoes). Commit 62f2f9b; deploy na VPS (admin.js, dashboard.css, api.py; sha256 identico); vault d0b706d; sem release (regra do dono). Prova 28/28 (vermelho 23 com git stash) + prova visual."
     }
   ],
   "paused-features": [
@@ -244,5 +251,5 @@
       "note": "D1-D4 PUBLICADAS (commit 97ebbdf, release v0.64.0): o rele do gravador e por camera. D5 (a agulha da fita) ABERTO — nao medido (a sonda no navegador real parou no login do app). Pausada em 09/12/2026 para abrir a 036 a pedido do dono (a troca de camera avisa + a grafia)."
     }
   ],
-  "nota": "A 056 desdobra o Monitoramento (055) em TRES NIVEIS: a frota, uma empresa e uma embarcacao. O MESMO corpo do servidor responde aos tres (nivel + escopo) e o recorte e' do servidor; a trilha na tela desce no clique do cartao e sobe no clique do caminho. A auto-correcao por bordo/empresa e' a QUEDA DE ENVIO medida no terra (ingestoes; a telemetria de reinicio do bordo e' do conjunto). Sem bump/release ate o teste do dono."
+  "nota": "A 057 faz os AVISOS falarem e nao piscarem: a grade de cameras do nivel 3 passa a usar o ESTADO do bordo (parada/desativada neutras; erro/sem_entrada criticas), o cartao de causa nomeia o sinal ('1 alerta · CPU 80%') e o alerta fica preso por JANELA_ALERTA_S=300 s, sem mexer no KPI do retrato mais novo. Sem bump/release ate o teste do dono."
 }
