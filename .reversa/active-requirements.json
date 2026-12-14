@@ -5,10 +5,13 @@
   "short-name": "a-queda-do-ao-vivo",
   "started-at": "2026-12-14T17:27:21-03:00",
   "updated-at": "2026-12-14T17:28:45-03:00",
-  "current-stage": "requirements",
-  "stages-completed": [],
+  "current-stage": "clarify",
+  "stages-completed": [
+    "requirements"
+  ],
   "artifacts": {
-    "requirements": "_reversa_forward/064-a-queda-do-ao-vivo/requirements.md"
+    "requirements": "_reversa_forward/064-a-queda-do-ao-vivo/requirements.md",
+    "clarify": "_reversa_forward/064-a-queda-do-ao-vivo/clarify.md"
   },
   "feature-anterior": "063-o-admin-manda-no-bordo-e-o-gargalo-do-encode",
   "round": "0.70.0",
