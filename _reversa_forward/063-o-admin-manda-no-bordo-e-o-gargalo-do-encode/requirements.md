@@ -51,11 +51,18 @@ precisamos poder retornar à versão anterior"*.
 - A escolha de câmera/qualidade do lado do **cliente** (não é do bordo).
 - O `bump`/release como primeiro passo: a rodada fecha com o **teste do dono** (regra de versão do Reversa).
 
-## Dúvidas
+## Esclarecimentos
 
-- **[D1]** Qual é a **faixa** de `fps` e de `resolucao` que o produto deve aceitar na tela do admin
-  (ex.: 1–30 fps; 480p/720p/1080p)? — define a validação na borda, como o `teto_s` já faz.
-- **[D2]** Ao estourar o **teto de carga** do bordo, o que vale: **recusar** o envio novo (com o motivo) ou
-  **enfileirar** (esperar a vaga em vez de nascer morto)?
-- **[D3]** O `h264_qsv` entra como **padrão** (com fallback automático para `libx264`) ou atrás de um
-  **interruptor do admin**?
+### Sessão 2026-12-14
+
+- **Q:** Qual é a faixa de `fps` e de `resolucao` que o produto deve aceitar na tela do admin?
+  **R:** `fps` **1–30** e `resolucao` **640x480 / 1280x720 / 1920x1080**, padrão de fábrica **30/1280x720**
+  (D1; o `bitrate` já vem do `cameras.alvo`).
+- **Q:** Ao estourar o teto de carga do bordo, o que vale: recusar ou enfileirar?
+  **R:** **recusar com o motivo**, com a gravação do HD na frente (D2 — decisão técnica).
+- **Q:** O `h264_qsv` entra como padrão ou atrás de um interruptor do admin?
+  **R:** **padrão, com fallback automático** para o `libx264` (D3 — decisão técnica).
+
+## Lacunas
+
+- Nenhuma aberta: as 3 dúvidas foram fechadas em `clarify.md`.
