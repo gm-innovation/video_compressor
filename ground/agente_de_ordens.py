@@ -325,11 +325,22 @@ def _no_ar_medido(fluxo_id: str):
     if not ident:
         return None
     porta = (os.environ.get("LECSOR_PORTA_API_MEDIAMTX") or "9997").strip()
-    try:
-        with urllib.request.urlopen(f"http://127.0.0.1:{porta}/v3/paths/list", timeout=5) as f:
-            itens = json.loads(f.read() or b"{}").get("items") or []
-    except Exception as e:  # noqa: BLE001  (sem mediamtx nesta maquina: nao derruba o atendimento)
-        _log(f"aviso: nao consegui medir o fluxo {ident!r} no mediamtx local ({type(e).__name__}: {e})")
+    # 064: um SOLUCO do mediamtx local (medido no bordo em 14/12/2026: `TimeoutError: timed out` a
+    # cada rodada, justo na sequencia de uma queda) nao pode virar "sem medida" — a medida ficava cega
+    # e o aviso enchia o log. Duas tentativas, com folga maior e uma espera curta entre elas.
+    itens, ultimo = None, None
+    for tentativa in range(2):
+        try:
+            with urllib.request.urlopen(f"http://127.0.0.1:{porta}/v3/paths/list", timeout=10) as f:
+                itens = json.loads(f.read() or b"{}").get("items") or []
+            break
+        except Exception as e:  # noqa: BLE001  (sem mediamtx nesta maquina: nao derruba o atendimento)
+            ultimo = e
+            if tentativa == 0:
+                time.sleep(1.5)
+    if itens is None:
+        _log(f"aviso: nao consegui medir o fluxo {ident!r} no mediamtx local "
+             f"({type(ultimo).__name__}: {ultimo})")
         return None
     for it in itens:
         if str((it or {}).get("name") or "") != ident:
@@ -348,6 +359,15 @@ def aplicar_flag(cameras: list, local: str, base: str, token: str, emb: str) -> 
         if not cam_id or desejo not in ("ligar", "parar"):
             continue
         fluxo_ligado = _ligado(cam_id)
+        reconciliado = False
+        if desejo == "ligar" and fluxo_ligado:
+            # 064 (D1 do dono): o `LIGADOS` diz "aberto" — mas quem manda e' a MEDICAO. Se a path do
+            # vivo sumiu do `mediamtx` (o `ffmpeg` morreu), reabre: "reconectar o mais rapido possivel".
+            # A folga de 20 s evita o vaivem enquanto o vivo novo ainda esta' publicando.
+            desde = float((LIGADOS.get(fluxo_ligado) or {}).get("desde") or 0)
+            if (time.time() - desde) > 20 and _no_ar_medido(fluxo_ligado) is False:
+                fluxo_ligado = _reconciliar(cam_id, local, fluxo_ligado)
+                reconciliado = bool(fluxo_ligado)
         if desejo == "ligar" and not fluxo_ligado:
             s, r = _chamar_local(local, "iniciar", cam_id)
             if s == 200 and not r.get("erro"):
@@ -376,7 +396,9 @@ def aplicar_flag(cameras: list, local: str, base: str, token: str, emb: str) -> 
         # O "no ar" e' a PUBLICACAO VIVA no mediamtx DESTA maquina, nunca a memoria `LIGADOS` (dono,
         # 11/12/2026): a API local responder 200 so' diz que o processo foi aberto — e foi assim que o
         # radar ficou `no_ar` aqui com a tela preta e nenhum publish no terra (medido: 13:54).
-        no_ar_medido = _no_ar_medido(fluxo_agora) if fluxo_agora else None
+        # Recem-reconciliado: a path do vivo novo leva um instante para aparecer no mediamtx — nao
+        # medir agora (None) evita contar "erro" no intervalo que separa a reabertura da publicacao.
+        no_ar_medido = None if reconciliado else (_no_ar_medido(fluxo_agora) if fluxo_agora else None)
         ultima = [a for a in acoes if a["camera_id"] == cam_id and not a.get("ok")]
         if fluxo_agora and no_ar_medido is False:
             estado = "erro"
@@ -413,12 +435,51 @@ def aplicar_flag(cameras: list, local: str, base: str, token: str, emb: str) -> 
     return {"acoes": acoes, "reais": reais}
 
 
-def _chamar_local(local: str, acao: str, cam_id: str):
-    """Chama a API LOCAL desta maquina (quem captura e' ela). Erro de rede nao pode virar 'feito'."""
+def _chamar_local(local: str, acao: str, cam_id: str, tentativas: int = 2):
+    """Chama a API LOCAL desta maquina (quem captura e' ela). Erro de rede nao pode virar 'feito'.
+
+    064: um timeout isolado da API local NAO pode virar "nao consegui ligar" — medido no bordo em
+    14/12/2026 (`flag: NAO consegui ligar a camera … (nao alcancei a API local (TimeoutError: timed
+    out))`), justo na sequencia de uma queda do vivo; a camera ficava parada ate' o proximo pedido.
+    Tenta de novo, com uma folga — o timeout de um soco so' nao e' a resposta definitiva.
+    """
+    ultimo = (0, {"erro": "nao tentei"})
+    for tentativa in range(max(1, tentativas)):
+        try:
+            return _http("POST", local + _chave(acao), {"camera_id": cam_id})
+        except Exception as e:
+            ultimo = (0, {"erro": f"nao alcancei a API local ({type(e).__name__}: {e})"})
+            if tentativa + 1 < tentativas:
+                time.sleep(2.5)
+    return ultimo
+
+
+def _reconciliar(cam_id: str, local: str, fluxo_ligado: str) -> str:
+    """O vivo morreu no bordo mas a memoria `LIGADOS` diz que esta' aberto (064): REABRE.
+
+    Resposta do dono ao D1 (14/12/2026): *"se for por um problema interno, ele tem que se reconectar o
+    mais rapido possivel"*. O agente so' olhava o `LIGADOS` e o estado GRAVADO do banco — os dois
+    continuam dizendo "aberto" quando o `ffmpeg` do vivo morre (medido: `/v3/paths/list` do bordo so'
+    com as paths `gravador-…`, nenhuma `cam-…`, e o `ligados.json` dizendo "aberto"). Quem manda passa
+    a ser a MEDICAO (a mesma regra do `_no_ar_medido`): a path sumiu = solta o que sobrou e reabre.
+    Devolve o fluxo novo (string vazia quando nao deu para reabrir).
+    """
     try:
-        return _http("POST", local + _chave(acao), {"camera_id": cam_id})
-    except Exception as e:
-        return 0, {"erro": f"nao alcancei a API local ({type(e).__name__}: {e})"}
+        _chamar_local(local, "desligar", cam_id)   # solta o que sobrou (o dispositivo pode estar preso)
+    except Exception:  # noqa: BLE001
+        pass
+    s, r = _chamar_local(local, "iniciar", cam_id)
+    if s == 200 and not r.get("erro"):
+        fluxo = str(r.get("fluxo_id") or cam_id)
+        LIGADOS[fluxo] = {"camera_id": cam_id, "desde": time.time()}
+        if fluxo != fluxo_ligado:
+            LIGADOS.pop(fluxo_ligado, None)
+        _salvar_ligados()
+        _log(f"reconciliacao: o vivo {fluxo_ligado} tinha morrido (sem publish no mediamtx local) "
+             f"— reabri ({fluxo})")
+        return fluxo
+    _log(f"reconciliacao: o vivo {fluxo_ligado} morreu e eu NAO consegui reabrir ({r.get('erro') or s})")
+    return ""
 
 
 def _http_bytes(url: str, dados: bytes, token: str):

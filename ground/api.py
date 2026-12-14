@@ -3140,6 +3140,24 @@ def ler_desejo_e_estado(embarcacao_id: str) -> list[dict]:
     return desejos
 
 
+def _fluxo_no_ar_neste_lado(fluxo_id: str) -> bool:
+    """A imagem deste fluxo JA' chega neste lado (064)? Medido no mediamtx — nunca suposto.
+
+    O vigia (`_vigiar_uma_vez`) encerrava a sessao `pedida` como `sem_sinal` quando o bordo nao contava
+    `atendida_em` — mas o bordo PODE estar publicando (medido em 14/12/2026: `ordens_do_bordo` com
+    `entregue` e `atendida_em` vazio, e a path no ar). Publicado = entregue: nao se encerra a tela de
+    quem esta' vendo a imagem.
+    """
+    ident = str(fluxo_id or "").strip()
+    if not ident:
+        return False
+    try:
+        p = caminhos_do_mediamtx().get(ident) or {}
+        return bool(p.get("ready")) and bool(p.get("tracks") or p.get("bytesReceived"))
+    except Exception:  # noqa: BLE001  (nao medir nunca pode derrubar o vigia)
+        return False
+
+
 def _vigiar_uma_vez(agora: dt.datetime | None = None) -> dict:
     """Uma passada da regra do tempo e do batimento (quem chama e' `vigiar_transmissoes`)."""
     agora = agora or dt.datetime.now(dt.timezone.utc)
@@ -3222,6 +3240,11 @@ def _vigiar_uma_vez(agora: dt.datetime | None = None) -> dict:
             feitas["por_tempo"].append(t["id"])
             parar_se_ninguem_vendo(t["embarcacao_id"], t["camera_id"], t["fluxo_id"], "o tempo acabou")
     for t in sem_resp:
+        # 064 (a queda do ao vivo): se a imagem JA' chega neste lado (o fluxo esta' publicado no
+        # mediamtx), a sessao NAO e' encerrada por "sem resposta" — encerrar a tela de quem esta' vendo
+        # a imagem por um canal que o bordo nao responde e' exatamente o defeito medido (14/12/2026).
+        if _fluxo_no_ar_neste_lado(str(t.get("fluxo_id") or "")):
+            continue
         if            fechar_transmissao(t["id"], "sem_sinal",
                                "a maquina de captura nao concluiu o pedido (sem resposta)"):
             feitas["sem_resposta"].append(t["id"])

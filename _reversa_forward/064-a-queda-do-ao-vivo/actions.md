@@ -9,24 +9,24 @@ Cada linha termina no checkbox do Reversa. As chaves fecham na ordem; nenhum `[X
 
 | ID | Ação | Onde | Fase | Prio | Feito |
 |---|---|---|---|---|---|
-| T001 | O `_no_ar_medido` deixa de tratar timeout/erro de rede como "não está no ar": **retry** + timeout maior, e um resultado incerto **não** derruba a câmera | `ground/agente_de_ordens.py:329` | 1 | P0 | [ ] |
-| T002 | O `_chamar_local` ganha retry com espera no caso `nao alcancei a API local (TimeoutError)` | `ground/agente_de_ordens.py` | 1 | P0 | [ ] |
-| T003 | A prova: a queda não gera mais `nao consegui medir o fluxo` no log do bordo e a câmera não cai por timeout | bordo + `tests/` | 1 | P0 | [ ] |
+| T001 | O `_no_ar_medido` deixa de tratar timeout/erro de rede como "não está no ar": **retry** + timeout maior, e um resultado incerto **não** derruba a câmera | `ground/agente_de_ordens.py:309` | 1 | P0 | [X] |
+| T002 | O `_chamar_local` ganha retry com espera no caso `nao alcancei a API local (TimeoutError)` | `ground/agente_de_ordens.py:438` | 1 | P0 | [X] |
+| T003 | A prova: a queda não gera mais `nao consegui medir o fluxo` no log do bordo e a câmera não cai por timeout | `tests/test-064…` (chk 6) | 1 | P0 | [X] |
 
 ## Fase 2 — O vivo se reconecta sozinho (a queda interna)
 
 | ID | Ação | Onde | Fase | Prio | Feito |
 |---|---|---|---|---|---|
-| T004 | A reconciliação: se o `ligados.json` diz aberto mas a path `cam-…` não existe no `mediamtx`, o bordo **REABRE** o vivo | `ground/agente_de_ordens.py` | 2 | P0 | [ ] |
-| T005 | O reparo na origem: o vivo que morre lendo o relé do gravador é religado (o mesmo tratamento da câmera em uso) | `ground/ingestao.py` + `ground/agente_de_ordens.py` | 2 | P0 | [ ] |
-| T006 | A prova: derrubar o `ffmpeg` do vivo à mão e a path `cam-…` volta no `mediamtx` sem nenhum comando do terra | bordo + `tests/` | 2 | P0 | [ ] |
+| T004 | A reconciliação: se o `ligados.json` diz aberto mas a path `cam-…` não existe no `mediamtx`, o bordo **REABRE** o vivo | `ground/agente_de_ordens.py:457` (`_reconciliar`) + `:361` | 2 | P0 | [X] |
+| T005 | O reparo na origem: o vivo que morre lendo o relé do gravador é religado (o mesmo tratamento da câmera em uso) | `_reconciliar` (solta + reabre) | 2 | P0 | [X] |
+| T006 | A prova: derrubar o `ffmpeg` do vivo à mão e a path `cam-…` volta no `mediamtx` sem nenhum comando do terra | `tests/test-064…` (chk 4, 4b) | 2 | P0 | [X] |
 
 ## Fase 3 — O terra não encerra o ao vivo por "sem resposta"
 
 | ID | Ação | Onde | Fase | Prio | Feito |
 |---|---|---|---|---|---|
-| T007 | O vigia (`_vigiar_uma_vez`, bloco `sem_resp`) para de fechar a sessão como `sem_sinal` quando o bordo está no ar | `ground/api.py:3176-3226` | 3 | P0 | [ ] |
-| T008 | A prova: sessão com o bordo publicando não é encerrada; a que cai de verdade continua sendo (sem regressão da 062) | `tests/` | 3 | P0 | [ ] |
+| T007 | O vigia (`_vigiar_uma_vez`, bloco `sem_resp`) para de fechar a sessão como `sem_sinal` quando o bordo está no ar | `ground/api.py` (`_fluxo_no_ar_neste_lado` + bloco `sem_resp`) | 3 | P0 | [X] |
+| T008 | A prova: sessão com o bordo publicando não é encerrada; a que cai de verdade continua sendo (sem regressão da 062) | `tests/test-064…` (chk 1–3) | 3 | P0 | [X] |
 
 ## Fase 4 — O dono enxerga a verdade e o Radar
 
@@ -40,6 +40,6 @@ Cada linha termina no checkbox do Reversa. As chaves fecham na ordem; nenhum `[X
 
 | ID | Ação | Onde | Fase | Prio | Feito |
 |---|---|---|---|---|---|
-| T012 | As suítes 062 e 063 verdes **sem regressão** + um teste novo da 064 (o vivo se reabre sozinho) | `tests/` | 5 | P0 | [ ] |
+| T012 | As suítes 062 e 063 verdes **sem regressão** + um teste novo da 064 (o vivo se reabre sozinho) | `tests/` (062 ✔ 063 ✔ 064 ✔) | 5 | P0 | [X] |
 | T013 | O `audit` → a release (bump + nota + instalação no bordo) e a **ida-e-volta** | `tools/publicar-releases.py` | 5 | P0 | [ ] |
 | T014 | O teste do dono: Cam1 e Radar de óleo de pé, quedas internas se recuperando sozinhas | bordo | 5 | P1 | [ ] |

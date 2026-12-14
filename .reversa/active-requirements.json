@@ -4,22 +4,24 @@
   "feature-id": "064-a-queda-do-ao-vivo",
   "short-name": "a-queda-do-ao-vivo",
   "started-at": "2026-12-14T17:27:21-03:00",
-  "updated-at": "2026-12-14T17:28:45-03:00",
-  "current-stage": "to-do",
+  "updated-at": "2026-12-14T17:58:31-03:00",
+  "current-stage": "coding",
   "stages-completed": [
     "requirements",
     "clarify",
-    "plan"
+    "plan",
+    "to-do"
   ],
   "artifacts": {
     "requirements": "_reversa_forward/064-a-queda-do-ao-vivo/requirements.md",
     "clarify": "_reversa_forward/064-a-queda-do-ao-vivo/clarify.md",
     "roadmap": "_reversa_forward/064-a-queda-do-ao-vivo/roadmap.md",
-    "actions": "_reversa_forward/064-a-queda-do-ao-vivo/actions.md"
+    "actions": "_reversa_forward/064-a-queda-do-ao-vivo/actions.md",
+    "prova": "tests/test-064-o-vivo-que-se-reabre-sozinho.py"
   },
   "feature-anterior": "063-o-admin-manda-no-bordo-e-o-gargalo-do-encode",
   "round": "0.70.0",
-  "note": "requirements escritos (14/12/2026). FOCO: a queda do ao vivo. MEDIDO: o vigia de terra (ground/api.py:3176-3226) fecha a sessao como `sem_sinal` com \"a maquina de captura nao concluiu o pedido (sem resposta)\"; em ordens_do_bordo as `iniciar` do Radar (vid-345f) ficam entregues SEM atendida_em e as das USB (vid-534d) viram `atendida`/'feito: camera no ar'. O bordo esta VIVO (4 LECSOR + 5 python + 5 ffmpeg). Nome divergente: FORA DE ESCOPO (o dono fechou: \"parece que ja foi resolvido\"). 2 [DUVIDA]. SEM bump/release ate o teste do dono.",
+  "note": "requirements escritos (14/12/2026). FOCO: a queda do ao vivo. MEDIDO: o vigia de terra (ground/api.py:3176-3226) fecha a sessao como `sem_sinal` com \"a maquina de captura nao concluiu o pedido (sem resposta)\"; em ordens_do_bordo as `iniciar` do Radar (vid-345f) ficam entregues SEM atendida_em e as das USB (vid-534d) viram `atendida`/'feito: camera no ar'. O bordo esta VIVO (4 LECSOR + 5 python + 5 ffmpeg). Nome divergente: FORA DE ESCOPO (o dono fechou: \"parece que ja foi resolvido\"). 2 [DUVIDA]. SEM bump/release ate o teste do dono. CODING (14/12/2026 17:58): as Fases 1-3 escritas e provadas — ground/agente_de_ordens.py (_no_ar_medido com retry 2x e timeout 10; _chamar_local com retry; _reconciliar = solta+reabre o vivo cujo ffmpeg morreu; no_ar_medido=None logo apos reconciliar, para nao medir contra o proprio restart) e ground/api.py (_fluxo_no_ar_neste_lado + o `continue` no bloco sem_resp do _vigiar_uma_vez). Prova: tests/test-064-o-vivo-que-se-reabre-sozinho.py 10/10 VERDE; 062 7/7 e 063 20/20 SEM regressao. ABERTAS: Fase 4 (T009 painel/Transmitindo medido de verdade, T010 oscilacao do desejo do Radar, T011) e Fase 5 (T013 release + instalacao, T014 o teste do dono).",
   "feature": "a-queda-do-ao-vivo",
   "hermes-plan": ".hermes/plans/2026-12-14-a-queda-do-ao-vivo.md",
   "closed-features": [
