@@ -1,20 +1,20 @@
 {
   "schema-version": 1,
-  "feature-dir": "_reversa_forward/064-a-queda-do-ao-vivo-e-o-nome",
-  "feature-id": "064-a-queda-do-ao-vivo-e-o-nome",
-  "short-name": "a-queda-do-ao-vivo-e-o-nome",
+  "feature-dir": "_reversa_forward/064-a-queda-do-ao-vivo",
+  "feature-id": "064-a-queda-do-ao-vivo",
+  "short-name": "a-queda-do-ao-vivo",
   "started-at": "2026-12-14T17:27:21-03:00",
-  "updated-at": "2026-12-14T17:27:21-03:00",
+  "updated-at": "2026-12-14T17:28:45-03:00",
   "current-stage": "requirements",
   "stages-completed": [],
   "artifacts": {
-    "requirements": "_reversa_forward/064-a-queda-do-ao-vivo-e-o-nome/requirements.md"
+    "requirements": "_reversa_forward/064-a-queda-do-ao-vivo/requirements.md"
   },
   "feature-anterior": "063-o-admin-manda-no-bordo-e-o-gargalo-do-encode",
   "round": "0.70.0",
-  "note": "requirements escritos (14/12/2026). MEDIDO: a queda do ao vivo e' o vigia de terra (ground/api.py:3176-3226) fechando a sessao como `sem_sinal` com \"a maquina de captura nao concluiu o pedido (sem resposta)\"; em ordens_do_bordo as ordens `iniciar` do Radar (vid-345f) ficam entregues SEM atendida_em, e as das USB (vid-534d) viram `atendida` / 'feito: camera no ar'. O bordo esta VIVO (4 LECSOR + 5 python + 5 ffmpeg). Nome: admin (admin.js:4654) e ao vivo (app.js:598) leem o mesmo `rotulo` — a divergencia e' a medir. 3 [DUVIDA]. SEM bump/release ate o teste do dono.",
-  "feature": "a-queda-do-ao-vivo-e-o-nome",
-  "hermes-plan": ".hermes/plans/2026-12-14-a-queda-do-ao-vivo-e-o-nome.md",
+  "note": "requirements escritos (14/12/2026). FOCO: a queda do ao vivo. MEDIDO: o vigia de terra (ground/api.py:3176-3226) fecha a sessao como `sem_sinal` com \"a maquina de captura nao concluiu o pedido (sem resposta)\"; em ordens_do_bordo as `iniciar` do Radar (vid-345f) ficam entregues SEM atendida_em e as das USB (vid-534d) viram `atendida`/'feito: camera no ar'. O bordo esta VIVO (4 LECSOR + 5 python + 5 ffmpeg). Nome divergente: FORA DE ESCOPO (o dono fechou: \"parece que ja foi resolvido\"). 2 [DUVIDA]. SEM bump/release ate o teste do dono.",
+  "feature": "a-queda-do-ao-vivo",
+  "hermes-plan": ".hermes/plans/2026-12-14-a-queda-do-ao-vivo.md",
   "closed-features": [
     {
       "feature-dir": "_reversa_forward/058-radar-do-gravador-le-o-rele",
