@@ -1363,7 +1363,7 @@ def _banda_do_pedido(p: dict) -> dict:
 # `versao`), o bordo OLHA, aplica SO' a diferenca e CONFIRMA o que aplicou.
 # --------------------------------------------------------------------------------------------
 CHAVES_DE_CONFIG = ("alvo_kbps", "teto_s", "gravacao_continua", "transmitir", "rotulo", "varrer",
-                    "hd_disco", "hd_cota_gb", "hd_cameras")
+                    "hd_disco", "hd_cota_gb", "hd_cameras", "fps", "resolucao")
 # `hd_cameras` (dono, 07/12/2026): "eu solicitei já há muito tempo essa alteração, o admin pode
 # selecionar as câmeras que serão gravadas além do radar de óleo". Ate' aqui a lista vinha SO' da
 # INSTALACAO (`LECSOR_HD_CAMERAS`) — agora o admin publica e o bordo obedece (`cameras_de_gravacao`).
@@ -1379,6 +1379,16 @@ VALORES_DE_ALVO = ("3000", "2500", "2000", "1500", "1200", "1000", "800", "500",
 # com o nome do dispositivo a cada rodada).
 LIMITE_NOME_CAMERA = 120
 CHAVE_NOME_CAMERA = "rotulo"
+# FPS E RESOLUCAO PUBLICADOS PELO ADMIN (feature 063, dono 14/12/2026). Ate' aqui as duas ficavam
+# SO' no ambiente do bordo (`LECSOR_HD_FPS`/`LECSOR_HD_RESOLUCAO`) — o admin nao tinha onde escolher e
+# o gravador nunca obedecia a tela. O dono: *"precisamos garantir que o que o admin definir sera'
+# aplicado no bordo, tanto fps, quanto bitrate..."*. A faixa e' a lei do produto (o proprio
+# `ajuste_encode` do envio diz "30 fps: menos de 30 fica ruim, 60 gasta banda"); a resolucao e' a
+# lista que as cameras do bordo entregam. O ambiente vira so' o padrao de fabrica.
+CHAVE_FPS = "fps"
+CHAVE_RESOLUCAO = "resolucao"
+FPS_MIN, FPS_MAX = 1, 30
+VALORES_DE_RESOLUCAO = ("640x480", "1280x720", "1920x1080")
 
 
 def versao_do_app() -> str:
@@ -1515,6 +1525,22 @@ def publicar_config(embarcacao_id: str, camera_id: str, chave: str, valor: str, 
             return {"erro": "alvo_kbps e' por camera: informe camera_id"}
         if valor not in VALORES_DE_ALVO:
             return {"erro": f"alvo fora da lista do produto: {valor!r} (use {', '.join(VALORES_DE_ALVO)})"}
+    if chave in (CHAVE_FPS, CHAVE_RESOLUCAO):
+        # FPS E RESOLUCAO (feature 063, dono 14/12/2026): a mesma faixa do produto que o bordo aplica,
+        # validada TAMBEM aqui — o admin ve a recusa na hora de publicar, nao so' o bordo engolindo.
+        if not cam:
+            return {"erro": f"{chave} e' por camera: informe camera_id"}
+        if chave == CHAVE_FPS:
+            try:
+                n = int(float(valor or 0))
+            except (TypeError, ValueError):
+                return {"erro": f"fps nao e' numero: {valor!r}"}
+            if not FPS_MIN <= n <= FPS_MAX:
+                return {"erro": f"fps fora da faixa do produto ({FPS_MIN} a {FPS_MAX}) — veio {valor!r}"}
+            valor = str(n)
+        elif valor not in VALORES_DE_RESOLUCAO:
+            return {"erro": f"resolucao fora da lista do produto: {valor!r} "
+                            f"(use {', '.join(VALORES_DE_RESOLUCAO)})"}
     if chave == "gravacao_continua":
         # GRAVACAO CONTINUA DO RADAR (dono, 26/11/2026: "sim, botao ligar/desligar + indicador"). E' da
         # EMBARCACAO (quem grava e' o PC de captura dela) e o valor e' 0/1. O bordo OLHA, aplica e confirma
@@ -1886,6 +1912,46 @@ def aplicar_config_local(camera_id: str, chave: str, valor: str) -> dict:
         motivo = (f"teto local da camera {cam} em {n} s" if n
                   else f"camera {cam} sem teto (a transmissao segue enquanto a tela estiver aberta)")
         return {"ok": True, "motivo": motivo, "camera_id": cam, "chave": chave, "valor": str(n)}
+    if chave in (CHAVE_FPS, CHAVE_RESOLUCAO):
+        # O FPS E A RESOLUCAO que o admin publica (feature 063, dono 14/12/2026). Por CAMERA, como o
+        # `teto_s`, e guardados em `config_local` — e' de la' que o gravador (`gravacao_continua.perfil()`)
+        # e o envio ao vivo leem AGORA, no lugar do ambiente do bordo. O valor so' entra depois da
+        # validacao: fora da faixa do produto volta como recusa explicada e nada do que esta' no ar cai.
+        if not cam:
+            return {"ok": False, "motivo": f"{chave} e' por camera"}
+        if chave == CHAVE_FPS:
+            try:
+                n = int(float(valor or 0))
+            except (TypeError, ValueError):
+                return {"ok": False, "motivo": "fps nao e' numero"}
+            if not FPS_MIN <= n <= FPS_MAX:
+                return {"ok": False, "motivo": f"fps fora da faixa do produto ({FPS_MIN} a {FPS_MAX})"}
+            valor = str(n)
+        else:
+            if valor not in VALORES_DE_RESOLUCAO:
+                return {"ok": False,
+                        "motivo": f"resolucao fora da lista do produto ({valor!r}: "
+                                  f"{', '.join(VALORES_DE_RESOLUCAO)})"}
+        with conexao() as c:
+            if not c.execute("SELECT 1 FROM cameras WHERE id=?", (cam,)).fetchone():
+                return {"ok": False, "motivo": f"a camera {cam} nao existe nesta maquina"}
+            c.execute("""INSERT INTO config_local (camera_id,chave,valor,versao,atualizado_em)
+                         VALUES (?,?,?,0,?)
+                         ON CONFLICT(camera_id,chave) DO UPDATE SET valor=excluded.valor,
+                           atualizado_em=excluded.atualizado_em""", (cam, chave, valor, em_iso()))
+        # A GRAVACAO SEGUE A MESMA ORDEM: o gravador sobe de novo e continua o MESMO arquivo (nada e'
+        # transcodado para tras) — a troca vale a partir de agora, igual ao `alvo_kbps`.
+        reiniciou = False
+        try:
+            g = _modulo_da_gravacao_continua()
+            if g and g.camera() == cam and g.gravando_agora():
+                reiniciou = bool(g.reiniciar_gravador())
+        except Exception as e:  # noqa: BLE001
+            print(f"aviso: {chave} gravado mas o gravador nao reiniciou ({type(e).__name__}: {e})",
+                  file=sys.stderr, flush=True)
+        return {"ok": True, "reiniciou": reiniciou, "camera_id": cam, "chave": chave, "valor": valor,
+                "motivo": (f"{chave}={valor} aplicado na camera {cam}"
+                           + (" (o gravador reiniciou e vale a partir de agora)" if reiniciou else ""))}
     if chave == CHAVE_VARRER:
         # "REFAZER VARREDURA" (dono, 26/11/2026): o pedido publicado em terra e' aplicado AQUI, na
         # propria maquina de captura (a dona das cameras). `varrer()` so' ACRESCENTA: o id nasce do

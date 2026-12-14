@@ -4777,6 +4777,47 @@ function cartaoDaCamera(c, emb) {
     ? ('publicado — ' + (Number(tetoPublicado.valor) / 60) + ' min')
     : 'sem limite — a transmissão segue enquanto a tela do cliente estiver aberta';
   acoes.appendChild(notaTeto);
+  /* FPS E RESOLUÇÃO DESTA CÂMERA (dono, 14/12/2026 — "precisamos garantir que o que o admin definir
+     será aplicado no bordo, tanto fps, quanto bitrate…"). A faixa é a do produto: 1 a 30 fps e as três
+     resoluções que as câmeras do bordo entregam. O bordo obedece — vale para a GRAVAÇÃO e para o ENVIO
+     AO VIVO (feature 063); o admin vê a recusa na hora se sair da faixa. */
+  const desejada = (c.config || {}).desejada || [];
+  const fpsPublicado = desejada.find((x) => x.chave === 'fps');
+  const selFps = document.createElement('select');
+  selFps.className = 'mini'; selFps.id = 'cfg-fps-' + c.id;
+  for (const n of [5, 10, 15, 20, 25, 30]) {
+    const o = document.createElement('option'); o.value = String(n); o.textContent = n + ' fps'; selFps.appendChild(o);
+  }
+  selFps.value = fpsPublicado ? String(fpsPublicado.valor) : '30';
+  acoes.appendChild(selFps);
+  acoes.appendChild(botao('publicar fps', 'mini', async () => {
+    const r = await api('/api/config', { method: 'POST', body: JSON.stringify({
+      embarcacao_id: emb.id, camera_id: c.id, chave: 'fps', valor: selFps.value }) });
+    await refazerCartao(c.id);
+    if (r.ok) mostrarRecado('fps publicado para o PC de captura: ' + selFps.value, false);
+    else mostrarRecado('recusado: ' + ((r.corpo && r.corpo.erro) || JSON.stringify(r.corpo)), true);
+  }));
+  const RES_DA_TELA = [['640x480', '480p'], ['1280x720', '720p'], ['1920x1080', '1080p']];
+  const resPublicada = desejada.find((x) => x.chave === 'resolucao');
+  const selRes = document.createElement('select');
+  selRes.className = 'mini'; selRes.id = 'cfg-res-' + c.id;
+  for (const par of RES_DA_TELA) {
+    const o = document.createElement('option'); o.value = par[0]; o.textContent = par[1]; selRes.appendChild(o);
+  }
+  selRes.value = resPublicada ? String(resPublicada.valor) : '1280x720';
+  acoes.appendChild(selRes);
+  acoes.appendChild(botao('publicar resolução', 'mini', async () => {
+    const r = await api('/api/config', { method: 'POST', body: JSON.stringify({
+      embarcacao_id: emb.id, camera_id: c.id, chave: 'resolucao', valor: selRes.value }) });
+    await refazerCartao(c.id);
+    if (r.ok) mostrarRecado('resolução publicada para o PC de captura: ' + selRes.value, false);
+    else mostrarRecado('recusado: ' + ((r.corpo && r.corpo.erro) || JSON.stringify(r.corpo)), true);
+  }));
+  const notaFps = document.createElement('span'); notaFps.className = 'nota';
+  notaFps.textContent = 'fps ' + (fpsPublicado ? fpsPublicado.valor : '30') + ' · resolução ' +
+    (resPublicada ? resPublicada.valor : '1280x720') +
+    (fpsPublicado || resPublicada ? ' (publicado)' : ' (padrão)');
+  acoes.appendChild(notaFps);
   /* TIPO da câmera (plano único, 25/11/2026 — "quando eu puder renomear, o sistema saberá qual imagem é
      do radar de óleo e/ou câmera flir para que petrobrás/ibama possam acessar"). É o que decide o que o
      observador vê de TODAS as empresas. O bordo PROPÕE o tipo no anúncio; escolher aqui faz o admin

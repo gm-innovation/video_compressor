@@ -4,8 +4,8 @@
   "feature-id": "063-o-admin-manda-no-bordo-e-o-gargalo-do-encode",
   "short-name": "o-admin-manda-no-bordo-e-o-gargalo-do-encode",
   "started-at": "2026-12-14T15:31:44-03:00",
-  "updated-at": "2026-12-14T15:35:29-03:00",
-  "current-stage": "to-do",
+  "updated-at": "2026-12-14T15:42:45-03:00",
+  "current-stage": "coding",
   "stages-completed": [
     "requirements",
     "clarify",
@@ -20,7 +20,7 @@
   },
   "feature-anterior": "062-a-transmissao-que-cai-e-a-gravacao-que-nao-desliga",
   "round": "sem versao nova (a 063 fecha com o teste do dono)",
-  "note": "Dono verbatim (14/12/2026): *\"precisamos garantir que o que o admin definir sera' aplicado no bordo, tanto fps, quanto bitrate, tempo de transmissao, qual camera precisa gravar, etc... se colocarmos mais duas cameras gravando e transmitindo junto com o radar de oleo, provavelmente vai travar tudo, precisamos resolver esse gargalo\"*. Emenda do dono: *\"vamos seguir nessa linha, mas caso haja algum problema, precisamos poder retornar a versao anterior\"*. MEDIDO: `CHAVES_DE_CONFIG` nao tem fps nem resolucao (api.py:1365); o encode e' libx264 nos dois caminhos; `h264_qsv` corta 66% da CPU com a imagem CRUA (SSIM 0,908 x 0,926). CLARIFY (14/12/2026): D1 fps 1-30 e resolucao 640x480/1280x720/1920x1080 (padrao 30/1280x720); D2 recusar com o motivo (gravacao na frente); D3 h264_qsv padrao com fallback para libx264. PLANO (roadmap.md) em 5 fases; TO-DO (actions.md) com 20 acoes (T001-T020). Proximo: coding.",
+  "note": "Dono verbatim (14/12/2026): *\"precisamos garantir que o que o admin definir sera' aplicado no bordo, tanto fps, quanto bitrate, tempo de transmissao, qual camera precisa gravar, etc... se colocarmos mais duas cameras gravando e transmitindo junto com o radar de oleo, provavelmente vai travar tudo, precisamos resolver esse gargalo\"*. Emenda do dono: *\"vamos seguir nessa linha, mas caso haja algum problema, precisamos poder retornar a versao anterior\"*. MEDIDO: `CHAVES_DE_CONFIG` nao tem fps nem resolucao (api.py:1365); o encode e' libx264 nos dois caminhos; `h264_qsv` corta 66% da CPU com a imagem CRUA (SSIM 0,908 x 0,926). CLARIFY (14/12/2026): D1 fps 1-30 e resolucao 640x480/1280x720/1920x1080 (padrao 30/1280x720); D2 recusar com o motivo (gravacao na frente); D3 h264_qsv padrao com fallback para libx264. PLANO (roadmap.md) em 5 fases; TO-DO (actions.md) com 20 acoes (T001-T020). Proximo: coding. CODING (14/12/2026): Fase 2 feita (fps/resolucao em CHAVES_DE_CONFIG + aplicar_config_local + publicar_config valida a faixa + perfil() le o cadastro + admin.js com os dois campos); Fase 4 feita (h264_qsv com sonda e fallback libx264 nos dois caminhos + LECSOR_ENCODE); suite nova tests/test-063 16/16 verde e a 062 7/7 verde. FALTA: Fase 1 (teto de streams), Fase 3 (orcamento de carga), T016 (copy no vivo), a prova no bordo e a release/ida-e-volta.",
   "feature": "o-admin-manda-no-bordo-e-o-gargalo-do-encode",
   "closed-features": [
     {

@@ -183,8 +183,69 @@ def sonda(fonte: str) -> dict:
 PRESET_ENCODE = os.environ.get("LECSOR_PRESET", "veryfast").strip() or "veryfast"
 
 
+# O ENCODE POR HARDWARE COM VOLTA (feature 063, dono 14/12/2026). O `h264_qsv` (QuickSync do UHD
+# Graphics) e' o PADRAO porque foi o que cortou a CPU em 66% com a imagem crua; o `libx264` fica no
+# MESMO pacote como FALLBACK. Duas saidas para voltar: `LECSOR_ENCODE=libx264` no ambiente do bordo
+# (a "versao anterior" sem trocar o aplicativo) e a SONDA abaixo, que derruba o QSV sozinha se ele
+# nao subir nesta maquina — as duas registram o motivo, nunca falham em silencio.
+ENCODER_PEDIDO = (os.environ.get("LECSOR_ENCODE") or "h264_qsv").strip().lower()
+_qsv_ok: bool | None = None        # None = ainda nao sondado
+
+
+def _qsv_funciona() -> bool:
+    """Sonda o `h264_qsv` UMA vez por processo: existe e encoda de verdade nesta maquina?
+
+    E' a garantia do "se houver problema, volta para o software": em vez de apostar no driver, o
+    proprio bordo testa o encoder com 0,2 s de imagem sintetica antes de confiar nele.
+    """
+    global _qsv_ok
+    if _qsv_ok is not None:
+        return _qsv_ok
+    if ENCODER_PEDIDO != "h264_qsv":
+        _qsv_ok = False
+        print(f"[encode] por software: LECSOR_ENCODE={ENCODER_PEDIDO!r} pediu", flush=True)
+        return False
+    try:
+        p = subprocess.run([caminho_ffmpeg(), "-hide_banner", "-loglevel", "error", "-f", "lavfi",
+                            "-i", "testsrc=duration=0.2:size=320x240:rate=10", "-c:v", "h264_qsv",
+                            "-f", "null", "-"], capture_output=True, timeout=30)
+        _qsv_ok = p.returncode == 0
+        if _qsv_ok:
+            print("[encode] h264_qsv OK: uso o QuickSync (hardware)", flush=True)
+        else:
+            print("[encode] h264_qsv NAO subiu "
+                  f"(rc={p.returncode}): volto para libx264 — "
+                  f"{p.stderr.decode(errors='replace')[:200].strip()}", flush=True)
+    except Exception as e:  # noqa: BLE001
+        _qsv_ok = False
+        print(f"[encode] h264_qsv indisponivel ({type(e).__name__}: {e}): volto para libx264", flush=True)
+    return _qsv_ok
+
+
+def codec_do_envio(pedido: str = "") -> str:
+    """Resolve o codec de fato: hardware (`h264_qsv`) quando da', `libx264` como fallback.
+
+    Vazio (padrao) = automatico. Um codec explicito que nao seja pedido de hardware e' respeitado como
+    veio (o `h264` continua sendo o alias do x264 de antes).
+    """
+    p = (pedido or "").strip().lower()
+    if p in ("", "auto"):
+        return "h264_qsv" if _qsv_funciona() else "libx264"
+    if p in ("h264_qsv", "qsv"):
+        return "h264_qsv" if _qsv_funciona() else "libx264"
+    return pedido.strip()
+
+
 def ajuste_encode(bitrate: str, fps: int, codec: str = "libx264") -> list[str]:
     """Argumentos de encode do fluxo que vai para a rede (e da medicao de qualidade)."""
+    if codec in ("h264_qsv", "qsv"):
+        # O ENCODE POR HARDWARE (feature 063, medido no bordo em 14/12/2026): QuickSync do UHD Graphics.
+        # No mesmo alvo ele cortou 66% da CPU com a imagem CRUA (SSIM 0,908 contra 0,926 do x264). O
+        # `-pix_fmt nv12` e' o que o QSV come (o ffmpeg converte a entrada sozinho) — NAO usamos `-vf`
+        # aqui para nao brigar com o `blackdetect` do lado do envio.
+        return ["-c:v", "h264_qsv", "-preset", "veryfast",
+                "-b:v", bitrate, "-maxrate", bitrate, "-bufsize", "1M",
+                "-r", str(fps), "-g", str(fps), "-pix_fmt", "nv12"]
     if codec in ("libx264", "h264", "x264"):
         return ["-c:v", codec, "-preset", PRESET_ENCODE, "-tune", "zerolatency",
                 "-profile:v", "high", "-bf", "0",
@@ -317,7 +378,7 @@ def _alimentar_radar(proc, caminho: str, modo: str, taxa: str, fps: int, fluxo_i
 
 
 def iniciar(fonte: str, *, rotulo: str, fluxo_id: str | None = None, bitrate: str = "auto",
-            codec: str = "libx264", repetir: bool = True, tipo: str | None = None, audio: bool = False,
+            codec: str = "", repetir: bool = True, tipo: str | None = None, audio: bool = False,
             embarcacao_id: str = "psv-exemplo", srt_host: str = "127.0.0.1", srt_port: int = 8890,
             registrar_camera: bool = True, abrir_log: bool = True, fps: int = 30,
             guardar_arquivo: bool = False, copiar: bool = False,
@@ -413,6 +474,10 @@ def iniciar(fonte: str, *, rotulo: str, fluxo_id: str | None = None, bitrate: st
     # o arquivo LATERAL do `blackdetect` (feature 023) fica com o MESMO nome do log, noutra extensao: o
     # vigia do remetente acha o caminho a partir da coluna `log` da linha de `ingestoes`, sem schema novo.
     sidecar_preto = str(log.with_suffix(".quadro-preto")) if tipo in ("camera", "rede") else None
+    # O CODEC DE FATO (feature 063): `h264_qsv` quando o QuickSync responde, `libx264` como fallback.
+    # Resolvido UMA vez aqui — vale para o comando, para o log e para a coluna `codec` do banco, entao
+    # a tela sempre conta qual encoder esta' de verdade no ar.
+    codec = codec_do_envio(codec)
     cmd = _comando(fonte, fluxo_id, bitrate, codec, repetir, tipo, srt_host, srt_port, audio=audio,
                    fonte2=fonte2, fps=fps, arquivo_saida=arquivo_saida, copiar=copiar,
                    dispositivo=dispositivo, resolucao=resolucao, camera_id=camera_id,
@@ -754,6 +819,26 @@ def licenca_bloqueia_captura() -> str:
     return ""
 
 
+def _publicados_do_cadastro(camera_id: str) -> dict:
+    """O `fps`/`resolucao` que o ADMIN publicou para esta camera (feature 063, dono 14/12/2026).
+
+    Ficam em `config_local` (a mesma tabela do `teto_s`). E' o que faz a escolha do admin valer no
+    ENVIO AO VIVO, e nao so' na gravacao. Nunca derruba a ligacao: qualquer falha devolve vazio e o
+    `ligar_camera` cai no ultimo envio / no padrao, como antes.
+    """
+    cam = str(camera_id or "").strip()
+    if not cam:
+        return {}
+    try:
+        with conexao() as c:
+            linhas = c.execute("SELECT chave,valor FROM config_local WHERE camera_id=? "
+                               "AND chave IN ('fps','resolucao')", (cam,)).fetchall()
+        return {r["chave"]: str(r["valor"] or "").strip() for r in linhas}
+    except Exception as e:  # noqa: BLE001
+        print(f"aviso: nao li fps/resolucao publicados de {cam} ({type(e).__name__}: {e})", flush=True)
+        return {}
+
+
 def ligar_camera(camera_id: str) -> dict:
     """Liga a camera pela tela, reusando o ultimo envio dela (mesmo ajuste, mesma origem).
 
@@ -806,8 +891,12 @@ def ligar_camera(camera_id: str) -> dict:
     # de abrir o `dshow` + `liberar_camera()` — que e' o que derruba o gravador/relé (log do bordo:
     # `Could not run graph (sometimes caused by a device already in use by other application)` as
     # 10:54, no mesmo minuto em que a saida do relé ao terra virou "?" e nunca voltou).
+    # O QUE O ADMIN PUBLICOU MANDA (feature 063, 14/12/2026): o `fps`/`resolucao` de `config_local` —
+    # nao o ultimo envio — e' o que o dono escolheu na tela; sem cadastro, cai no ultimo envio/padrao.
+    _pub = _publicados_do_cadastro(camera_id)
     return ao_vivo(tipo="camera", dispositivo=disp, rotulo=cam["rotulo"], fluxo_id=cam["fluxo_id"],
-                   resolucao=d.get("resolucao") or "1280x720", fps=int(d.get("fps_alvo") or 30),
+                   resolucao=_pub.get("resolucao") or d.get("resolucao") or "1280x720",
+                   fps=int(_pub.get("fps") or d.get("fps_alvo") or 30),
                    bitrate=alvo_cam or d.get("bitrate_alvo") or "1500k",
                    srt_host=d.get("srt_host") or "187.127.60.250", srt_port=int(d.get("srt_port") or 8890),
                    embarcacao_id=cam["embarcacao_id"], camera_id=cam["id"])

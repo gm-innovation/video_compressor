@@ -1038,15 +1038,38 @@ def _alvo_do_cadastro() -> str:
         return ""
 
 
+def _config_do_cadastro(chave: str) -> str:
+    """O `fps`/`resolucao` que o ADMIN publicou para a camera que este gravador segura (feature 063).
+
+    Ficam em `config_local` (a mesma tabela do `teto_s`), gravados por `api.aplicar_config_local`.
+    Sem cadastro — ou num pacote antigo, sem a chave — devolve vazio e o `perfil()` cai no padrao do
+    ambiente (`LECSOR_HD_FPS`/`LECSOR_HD_RESOLUCAO`), que segue sendo a lei da bancada.
+    """
+    cam = camera_id()
+    if not cam:
+        return ""
+    try:
+        api = _modulo_da_api()
+        with api.conexao() as c:
+            r = c.execute("SELECT valor FROM config_local WHERE camera_id=? AND chave=?",
+                          (cam, chave)).fetchone()
+        return str((r["valor"] if r else "") or "").strip()
+    except Exception as e:  # noqa: BLE001
+        _log(f"aviso: nao consegui ler {chave} do cadastro ({type(e).__name__}: {e})")
+        return ""
+
+
 def perfil() -> dict:
     """O perfil de compressao do bloco (e do acervo): `-b:v`, `-video_size` e `-framerate`.
 
-    O bitrate vem do ALVO DO ADMIN quando ha' cadastro (`cameras.alvo`, D-03) e cai no
-    `LECSOR_HD_BITRATE` quando nao ha' — resolucao e fps seguem a lei do produto.
+    O bitrate vem do ALVO DO ADMIN (`cameras.alvo`, D-03) e o `fps`/`resolucao` do CADASTRO publicado
+    (feature 063, `config_local`); sem cadastro, cada um cai no padrao do ambiente
+    (`LECSOR_HD_BITRATE`/`LECSOR_HD_RESOLUCAO`/`LECSOR_HD_FPS`) — a lei da bancada.
     """
     return {"bitrate": _alvo_do_cadastro() or (os.environ.get("LECSOR_HD_BITRATE") or "1500k").strip(),
-            "resolucao": (os.environ.get("LECSOR_HD_RESOLUCAO") or "1280x720").strip(),
-            "fps": (os.environ.get("LECSOR_HD_FPS") or "30").strip()}
+            "resolucao": (_config_do_cadastro("resolucao")
+                          or os.environ.get("LECSOR_HD_RESOLUCAO") or "1280x720").strip(),
+            "fps": (_config_do_cadastro("fps") or os.environ.get("LECSOR_HD_FPS") or "30").strip()}
 
 
 def _log(linha: str) -> None:
@@ -1471,6 +1494,23 @@ def especificacao_do_tee(blocos: pathlib.Path, relay: bool | None = None) -> str
     return spec
 
 
+def _encoder_do_gravador() -> tuple[list, str]:
+    """Os argumentos do ENCODER do gravador e o `-pix_fmt` (feature 063, dono 14/12/2026).
+
+    O QuickSync (`h264_qsv`) e' o PADRAO porque foi o que cortou 66% da CPU com a imagem crua; o
+    `libx264` continua no MESMO pacote como FALLBACK (`LECSOR_ENCODE=libx264` volta para o software
+    sem trocar o aplicativo). A sonda e' a do proprio envio (`ingestao._qsv_funciona`) — uma so'
+    verdade por maquina, nunca duas.
+    """
+    try:
+        import ingestao as _ing           # import tardio: o gravador sobe sozinho, sem o resto
+        if _ing.codec_do_envio("") == "h264_qsv":
+            return ["-c:v", "h264_qsv", "-preset", "veryfast"], "nv12"
+    except Exception as e:  # noqa: BLE001
+        _log(f"aviso: nao consegui decidir o encoder ({(type(e).__name__)}: {e}) — sigo no libx264")
+    return ["-c:v", "libx264", "-preset", "veryfast", "-tune", "zerolatency"], "yuv420p"
+
+
 def comando_do_gravador() -> list:
     p = perfil()
     d = diretorio()           # a raiz do ACERVO (o `acervo.ts` de cada camera mora em `d/<camera>/`)
@@ -1480,19 +1520,21 @@ def comando_do_gravador() -> list:
     # a resolucao trocar no meio do MESMO arquivo — medido na F1) e o relogio NAO reinicia a cada bloco,
     # que e' o que faz dois blocos anexados virarem um arquivo que toca inteiro.
     nome_bloco = "bloco-%Y%m%d-%H%M%S.ts" if acervo else "bloco-%Y%m%d-%H%M%S.mp4"
+    _enc, _pix = _encoder_do_gravador()      # qsv (padrao) ou libx264 (fallback) — feature 063
     comuns = ["ffmpeg", "-hide_banner", "-nostdin",
               "-rtbufsize", "512M",
               "-f", "dshow", "-framerate", p["fps"], "-video_size", p["resolucao"],
               "-i", f"video={dispositivo()}",
               "-an",
-              "-c:v", "libx264", "-preset", "veryfast", "-tune", "zerolatency",
+              *_enc,
               "-b:v", p["bitrate"], "-maxrate", p["bitrate"], "-bufsize", "2M",
               "-g", p["fps"],
               # PIXEL FORMAT (01/12/2026 — 007, medido na bancada com o bloco real): o `dshow` entrega
               # 4:2:2 (`yuvj422p`) e o libx264 mantinha o perfil `High 4:4:2`, que Firefox e Safari NAO
               # decodificam (o Chrome tolera, mas errava a duracao: 2,2 s de 60 s no arquivo servido cru).
               # Forcar `yuv420p` aqui NAO re-encoda de novo: e' o proprio encoder que converte.
-              "-pix_fmt", "yuv420p"]
+              # No `h264_qsv` o formato e' `nv12` (`_encoder_do_gravador` decide os dois juntos).
+              "-pix_fmt", _pix]
     if acervo:
         # o relogio do ARQUIVO continua de onde parou (o processo anterior pode ter morrido no meio):
         # e' o `-output_ts_offset` que a F1 mediu — 40 s monotonos em vez de 20 s com o tempo voltando.
