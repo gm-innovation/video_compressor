@@ -17,6 +17,11 @@ resolvido"* — **o nome da câmera SAI do escopo desta rodada**.
 | 4 | A ordem do RADAR **entra** no bordo mas nunca é "atendida" | `ordens_do_bordo`: as `iniciar` de `cam-device-pnp-usb-vid-345f-...` ficam `estado='entregue'`, `entregue_em` preenchido, `atendida_em=''`, `resultado=''` (ex.: `c781bddc6bdfec50`, `c0ea77298ad928ee`) |
 | 5 | As câmeras USB são "atendidas" | `ordens_do_bordo`: as `iniciar` de `cam-device-pnp-usb-vid-534d-...` ficam `estado='atendida'`, `atendida_em` preenchido, `resultado='feito: camera no ar (flag de estado)'` (ex.: `70b0463445ac801a`, `addeb10f2f285087`) |
 | 6 | O bordo está VIVO | `tasklist` via Tailscale: 4× `LECSOR.exe`, 5× `python.exe`, 5× `ffmpeg.exe`; `ping` 0% de perda — não é queda do computador |
+| 7 | O **vivo** do bordo está MORTO (a prova do print, 17:29) | `Get-CimInstance` no bordo: só 2 `ffmpeg.exe`, e os DOIS são os **GRAVADORES** (`-f tee` → bloco do HD + `streamid=publish:gravador-…`); **nenhum** do vivo |
+| 8 | O `mediamtx` do bordo só tem as paths do GRAVADOR | `http://127.0.0.1:9997/v3/paths/list` (bordo, 17:29): só `gravador-cam-…-345f` (radar) e `gravador-cam-…-534d-37f` (Cam1); **nenhuma** path `cam-…` (a do vivo) — por isso a tela diz "o fluxo NAO está publicado neste bordo" |
+| 9 | O bordo acha que o vivo está ABERTO — e por isso NÃO o reabre | `ground/ordens/ligados.json` (bordo) marca `cam-…-534d-37f` e `cam-…-345f` (`desde` 17:28); `agente_de_ordens._ligado()` devolve o fluxo, então o `aplicar_flag` cai no ramo "já ligado" e não reabre |
+| 10 | O último log do vivo morreu no meio | `ground/envios/log/cam-…-534d-253-…` termina em `[vf#0:0] More than 1000 frames duplicated` (o vivo lia um relé sem quadros) |
+| 11 | As 2 câmeras que o dono diz que caem são as 2 que GRAVAM | os 2 `ffmpeg` no ar são os gravadores de `345f` (radar) e `534d-37f` (Cam1); a Cam2 (`253`) não tem gravador rodando e é a que aparece na tela |
 
 ## Critérios de aceite
 
@@ -49,4 +54,8 @@ resolvido"* — **o nome da câmera SAI do escopo desta rodada**.
 
 ## Lacunas
 
-- Nenhuma aberta.
+- **A CAUSA de o vivo morrer** (o que mata o `ffmpeg` do vivo no bordo) — a medir: o relé do gravador some no
+  meio (o `[vf#0:0] More than 1000 frames duplicated`), ou o dispositivo fica ocupado pelo gravador, ou o teto
+  de envios recusa.
+- **Por que o `LIGADOS` não reconcilia** com o `mediamtx` — o vivo morre, o `ligados.json` continua dizendo
+  "aberto" e o bordo não o reabre.
