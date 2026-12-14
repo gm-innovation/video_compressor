@@ -191,6 +191,15 @@ PRESET_ENCODE = os.environ.get("LECSOR_PRESET", "veryfast").strip() or "veryfast
 ENCODER_PEDIDO = (os.environ.get("LECSOR_ENCODE") or "h264_qsv").strip().lower()
 _qsv_ok: bool | None = None        # None = ainda nao sondado
 
+# O ORCAMENTO DE CARGA DO BORDO (feature 063, Fase 3 — o dono: *"se colocarmos mais duas cameras
+# gravando e transmitindo junto com o radar de oleo, provavelmente vai travar tudo"*). O numero NAO e'
+# chute: medido no bordo `DESKTOP-78DSH57` (14/12/2026, `psqsvraw.ps1`) com a imagem CRUA, o `h264_qsv`
+# codifica 10 s de 1280x720@30 em 2,22 s de parede — ~22,2% da maquina por fluxo, ou ~4,5 fluxos em
+# tempo real ANTES de estourar. Arredondo para BAIXO (4) de proposito. Acima do teto o bordo RECUSA o
+# envio novo com o motivo, em vez de derrubar o que ja' esta' no ar — a gravacao do HD nunca entra
+# nessa conta e nao e' sacrificada (`LECSOR_MAX_ENVIOS` ajusta sem release).
+MAX_ENVIOS = max(1, int(os.environ.get("LECSOR_MAX_ENVIOS") or 4))
+
 
 def _qsv_funciona() -> bool:
     """Sonda o `h264_qsv` UMA vez por processo: existe e encoda de verdade nesta maquina?
@@ -1276,6 +1285,16 @@ def ao_vivo(*, tipo: str = "camera", dispositivo: str | None = None, resolucao: 
     if tipo not in ("camera", "sintetica", "radar", "rede"):
         return {"erro": ("fonte ao vivo invalida: use 'camera' (webcam), 'rede' (camera IP), "
                          "'sintetica' ou 'radar' (.drq)")}
+    # O ORCAMENTO DE CARGA (feature 063, Fase 3). O dono: *"se colocarmos mais duas cameras gravando e
+    # transmitindo junto com o radar de oleo, provavelmente vai travar tudo"*. Acima do teto medido o
+    # bordo RECUSA o envio NOVO com o motivo — nunca derruba os que ja' estao no ar. A gravacao do HD
+    # nao entra nesta conta (`envios_vivos` so' olha envio ao vivo), entao ela tem prioridade sozinha.
+    # A propria camera do pedido fica de fora: religar a mesma camera nao pode recusar a si mesma.
+    _ja = envios_vivos(exceto_camera=str(camera_id or fluxo_id or ""))
+    if _ja >= MAX_ENVIOS:
+        return {"erro": (f"o bordo esta' no teto de carga ({MAX_ENVIOS} envios ao vivo ao mesmo tempo, "
+                         f"ja' sao {_ja}): pare um envio antes de ligar outro — a gravacao do HD segue "
+                         f"normal")}
     if tipo == "rede":
         # CAMERA IP: o endereco ja' vem apontado pelo cadastro DESTE PC (dono, 25/11/2026) e a
         # credencial sai do arquivo local. Sem segredo configurado aqui, nao sobe: a tela diz o que falta.
@@ -1528,6 +1547,35 @@ def _camera_em_uso(dispositivo: str | None, validade_s: int = 12) -> dict | None
             if idade <= validade_s:
                 return d
     return None
+
+
+def envios_vivos(exceto_camera: str = "") -> int:
+    """Quantos envios AO VIVO esta maquina esta' mandando agora (a gravacao do HD NAO entra na conta).
+
+    `exceto_camera` tira o envio da propria camera que esta' sendo religada — senao um PARAR→LIGAR da
+    mesma camera apareceria como dois envios e o teto recusaria a si mesmo.
+    """
+    excluir = str(exceto_camera or "").strip()
+    try:
+        _migrar_uma_vez()
+        with conexao() as c:
+            linhas = c.execute("""SELECT id, camera_id, estado, atualizado_em, pid, pid_criado_em
+                                  FROM ingestoes
+                                  WHERE tipo IN ('camera','radar','rede','sintetica')
+                                  ORDER BY id DESC LIMIT 40""").fetchall()
+    except Exception:  # noqa: BLE001
+        return 0                      # sem leitura nao se inventa carga: quem decide e' o que da' para ver
+    n = 0
+    for r in linhas:
+        d = dict(r)
+        if d["estado"] not in ("no_ar", "no ar", "iniciando"):
+            continue
+        if not _linha_viva(d):
+            continue                  # registro 'no_ar' de ffmpeg morto nao pesa
+        if excluir and str(d.get("camera_id") or "") == excluir:
+            continue
+        n += 1
+    return n
 
 
 def _esperar_soltura_da_camera(dispositivo: str | None, janela_s: float = 4.0) -> float:

@@ -132,6 +132,30 @@ def main() -> int:
     exigir("_publicados_do_cadastro(camera_id)" in fonte,
            "6e) o envio ao vivo le o fps/resolucao publicados (nao o '30' fixo)")
 
+    # --- 7) o ORCAMENTO DE CARGA: recusa o envio novo em vez de derrubar o que esta' no ar ----------
+    # O dono: "se colocarmos mais duas cameras gravando e transmitindo junto com o radar de oleo,
+    # provavelmente vai travar tudo". O teto e' medido (qsv: ~4,5 fluxos 720p30 em tempo real -> 4).
+    agora_utc = __import__("datetime").datetime.now(__import__("datetime").timezone.utc)
+    con.execute("DELETE FROM ingestoes")
+    for i, cam in enumerate(("cam1", "cam2")):
+        con.execute("""INSERT INTO ingestoes (id,fluxo_id,camera_id,rotulo,fonte,tipo,estado,pid,atualizado_em)
+                       VALUES (?,?,?,?,?,?,?,?,?)""",
+                    (910 + i, cam, cam, cam, f"dshow:{cam}", "camera", "no_ar", os.getpid(),
+                     agora_utc.isoformat(timespec="seconds")))
+    con.commit()
+    ig.MAX_ENVIOS = 2
+    exigir(ig.envios_vivos() == 2, f"7) conta os envios ao vivo de pe' ({ig.envios_vivos()})")
+    r = ig.ao_vivo(tipo="camera", dispositivo="video=@device_pnp_QUE-NAO-EXISTE", rotulo="cam3",
+                   fluxo_id="cam3")
+    exigir("erro" in r and "teto de carga" in str(r.get("erro")),
+           f"7b) no teto (2), o envio novo e' RECUSADO com o motivo ({str(r.get('erro'))[:60]!r}...)")
+    exigir(ig.envios_vivos(exceto_camera="cam1") == 1,
+           "7c) a propria camera fica de fora da conta (religar nao recusa a si mesma)")
+    ig.MAX_ENVIOS = 4
+    r = ig.ao_vivo(tipo="peixe", rotulo="x")
+    exigir("erro" in r and "invalida" in str(r.get("erro")),
+           "7d) o teto NAO substitui a validacao: tipo invalido continua sendo recusado primeiro")
+
     con.close()
     print()
     if falhas:

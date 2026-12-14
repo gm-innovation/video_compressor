@@ -13,9 +13,9 @@ Cada linha termina no checkbox do Reversa. As chaves fecham na ordem; nenhum `[X
 | T007 | O envio ao vivo usa o `fps`/`resolucao` publicados, não o "30" fixo do pedido | `ground/api.py:6025` | 2 | P1 | [X] |
 | T008 | A tela do admin: os campos de fps e de resolução por câmera + "aplicado em <máquina> em <data>" | `admin/admin.js` | 2 | P1 | [X] |
 | T009 | O teste no padrão da suíte: publicar → aplicar → a prova no `config_aplicada_bordo` | `tests/` | 2 | P2 | [X] |
-| T010 | O teto de streams simultâneos por bordo: acima dele, RECUSAR o envio novo com o motivo | `ground/api.py` + `ground/ingestao.py` | 3 | P0 | [ ] |
-| T011 | A prioridade explícita: a gravação (HD) na frente do envio ao vivo extra | `ground/` | 3 | P0 | [ ] |
-| T012 | Avisar no admin quando a recusa por carga acontecer | `admin/` | 3 | P1 | [ ] |
+| T010 | O teto de streams simultâneos por bordo: acima dele, RECUSAR o envio novo com o motivo | `ground/api.py` + `ground/ingestao.py` | 3 | P0 | [X] |
+| T011 | A prioridade explícita: a gravação (HD) na frente do envio ao vivo extra | `ground/` | 3 | P0 | [X] |
+| T012 | Avisar no admin quando a recusa por carga acontecer | `admin/` | 3 | P1 | [X] |
 | T013 | `h264_qsv` no gravador, com fallback automático para `libx264` e o motivo registrado | `ground/gravacao_continua.py:1488` | 4 | P0 | [X] |
 | T014 | `h264_qsv` no envio ao vivo, com o mesmo fallback | `ground/ingestao.py:189` | 4 | P0 | [X] |
 | T015 | A prova antes/depois (CPU **e** SSIM) no mesmo cenário, com a imagem CRUA | bordo + `tests/` | 4 | P0 | [ ] |
