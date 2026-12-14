@@ -1264,6 +1264,12 @@ def ao_vivo(*, tipo: str = "camera", dispositivo: str | None = None, resolucao: 
             return {"erro": (f'a webcam "{dispositivo}" ja esta em uso pelo fluxo "{ocupado["rotulo"]}" '
                              f'(id {ocupado["id"]}). Pare esse envio antes de transmitir de novo.'),
                     "ocupada_por": ocupado}
+        # O Windows solta o dshow um instante DEPOIS de o processo morrer: um PARAR/LIGAR rapido (o
+        # agente do bordo faz exatamente isso) abria o novo `ffmpeg` antes da hora e ele morria com o
+        # `"a camera nao abriu: pode estar em uso"` que o dono viu na 062. Espera a soltura (medida).
+        esperou = _esperar_soltura_da_camera(dispositivo)
+        if esperou:
+            print(f"[envios] esperei {esperou}s o Windows soltar a webcam {dispositivo!r}", flush=True)
     slug_vivo = re.sub(r"[^a-z0-9]+", "-", unicodedata.normalize("NFKD", nome.lower())).strip("-")[:30].strip("-")
     ident = fluxo_id or f"vivo-{slug_vivo or tipo}"
     # Alvo do envio: POR CAMERA quando ha alvo gravado nesta camera (a cam-02, de cena mais
@@ -1433,6 +1439,35 @@ def _camera_em_uso(dispositivo: str | None, validade_s: int = 12) -> dict | None
             if idade <= validade_s:
                 return d
     return None
+
+
+def _esperar_soltura_da_camera(dispositivo: str | None, janela_s: float = 4.0) -> float:
+    """Espera o Windows SOLTAR o dispositivo depois de um envio recente da MESMA camera.
+
+    Medido na Fase 4 da 062 (bordo `DESKTOP-78DSH57`, 14/12/2026): num PARAR seguido de LIGAR o `dshow`
+    responde `Could not run graph ... device already in use` mesmo com o processo do envio anterior ja'
+    morto — `_camera_em_uso` nao o ve' (pid morto), mas o handle UVC so' e' liberado um instante depois
+    (e mais devagar com a CPU a 100%). Sem esta espera, o novo `ffmpeg` abre o dispositivo antes da hora
+    e o envio morre com o `"em uso"` que o dono viu. Devolve quantos segundos esperou.
+    """
+    if os.name != "nt":
+        return 0.0
+    alvo = f"dshow:{_normalizar_dispositivo(dispositivo or DISPOSITIVO_PADRAO)}"
+    try:
+        with conexao() as c:
+            r = c.execute("""SELECT MAX(COALESCE(parado_em, atualizado_em)) AS t FROM ingestoes
+                             WHERE tipo='camera' AND fonte=?""", (alvo,)).fetchone()
+        t = r["t"] if r is not None else None
+        if not t:
+            return 0.0
+        idade = time.time() - dt.datetime.fromisoformat(t).timestamp()
+        faltam = janela_s - idade
+        if 0 < faltam:
+            time.sleep(min(faltam, janela_s))
+            return round(min(faltam, janela_s), 2)
+    except Exception:  # noqa: BLE001 — a espera e' defesa: nunca pode impedir o envio
+        return 0.0
+    return 0.0
 
 
 def maquina_de_captura() -> bool:

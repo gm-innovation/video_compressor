@@ -131,6 +131,24 @@ def main() -> int:
            and corpo.index("conectando") < corpo.index("Video.ligar"),
            "5) o painel so' vira 'no ar' depois do 1o quadro (`playing`), nunca antes")
 
+    # --- 6) [DEFEITO Fase 4] `_quem_segura` casa o DISPOSITIVO, nao "qualquer envio vivo" -----------
+    # Medido no bordo (DESKTOP-78DSH57, 14/12/2026): o `api.log` acusou
+    # `a fonte do fluxo "...37f" esta em uso por "Cam2"` quando a Cam2 abre o `...253`. A varredura
+    # devolvia QUALQUER envio vivo; agora so' o que segura a MESMA fonte.
+    import qualidade as q
+    con.execute("DELETE FROM ingestoes")
+    con.execute("""INSERT INTO ingestoes (id,fluxo_id,camera_id,rotulo,fonte,tipo,estado,pid,atualizado_em)
+                   VALUES (901,'cam2','cam2','Cam2',?,'camera','no_ar',?,?)""",
+                ("dshow:@device_pnp_...253", os.getpid(),
+                 dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")))
+    con.commit()
+    dono = q._quem_segura({"tipo": "camera", "fonte": "dshow:@device_pnp_...253"})
+    exigir(bool(dono) and dono.get("id") == 901,
+           "6a) _quem_segura acha o dono quando a FONTE e' a mesma (...253)")
+    outro = q._quem_segura({"tipo": "camera", "fonte": "dshow:@device_pnp_...37f"})
+    exigir(outro is None,
+           "6b) [DEFEITO] _quem_segura NAO acusa a Cam2 pela fonte da Cam1 (...37f != ...253)")
+
     con.close()
     print()
     if falhas:

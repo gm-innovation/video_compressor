@@ -258,12 +258,23 @@ def comparar_alvos(fluxo_id: str, alvos: Sequence[str] = ("1500k", "2500k", "400
 
 
 def _quem_segura(d: dict) -> dict | None:
-    """Devolve o fluxo que esta segurando a fonte (so a camera/dshow e' exclusiva)."""
-    if (d.get("tipo") or "") != "camera" and not str(d.get("fonte") or "").startswith("dshow:"):
+    """Devolve o fluxo VIVO que esta' segurando a MESMA fonte (so' a camera/dshow e' exclusiva).
+
+    DEFEITO MEDIDO na Fase 4 da 062 (bordo `DESKTOP-78DSH57`, 14/12/2026): a versao anterior devolvia
+    **qualquer** envio vivo como "quem segura a fonte" — sem casar o dispositivo. O `api.log` do bordo
+    acusou `a fonte do fluxo "...37f" esta em uso por "Cam2"` quando a Cam2 abre o `...253`; o recado
+    da medicao saia ERRADO. A varredura agora compara a `fonte` inteira (o `dshow:<seletor unico>`),
+    igual a `ingestao._camera_em_uso` — duas webcams de mesmo nome nao se confundem.
+    """
+    fonte = str(d.get("fonte") or "").strip()
+    if (d.get("tipo") or "") != "camera" and not fonte.startswith("dshow:"):
+        return None
+    if not fonte:
         return None
     with conexao_banco() as c:
-        for r in c.execute("""SELECT id, fluxo_id, rotulo, pid, estado FROM ingestoes
-                              WHERE estado IN ('no_ar','no ar') ORDER BY id DESC LIMIT 40"""):
+        for r in c.execute("""SELECT id, fluxo_id, rotulo, pid, estado, fonte FROM ingestoes
+                              WHERE estado IN ('no_ar','no ar') AND fonte=?
+                              ORDER BY id DESC LIMIT 10""", (fonte,)):
             x = dict(r)
             if x.get("pid") and ingestao._processo_vivo(int(x["pid"])):
                 return x
