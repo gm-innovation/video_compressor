@@ -143,7 +143,7 @@ def main() -> int:
                     (910 + i, cam, cam, cam, f"dshow:{cam}", "camera", "no_ar", os.getpid(),
                      agora_utc.isoformat(timespec="seconds")))
     con.commit()
-    ig.MAX_ENVIOS = 2
+    ig.max_envios = lambda: 2
     exigir(ig.envios_vivos() == 2, f"7) conta os envios ao vivo de pe' ({ig.envios_vivos()})")
     r = ig.ao_vivo(tipo="camera", dispositivo="video=@device_pnp_QUE-NAO-EXISTE", rotulo="cam3",
                    fluxo_id="cam3")
@@ -151,7 +151,7 @@ def main() -> int:
            f"7b) no teto (2), o envio novo e' RECUSADO com o motivo ({str(r.get('erro'))[:60]!r}...)")
     exigir(ig.envios_vivos(exceto_camera="cam1") == 1,
            "7c) a propria camera fica de fora da conta (religar nao recusa a si mesma)")
-    ig.MAX_ENVIOS = 4
+    ig.max_envios = lambda: 4
     r = ig.ao_vivo(tipo="peixe", rotulo="x")
     exigir("erro" in r and "invalida" in str(r.get("erro")),
            "7d) o teto NAO substitui a validacao: tipo invalido continua sendo recusado primeiro")

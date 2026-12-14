@@ -193,12 +193,22 @@ _qsv_ok: bool | None = None        # None = ainda nao sondado
 
 # O ORCAMENTO DE CARGA DO BORDO (feature 063, Fase 3 — o dono: *"se colocarmos mais duas cameras
 # gravando e transmitindo junto com o radar de oleo, provavelmente vai travar tudo"*). O numero NAO e'
-# chute: medido no bordo `DESKTOP-78DSH57` (14/12/2026, `psqsvraw.ps1`) com a imagem CRUA, o `h264_qsv`
-# codifica 10 s de 1280x720@30 em 2,22 s de parede — ~22,2% da maquina por fluxo, ou ~4,5 fluxos em
-# tempo real ANTES de estourar. Arredondo para BAIXO (4) de proposito. Acima do teto o bordo RECUSA o
-# envio novo com o motivo, em vez de derrubar o que ja' esta' no ar — a gravacao do HD nunca entra
-# nessa conta e nao e' sacrificada (`LECSOR_MAX_ENVIOS` ajusta sem release).
-MAX_ENVIOS = max(1, int(os.environ.get("LECSOR_MAX_ENVIOS") or 4))
+# chute: MEDIDO no bordo `DESKTOP-78DSH57` (14/12/2026) com o QuickSync, 7 s de rajada por degrau e o
+# gravador do Radar ja' rodando (cpu ocioso 42%) — N=1 -> 51%, N=2 -> 55%, N=4 -> **71%**, N=6 -> **94%**.
+# Ou seja: o bordo aguenta **6** envios 720p30 ao vivo junto com a gravacao antes de a CPU estourar
+# (~8,7% por fluxo acima dos 42% de base). Acima do teto o bordo RECUSA o envio novo com o motivo, em
+# vez de derrubar o que esta' no ar — e a gravacao do HD nao entra nessa conta, entao ela nunca e'
+# sacrificada. Sem o QuickSync (fallback `libx264`) a conta e' outra: o teto cai para 2, que e' o que a
+# medicao da Fase 1 desta mesma rodada suporta em software. `LECSOR_MAX_ENVIOS` manda em tudo.
+MAX_ENVIOS_QSV = max(1, int(os.environ.get("LECSOR_MAX_ENVIOS") or 6))
+MAX_ENVIOS_SOFTWARE = max(1, int(os.environ.get("LECSOR_MAX_ENVIOS") or 2))
+
+
+def max_envios() -> int:
+    """O teto de envios ao vivo DESTA maquina: o medido com o QuickSync, ou o do software no fallback."""
+    if os.environ.get("LECSOR_MAX_ENVIOS"):
+        return max(1, int(os.environ["LECSOR_MAX_ENVIOS"]))
+    return MAX_ENVIOS_QSV if _qsv_funciona() else MAX_ENVIOS_SOFTWARE
 
 
 def _qsv_funciona() -> bool:
@@ -1290,9 +1300,10 @@ def ao_vivo(*, tipo: str = "camera", dispositivo: str | None = None, resolucao: 
     # bordo RECUSA o envio NOVO com o motivo — nunca derruba os que ja' estao no ar. A gravacao do HD
     # nao entra nesta conta (`envios_vivos` so' olha envio ao vivo), entao ela tem prioridade sozinha.
     # A propria camera do pedido fica de fora: religar a mesma camera nao pode recusar a si mesma.
+    _teto = max_envios()
     _ja = envios_vivos(exceto_camera=str(camera_id or fluxo_id or ""))
-    if _ja >= MAX_ENVIOS:
-        return {"erro": (f"o bordo esta' no teto de carga ({MAX_ENVIOS} envios ao vivo ao mesmo tempo, "
+    if _ja >= _teto:
+        return {"erro": (f"o bordo esta' no teto de carga ({_teto} envios ao vivo ao mesmo tempo, "
                          f"ja' sao {_ja}): pare um envio antes de ligar outro — a gravacao do HD segue "
                          f"normal")}
     if tipo == "rede":
