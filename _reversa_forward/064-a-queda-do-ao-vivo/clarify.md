@@ -35,7 +35,19 @@ as das USB (`vid-534d`) viram `atendida` com `feito: camera no ar (flag de estad
   (`/opt/pipeline/app/db/pipeline.db`); leitura do código do repo (`ground/agente_de_ordens.py`,
   `ground/api.py`, `ground/ingestao.py`).
 
+## Respostas do dono (14/12/2026)
+
+- **D1 — decidido:** se a queda for por um **problema interno** (sem ser o fechamento da tela nem o tempo
+  esgotado), o bordo **tem que se reconectar sozinho, o mais rápido possível** — ou seja a opção **a**: o
+  bordo reconcilia com o `mediamtx` e reabre; o `ligados.json` deixa de ser a palavra final.
+- **D2 — medido, NÃO é caso à parte:** o Radar cai **igual à Cam1**. Prova no `agente-de-ordens.log` do bordo:
+  `flag: o desejo virou LIGAR → abri a camera cam-…-345f…` (ele abre) e, logo depois,
+  `aviso: nao consegui medir o fluxo 'cam-…-345f…' no mediamtx local (TimeoutError: timed out)`; e às 17:27:52
+  o próprio `8085` do bordo deu `nao alcancei a API local (TimeoutError: timed out)`. O painel do bordo
+  (`bordo/index.html:1140`) mostra "Transmitindo: parada" porque lê o **processo** do vivo — que não está
+  rodando —, não o recado do terra.
+
 ## Estado do Reversa
 
-- `requirements` fechado · **`clarify` ABERTO** (2 perguntas) · **próximo:** as respostas → `plan` (o
-  `roadmap.md`) → `to-do` (`actions.md`) → só então código, com o `aprova`/`CONTINUAR` do dono.
+- `requirements` fechado · **`clarify` fechado** (2 respostas: D1 decidida, D2 medida) · **próximo:** `plan`
+  (o `roadmap.md`) → `to-do` (`actions.md`) → só então código, com o `aprova`/`CONTINUAR` do dono.

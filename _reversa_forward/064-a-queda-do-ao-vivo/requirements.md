@@ -45,12 +45,20 @@ resolvido"* — **o nome da câmera SAI do escopo desta rodada**.
 - O `bump`/release (a rodada fecha com o TESTE do dono — regra de versão do Reversa).
 - O hardware do bordo.
 
-## Dúvidas
+## Esclarecimentos
 
-- [DÚVIDA] 1. Quando o bordo não confirma "no ar" no prazo: a sessão do cliente segue com "sem confirmação"
-  na tela, ou encerra (como hoje)?
-- [DÚVIDA] 2. O Radar (`vid-345f`) é o que mais cai: é um problema de captura/enlace específico desse
-  dispositivo? (a medir no bordo)
+### Sessão 2026-12-14
+
+- **Q:** Quando o bordo não confirma "no ar" no prazo: a sessão do cliente segue com "sem confirmação" na
+  tela, ou encerra (como hoje)?
+  **R:** Se a queda for por um **problema interno** (não o fechamento da tela nem o tempo esgotado), o bordo
+  **tem que se reconectar sozinho, o mais rápido possível** — o `ligados.json` deixa de ser a palavra final.
+- **Q:** O Radar (`vid-345f`) é o que mais cai: é um problema de captura/enlace específico desse dispositivo?
+  **R:** **Não é caso à parte.** Medido no bordo: o agente abre o `345f` (`flag: o desejo virou LIGAR → abri a
+  camera cam-…-345f…`) e em seguida registra `aviso: nao consegui medir o fluxo 'cam-…-345f…' no mediamtx
+  local (TimeoutError: timed out)`; às 17:27:52 o próprio `8085` do bordo deu `nao alcancei a API local
+  (TimeoutError: timed out)`. O painel do bordo (`bordo/index.html:1140`) mostra "parada" porque lê o
+  **processo** do vivo, que não está rodando.
 
 ## Lacunas
 

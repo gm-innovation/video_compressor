@@ -5,9 +5,10 @@
   "short-name": "a-queda-do-ao-vivo",
   "started-at": "2026-12-14T17:27:21-03:00",
   "updated-at": "2026-12-14T17:28:45-03:00",
-  "current-stage": "clarify",
+  "current-stage": "plan",
   "stages-completed": [
-    "requirements"
+    "requirements",
+    "clarify"
   ],
   "artifacts": {
     "requirements": "_reversa_forward/064-a-queda-do-ao-vivo/requirements.md",
