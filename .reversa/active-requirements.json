@@ -1,29 +1,20 @@
 {
   "schema-version": 1,
-  "feature-dir": "_reversa_forward/063-o-admin-manda-no-bordo-e-o-gargalo-do-encode",
-  "feature-id": "063-o-admin-manda-no-bordo-e-o-gargalo-do-encode",
-  "short-name": "o-admin-manda-no-bordo-e-o-gargalo-do-encode",
-  "started-at": "2026-12-14T15:31:44-03:00",
-  "updated-at": "2026-12-14T17:05:00-03:00",
-  "current-stage": "sync",
-  "stages-completed": [
-    "requirements",
-    "clarify",
-    "plan",
-    "to-do",
-    "coding",
-    "audit"
-  ],
+  "feature-dir": "_reversa_forward/064-a-queda-do-ao-vivo-e-o-nome",
+  "feature-id": "064-a-queda-do-ao-vivo-e-o-nome",
+  "short-name": "a-queda-do-ao-vivo-e-o-nome",
+  "started-at": "2026-12-14T17:27:21-03:00",
+  "updated-at": "2026-12-14T17:27:21-03:00",
+  "current-stage": "requirements",
+  "stages-completed": [],
   "artifacts": {
-    "requirements": "_reversa_forward/063-o-admin-manda-no-bordo-e-o-gargalo-do-encode/requirements.md",
-    "clarify": "_reversa_forward/063-o-admin-manda-no-bordo-e-o-gargalo-do-encode/clarify.md",
-    "roadmap": "_reversa_forward/063-o-admin-manda-no-bordo-e-o-gargalo-do-encode/roadmap.md",
-    "actions": "_reversa_forward/063-o-admin-manda-no-bordo-e-o-gargalo-do-encode/actions.md"
+    "requirements": "_reversa_forward/064-a-queda-do-ao-vivo-e-o-nome/requirements.md"
   },
-  "feature-anterior": "062-a-transmissao-que-cai-e-a-gravacao-que-nao-desliga",
-  "round": "0.69.0",
-  "note": "CODING COMPLETO (14/12/2026). FEITO E PROVADO: Fase 2 (fps/resolucao em CHAVES_DE_CONFIG + aplicar_config_local + publicar_config valida a faixa + perfil() le o cadastro + admin.js com os dois campos); Fase 3 (o orcamento de carga: `envios_vivos` + recusa no `ao_vivo` + a gravacao do HD fora da conta); Fase 4 (h264_qsv com sonda `_qsv_funciona` e fallback `libx264` nos dois caminhos, `LECSOR_ENCODE`); Fase 1 (o teto MEDIDO no bordo: N=1->51%, N=2->55%, N=4->71%, N=6->94% com o gravador rodando -> `max_envios()` = 6 com qsv / 2 no software). SUITES: tests/test-063 20/20 e tests/test-062 7/7, ambas verdes. RELEASE: v0.69.0 publicada com os 4 arquivos (exe 172.042.987 B + 3 do terra). BORDO (`DESKTOP-78DSH57`): INSTALADO na 0.69.0 e a IDA-E-VOLTA provada (0.69.0 -> 0.67.0 -> 0.69.0, o app de pe' com 4 processos e `/api/saude` ok em cada volta, log `Downloads/iv.log`). ABERTO: T003 (qsv no mesmo tamanho), T016 (`-c:v copy` no vivo) e o TESTE DO DONO (radar + 2 cameras gravando E transmitindo, sem travar) — e' o que fecha a Fase 5.",
-  "feature": "o-admin-manda-no-bordo-e-o-gargalo-do-encode",
+  "feature-anterior": "063-o-admin-manda-no-bordo-e-o-gargalo-do-encode",
+  "round": "0.70.0",
+  "note": "requirements escritos (14/12/2026). MEDIDO: a queda do ao vivo e' o vigia de terra (ground/api.py:3176-3226) fechando a sessao como `sem_sinal` com \"a maquina de captura nao concluiu o pedido (sem resposta)\"; em ordens_do_bordo as ordens `iniciar` do Radar (vid-345f) ficam entregues SEM atendida_em, e as das USB (vid-534d) viram `atendida` / 'feito: camera no ar'. O bordo esta VIVO (4 LECSOR + 5 python + 5 ffmpeg). Nome: admin (admin.js:4654) e ao vivo (app.js:598) leem o mesmo `rotulo` — a divergencia e' a medir. 3 [DUVIDA]. SEM bump/release ate o teste do dono.",
+  "feature": "a-queda-do-ao-vivo-e-o-nome",
+  "hermes-plan": ".hermes/plans/2026-12-14-a-queda-do-ao-vivo-e-o-nome.md",
   "closed-features": [
     {
       "feature-dir": "_reversa_forward/058-radar-do-gravador-le-o-rele",
@@ -316,8 +307,24 @@
       "paused-at": "2026-12-14T15:31:44-03:00",
       "paused-from-stage": "sync",
       "note": "Publicada na release v0.68.0 (14/12/2026). ABERTO: o TESTE DO DONO no bordo — o ciclo PARAR->LIGAR da Cam1 sob carga + a gravacao continua; e' o que fecha a Fase 5 do roadmap."
+    },
+    {
+      "feature-dir": "_reversa_forward/063-o-admin-manda-no-bordo-e-o-gargalo-do-encode",
+      "feature-id": "063-o-admin-manda-no-bordo-e-o-gargalo-do-encode",
+      "short-name": "o-admin-manda-no-bordo-e-o-gargalo-do-encode",
+      "started-at": "2026-12-14T15:31:44-03:00",
+      "current-stage": "sync",
+      "stages-completed": [
+        "requirements",
+        "clarify",
+        "plan",
+        "to-do",
+        "coding",
+        "audit"
+      ],
+      "paused-at": "2026-12-14T17:27:21-03:00",
+      "paused-from-stage": "coding-em-progresso",
+      "note": "publicada na v0.69.0 e instalada no bordo (ida-e-volta provada); ficam ABERTOS T003 (qsv no mesmo tamanho) e T016 (-c:v copy no vivo) alem do TESTE DO DONO."
     }
-  ],
-  "nota": "Dono verbatim (14/12/2026): *\"precisamos garantir que o que o admin definir sera' aplicado no bordo, tanto fps, quanto bitrate, tempo de transmissao, qual camera precisa gravar, etc... se colocarmos mais duas cameras gravando e transmitindo junto com o radar de oleo, provavelmente vai travar tudo, precisamos resolver esse gargalo\"*. Emenda do dono: *\"vamos seguir nessa linha, mas caso haja algum problema, precisamos poder retornar a versao anterior\"*. MEDIDO: `CHAVES_DE_CONFIG` nao tem fps nem resolucao (api.py:1365); o encode e' libx264 nos dois caminhos; `h264_qsv` corta 66% da CPU com a imagem CRUA (SSIM 0,908 x 0,926).",
-  "hermes-plan": ".hermes/plans/2026-12-14-o-admin-manda-no-bordo-e-o-gargalo-do-encode.md"
+  ]
 }
