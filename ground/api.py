@@ -895,7 +895,20 @@ def _desejo_das_cameras(embarcacao_id: str) -> list[dict]:
             # NAO existe mais o desejo manual de LIGAR — quem sustenta o `ligar` e' a SESSAO VIVA de quem
             # esta' assistindo (qualquer computador). Sem sessao, o desejo e' parar, sempre. (O
             # `manual=='parar'` acima continua valendo: a operacao pode desligar na mao.)
-            desejo, motivo, tid = "parar", "ninguem esta' assistindo", ""
+            # 062 (dono, 14/12/2026): "as cameras estao desligando e informando que nao tem ninguem
+            # assistindo" — o campo generico ESCONDIA a causa. A tela e o bordo pintam ESTE motivo,
+            # entao ele nomeia a ultima sessao encerrada desta camera (a tela do cliente, o teto de
+            # tempo, o bordo mudo). Sem sessao nenhuma na historia, fica o generico.
+            desejo, tid = "parar", ""
+            with conexao() as c:
+                ultima = c.execute(
+                    """SELECT motivo FROM transmissoes
+                       WHERE camera_id=? AND estado NOT IN ('pedida','no_ar')
+                       ORDER BY COALESCE(NULLIF(encerrada_em,''), criada_em) DESC, rowid DESC LIMIT 1""",
+                    (cid,)).fetchone()
+            motivo = "ninguem esta' assistindo"
+            if ultima and (ultima["motivo"] or "").strip():
+                motivo = f"ninguem esta' assistindo — {ultima['motivo'].strip()}"
         mudou = False
         with conexao() as c:
             atual = c.execute("SELECT * FROM desejo_camera WHERE camera_id=?", (cid,)).fetchone()
