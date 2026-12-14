@@ -122,6 +122,15 @@ def main() -> int:
            "4) [DEFEITO] o desejo traz o MOTIVO REAL do encerramento, nao o generico "
            f"(desejo={do_cam2.get('desejo')!r} motivo={do_cam2.get('motivo')!r})")
 
+    # --- 5) o painel do admin NAO pode afirmar "no ar" antes de um quadro ---------------------------
+    # `admin/admin.js` (abrirPlayerAoVivo): o aviso vira "no ar" no evento `playing` do video; antes
+    # dele diz o que e' verdade ("conectando…") — era esse aviso sincrono o verde em cima do preto.
+    js = (RAIZ / "admin" / "admin.js").read_text(encoding="utf-8", errors="replace")
+    corpo = js.split("const ligar = () => {", 1)[1].split("\n  };", 1)[0]
+    exigir("'playing'" in corpo and "conectando" in corpo
+           and corpo.index("conectando") < corpo.index("Video.ligar"),
+           "5) o painel so' vira 'no ar' depois do 1o quadro (`playing`), nunca antes")
+
     con.close()
     print()
     if falhas:

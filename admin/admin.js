@@ -4584,9 +4584,17 @@ function abrirPlayerAoVivo(c, emb) {
   const ligar = () => {
     const id = 'adm-cam-' + c.id;
     v.dataset.admId = id;
+    /* 062 (dono, 14/12/2026): este aviso dizia "no ar" ANTES de qualquer quadro — era ele o verde em
+       cima da tela preta (o `no_ar` e' a prontidao do mediamtx, nao prova que a imagem chegou). O
+       painel so' vira "no ar" quando o VIDEO comeca a rodar de verdade (o evento `playing`); antes
+       disso diz o que e' verdade: "conectando…". */
+    v.addEventListener('playing', () => {
+      aviso.className = 'aviso-ao-vivo no-ar';
+      aviso.textContent = 'no ar — a transmissão para quando você fechar esta janela';
+    }, { once: true });
+    aviso.className = 'aviso-ao-vivo';
+    aviso.textContent = 'conectando… — a transmissão para quando você fechar esta janela';
     try { window.Video.ligar(id, c.id, v); } catch (e) { /* sem player: fica o aviso */ }
-    aviso.className = 'aviso-ao-vivo no-ar';
-    aviso.textContent = 'no ar — a transmissão para quando você fechar esta janela';
   };
   if (c.no_ar) ligar();
   else {
