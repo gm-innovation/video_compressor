@@ -1,0 +1,109 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Plano de correcao - BUG-20261215-EXPA (rev. 2)</title>
+<style>
+ body{background:#0e1117;color:#e6edf3;font-family:system-ui,Segoe UI,Roboto,sans-serif;margin:0;padding:24px;max-width:1060px}
+ h1{font-size:20px;margin:0 0 4px} h2{font-size:15px;margin-top:24px;border-bottom:1px solid #30363d;padding-bottom:4px}
+ h3{font-size:13px;margin:16px 0 4px;color:#8b949e;text-transform:uppercase;letter-spacing:.4px}
+ .meta{color:#8b949e;font-size:13px;margin-bottom:16px}
+ table{border-collapse:collapse;width:100%;margin-top:10px;font-size:13px} th,td{border:1px solid #30363d;padding:6px 9px;text-align:left;vertical-align:top} th{background:#161b22;color:#8b949e}
+ code{background:#161b22;padding:1px 5px;border-radius:4px;font-size:12px} a{color:#58a6ff;text-decoration:none} a:hover{text-decoration:underline}
+ .sev{color:#f85149;font-weight:600} .ok{color:#3fb950} .warn{color:#d29922}
+ pre{background:#161b22;border:1px solid #30363d;border-radius:8px;padding:10px;font-size:12px;overflow-x:auto;color:#c9d1d9}
+ .emenda{border-left:3px solid #d29922;background:#1c1a10;padding:8px 12px;border-radius:6px;margin:10px 0;font-size:13px}
+ svg{background:#161b22;border:1px solid #30363d;border-radius:10px;width:100%;max-width:820px;height:180px;margin-top:8px}
+ ul{margin:6px 0 6px 0;padding-left:20px} li{margin:3px 0;font-size:13px}
+</style></head><body>
+<h1>Plano de correcao - BUG-20261215-EXPA &nbsp;<span class="warn" style="font-size:13px">revisao 2 (emenda do dono, 15/12)</span></h1>
+<div class="meta">contexto <b>bordo-transmissao-ao-vivo</b> &middot; atualizado 2026-12-15T13:35-03:00 &middot; severidade <span class="sev">high</span> &middot; prioridade <b>P0</b> &middot; fase <b>planning</b> &middot; app medido <b>0.70.0.0</b></div>
+
+<h2>1. O defeito</h2>
+<p>O envio ao vivo de <b>Cam2 e Radar de Oleo</b> nao cria a path <code>cam-...</code> no mediamtx do bordo:
+so a Cam1 aparece. O mediamtx local fica so com a Cam1 + os 2 gravadores e o painel/lado terra trata
+esses dois como instaveis (o "piscando" do cliente e' o leitor batendo em porta fechada a cada ~8 s).</p>
+
+<h2>2. Causa raiz (estado: <span class="warn">supported</span> — medida no bordo)</h2>
+<p>O vivo do Radar sai com alvo <b>do lado terra</b>, nao do mediamtx local; o MESMO builder monta os tres
+e o que muda e' o <code>srt_host</code> recebido:</p>
+<pre>[VIVO Cam1  pid=14020]  ... srt://<b>127.0.0.1</b>:8890?streamid=publish:cam-...-37f          &lt;&lt; desenho
+[REPASSE Cam1 pid=1028] ... srt://<b>187.127.60.250</b>:8890  -c copy                            &lt;&lt; desenho
+[VIVO Radar pid=11124]  ... srt://<b>187.127.60.250</b>:8890?streamid=publish:cam-...-f69   &lt;&lt; DEFEITO</pre>
+<p>Sem path local, o repasse (que o mediamtx dispara por <code>runOnReady</code>) <b>nunca e' chamado</b> — e
+o <code>/v3/paths/list</code> do bordo tem 3 paths em vez de 5. Evidencias:
+<code>evidence/ffmpeg-alvos-20261215-1322.txt</code> (os 5 ffmpeg com o ALVO, medido 13:22),
+<code>evidence/mediamtx-paths-list.txt</code>, <code>evidence/agente-ordens-log.txt</code>.</p>
+<div class="emenda"><b>Nota de prova (emenda 4):</b> a medicao direta do alvo externo e' do <b>Radar</b> (pid 11124).
+A Cam2 entra por <b>inferencia do mesmo caminho</b> (<code>ligar_camera</code> &rarr; <code>ao_vivo</code> &rarr;
+<code>_comando</code>), nao por medicao propria — o aceite numerico da secao 8 cobre as duas e fecha a lacuna
+na prova, nao no argumento.</div>
+
+<h2>3. Estrategia escolhida</h2>
+<p><b>[1] Correcao direta</b> — e o alvo do vivo e' <b>invariante</b>, nao um default: o vivo publica sempre no
+mediamtx local e a entrega ao terra continua sendo o trabalho do <code>repasse.py</code> (ja' correto na Cam1).</p>
+
+<div class="emenda"><b>Emenda 1 (o dono):</b> "forcar o alvo local, nao so trocar o default… default novo e' meia
+correcao, invariante e' correcao inteira". <b>Aplicada:</b> o <code>_comando</code> deixa de usar o
+<code>srt_host</code> recebido como destino e usa a constante <code>MEDIAMTX_SRT_HOST:MEDIAMTX_SRT_PORT</code>
+(<code>127.0.0.1:8890</code>); o destino externo, se vier de um registro antigo, e' <b>registrado e ignorado</b>.</div>
+
+<h2>4. Change Set proposto (rev. 2)</h2>
+<table><tr><th>CHG</th><th>tipo</th><th>artefato</th><th>proposito</th></tr>
+<tr><td>CHG-001</td><td>code</td><td><code>ground/ingestao.py</code></td><td><b>invariante:</b> constantes <code>MEDIAMTX_SRT_HOST</code>/<code>MEDIAMTX_SRT_PORT</code> e o <code>_comando</code> monta o destino <b>sempre</b> por elas; <code>srt_host</code>/<code>srt_port</code> recebidos nao viram alvo (ficam registrados em <code>destino-recusado-&lt;fluxo&gt;.log</code>); os 3 chamadores de <code>ligar_camera</code> deixam o IP do terra de fora (diff em <code>fix/CHG-001.diff</code>)</td></tr>
+<tr><td>CHG-002</td><td>test</td><td><code>tests/test-bug-expa-o-vivo-publica-no-mediamtx.py</code></td><td>ver secao 5 — cobre o caso <b>gravado</b> nos 3 tipos e prova <b>path nascendo no mediamtx</b> (nao string de comando)</td></tr>
+<tr><td>CHG-003</td><td>specification</td><td><code>_reversa_sdd/addenda/bug-BUG-20261215-EXPA-v001.md</code></td><td>fixar por escrito: "o vivo publica SEMPRE no mediamtx local; o destino terra e' do repasse" (a regra que hoje so' existe no codigo)</td></tr></table>
+<p class="warn">CHG-001/002 tocam <code>ground/</code> e <code>tests/</code> — FORA das pastas do Reversa.
+<code>.reversa/reversa-config.json</code> esta' <code>allowLegacyEdits: false</code> / <code>allowedPaths: []</code>,
+entao o change set <b>nao e' aplicado</b>: fica em <code>fix/</code> aguardando a liberacao do dono.</p>
+
+<h2>5. Testes planejados (emenda 2 do dono)</h2>
+<h3>Caso que importa — valor terra GRAVADO</h3>
+<table><tr><th>#</th><th>entrada</th><th>o que prova</th></tr>
+<tr><td>T1</td><td><code>ligar_camera</code> de camera cujo ultimo envio tem <code>srt_host = "187.127.60.250"</code></td><td>o comando do vivo sai para <code>127.0.0.1:8890</code> e o arquivo <code>destino-recusado-*.log</code> existe</td></tr>
+<tr><td>T2</td><td>idem, <code>tipo="rede"</code> (camera IP) e <code>tipo="sintetica"</code></td><td>o invariante vale nos <b>tres</b> tipos, nao so' na camera USB</td></tr>
+<tr><td>T3</td><td><code>_comando(..., srt_host="187.127.60.250")</code> direto</td><td><code>"srt://127.0.0.1:8890"</code> no comando e <code>"187.127.60.250" not in cmd</code> (prova a invariante, nao a ausencia de parametro)</td></tr>
+<tr><td>T4</td><td><code>_comando(..., srt_host="127.0.0.1", srt_port=8890)</code></td><td>o caso bom nao regride: nenhum <code>destino-recusado</code> e' escrito</td></tr></table>
+<h3>Prova de PATH, nao de string</h3>
+<p>T4b sobe um <b>mediamtx de verdade</b> numa porta propria (o padrao do repo: <code>:8892</code> como no
+<code>test-repasse-mediamtx.py</code>), dispara o vivo sintetico e exige, no <code>/v3/paths/list</code> do
+mediamtx de teste, a <code>cam-...</code> <b>ready/online</b> — e so' entao considera o repasse "provado".
+O teste <b>nao</b> passa so' por conter a string do comando.</p>
+
+<h2>6. Riscos</h2>
+<p><code>change_risk</code>: <b>media</b> — mexe no caminho do vivo (o mesmo que a Cam1 usa no ar agora), o
+invariante e' o comportamento observado da Cam1, e a volta e' 1 linha.
+<b>Consequencia a decidir junto:</b> <code>ground/enviar_para_vps.py</code> (ferramenta manual de bancada) chama
+<code>ao_vivo(srt_host=HOST)</code> — com o invariante ela passa a publicar no mediamtx local, e a entrega ao terra
+depende do <code>repasse.py</code>. <b>Fora da correcao:</b> por que o registro da Cam2/Radar ficou com o IP do
+terra (vira inspecao propria); o freio de 5/10 min da 064 (comportamento desejado); nao baixar resolucao/fps.</p>
+
+<h2>7. Mini-grafo do bug</h2>
+<svg viewBox="0 0 800 160" xmlns="http://www.w3.org/2000/svg">
+ <defs><marker id="ah" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><path d="M0,0 L10,4 L0,8 z" fill="#8b949e"/></marker></defs>
+ <a href="../bug.md"><rect x="295" y="45" width="210" height="76" rx="10" fill="#2d1214" stroke="#f85149" stroke-width="2"/>
+ <text x="315" y="72" fill="#e6edf3" font-size="13" font-weight="600">1 - EXPA (este)</text>
+ <text x="315" y="92" fill="#c9d1d9" font-size="11">o vivo nao publica local</text>
+ <text x="315" y="108" fill="#8b949e" font-size="10">high - bordo - active</text></a>
+ <a href="../../BUG-20261215-S6IU-bombear-morre-no-lock/bug.md"><rect x="35" y="45" width="210" height="76" rx="10" fill="#161b22" stroke="#30363d" stroke-width="2"/>
+ <text x="55" y="72" fill="#e6edf3" font-size="13" font-weight="600">2 - S6IU</text>
+ <text x="55" y="92" fill="#c9d1d9" font-size="11">_bombear morre no lock</text>
+ <text x="55" y="108" fill="#8b949e" font-size="10">high - bordo - fix em fix/</text></a>
+ <line x1="295" y1="83" x2="250" y2="83" stroke="#8b949e" marker-end="url(#ah)"/>
+ <text x="252" y="76" fill="#8b949e" font-size="10">caused-by</text>
+ <text x="252" y="98" fill="#f85149" font-size="10">rejected</text>
+</svg>
+
+<h2>8. Aceite de campo NUMERICO (emenda 3 do dono)</h2>
+<p>No bordo, com o pedido LIGAR dado na tela para Cam1 + Cam2 + Radar, e' <b>resolvido</b> quando, ao mesmo
+tempo e medido (nao opinado):</p>
+<table><tr><th>#</th><th>medida</th><th>alvo</th><th>como se le</th></tr>
+<tr><td>A1</td><td>paths vivas no <code>/v3/paths/list</code> do bordo</td><td><b>Cam1, Cam2 e Radar presentes AO MESMO TEMPO</b> (as 3 <code>cam-...</code>)</td><td><code>curl 127.0.0.1:9997/v3/paths/list</code> no bordo</td></tr>
+<tr><td>A2</td><td>repasses vivos (leitura local -> terra)</td><td><b>3</b></td><td>processos <code>repasse.py</code>/ffmpeg de repasse, 1 por fluxo</td></tr>
+<tr><td>A3</td><td>painel do cliente estavel, sem piscar</td><td><b>30 minutos</b> corridos sem queda de quadro</td><td>observacao do dono na tela + <code>mediamtx.log</code> sem <code>no stream is available</code></td></tr>
+<tr><td>A4</td><td>reaberturas pelo freio no periodo</td><td><b>zero</b> <code>NAO reabri ... teto de 5 reaberturas</code></td><td><code>agente-ordens.log</code> dos 30 min</td></tr>
+<tr><td>A5</td><td>o vivo nao sai mais para o terra</td><td><b>zero</b> <code>srt://187.127.60.250</code> nos ffmpeg de vivo</td><td><code>Get-CimInstance Win32_Process ffmpeg</code> no bordo</td></tr></table>
+<p class="warn">Sem os 5 numeros medidos no bordo, "corrigido" e' opiniao. Nenhum dos 5 foi medido ainda —
+a medicao e' de campo, depois da correcao aplicada.</p>
+
+<h2>9. Ordem sugerida</h2>
+<p>Corrigir <b>EXPA primeiro</b> (dano corrente de campo: o vivo de 2 cameras). O S6IU (thread no lock) segue
+com o diff proprio em <code>fix/</code>, sem relacao confirmada com este.</p>
+</body></html>

@@ -1,0 +1,60 @@
+Coletado no BORDO (HAVOX@100.123.98.62, via Tailscale saltando pela VPS 187.127.60.250)
+em 2026-12-15 13:22:25 -03, app LECSOR 0.70.0.0.
+
+Comando: Get-CimInstance Win32_Process -Filter "Name='ffmpeg.exe'" | select CommandLine
+
+=========================== PROVA ===========================
+Os 5 ffmpeg vivos no bordo, com o ALVO de publicacao de cada um:
+
+[recorder Cam1  pid=6904  ini=12:43:45]
+  ... -f dshow -i video=@device_pnp_...vid_534d&pid_2109...37f61ad5... -c:v h264_qsv -b:v 800k
+  -f tee -map 0:v [f=segment:...].../hd/blocos/cam-...-37f/bloco-%Y%m%d-%H%M%S.mp4
+              |[f=mpegts]srt://127.0.0.1:8890?...streamid=publish:gravador-cam-...-37f
+
+[recorder Radar pid=8576  ini=12:43:45]
+  ... -f dshow -i video=@device_pnp_...vid_345f&pid_2131...f6953f7... -c:v h264_qsv -b:v 1200k
+  -f tee -map 0:v [f=segment:...].../hd/bloco-%Y%m%d-%H%M%S.mp4
+              |[f=mpegts]srt://127.0.0.1:8890?...streamid=publish:gravador-cam-...-f69
+
+[VIVO Cam1 - publica no mediamtx LOCAL  pid=14020  ini=12:59:16]   <<< CERTO
+  -i rtsp://127.0.0.1:8554/gravador-cam-...-37f  -c:v h264_qsv -b:v 800k
+  -vf blackdetect=...,metadata=print:file=ground/envios/log/cam-...-37f-...quadro-preto
+  -f mpegts -progress pipe:1 srt://127.0.0.1:8890?...streamid=publish:cam-...-37f
+
+[REPASSE Cam1 - publica no TERRA  pid=1028  ini=12:59:20]          <<< CERTO
+  -i rtsp://127.0.0.1:8554/cam-...-37f  -c copy
+  -f mpegts srt://187.127.60.250:8890?...streamid=publish:cam-...-37f
+
+[VIVO Radar - publica DIRETO no TERRA  pid=11124  ini=13:21:48]    <<< DEFEITO
+  -i rtsp://127.0.0.1:8554/gravador-cam-...-f69  -c:v h264_qsv -b:v 1200k
+  -vf blackdetect=...,metadata=print:file=ground/envios/log/cam-...-f69-...quadro-preto
+  -f mpegts -progress pipe:1 srt://187.127.60.250:8890?...streamid=publish:cam-...-f69
+
+================================================================
+LEITURA (o que a prova mostra):
+- O vivo da Cam1 nasce com alvo 127.0.0.1:8890 (o mediamtx LOCAL) e o repasse dele le
+  rtsp://127.0.0.1:8554/cam-...-37f e entrega ao terra. Corrente conforme o desenho.
+- O vivo do Radar nasce com alvo 187.127.60.250:8890 (o TERRA) - o MESMO builder
+  (`_comando`, ground/ingestao.py:279-284), alvo diferente. Ele pula o mediamtx local:
+  a path `cam-...-345f` NUNCA existe em 127.0.0.1:9997 e por isso o repasse (que o mediamtx
+  dispara por `runOnReady` quando a path fica pronta) nunca e' chamado.
+
+Mediamtx local as 13:18:11 (`curl http://127.0.0.1:9997/v3/paths/list`) - 3 paths, nenhuma
+`cam-...-253` nem `cam-...-345f`:
+  PATH cam-...-37f                        online=True bytesRecv=114695786
+  PATH gravador-cam-...-345f-...-f69      online=True bytesRecv=313335995
+  PATH gravador-cam-...-37f               online=True bytesRecv=209246596
+
+mediamtx.log (cauda), o leitor batendo na porta fechada:
+  13:14:44 [RTSP] [conn 127.0.0.1:57270] closed: no stream is available on path
+           'cam-device-pnp-usb-vid-534d-pid-2109-mi-00-6-253'
+  13:14:52 ... 13:15:02 (repete a cada ~8 s)
+
+agente-ordens.log (cauda 13:16:54 -> 13:18:10, a cada 2 s):
+  reconciliacao: NAO reabri a camera cam-...-345f-...-f69  - o teto de 5 reaberturas em 10 min foi atingido - cooldown
+  reconciliacao: NAO reabri a camera cam-...-534d-...-253 - o teto de 5 reaberturas em 10 min foi atingido - cooldown
+
+api.log: `[cam-...-253] envio declarado ao lado terra: saida 1088.7 kbps` a cada ~31 s ->
+o vivo EXISTE e entrega kbps; o que falta e' a path local.
+
+Lado terra (187.127.60.250:8085 /api/saude-do-bordo): estado=ok, mudo_s=28 -> o link esta' de pe'.

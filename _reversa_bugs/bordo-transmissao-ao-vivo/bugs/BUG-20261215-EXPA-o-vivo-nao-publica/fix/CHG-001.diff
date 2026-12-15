@@ -1,0 +1,86 @@
+diff --git a/ground/ingestao.py b/ground/ingestao.py
+index 44e97fa..9c57183 100644
+--- a/ground/ingestao.py
++++ b/ground/ingestao.py
+@@ -25,6 +25,13 @@ RAIZ = Path(__file__).resolve().parent.parent
+ BANCO = caminho_banco()
+ ENVIOS = RAIZ / "ground" / "envios"
+ LOG_DIR = RAIZ / "ground" / "envios" / "log"
++# BUG-20261215-EXPA (15/12/2026): o vivo publica SEMPRE no mediamtx local. O destino terra e trabalho do
++# repasse.py, disparado pelo runOnReady do mediamtx - por isso o alvo do vivo e INVARIANTE, nao um
++# default que o chamador pode sobrescrever. Ver _comando.
++MEDIAMTX_SRT_HOST = "127.0.0.1"
++MEDIAMTX_SRT_PORT = 8890
++# Enderecos que contam como "esta maquina": o vivo fala com o mediamtx local, nunca com o terra.
++_HOSTS_LOCAIS = ("127.0.0.1", "localhost", "::1", MEDIAMTX_SRT_HOST)
+ 
+ def agora() -> str:
+     return dt.datetime.now().astimezone().isoformat(timespec="seconds")
+@@ -276,12 +283,35 @@ def ajuste_encode(bitrate: str, fps: int, codec: str = "libx264") -> list[str]:
+             "-r", str(fps), "-g", str(fps), "-pix_fmt", "yuv420p"]
+ 
+ 
++def _registrar_destino_recusado(fluxo_id: str, host: str, porta: int) -> None:
++    """Registra o destino EXTERNO que o vivo recusou (BUG-20261215-EXPA). Vira dado da tela.
++
++    Nunca guarda segredo: sao host:porta do destino, so. Nao levanta se o log falhar.
++    """
++    try:
++        LOG_DIR.mkdir(parents=True, exist_ok=True)
++        with (LOG_DIR / f"destino-recusado-{fluxo_id}.log").open("a", encoding="utf-8") as f:
++            f.write(f"{agora()} destino {host}:{porta} RECUSADO: o vivo publica no mediamtx local "
++                    f"({MEDIAMTX_SRT_HOST}:{MEDIAMTX_SRT_PORT}); o terra e do repasse\n")
++    except Exception:
++        pass
++
++
+ def _comando(fonte: str, fluxo_id: str, bitrate: str, codec: str, repetir: bool, tipo: str,
+              srt_host: str, srt_port: int, audio: bool = False, fonte2: str | None = None,
+              fps: int = 30, arquivo_saida: str | None = None, copiar: bool = False,
+              dispositivo: str | None = None, resolucao: str = "1920x1080",
+              camera_id: str | None = None, sidecar_preto: str | None = None) -> list[str]:
+-    destino = (f"srt://{srt_host}:{srt_port}?mode=caller&latency=200&pkt_size=1316&streamid=publish:{fluxo_id}")
++    # BUG-20261215-EXPA: o alvo do vivo e' o mediamtx LOCAL. Um `srt_host` que nao seja ENDERECO DESTA
++    # MAQUINA (o registro antigo gravou o IP do terra) e' RECUSADO: fica registrado e o alvo e' forcado
++    # para o mediamtx local. Sem isto o vivo nasce apontado para o terra, a path cam-... nunca nasce no
++    # mediamtx local e o repasse (que o mediamtx dispara por runOnReady) nunca e' chamado.
++    if str(srt_host) not in _HOSTS_LOCAIS:
++        if str(srt_host or "").strip():
++            _registrar_destino_recusado(fluxo_id, str(srt_host), int(srt_port))
++        srt_host, srt_port = MEDIAMTX_SRT_HOST, MEDIAMTX_SRT_PORT
++    destino = (f"srt://{srt_host}:{srt_port}"
++               f"?mode=caller&latency=200&pkt_size=1316&streamid=publish:{fluxo_id}")
+     cmd = [caminho_ffmpeg(), "-hide_banner", "-nostdin", "-loglevel", "warning"]
+     if tipo in ("camera", "sintetica", "radar", "rede"):
+         if tipo == "sintetica":
+@@ -891,8 +921,8 @@ def ligar_camera(camera_id: str) -> dict:
+         alvo_cam = (cam["alvo"] if "alvo" in cam.keys() else "") or ""
+         return ao_vivo(tipo="rede", dispositivo=endereco_da_camera(cam), rotulo=cam["rotulo"],
+                        fluxo_id=cam["fluxo_id"], bitrate=alvo_cam or anterior.get("bitrate_alvo") or "1500k",
+-                       srt_host=anterior.get("srt_host") or "187.127.60.250",
+-                       srt_port=int(anterior.get("srt_port") or 8890),
++                       srt_host=MEDIAMTX_SRT_HOST,   # BUG-20261215-EXPA: o alvo do vivo e o mediamtx LOCAL
++                       srt_port=MEDIAMTX_SRT_PORT,
+                        embarcacao_id=cam["embarcacao_id"], camera_id=cam["id"])
+     d = dict(ult) if ult else {}
+     # alvo POR CAMERA tem prioridade sobre o ultimo envio: e' o ajuste que o dono fixou nesta camera
+@@ -901,8 +931,8 @@ def ligar_camera(camera_id: str) -> dict:
+     if fonte.startswith("live:sintetica") or d.get("tipo") == "sintetica":
+         return ao_vivo(tipo="sintetica", rotulo=cam["rotulo"], fluxo_id=cam["fluxo_id"],
+                        bitrate=alvo_cam or d.get("bitrate_alvo") or "auto",
+-                       srt_host=d.get("srt_host") or "187.127.60.250",
+-                       srt_port=int(d.get("srt_port") or 8890),
++                       srt_host=MEDIAMTX_SRT_HOST,
++                       srt_port=MEDIAMTX_SRT_PORT,
+                        embarcacao_id=cam["embarcacao_id"])
+     if not fonte.startswith("live:camera") and not fonte.startswith("dshow:"):
+         # Sem envio anterior: quem MANDA e' o dispositivo gravado no CADASTRO desta maquina (0.8.0).
+@@ -927,7 +957,7 @@ def ligar_camera(camera_id: str) -> dict:
+                    resolucao=_pub.get("resolucao") or d.get("resolucao") or "1280x720",
+                    fps=int(_pub.get("fps") or d.get("fps_alvo") or 30),
+                    bitrate=alvo_cam or d.get("bitrate_alvo") or "1500k",
+-                   srt_host=d.get("srt_host") or "187.127.60.250", srt_port=int(d.get("srt_port") or 8890),
++                   srt_host=MEDIAMTX_SRT_HOST, srt_port=MEDIAMTX_SRT_PORT,
+                    embarcacao_id=cam["embarcacao_id"], camera_id=cam["id"])
+ 
+ def listar(limite: int = 40) -> list[dict]:
