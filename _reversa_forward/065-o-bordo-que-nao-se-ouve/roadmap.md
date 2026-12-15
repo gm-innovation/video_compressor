@@ -17,9 +17,10 @@
 
 ## Decisões técnicas (com a confiança da fonte)
 
-- 🟢 **A porta local tem UMA fonte** — o agente passa a resolver a porta local pela mesma função do servidor
-  (`ground/ferramentas.py:minha_porta()`), em vez de manter a segunda constante `8085` (que é o default do
-  **lado terra**). Medido: 8765 responde, 8085 não.
+- 🟢 **A porta local tem UMA fonte** — o agente passa a resolver a porta local pela mesma **fonte de ambiente**
+  do servidor (`LECSOR_PORTA_API` → o default **8765**), em vez de manter a segunda constante `8085` (que é o
+  default do **lado terra**). Não reusa `minha_porta()`: ela também varre o `sys.argv` e, no processo do
+  agente, o `argv` é do agente (`--espera 5` viraria porta 5). Medido: 8765 responde, 8085 não.
 - 🟢 **O vivo `cam-…` fora do `mediamtx` é o MESMO defeito** (na parte de ABRIR): o `iniciar` nunca chega à API
   local. A **morte** de um vivo já aberto continua sendo a lacuna declarada da 064 — fora desta rodada.
 - 🟢 **O `URLError` do log não é o terra fora do ar** — medido agora: o bordo alcança o terra (200) e o
@@ -30,8 +31,8 @@
 ### Fase 1 — O agente acha a API local do bordo (a base de tudo) — P0
 
 - **P0** — O `base_local()` (`ground/agente_de_ordens.py:135-137`) deixa de ter o `"8085"` próprio e passa a
-  resolver a porta pela **fonte única** do servidor (`ground/ferramentas.py:minha_porta()` → `LECSOR_PORTA_API`
-  → o argumento → 8765); `LECSOR_PORTA_LOCAL` continua vencendo, como válvula de escape.
+  resolver a porta pela **fonte de ambiente** do servidor (`LECSOR_PORTA_API` → o default **8765**; sem reusar
+  `minha_porta()`, que varre o `sys.argv` do processo); `LECSOR_PORTA_LOCAL` continua vencendo, como válvula de escape.
 - **P0** — A prova: no bordo, a chamada local do agente responde (hoje `curl 127.0.0.1:8085` → `000`); um teste
   de mesa prova que `base_local()` aponta para a mesma porta que `minha_porta()`.
 - **P1** — O `ambiente.json` do pacote passa a trazer `LECSOR_PORTA_LOCAL` **igual** à porta em que o `api.py`
