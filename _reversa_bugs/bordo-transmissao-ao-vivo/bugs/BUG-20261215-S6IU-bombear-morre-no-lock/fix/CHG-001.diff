@@ -1,0 +1,42 @@
+--- a/ground/ingestao.py
++++ b/ground/ingestao.py
+@@ -659,13 +659,18 @@ def _bombear(ident: int, proc: subprocess.Popen, log: Path):
+             except ValueError:
+                 continue
+-            with conexao() as c:
+-                ent = c.execute("SELECT bitrate_entrada_kbps FROM ingestoes WHERE id=?", (ident,)).fetchone()
+-                ent = (ent or {"bitrate_entrada_kbps": None})["bitrate_entrada_kbps"]
+-                corte = round((1 - (taxa / ent)) * 100, 2) if ent and taxa else None
+-                c.execute(UPDATE ingestoes SET estado='no_ar' ...)
++            # Um lock transitorio do SQLite NAO pode derrubar o thread do vivo
++            # (BUG-20261215-S6IU): o dano e' seguir sem o acompanhamento, nao perder o envio.
++            try:
++                with conexao() as c:
++                    ent = c.execute("SELECT bitrate_entrada_kbps FROM ingestoes WHERE id=?", (ident,)).fetchone()
++                    ent = (ent or {"bitrate_entrada_kbps": None})["bitrate_entrada_kbps"]
++                    corte = round((1 - (taxa / ent)) * 100, 2) if ent and taxa else None
++                    c.execute(UPDATE ingestoes SET estado='no_ar' ...)   # (linha original preservada)
++            except sqlite3.OperationalError as e:
++                print(f"[ingestao] {ident}: o banco travou ({e}) - sigo sem perder o vivo", flush=True)
++                continue
+@@ -680,19 +685,23 @@ def _bombear(ident: int, proc: subprocess.Popen, log: Path):
+     finally:
+         codigo = proc.wait()
+         _redigir_log(log)
+-        with conexao() as c:
+-            r = c.execute("SELECT * FROM ingestoes WHERE id=?", (ident,)).fetchone()
+-            if r and r["estado"] != "parado":
+-                motivo = _motivo_da_falha(codigo, log, dict(r) if r is not None else {})
+-                c.execute("UPDATE ingestoes SET estado=?, erro=?, atualizado_em=? WHERE id=? AND estado<>'parado'", ...)
+-            if r and (r["duracao_s"] or 0) >= 15:
+-                c.execute("INSERT INTO medicoes ...")
++        try:
++            with conexao() as c:
++                r = c.execute("SELECT * FROM ingestoes WHERE id=?", (ident,)).fetchone()
++                if r and r["estado"] != "parado":
++                    motivo = _motivo_da_falha(codigo, log, dict(r) if r is not None else {})
++                    c.execute("UPDATE ingestoes SET estado=?, erro=?, atualizado_em=? WHERE id=? AND estado<>'parado'", ...)
++                if r and (r["duracao_s"] or 0) >= 15:
++                    c.execute("INSERT INTO medicoes ...")
++        except sqlite3.OperationalError as e:
++            print(f"[ingestao] {ident}: o banco travou no fechamento ({e})", flush=True)

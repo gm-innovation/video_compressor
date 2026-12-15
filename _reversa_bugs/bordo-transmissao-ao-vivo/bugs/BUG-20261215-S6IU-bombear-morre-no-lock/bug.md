@@ -4,7 +4,7 @@ id: BUG-20261215-S6IU
 display_number: 2
 title: "O thread _bombear do envio morre em sqlite3.OperationalError: database is locked"
 status: open
-phase: triaging
+phase: planning
 severity: high
 priority: P0
 created: 2026-12-15

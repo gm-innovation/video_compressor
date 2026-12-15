@@ -1,0 +1,40 @@
+--- a/tests/test-bug-s6iu-bombear-sobrevive-ao-lock.py
++++ b/tests/test-bug-s6iu-bombear-sobrevive-ao-lock.py
+@@ -0,0 +1,45 @@
++"""Prova de regressao do BUG-20261215-S6IU: um lock do SQLite NAO pode matar o _bombear."""
++import io, pathlib, sqlite3, sys, unittest
++
++sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "ground"))
++import ingestao  # noqa: E402
++
++
++class _ProcFalso:
++    def __init__(self, linhas):
++        self.stdout = io.BytesIO("".join(linhas).encode())
++    def wait(self):
++        return 0
++
++
++class TestBombearSobreviveAoLock(unittest.TestCase):
++    def test_um_lock_nao_mata_o_thread(self):
++        chamadas = {"n": 0}
++        real = ingestao.conexao
++
++        def conexao_travada():
++            chamadas["n"] += 1
++            if chamadas["n"] == 1:
++                raise sqlite3.OperationalError("database is locked")
++            return real()
++
++        ingestao.conexao = conexao_travada
++        try:
++            proc = _ProcFalso(["bitrate=1200k\n", "fps=30\n", "speed=1x\n",
++                               "total_size=1000\n", "out_time_us=1000000\n", "progress=continue\n"])
++            ingestao._bombear(1, proc, pathlib.Path("x.log"))   # nao pode levantar
++        finally:
++            ingestao.conexao = real
++        self.assertGreaterEqual(chamadas["n"], 2, "o thread parou no primeiro lock")
++
++
++if __name__ == "__main__":
++    unittest.main()
