@@ -4,15 +4,18 @@
   "feature-id": "065-o-bordo-que-nao-se-ouve",
   "short-name": "o-bordo-que-nao-se-ouve",
   "started-at": "2026-12-15T10:11:52-03:00",
-  "updated-at": "2026-12-15T10:11:52-03:00",
-  "current-stage": "requirements",
-  "stages-completed": [],
+  "updated-at": "2026-12-15T10:17:10-03:00",
+  "current-stage": "clarify",
+  "stages-completed": [
+    "requirements"
+  ],
   "artifacts": {
-    "requirements": "_reversa_forward/065-o-bordo-que-nao-se-ouve/requirements.md"
+    "requirements": "_reversa_forward/065-o-bordo-que-nao-se-ouve/requirements.md",
+    "clarify": "_reversa_forward/065-o-bordo-que-nao-se-ouve/clarify.md"
   },
   "feature-anterior": "064-a-queda-do-ao-vivo",
   "round": "0.70.0",
-  "note": "ABERTA em 15/12/2026 a partir do achado A001 do audit da 064. MEDIDO no bordo DESKTOP-78DSH57 (15/12/2026 ~10:10): a API local do bordo atende em 8765 (netstat: 127.0.0.1:8765 LISTENING, 'python api.py 8765') e o AGENTE fala com ela em 8085 (ground/agente_de_ordens.py:135-137, base_local() = LECSOR_PORTA_LOCAL or LECSOR_PORTA_API or '8085'); o ambiente.json do bordo NAO traz nenhuma das duas (so' LECSOR_LADO_TERRA_API=http://187.127.60.250:8085) -> http://127.0.0.1:8085/api/saude responde 'Unable to connect to the remote server' e o agente-de-ordens.log acumula URLError: WinError 10060/10065. O mediamtx do bordo so' tem as 2 paths do GRAVADOR (gravador-...-345f e -534d-37f, ready 09:25) e o vivo cam-... nao publica, apesar de os logs repasse-... escreverem. 2 [DUVIDA]. SEM bump/release. Proximo: clarify.",
+  "note": "ABERTA em 15/12/2026 a partir do achado A001 do audit da 064. MEDIDO no bordo DESKTOP-78DSH57 (15/12/2026 ~10:10): a API local do bordo atende em 8765 (netstat: 127.0.0.1:8765 LISTENING, 'python api.py 8765') e o AGENTE fala com ela em 8085 (ground/agente_de_ordens.py:135-137, base_local() = LECSOR_PORTA_LOCAL or LECSOR_PORTA_API or '8085'); o ambiente.json do bordo NAO traz nenhuma das duas (so' LECSOR_LADO_TERRA_API=http://187.127.60.250:8085) -> http://127.0.0.1:8085/api/saude responde 'Unable to connect to the remote server' e o agente-de-ordens.log acumula URLError: WinError 10060/10065. O mediamtx do bordo so' tem as 2 paths do GRAVADOR (gravador-...-345f e -534d-37f, ready 09:25) e o vivo cam-... nao publica, apesar de os logs repasse-... escreverem. 2 [DUVIDA]. SEM bump/release. Proximo: clarify. CLARIFY (15/12/2026): as 2 [DUVIDA] respondidas por MEDICAO. D1: 8765 e' o default do PROPRIO servidor (ground/ferramentas.py:144-165, minha_porta() -> LECSOR_PORTA_API -> argumento -> 8765) e o agente usa 8085 (agente_de_ordens.py:135-137) — a correcao e' o agente usar a MESMA fonte, nao uma segunda constante. Prova no bordo agora: curl 127.0.0.1:8765 -> 200; curl 127.0.0.1:8085 -> 000. D2: MESMA causa na parte que importa — o aplicar_flag (agente_de_ordens.py:372) manda o `iniciar` para o `local` = 8085 morto, entao o vivo NAO sobe por ordem do agente; o mediamtx so' tem as 2 paths gravador-... (ready 09:25) e nenhuma cam-... . Fato NOVO: o URLError 10060/10065 do log NAO e' o terra fora do ar — medido agora, o bordo alcanca 187.127.60.250:8085 (http=200, ping 0%) e o pipeline-api esta' active (LISTEN 0.0.0.0:8085). Proximo: plan.",
   "feature": "o-bordo-que-nao-se-ouve",
   "hermes-plan": ".hermes/plans/2026-12-15-o-bordo-que-nao-se-ouve.md",
   "closed-features": [
