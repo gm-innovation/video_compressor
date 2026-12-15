@@ -13,37 +13,60 @@
   th,td{border:1px solid var(--border,#30363d);padding:6px 9px;text-align:left;vertical-align:top;word-wrap:break-word}
   th{background:var(--accent,#161b22);color:var(--muted-foreground,#8b949e);font-weight:600}
   code{background:var(--accent,#161b22);padding:1px 5px;border-radius:4px;font-size:12px}
+  .num{color:#58a6ff;font-weight:700}
   .bx{font-family:ui-monospace,Consolas,monospace;font-weight:700;color:#d29922}
   .ok{color:#3fb950;font-weight:600}.warn{color:#d29922;font-weight:600}.bad{color:#f85149;font-weight:600}
   ul{margin:6px 0 6px 18px;padding:0}li{margin:3px 0}
   .note{background:var(--card,#161b22);border:1px solid var(--border,#30363d);border-left:3px solid #d29922;
         border-radius:6px;padding:8px 11px;margin:8px 0;font-size:12.5px;color:var(--muted-foreground,#8b949e)}
+  .note b{color:var(--foreground,#e6edf3)}
   .f{padding:8px 11px;border:1px solid var(--border,#30363d);border-radius:8px;margin:8px 0}
   .f b{font-size:13.5px}
+  .locked{border-left:3px solid #3fb950}
 </style></head><body>
 
 <h1>064 — a queda do ao vivo · plano ajustado</h1>
 <div class="sub">revisão do Muse · 15/12/2026 · <b>nada de código</b> até o CONTINUAR do dono ·
 prioridade máxima: voltar a funcionar sem desconectar câmera fora das regras</div>
 
+<h2>Números fechados (dono, 15/12/2026)</h2>
+<table>
+<tr><th style="width:44%">parâmetro</th><th>valor</th><th style="width:26%">origem / alinhamento</th></tr>
+<tr><td>Ausência confirmada</td><td><span class="num">3 medições seguidas</span>, 1 por ciclo</td><td>ciclo = 2 s (<code>agente_de_ordens.py:1009</code>)</td></tr>
+<tr><td>Janela máxima de recuperação no vigia</td><td><span class="num">180 s</span></td><td>alinhada com o bordo mudo — <code>SEGUNDOS_SEM_BORDO = 180</code> (<code>api.py:685</code>)</td></tr>
+<tr><td>Freio entre reaberturas</td><td><span class="num">5 → 15 → 30 → 60 s</span></td><td><code>_reconciliar</code> (<code>:467</code>) hoje sem freio</td></tr>
+<tr><td>Teto de reaberturas</td><td><span class="num">5</span> por câmera em <span class="num">10 min</span>, depois <b>cooldown + log</b></td><td><code>aplicar_flag:377-379</code></td></tr>
+<tr><td>Recuperação após derrubar o <code>ffmpeg</code></td><td>path de volta em <span class="num">até 30 s</span></td><td>medido com o <code>ffmpeg</code> morto à mão</td></tr>
+<tr><td>Sessão de teste</td><td><span class="num">30 min</span> com Cam1, Cam2 e Radar — <b>zero</b> encerramentos fora das regras</td><td>aceite do dono</td></tr>
+</table>
+
+<div class="note locked">
+<b>Restrições medidas que o alvo de 30 s impõe</b> (senão o número deixa de fechar) — o número é do dono, a
+implementação não o escolhe:<br>
+• o <code>_no_ar_medido</code> de hoje custa até <b>~21,5 s por chamada</b> (<code>timeout=10</code> ×2 + <code>sleep(1,5)</code>,
+<code>ground/agente_de_ordens.py:342-350</code>) — <b>3 medições seguidas ≈ 64 s</b> e <b>não</b> cabem nos 30 s;<br>
+• a <b>folga de 20 s</b> antes da 1ª medição (<code>aplicar_flag:377</code>) cai dentro dos mesmos 30 s;<br>
+• o ciclo é <b>2 s</b>, então "1 por ciclo" = <b>3 ciclos ≈ 6 s</b> nominais.
+</div>
+
 <h2>Os 6 pontos — o que muda</h2>
 <table>
-<colgroup><col style="width:62px"><col style="width:26%"><col></colgroup>
+<colgroup><col style="width:58px"><col style="width:24%"><col></colgroup>
 <tr><th>#</th><th>Ponto</th><th>O que a revisão exige (e o defeito medido hoje)</th></tr>
 <tr><td class="bad">1</td><td>T004 com freio</td>
-<td>Espera progressiva entre reaberturas, <b>teto por janela</b>, <b>cooldown</b> e <b>log de cada reabertura com motivo</b>; reabre <b>só</b> se o desejo continua <code>ligar</code> e a sessão continua válida pelas regras.<br>
-<span class="warn">Hoje:</span> ciclo de 2&nbsp;s (<code>agente_de_ordens.py:1009</code>, <code>intervalo_da_flag()</code> 2&nbsp;s em <code>:792</code>) e <code>aplicar_flag:377-379</code> reabre sem freio nenhum.</td></tr>
+<td><b>Espera 5 → 15 → 30 → 60 s</b>, <b>teto de 5 reaberturas por câmera em 10 min</b>, depois <b>cooldown</b>, e <b>log de cada reabertura com motivo</b>; reabre <b>só</b> se o desejo continua <code>ligar</code> e a sessão continua válida pelas regras.<br>
+<span class="warn">Hoje:</span> ciclo de 2&nbsp;s e <code>aplicar_flag:377-379</code> reabre sem freio nenhum.</td></tr>
 <tr><td class="bad">2</td><td>Medição em 3 estados</td>
-<td>No ar / ausente confirmado / incerto — timeout <b>nunca</b> vira queda; <b>ausência só após N medições seguidas</b>; <b>orçamento total bem abaixo dos 90&nbsp;s</b> do vigia.<br>
-<span class="warn">Hoje:</span> <code>_no_ar_medido:319</code> já dá <code>True/False/None</code>, mas um único <code>False</code> já reabre e o <code>aplicar_flag</code> mede <b>2× por câmera por ciclo</b> (<code>:378</code>, <code>:411</code>) ≈ até ~43&nbsp;s.</td></tr>
+<td>No ar / ausente confirmado / incerto — timeout <b>nunca</b> vira queda; <b>ausência só após 3 medições seguidas</b> (1 por ciclo); orçamento dentro das 3 medições, <b>muito abaixo dos 90 s</b> do vigia.<br>
+<span class="warn">Hoje:</span> <code>_no_ar_medido:319</code> já dá <code>True/False/None</code>, mas um único <code>False</code> já reabre e o <code>aplicar_flag</code> mede <b>2× por câmera/ciclo</b> (<code>:378</code>, <code>:411</code>).</td></tr>
 <tr><td class="bad">3</td><td>T007 sem sessão zumbi</td>
-<td>Não encerrar <code>sem_sinal</code> com o bordo vivo — mas dentro de uma <b>janela máxima de recuperação</b> e com <b>prova de publicação</b> (não só batimento); fora da janela, <b>encerra pela regra e registra o motivo</b>.<br>
+<td>Não encerrar <code>sem_sinal</code> com o bordo vivo — dentro de <b>180 s</b> e com <b>prova de publicação</b> (não só batimento); fora da janela, <b>encerra pela regra e registra o motivo</b>.<br>
 <span class="warn">Hoje:</span> <code>api.py:3246</code> manda <code>continue</code> <b>sem teto</b> (sessão zumbi) e <code>_fluxo_no_ar_neste_lado:3157</code> devolve <code>False</code> no <code>except</code>.</td></tr>
 <tr><td class="bad">4</td><td>T005 deixa de ser vago</td>
 <td>Cada queda do <code>ffmpeg</code> deixa registro <b>diagnosticável</b>: <b>quem</b> morreu (fluxo), <b>quando</b> (carimbo) e <b>último erro</b> (cauda do log).<br>
 <span class="warn">Hoje:</span> <code>ingestao.py:686</code> grava via <code>_motivo_da_falha:575</code>, mas o thread morre antes no <code>database is locked</code> (BUG-20261215-S6IU) e o registro <b>some</b>.</td></tr>
 <tr><td class="bad">5</td><td>Aceite numérico</td>
-<td>Sessão de teste com <b>Cam1, Cam2 e Radar</b>: <b>zero</b> encerramentos fora das regras legítimas; <b>tempo máximo de recuperação</b> após derrubar o <code>ffmpeg</code> à mão; <b>teto de reaberturas por câmera na janela</b>; <b>todo encerramento registra no log qual regra disparou</b>.<br>
+<td><b>30 min</b> de sessão com <b>Cam1, Cam2 e Radar</b>: <b>zero</b> encerramentos fora das regras; recuperação <b>≤ 30 s</b> após derrubar o <code>ffmpeg</code>; <b>≤ 5 reaberturas por câmera em 10 min</b>; <b>todo encerramento registra qual regra disparou</b>.<br>
 <span class="warn">Hoje:</span> não havia critério numérico no artefato.</td></tr>
 <tr><td class="bad">6</td><td>Ordem</td>
 <td><b>T007 (só terra) vira a Fase 1</b>; dependência <b>T001/T002 → T004</b> explícita no <code>actions.md</code>.<br>
@@ -52,24 +75,24 @@ prioridade máxima: voltar a funcionar sem desconectar câmera fora das regras</
 
 <div class="note"><b>Estado do código:</b> T001/T002/T004/T007/T009 já existem no <code>main</code> LOCAL (versão anterior
 do requisito). A revisão <b>muda o requisito</b> — por isso as caixas desses itens voltaram a <span class="bx">[ ]</span>
-até a <b>prova NOVA</b>.</div>
+até a <b>prova NOVA</b> (recebem os números acima).</div>
 
 <h2>Fases (nova ordem)</h2>
 
 <div class="f"><b><span class="prio">F1</span> — Terra: o vigia e a janela (T007) · SÓ TERRA</b>
 <ul>
-<li><span class="prio">P0</span> T007 — isenção do <code>sem_resp</code> só <b>dentro da janela máxima de recuperação</b>, com <b>prova de publicação</b> (<code>_fluxo_no_ar_neste_lado</code>, não o batimento); fora da janela, <b>encerra pela regra e registra o motivo</b>. <code>api.py:3242-3250</code></li>
+<li><span class="prio">P0</span> T007 — isenção do <code>sem_resp</code> só dentro de <b>180 s</b> (alinhado a <code>SEGUNDOS_SEM_BORDO = 180</code>), com <b>prova de publicação</b> (<code>_fluxo_no_ar_neste_lado</code>, não o batimento); fora da janela, <b>encerra pela regra e registra o motivo</b>. <code>api.py:3242-3250</code></li>
 <li><span class="prio">P0</span> T007b — <code>_fluxo_no_ar_neste_lado</code> em 3 estados: o <code>except</code> deixa de devolver <code>False</code>. <code>api.py:3157</code></li>
-<li><span class="prio">P0</span> T008 — a prova: publicando → não encerra dentro da janela; publicando além dela → encerra com motivo; sem publicação → encerra pela regra (sem regressão da 062).</li>
+<li><span class="prio">P0</span> T008 — a prova: publicando → não encerra dentro dos 180 s; publicando além → encerra com motivo; sem publicação → encerra pela regra.</li>
 </ul></div>
 
 <div class="f"><b><span class="prio">F2</span> — O bordo: medição em 3 estados + reconciliação com freio (T001, T002, T004)</b>
 <ul>
-<li><span class="prio">P0</span> T001 — <b>ausência só após N medições seguidas</b>; <b>orçamento total</b> (1 medição por câmera/ciclo; teto ≪ 90&nbsp;s). <code>agente_de_ordens.py:319</code> · <i>bloqueia T004</i></li>
+<li><span class="prio">P0</span> T001 — <b>ausência só após 3 medições seguidas</b> (1 por ciclo); <b>orçamento total</b> dentro das 3 medições. <code>agente_de_ordens.py:319</code> · <i>bloqueia T004</i></li>
 <li><span class="prio">P0</span> T002 — <code>_chamar_local</code> mantém o retry; o orçamento entra no teto do T001. <code>:448</code> · <i>bloqueia T004</i></li>
 <li><span class="prio">P0</span> T003 — prova da medição.</li>
-<li><span class="prio">P0</span> T004 — <b>freio</b>: espera progressiva, <b>teto por janela</b>, <b>cooldown</b>, <b>log com motivo</b>; reabre só se o desejo continua <code>ligar</code> e a sessão continua válida. <code>:467</code> (+ <code>:373-380</code>) · <b>depende de T001/T002</b></li>
-<li><span class="prio">P0</span> T006 — prova: derrubar o <code>ffmpeg</code> à mão → a path volta; e o freio não deixa reabrir em laço.</li>
+<li><span class="prio">P0</span> T004 — <b>freio</b>: espera <b>5 → 15 → 30 → 60 s</b>, <b>teto de 5 reaberturas por câmera em 10 min</b>, depois <b>cooldown + log com motivo</b>; reabre só se o desejo continua <code>ligar</code> e a sessão continua válida. <code>:467</code> · <b>depende de T001/T002</b></li>
+<li><span class="prio">P0</span> T006 — prova: derrubar o <code>ffmpeg</code> à mão → a path volta (alvo ≤ 30 s); e o freio não deixa reabrir em laço.</li>
 </ul></div>
 
 <div class="f"><b><span class="prio">F3</span> — Cada queda do <code>ffmpeg</code> deixa registro diagnosticável (T005)</b>
@@ -88,29 +111,28 @@ até a <b>prova NOVA</b>.</div>
 <div class="f"><b><span class="prio">F5</span> — O fecho, com aceite NUMÉRICO</b>
 <ul>
 <li><span class="prio">P0</span> T012 — suítes 062/063 sem regressão + a prova nova da 064.</li>
-<li><span class="prio">P0</span> T013 — <b>os 4 números</b> (abaixo), na sessão Cam1 + Cam2 + Radar.</li>
+<li><span class="prio">P0</span> T013 — <b>os 4 números</b> (abaixo), na sessão de <b>30 min</b> com Cam1 + Cam2 + Radar.</li>
 <li><span class="prio">P0</span> T014 — release + instalação no bordo (só depois do teste do dono).</li>
 <li><span class="warn">P1</span> T015 — o teste do dono.</li>
 </ul></div>
 
 <h2>Critério de aceite numérico (T013)</h2>
 <table>
-<tr><th style="width:36px">#</th><th>O que se mede</th><th style="width:34%">Alvo</th></tr>
-<tr><td>1</td><td>Encerramentos fora das regras legítimas</td><td><b>zero</b></td></tr>
-<tr><td>2</td><td>Tempo máximo de recuperação (do tombo do <code>ffmpeg</code> ao publish)</td><td>medido em segundos — <i>o teto entra no T013</i></td></tr>
-<tr><td>3</td><td>Reaberturas por câmera na janela</td><td>dentro do <b>teto do freio</b> (T004)</td></tr>
+<tr><th style="width:36px">#</th><th>O que se mede</th><th style="width:34%">Alvo (fechado)</th></tr>
+<tr><td>1</td><td>Sessão de <b>30 min</b> com Cam1 + Cam2 + Radar — encerramentos fora das regras</td><td><b>zero</b></td></tr>
+<tr><td>2</td><td>Recuperação: derrubado o <code>ffmpeg</code> à mão, a path volta</td><td><b>≤ 30 s</b></td></tr>
+<tr><td>3</td><td>Reaberturas por câmera em 10 min</td><td><b>≤ 5</b> (espera 5/15/30/60 s)</td></tr>
 <tr><td>4</td><td>Registro do encerramento</td><td><b>todo</b> diz qual regra disparou</td></tr>
 </table>
 
 <h2>Artefatos</h2>
 <table>
 <tr><th>artefato</th><th>conteúdo</th></tr>
-<tr><td><code>_reversa_forward/064-…/roadmap.md</code></td><td>este plano em markdown (fases + critério de pronto)</td></tr>
+<tr><td><code>_reversa_forward/064-…/roadmap.md</code></td><td>o plano em markdown, com a tabela “Números FECHADOS”</td></tr>
 <tr><td><code>_reversa_forward/064-…/actions.md</code></td><td>as 15 ações (T001…T015), dependências e o aceite numérico</td></tr>
 <tr><td><code>.hermes/plans/2026-12-15-064-revisao-muse.md</code></td><td>apontador para os dois acima</td></tr>
 </table>
 
-<div class="note">Commit <code>7cfa702</code> · <code>main</code> local 15 à frente · <b>nenhuma linha de código novo</b> —
-o próximo passo é do dono (<b>CONTINUAR</b>).</div>
+<div class="note"><b>Nenhuma linha de código novo</b> — o próximo passo é do dono (<b>CONTINUAR</b>).</div>
 
 </body></html>
