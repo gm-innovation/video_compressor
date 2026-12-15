@@ -4,20 +4,22 @@
   "feature-id": "064-a-queda-do-ao-vivo",
   "short-name": "a-queda-do-ao-vivo",
   "started-at": "2026-12-14T17:27:21-03:00",
-  "updated-at": "2026-12-14T17:58:31-03:00",
-  "current-stage": "coding",
+  "updated-at": "2026-12-15T10:06:30-03:00",
+  "current-stage": "audit",
   "stages-completed": [
     "requirements",
     "clarify",
     "plan",
-    "to-do"
+    "to-do",
+    "coding"
   ],
   "artifacts": {
     "requirements": "_reversa_forward/064-a-queda-do-ao-vivo/requirements.md",
     "clarify": "_reversa_forward/064-a-queda-do-ao-vivo/clarify.md",
     "roadmap": "_reversa_forward/064-a-queda-do-ao-vivo/roadmap.md",
     "actions": "_reversa_forward/064-a-queda-do-ao-vivo/actions.md",
-    "prova": "tests/test-064-o-vivo-que-se-reabre-sozinho.py"
+    "prova": "tests/test-064-o-vivo-que-se-reabre-sozinho.py",
+    "audit": "_reversa_forward/064-a-queda-do-ao-vivo/audit/cross-check.md"
   },
   "feature-anterior": "063-o-admin-manda-no-bordo-e-o-gargalo-do-encode",
   "round": "0.70.0",
