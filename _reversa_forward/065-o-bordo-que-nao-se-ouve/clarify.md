@@ -60,3 +60,44 @@ própria chamada local (D1) — a distinguir na Fase de diagnóstico do `plan`.
 
 - `requirements` fechado · **`clarify` fechado** (D1 decidida por medição: opção **a**; D2 medida: mesma causa)
   · **próximo:** `plan` (o `roadmap.md`) → `to-do` (`actions.md`) → só então código, com o `aprova`/`CONTINUAR`.
+
+
+---
+
+# REESCRITA (15/12/2026) — depois da ERRATA do `requirements.md`
+
+## Por que a feature mudou de assunto
+
+A premissa original (o agente falava com a API local em **8085**) foi **refutada por medição** (ver a ERRATA):
+- `…\desktop-logs\agente-ordens.log`: `API local http://127.0.0.1:8765` em **14/12 16:42:50** e **15/12 09:24:58**.
+- `desktop/servidor.js:241` sobe o agente com `LECSOR_PORTA_LOCAL = servidorLocal.portaApi || 8765` (desde a
+  **0.6.10**); o `config.json` do bordo traz `portaApi: 8765` → o default `"8085"` **nunca** foi exercido.
+- O `URLError 10060/10065` é a rodada ao **LADO TERRA**, não a API local.
+
+Logo: **a 065, como escrita, não corrige defeito** — o default `8765` é robustez. O defeito de campo
+("o vivo `cam-…` fora do `mediamtx`") segue **sem correção instalada**.
+
+## O que a medição nova (15/12 10:36) mostra
+
+- `ligados.json` = `{}` e **nenhum** `ffmpeg` de vivo: agora não há vivo pedido — o defeito **não é reprodutível**
+  sem o dono mandar `LIGAR`. Os 2 `ffmpeg` que rodam são os GRAVADORES (`-f tee` → bloco + SRT `gravador-…`).
+- `ground/mediamtx.yml`: `"~^gravador-": {}` + `all_others: runOnAvailable: python ground/repasse.py $MTX_PATH`
+  — o `cam-…` **é aceito** (cai no `all_others`) e o repasse sobe ao terra. A config do `mediamtx` **não** é o bloqueio.
+- **Candidato MEDIDO à causa real:** `…\desktop-logs\api-erro.log` (14/12 17:30:12):
+  `Exception in thread Thread-2543 (_bombear)` → `File "…\ground\ingestao.py", line 665, in _bombear` →
+  `sqlite3.OperationalError: database is locked`. O `with conexao()` de `ingestao.py:661-668` **não** trata o
+  `OperationalError`: ele sobe, o `finally` roda `proc.wait()` e o thread **morre**. É o único erro medido no
+  caminho do vivo. **Não provado como a causa** — mas é o único candidato com medição.
+
+## Respostas (medidas, não inferidas)
+
+- **D1 (a porta local):** o agente **já** usava 8765 — a dúvida morre aqui.
+- **D2 (o vivo é a mesma causa?):** **NÃO.** O vivo não publica por outro caminho; o candidato é o
+  `database is locked` matando o `_bombear` do envio (`ingestao.py:665`), **não** a API local.
+
+## Escopo corrigido (para o dono decidir)
+
+O defeito real é **"o envio ao vivo morre e não volta"**, com 2 partes:
+1. **`_bombear` à prova de lock** — o `UPDATE` de `ingestao.py:661-668` passa a tratar `OperationalError`
+   (retry + `busy_timeout`) para o thread do vivo não morrer.
+2. **A reabertura** (064, `_reconciliar`) — já codada no `main` local, **não instalada** no bordo.
