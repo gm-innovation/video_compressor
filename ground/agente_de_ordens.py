@@ -133,8 +133,18 @@ def base_do_lado_terra() -> str:
 
 
 def base_local() -> str:
-    porta = (os.environ.get("LECSOR_PORTA_LOCAL") or os.environ.get("LECSOR_PORTA_API") or "8085").strip()
-    return f"http://127.0.0.1:{porta or '8085'}"
+    """A API local DESTA maquina — a porta vem da MESMA fonte do servidor (065).
+
+    Medido no bordo (15/12/2026): o `api.py` sobe como `api.py 8765` (`netstat`: `127.0.0.1:8765 LISTENING`) e
+    o agente falava com ele em **8085** — que e' o default do LADO TERRA, nao do bordo (`curl 127.0.0.1:8085`
+    -> `000`). A porta local passa a vir de `LECSOR_PORTA_LOCAL` -> `LECSOR_PORTA_API` -> **8765** (o mesmo
+    default de `ground/ferramentas.py:minha_porta()`); `LECSOR_PORTA_LOCAL` segue vencendo, como valvula.
+
+    NAO usar `minha_porta()` aqui: ela tambem varre `sys.argv` atras de um numero, e neste processo o `argv` e'
+    o do AGENTE (`--espera 5` viraria a porta 5).
+    """
+    porta = (os.environ.get("LECSOR_PORTA_LOCAL") or os.environ.get("LECSOR_PORTA_API") or "8765").strip()
+    return f"http://127.0.0.1:{porta or '8765'}"
 
 
 def _http(metodo: str, url: str, corpo: dict | None = None, token: str = "", timeout: float = 40.0):
@@ -993,7 +1003,9 @@ def principal() -> int:
         try:
             uma_rodada(base, local, token, emb, espera)
         except Exception as e:
-            _log(f"aviso: falha na rodada ({type(e).__name__}: {e})")
+            # 065: dizer QUAL lado falhou. A rodada comeca no TERRA (`ler_flag`); o erro da API LOCAL ja' sai com
+            # o proprio rotulo em `_chamar_local`. Sem isto, "falha na rodada" nao dizia de quem era a culpa.
+            _log(f"aviso: falha na rodada no LADO TERRA ({base}) — {type(e).__name__}: {e}")
             time.sleep(2)
         if uma_vez:
             return 0
