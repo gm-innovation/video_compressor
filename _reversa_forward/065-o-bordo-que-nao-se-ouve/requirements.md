@@ -8,6 +8,28 @@ medido em 15/12/2026 no bordo `DESKTOP-78DSH57`.
 **Estado:** requirements (antes da primeira linha de código — regra do Reversa).
 **Antecessor:** 064 (pausada nesta rodada) · **próximo:** clarify → plan → to-do.
 
+## ERRATA — a premissa dos itens 2 e 4 foi REFUTADA por medição (15/12/2026)
+
+A feature nasceu do achado **A001** do `audit` da 064, que **inferiu do CÓDIGO** (não mediu no runtime) que o
+agente falava com a API local em 8085. A medição direta do bordo (o log do próprio agente) **refuta**:
+
+- `…\resources\servidor\desktop-logs\agente-ordens.log`, linhas `2026-12-14 16:42:50` e `2026-12-15 09:24:58`:
+  `agente de ordens no ar: embarcacao bancada · lado terra http://187.127.60.250:8085 · API local http://127.0.0.1:8765`
+  — o agente **sempre** usou **8765**.
+- O motivo: o app sobe o agente com `LECSOR_PORTA_LOCAL = servidorLocal.portaApi || 8765`
+  (`desktop/servidor.js:241`, presente desde a **0.6.10** — `git log -S LECSOR_PORTA_LOCAL`), e o `config.json`
+  do bordo traz `servidorLocal.portaApi = 8765`. Logo o default `"8085"` de `base_local()` **nunca foi exercido**.
+- O `URLError 10060/10065` do log é a rodada ao **LADO TERRA** (`http://187.127.60.250:8085`) — não a API local
+  (que respondia em 8765). É uma janela de rede bordo↔terra, não o defeito desta feature.
+
+**Consequência:** o item **2** ("o agente fala com a API local em 8085") e o item **4** ("por isso a chamada
+local falha") estão **REFUTADOS**; a **DÚVIDA 2** está respondida — o vivo `cam-…` fora do `mediamtx` **não** é a
+mesma causa. A correção da 065 (o default `8085` → `8765` em `base_local()`) é robustez válida, mas **não
+corrige defeito nenhum**: o caminho real ("o vivo `cam-…` fora do `mediamtx`") está na **064** (`_reconciliar`),
+que **ainda não está instalada no bordo**. Pela regra do Reversa (achado novo que muda escopo volta ao plano),
+esta feature volta ao `clarify`.
+
+
 ## O que foi MEDIDO (a prova de cada item — nada estimado)
 
 | # | Item | Prova (`arquivo:linha` / medição de 15/12/2026) |

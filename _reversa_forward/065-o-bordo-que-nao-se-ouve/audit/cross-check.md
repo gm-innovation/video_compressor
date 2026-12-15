@@ -62,3 +62,15 @@ bater numa porta morta. Ficam **abertos de propósito** (declarados): T002 (P1, 
 T011 (release + instalação — depende do `git push`, barrado pelo gate de escopo) e T012 (o teste do dono). O único
 achado que pede **correção de texto** é o **A001** (a frase do `roadmap` sobre `minha_porta()`), que este skill
 não altera.
+
+
+## Adendo do auditor (15/12/2026) — a premissa da feature caiu
+
+Medição nova no bordo (`…\desktop-logs\agente-ordens.log`): o agente registra **`API local http://127.0.0.1:8765`**
+em 14/12 16:42:50 e 15/12 09:24:58 — ele **nunca** falou com 8085. O `desktop/servidor.js:241` sobe o agente com
+`LECSOR_PORTA_LOCAL = portaApi || 8765` (desde a 0.6.10) e o `config.json` do bordo tem `portaApi: 8765`.
+
+Isto **sobe o A001 para CRITICAL**: a premissa da 065 ("o agente não se ouve") era uma **inferência de código**,
+não uma medição — e a medição a refuta. A correção da 065 é um no-op em campo (o default nunca é exercido); o
+defeito real ("o vivo `cam-…` fora do `mediamtx`") é da 064 e continua **não instalado**. O veredito desta
+auditoria (fechado e provado) fica **invalidado na premissa** — a feature volta ao `clarify`.
