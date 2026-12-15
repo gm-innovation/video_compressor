@@ -1,0 +1,11 @@
+C:\Users\HAVOX\AppData\Local\Programs\LECSOR\resources\servidor\desktop-logs\api-erro.log (integral)
+
+Exception in thread Thread-2543 (_bombear):
+Traceback (most recent call last):
+  File "threading.py", line 1075, in _bootstrap_inner
+  File "threading.py", line 1012, in run
+  File "C:\Users\HAVOX\AppData\Local\Programs\LECSOR\resources\servidor\ground\ingestao.py", line 665, in _bombear
+    c.execute("""UPDATE ingestoes SET estado='no_ar', bitrate_saida_kbps=?, fps=?, velocidade=?,
+sqlite3.OperationalError: database is locked
+
+>>> 14/12/2026 17:30:12 (mtime do arquivo). O thread do vivo morre no lock do SQLite.

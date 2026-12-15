@@ -1,0 +1,26 @@
+# Vocabulário controlado de area/module/feature (semeado de _reversa_sdd/architecture.md e domain.md).
+# Só use valores daqui; fora disso, use `unclassified` e proponha o termo em Agent Notes.
+area:
+  - bordo
+  - terra
+  - transporte
+  - banco
+module:
+  - api-local
+  - api-terra
+  - mediamtx
+  - agente-de-ordens
+  - gravacao-continua
+  - envio-ao-vivo
+  - repasse
+  - licenca
+  - admin
+  - painel-do-bordo
+feature:
+  - vivo
+  - gravador
+  - radar
+  - ordem
+  - monitoracao
+  - config
+  - licenciamento

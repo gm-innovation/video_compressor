@@ -1,0 +1,7 @@
+Get-CimInstance Win32_Process -Filter "Name='ffmpeg.exe'"  (bordo, 15/12/2026 10:36)
+# 1) gravador da 345f
+ffmpeg -hide_banner -nostdin -rtbufsize 512M -f dshow -framerate 30 -video_size 1280x720 -i video=@device_pnp_\\?\usb#vid_345f&pid_2131&mi_00#6&f6953f7&0&0000#{65e8773d-...}\global -an -c:v h264_qsv -preset veryfast -b:v 1200k -maxrate 1200k -bufsize 2M -g 30 -pix_fmt nv12 -flags +global_header -f tee -map 0:v [f=segment:...]C\:/.../ground/hd/bloco-%Y%m%d-%H%M%S.mp4|[f=mpegts]srt\://127.0.0.1\:8890?...streamid=publish\:gravador-cam-...-345f-pid-2131-mi-00-6-f69
+# 2) gravador da 534d
+ffmpeg ... -c:v h264_qsv -b:v 800k ... [f=mpegts]srt\://127.0.0.1\:8890?...streamid=publish\:gravador-...-37f
+
+>>> Só os 2 GRAVADORES. Nenhum ffmpeg de envio ao vivo (o vivo).

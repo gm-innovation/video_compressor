@@ -1,0 +1,4 @@
+curl http://127.0.0.1:9997/v3/paths/list  (bordo, 15/12/2026 10:36)
+{"itemCount":2,"pageCount":1,"items":[{"name":"gravador-cam-device-pnp-usb-vid-345f-pid-2131-mi-00-6-f69","confName":"~^gravador-","ready":true,"readyTime":"2026-12-15T09:25:00.2685394-03:00","online":true,"tracks":["H264"],"tracks2":[{"codec":"H264","codecProps":{"width":1280,"height":720,"profile":"High","level":"3.2"}}],"readers":[],"inboundBytes":649103748,"bytesSent":0},{"name":"gravador-cam-device-pnp-usb-vid-534d-pid-2109-mi-00-6-37f","confName":"~^gravador-","ready":true,"readyTime":"2026-12-15T09:25:02.1741094-03:00","online":true,"tracks":["H264"],"tracks2":[{"codec":"H264","codecProps":{"width":1280,"height":720,"profile":"High","level":"3.2"}}],"readers":[],"inboundBytes":433018191,"bytesSent":0}]}
+
+>>> itemCount 2, todas gravador-...; NENHUMA path cam-... (o vivo).

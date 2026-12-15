@@ -1,0 +1,12 @@
+C:\Users\HAVOX\AppData\Local\Programs\LECSOR\resources\servidor\desktop-logs\agente-ordens.log (excertos)
+2026-12-15 08:23:24 flag: o desejo virou LIGAR - abri a camera cam-device-pnp-usb-vid-345f-pid-2131-mi-00-6-f69
+2026-12-15 08:23:36 flag: o desejo virou LIGAR - abri a camera cam-...-534d-pid-2109-mi-00-6-253
+2026-12-15 08:23:39 flag: o desejo virou LIGAR - abri a camera cam-...-534d-pid-2109-mi-00-6-37f
+2026-12-15 08:24:59 flag: o desejo virou PARAR - desliguei a camera cam-...-345f-pid-2131-mi-00-6-f69
+2026-12-15 08:25:00 flag: o desejo virou PARAR - desliguei a camera cam-...-534d-pid-2109-mi-00-6-253
+2026-12-15 08:33:57 flag: o desejo virou PARAR - desliguei a camera cam-...-534d-pid-2109-mi-00-6-37f
+2026-12-15 09:24:58 agente de ordens no ar: embarcacao bancada - lado terra http://187.127.60.250:8085 - API local http://127.0.0.1:8765
+
+>>> O agente ABRIU o vivo (LIGAR) e nenhuma path cam-... apareceu no mediamtx local.
+
+ligados.json (15/12/2026 10:36) = {}

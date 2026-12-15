@@ -1,0 +1,24 @@
+ground/ingestao.py (main local 8fb85ea) — o _bombear
+
+639 def _bombear(ident: int, proc: subprocess.Popen, log: Path):
+640     """Le o -progress do ffmpeg e mantem a tabela ingestoes atualizada."""
+...
+644     try:
+645         for linha in proc.stdout:
+...
+653             try:
+654                 taxa = float(re.sub(r"[^0-9.]", "", ultimo.get("bitrate", "0")) or 0)
+...
+659             except ValueError:
+660                 continue
+661             with conexao() as c:
+662                 ent = c.execute("SELECT bitrate_entrada_kbps FROM ingestoes WHERE id=?", (ident,)).fetchone()
+...
+665                 c.execute("""UPDATE ingestoes SET estado='no_ar', bitrate_saida_kbps=?, fps=?, velocidade=?,
+666                              tamanho_mb=?, duracao_s=?, corte_pct=?, atualizado_em=?, erro=NULL WHERE id=?""", ...)
+...
+680     finally:
+681         codigo = proc.wait()
+
+>>> O `with conexao()` (661) NAO trata `sqlite3.OperationalError`. O `try` de 653 so pega `ValueError`.
+>>> O erro sobe: o `finally` (680) roda `proc.wait()` (trava) e o thread MORRE.
