@@ -658,14 +658,19 @@ def _bombear(ident: int, proc: subprocess.Popen, log: Path):
                 dur = float(ultimo.get("out_time_us", "0") or 0) / 1e6
             except ValueError:
                 continue
-            with conexao() as c:
-                ent = c.execute("SELECT bitrate_entrada_kbps FROM ingestoes WHERE id=?", (ident,)).fetchone()
-                ent = (ent or {"bitrate_entrada_kbps": None})["bitrate_entrada_kbps"]
-                corte = round((1 - (taxa / ent)) * 100, 2) if ent and taxa else None
-                c.execute("""UPDATE ingestoes SET estado='no_ar', bitrate_saida_kbps=?, fps=?, velocidade=?,
-                             tamanho_mb=?, duracao_s=?, corte_pct=?, atualizado_em=?, erro=NULL WHERE id=?""",
-                          (round(taxa, 1), round(fps, 1), round(vel, 2), round(tam, 1), round(dur, 1),
-                           corte, agora(), ident))
+            # 064/T005 (BUG-20261215-S6IU): um lock transitorio do SQLite NAO pode derrubar o thread
+            # do envio — o dano e' perder o ACOMPANHAMENTO (e o registro da queda), nao o vivo.
+            try:
+                with conexao() as c:
+                    ent = c.execute("SELECT bitrate_entrada_kbps FROM ingestoes WHERE id=?", (ident,)).fetchone()
+                    ent = (ent or {"bitrate_entrada_kbps": None})["bitrate_entrada_kbps"]
+                    corte = round((1 - (taxa / ent)) * 100, 2) if ent and taxa else None
+                    c.execute("""UPDATE ingestoes SET estado='no_ar', bitrate_saida_kbps=?, fps=?, velocidade=?,
+                                 tamanho_mb=?, duracao_s=?, corte_pct=?, atualizado_em=?, erro=NULL WHERE id=?""",
+                              (round(taxa, 1), round(fps, 1), round(vel, 2), round(tam, 1), round(dur, 1),
+                               corte, agora(), ident))
+            except sqlite3.OperationalError as e:
+                print(f"[ingestao] {ident}: o banco travou no acompanhamento ({e})", flush=True)
             if time.time() - ultima_declaracao >= DECLARAR_CADA_S:
                 # em thread: a declaracao sai pela rede e o laco do ffmpeg nao pode parar por causa dela
                 ultima_declaracao = time.time()
@@ -680,25 +685,30 @@ def _bombear(ident: int, proc: subprocess.Popen, log: Path):
     finally:
         codigo = proc.wait()
         _redigir_log(log)
-        with conexao() as c:
-            r = c.execute("SELECT * FROM ingestoes WHERE id=?", (ident,)).fetchone()
-            if r and r["estado"] != "parado":
-                motivo = _motivo_da_falha(codigo, log, dict(r) if r is not None else {})
-                # o ffmpeg as vezes sai com codigo 0 sem ter codificado NADA (camera ja em uso, por
-                # exemplo): sem isso a tela pintava um quadro preto e nenhum aviso de erro.
-                # O "AND estado<>'parado'" e' atomico de proposito: quem desligou a camera pela tela
-                # marcou 'parado' e esse recado NAO pode ser sobrescrito por 'erro' (corrida real —
-                # a linha virava 'erro', o remetente achava que foi queda de rede e reabria sozinho).
-                c.execute("UPDATE ingestoes SET estado=?, erro=?, atualizado_em=? WHERE id=? AND estado<>'parado'",
-                          ("erro" if motivo else "fim", motivo, agora(), ident))
-            if r and (r["duracao_s"] or 0) >= 15:
-                c.execute("""INSERT INTO medicoes (valor, fonte, data, hardware_versao, comando)
-                             VALUES (?,?,?,?,?)""",
-                          (f"envio de video: entrada {r['bitrate_entrada_kbps'] or '?'} kbps -> saida "
-                           f"{r['bitrate_saida_kbps'] or '?'} kbps; corte {r['corte_pct'] if r['corte_pct'] is not None else '?'}%;"
-                           f" fps {r['fps'] or '?'}; {round(time.time()-inicio)} s no ar",
-                           f"ground/envios (log {Path(r['log']).name})", dt.date.today().isoformat(), hw(),
-                           f"ground/ingestao.py --fonte {r['fonte']} --bitrate {r['bitrate_alvo']}"))
+        # 064/T005 (BUG-20261215-S6IU): o REGISTRO da queda tem de sobreviver — quem, quando e o
+        # ultimo erro. O `with conexao()` nao tratava o lock e o thread morria ANTES de gravar.
+        try:
+            with conexao() as c:
+                r = c.execute("SELECT * FROM ingestoes WHERE id=?", (ident,)).fetchone()
+                if r and r["estado"] != "parado":
+                    motivo = _motivo_da_falha(codigo, log, dict(r) if r is not None else {})
+                    # o ffmpeg as vezes sai com codigo 0 sem ter codificado NADA (camera ja em uso, por
+                    # exemplo): sem isso a tela pintava um quadro preto e nenhum aviso de erro.
+                    # O "AND estado<>'parado'" e' atomico de proposito: quem desligou a camera pela tela
+                    # marcou 'parado' e esse recado NAO pode ser sobrescrito por 'erro' (corrida real —
+                    # a linha virava 'erro', o remetente achava que foi queda de rede e reabria sozinho).
+                    c.execute("UPDATE ingestoes SET estado=?, erro=?, atualizado_em=? WHERE id=? AND estado<>'parado'",
+                              ("erro" if motivo else "fim", motivo, agora(), ident))
+                if r and (r["duracao_s"] or 0) >= 15:
+                    c.execute("""INSERT INTO medicoes (valor, fonte, data, hardware_versao, comando)
+                                 VALUES (?,?,?,?,?)""",
+                              (f"envio de video: entrada {r['bitrate_entrada_kbps'] or '?'} kbps -> saida "
+                               f"{r['bitrate_saida_kbps'] or '?'} kbps; corte {r['corte_pct'] if r['corte_pct'] is not None else '?'}%;"
+                               f" fps {r['fps'] or '?'}; {round(time.time()-inicio)} s no ar",
+                               f"ground/envios (log {Path(r['log']).name})", dt.date.today().isoformat(), hw(),
+                               f"ground/ingestao.py --fonte {r['fonte']} --bitrate {r['bitrate_alvo']}"))
+        except sqlite3.OperationalError as e:
+            print(f"[ingestao] {ident}: o banco travou no fechamento ({e}) — a queda fica no log", flush=True)
         # ultimo recado ao lado terra: sem isto o lado terra ficaria com o MEIO do envio como se fosse
         # o envio inteiro (ex.: parado por queda do link e o declarado ainda dizendo "no ar")
         _declarar_envio(ident, "fim do envio")

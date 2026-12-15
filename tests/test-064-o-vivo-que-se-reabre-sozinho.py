@@ -108,18 +108,36 @@ def main() -> int:
            "1) fluxo publicado (ready + faixas) conta como NO AR")
     api.caminhos_do_mediamtx = lambda *a, **k: {"cam1": {"ready": False, "tracks": []}}
     exigir(api._fluxo_no_ar_neste_lado("cam1") is False, "1b) ready=False e' 'nao esta no ar'")
+    api.caminhos_do_mediamtx = lambda *a, **k: {"outra-path": {"ready": True}}
+    exigir(api._fluxo_no_ar_neste_lado("cam1") is False,
+           "1c) mediamtx RESPONDEU e a path esta' ausente -> 'nao esta no ar'")
     api.caminhos_do_mediamtx = lambda *a, **k: {}
-    exigir(api._fluxo_no_ar_neste_lado("cam1") is False, "1c) fluxo ausente e' 'nao esta no ar'")
-    exigir(api._fluxo_no_ar_neste_lado("") is False, "1d) sem fluxo nao mede nada")
+    exigir(api._fluxo_no_ar_neste_lado("cam1") is None,
+           "1d) nenhum mediamtx respondeu -> NAO MEDI (o timeout NAO vira queda)")
+    exigir(api._fluxo_no_ar_neste_lado("") is None, "1e) sem fluxo nao mede nada")
 
     # --- 2) o vigia NAO encerra a sessao cuja imagem JA' chega (o defeito medido) -------------------
-    tid = abre_sessao(con, "cam1", criada_h=-1, bat_h=0.0, termina_h=+0.5, estado="pedida")
+    tid = abre_sessao(con, "cam1", criada_h=-0.02, bat_h=0.0, termina_h=+0.5, estado="pedida")
     _ordem_entregue_hum(api, con, tid)
     api.caminhos_do_mediamtx = lambda *a, **k: {"cam1": {"ready": True, "tracks": ["H264"]}}
     api._vigiar_uma_vez()
     linha = con.execute("SELECT estado,motivo FROM transmissoes WHERE id=?", (tid,)).fetchone()
     exigir(linha["estado"] == "pedida",
-           f"2) a imagem no ar -> a sessao NAO e' encerrada por 'sem resposta' (estado={linha['estado']!r})")
+           f"2) a imagem no ar e a sessao DENTRO da janela -> NAO e' encerrada por 'sem resposta' "
+           f"(estado={linha['estado']!r})")
+    con.execute("DELETE FROM transmissoes")
+    con.execute("DELETE FROM ordens_do_bordo")
+    con.commit()
+
+    # --- 2b) a JANELA de recuperacao (T007): publicando ALEM dela, encerra pela regra e diz o motivo --
+    tid = abre_sessao(con, "cam1", criada_h=-1, bat_h=0.0, termina_h=+0.5, estado="pedida")
+    _ordem_entregue_hum(api, con, tid)
+    api.caminhos_do_mediamtx = lambda *a, **k: {"cam1": {"ready": True, "tracks": ["H264"]}}
+    api._vigiar_uma_vez()
+    linha = con.execute("SELECT estado,motivo FROM transmissoes WHERE id=?", (tid,)).fetchone()
+    exigir(linha["estado"] == "sem_sinal" and "janela" in (linha["motivo"] or ""),
+           f"2b) publicando ALEM da janela de {api.JANELA_RECUPERACAO_S}s a sessao encerra e o motivo diz "
+           f"a regra (estado={linha['estado']!r} motivo={(linha['motivo'] or '')[:60]!r})")
     con.execute("DELETE FROM transmissoes")
     con.execute("DELETE FROM ordens_do_bordo")
     con.commit()
@@ -212,6 +230,34 @@ def main() -> int:
     linhas = api.Handler._processos_do_bordo(_FakeBordo())
     exigir(linhas[0]["transmitindo"] is True and linhas[0]["estado"] == "transmitindo",
            f"7b) com a path no mediamtx a coluna volta para 'no ar' ({linhas[0]['estado'] if linhas else '?'})")
+
+    # --- 8) T001: a ausencia so' e' confirmada em 3 medicoes SEGUIDAS -------------------------------
+    ag._FALTA_SEGUIDA.clear()
+    r1 = ag._confirmar_ausencia("cam1", False)
+    r2 = ag._confirmar_ausencia("cam1", False)
+    r3 = ag._confirmar_ausencia("cam1", False)
+    exigir((r1, r2, r3) == (False, False, True),
+           f"8) a ausencia so' confirma na 3a medicao seguida ({r1},{r2},{r3})")
+    ag._FALTA_SEGUIDA.clear()
+    ag._confirmar_ausencia("cam1", None) or ag._confirmar_ausencia("cam1", False)
+    exigir(ag._confirmar_ausencia("cam1", False) is False,
+           "8b) um timeout (None) ZERA a serie: o timeout nao e' queda")
+
+    # --- 9) T004: o freio (espera 5/15/30/60 s e teto de 5 por camera em 10 min) --------------------
+    ag._FREIO.clear()
+    t0 = 1000.0
+    ok1, _ = ag._deixo_reabrir("cam1", t0)
+    ag._anotar_reabertura("cam1", t0)
+    ok2, motivo2 = ag._deixo_reabrir("cam1", t0 + 3)
+    ok3, _ = ag._deixo_reabrir("cam1", t0 + 6)
+    exigir(ok1 is True and ok2 is False and "espera" in motivo2 and ok3 is True,
+           f"9) a espera progressiva segura a reabertura ({ok1},{ok2},{ok3})")
+    ag._FREIO.clear()
+    for i in range(ag.TETO_REABERTURAS):
+        ag._anotar_reabertura("cam1", t0 + i)
+    ok4, motivo4 = ag._deixo_reabrir("cam1", t0 + 6)
+    exigir(ok4 is False and "teto" in motivo4,
+           f"9b) no teto de {ag.TETO_REABERTURAS} reaberturas em 10 min entra em cooldown ({motivo4})")
 
     print()
     if falhas:

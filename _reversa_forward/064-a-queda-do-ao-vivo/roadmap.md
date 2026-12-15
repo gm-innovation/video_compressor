@@ -3,7 +3,8 @@
 **Feature:** `064-a-queda-do-ao-vivo` · **Dono:** Alexandre · **Data da revisão:** 15/12/2026
 **Prioridade máxima do dono:** *voltar a funcionar normalmente, sem desconectar câmera fora das regras.*
 **Números FECHADOS pelo dono (15/12/2026)** — ver a tabela abaixo; a implementação não os escolhe.
-**Estado:** `plan` (revisado). O código de T001/T002/T004/T007/T009 já está no `main` LOCAL, mas a revisão
+**Estado:** `implementado` (15/12/2026) — F1, F2 e F3 escritas e provadas nas suítes; `faltam T013/T014/T015` (bordo + dono).
+**Estado (histórico da revisão):** `plan` (revisado). O código de T001/T002/T004/T007/T009 já está no `main` LOCAL, mas a revisão
 **muda o requisito** — as caixas desses itens voltam a `[ ]` até a prova NOVA. **Nada de código** até o
 `CONTINUAR` do dono.
 

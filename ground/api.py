@@ -689,6 +689,28 @@ SEGUNDOS_SEM_BORDO = 180
 AVISO_SEGUNDOS = 60
 SEGUNDOS_ENTREGA_LENTA = 90        # a ordem foi entregue e a maquina nunca contou o que houve
 
+# 064/T007 (dono, 15/12/2026): a publicacao isenta a sessao de `sem_sinal` — mas COM JANELA. Sem teto, a
+# sessao ficava zumbi (o bordo publicava e ela nunca era encerrada); passada a janela, encerra pela regra.
+JANELA_RECUPERACAO_S = 180        # alinhada com SEGUNDOS_SEM_BORDO (o bordo mudo)
+
+
+def _dentro_da_janela_de_recuperacao(t: dict, agora: dt.datetime) -> bool:
+    """A publicacao isenta a sessao de `sem_sinal` por no maximo JANELA_RECUPERACAO_S (064/T007).
+
+    A janela conta da idade da sessao (`criada_em`). Fora dela, a regra de sempre vale: encerra por
+    `sem_sinal` e o motivo diz QUAL regra disparou.
+    """
+    criada = str(t.get("criada_em") or "")
+    if not criada:
+        return False
+    try:
+        quando = dt.datetime.fromisoformat(criada.replace("Z", "+00:00"))
+    except ValueError:
+        return False
+    if quando.tzinfo is None:
+        quando = quando.replace(tzinfo=dt.timezone.utc)
+    return (agora - quando) <= dt.timedelta(seconds=JANELA_RECUPERACAO_S)
+
 
 def em_iso(quando=None) -> str:
     """Carimbo ISO-8601 UTC (com offset) — o MESMO formato nas tabelas novas."""
@@ -3140,8 +3162,11 @@ def ler_desejo_e_estado(embarcacao_id: str) -> list[dict]:
     return desejos
 
 
-def _fluxo_no_ar_neste_lado(fluxo_id: str) -> bool:
-    """A imagem deste fluxo JA' chega neste lado (064)? Medido no mediamtx — nunca suposto.
+def _fluxo_no_ar_neste_lado(fluxo_id: str):
+    """A imagem deste fluxo JA' chega neste lado (064)? TRUE/FALSE/NONE — medido, nunca suposto.
+
+    Os TRES estados (dono, 15/12/2026): `True` = publicacao viva provada; `False` = o mediamtx respondeu
+    e o fluxo NAO esta' nele; `None` = nao consegui medir (o timeout NAO vira queda).
 
     O vigia (`_vigiar_uma_vez`) encerrava a sessao `pedida` como `sem_sinal` quando o bordo nao contava
     `atendida_em` — mas o bordo PODE estar publicando (medido em 14/12/2026: `ordens_do_bordo` com
@@ -3150,12 +3175,17 @@ def _fluxo_no_ar_neste_lado(fluxo_id: str) -> bool:
     """
     ident = str(fluxo_id or "").strip()
     if not ident:
-        return False
+        return None
     try:
-        p = caminhos_do_mediamtx().get(ident) or {}
-        return bool(p.get("ready")) and bool(p.get("tracks") or p.get("bytesReceived"))
+        mt = caminhos_do_mediamtx()
     except Exception:  # noqa: BLE001  (nao medir nunca pode derrubar o vigia)
-        return False
+        return None
+    if not mt:
+        # 064/T007b (dono, 15/12/2026): nenhum mediamtx respondeu = NAO MEDI. "Nao medi" nunca e' "nao
+        # esta' no ar" — devolver `False` aqui fazia o timeout virar queda.
+        return None
+    p = mt.get(ident) or {}
+    return bool(p.get("ready")) and bool(p.get("tracks") or p.get("bytesReceived"))
 
 
 def _vigiar_uma_vez(agora: dt.datetime | None = None) -> dict:
@@ -3243,10 +3273,12 @@ def _vigiar_uma_vez(agora: dt.datetime | None = None) -> dict:
         # 064 (a queda do ao vivo): se a imagem JA' chega neste lado (o fluxo esta' publicado no
         # mediamtx), a sessao NAO e' encerrada por "sem resposta" — encerrar a tela de quem esta' vendo
         # a imagem por um canal que o bordo nao responde e' exatamente o defeito medido (14/12/2026).
-        if _fluxo_no_ar_neste_lado(str(t.get("fluxo_id") or "")):
+        if _fluxo_no_ar_neste_lado(str(t.get("fluxo_id") or "")) is True and \
+                _dentro_da_janela_de_recuperacao(t, agora):
             continue
         if            fechar_transmissao(t["id"], "sem_sinal",
-                               "a maquina de captura nao concluiu o pedido (sem resposta)"):
+                               "a maquina de captura nao concluiu o pedido (sem resposta)"
+                               f" — a janela de recuperacao de {JANELA_RECUPERACAO_S} s acabou"):
             feitas["sem_resposta"].append(t["id"])
     # A RECARGA NAO E' SAIDA: o pedido de saida que a tela mandou no `pagehide` so' vale se a tela NAO
     # voltar dentro da carencia — a pagina RECARREGADA bate ponto e cancela (`cancelar_saida`). Quem nao
@@ -8227,8 +8259,12 @@ class Handler(SimpleHTTPRequestHandler):
             # porque so' lia a ordem — o dono (14/12/2026) via a coluna "Transmitindo" do radar de oleo
             # mentindo. Aqui a coluna passa a ser o MESMO que a tela do terra ve': a path no mediamtx.
             p["desejo"] = True
-            p["transmitindo"] = _fluxo_no_ar_neste_lado(fluxo)
-            if not p["transmitindo"]:
+            medido = _fluxo_no_ar_neste_lado(fluxo)
+            p["transmitindo"] = bool(medido)
+            if medido is None:
+                p["observacao"] = ("o cliente/admin mandou ligar (ligados.json), mas nao consegui medir "
+                                   "o mediamtx desta maquina agora — sem medida")
+            elif not medido:
                 p["observacao"] = ("o cliente/admin mandou ligar (ligados.json), mas a imagem NAO esta "
                                    "chegando no mediamtx desta maquina (medido agora)")
             p["desde"] = x.get("desde") or ""

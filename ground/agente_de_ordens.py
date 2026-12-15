@@ -337,11 +337,13 @@ def _no_ar_medido(fluxo_id: str):
     porta = (os.environ.get("LECSOR_PORTA_API_MEDIAMTX") or "9997").strip()
     # 064: um SOLUCO do mediamtx local (medido no bordo em 14/12/2026: `TimeoutError: timed out` a
     # cada rodada, justo na sequencia de uma queda) nao pode virar "sem medida" — a medida ficava cega
-    # e o aviso enchia o log. Duas tentativas, com folga maior e uma espera curta entre elas.
+    # e o aviso enchia o log. Duas tentativas, com uma espera curta entre elas. O timeout LOCAL e' de
+    # 2 s (064/T001, dono em 15/12/2026): com 10 s x2 o pior caso da medida (~21,5 s) nao cabe nos 30 s
+    # de recuperacao prometidos.
     itens, ultimo = None, None
     for tentativa in range(2):
         try:
-            with urllib.request.urlopen(f"http://127.0.0.1:{porta}/v3/paths/list", timeout=10) as f:
+            with urllib.request.urlopen(f"http://127.0.0.1:{porta}/v3/paths/list", timeout=2) as f:
                 itens = json.loads(f.read() or b"{}").get("items") or []
             break
         except Exception as e:  # noqa: BLE001  (sem mediamtx nesta maquina: nao derruba o atendimento)
@@ -360,6 +362,50 @@ def _no_ar_medido(fluxo_id: str):
     return False
 
 
+AUSENCIA_CONFIRMADA_N = 3        # 064/T001 (dono, 15/12/2026): 3 medicoes seguidas, 1 por ciclo
+_FALTA_SEGUIDA: dict[str, int] = {}
+
+
+def _confirmar_ausencia(fluxo_id: str, medido) -> bool:
+    """A serie de ausencias (064/T001): so' `False` conta, e so' vale depois de AUSENCIA_CONFIRMADA_N.
+
+    Um unico `False` — ou um timeout (`None`) — NAO e' queda: `True` e `None` zeram a serie.
+    """
+    if medido is False:
+        _FALTA_SEGUIDA[fluxo_id] = _FALTA_SEGUIDA.get(fluxo_id, 0) + 1
+        return _FALTA_SEGUIDA[fluxo_id] >= AUSENCIA_CONFIRMADA_N
+    _FALTA_SEGUIDA.pop(fluxo_id, None)
+    return False
+
+
+# 064/T004 (dono, 15/12/2026): o FREIO da reabertura — espera 5/15/30/60 s e teto de 5 por camera em 10
+# min. O ciclo e' de 2 s: sem freio, a camera presa era reaberta a cada 2 s (o vai-e-vem que o dono viu).
+ESPERA_PROGRESSIVA = (5.0, 15.0, 30.0, 60.0)
+TETO_REABERTURAS = 5
+JANELA_TETO_S = 600.0
+_FREIO: dict[str, dict] = {}
+
+
+def _deixo_reabrir(cam_id: str, agora: float) -> tuple[bool, str]:
+    """O freio deixou reabrir agora? (a resposta e o motivo, para o log)."""
+    f = _FREIO.setdefault(cam_id, {"tentativas": [], "proxima": 0.0})
+    f["tentativas"] = [x for x in f["tentativas"] if agora - x < JANELA_TETO_S]
+    if len(f["tentativas"]) >= TETO_REABERTURAS:
+        return False, (f"o teto de {TETO_REABERTURAS} reaberturas em {JANELA_TETO_S / 60:.0f} min "
+                       f"foi atingido — cooldown")
+    if agora < f["proxima"]:
+        return False, (f"a espera progressiva da reabertura ainda nao venceu "
+                       f"(faltam {f['proxima'] - agora:.0f} s)")
+    return True, ""
+
+
+def _anotar_reabertura(cam_id: str, agora: float) -> None:
+    """Registra a reabertura no freio: a proxima espera e' a da serie (5/15/30/60 s)."""
+    f = _FREIO.setdefault(cam_id, {"tentativas": [], "proxima": 0.0})
+    f["tentativas"].append(agora)
+    f["proxima"] = agora + ESPERA_PROGRESSIVA[min(len(f["tentativas"]) - 1, len(ESPERA_PROGRESSIVA) - 1)]
+
+
 def aplicar_flag(cameras: list, local: str, base: str, token: str, emb: str) -> dict:
     """Compara a flag de terra com o que ESTA' no ar aqui e age so' na diferenca. Nunca finge sucesso."""
     acoes, reais = [], []
@@ -370,14 +416,24 @@ def aplicar_flag(cameras: list, local: str, base: str, token: str, emb: str) -> 
             continue
         fluxo_ligado = _ligado(cam_id)
         reconciliado = False
+        # 064/T001 (dono, 15/12/2026): UMA medicao por camera por ciclo — antes o `aplicar_flag` media
+        # duas vezes e o pior caso passava de 40 s num ciclo de 2 s.
+        medido = _no_ar_medido(fluxo_ligado) if fluxo_ligado else None
+        ausente_confirmado = _confirmar_ausencia(fluxo_ligado, medido) if fluxo_ligado else False
         if desejo == "ligar" and fluxo_ligado:
             # 064 (D1 do dono): o `LIGADOS` diz "aberto" — mas quem manda e' a MEDICAO. Se a path do
             # vivo sumiu do `mediamtx` (o `ffmpeg` morreu), reabre: "reconectar o mais rapido possivel".
             # A folga de 20 s evita o vaivem enquanto o vivo novo ainda esta' publicando.
             desde = float((LIGADOS.get(fluxo_ligado) or {}).get("desde") or 0)
-            if (time.time() - desde) > 20 and _no_ar_medido(fluxo_ligado) is False:
-                fluxo_ligado = _reconciliar(cam_id, local, fluxo_ligado)
-                reconciliado = bool(fluxo_ligado)
+            if (time.time() - desde) > 20 and ausente_confirmado:
+                # 064/T004 (dono, 15/12/2026): o FREIO antes de reabrir. Neste ramo o desejo ainda e'
+                # "ligar" e o `_ligado` ja' conferiu o estado gravado (a sessao continua valida).
+                libero, motivo = _deixo_reabrir(cam_id, time.time())
+                if libero:
+                    fluxo_ligado = _reconciliar(cam_id, local, fluxo_ligado)
+                    reconciliado = bool(fluxo_ligado)
+                else:
+                    _log(f"reconciliacao: NAO reabri a camera {cam_id} — {motivo}")
         if desejo == "ligar" and not fluxo_ligado:
             s, r = _chamar_local(local, "iniciar", cam_id)
             if s == 200 and not r.get("erro"):
@@ -408,7 +464,15 @@ def aplicar_flag(cameras: list, local: str, base: str, token: str, emb: str) -> 
         # radar ficou `no_ar` aqui com a tela preta e nenhum publish no terra (medido: 13:54).
         # Recem-reconciliado: a path do vivo novo leva um instante para aparecer no mediamtx — nao
         # medir agora (None) evita contar "erro" no intervalo que separa a reabertura da publicacao.
-        no_ar_medido = None if reconciliado else (_no_ar_medido(fluxo_agora) if fluxo_agora else None)
+        # 064/T001: reusa a MEDICAO deste ciclo; so' o fluxo NOVO (recem-reconciliado) mede de novo.
+        if reconciliado:
+            no_ar_medido = None
+        elif fluxo_agora and fluxo_agora == fluxo_ligado:
+            no_ar_medido = medido
+        elif fluxo_agora:
+            no_ar_medido = _no_ar_medido(fluxo_agora)
+        else:
+            no_ar_medido = None
         ultima = [a for a in acoes if a["camera_id"] == cam_id and not a.get("ok")]
         if fluxo_agora and no_ar_medido is False:
             estado = "erro"
@@ -485,6 +549,7 @@ def _reconciliar(cam_id: str, local: str, fluxo_ligado: str) -> str:
         if fluxo != fluxo_ligado:
             LIGADOS.pop(fluxo_ligado, None)
         _salvar_ligados()
+        _anotar_reabertura(cam_id, time.time())
         _log(f"reconciliacao: o vivo {fluxo_ligado} tinha morrido (sem publish no mediamtx local) "
              f"— reabri ({fluxo})")
         return fluxo
