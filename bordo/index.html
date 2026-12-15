@@ -1056,7 +1056,7 @@ function pintarPainel(d, s) {
         : 'nenhuma câmera marcada para gravar'),
     ac.lista.length ? Math.round(100 * gravando.length / ac.lista.length) : null));
 
-  /* 3) TRANSMITINDO AGORA — o vivo que o cliente (ou o admin) pediu. */
+  /* 3) TRANSMITINDO AGORA — o vivo que esta' DE VERDADE no ar (o servidor mede a path no mediamtx; 064). */
   painel.appendChild(tile('Transmitindo agora', transmite.length + ' de ' + cameras, 'câmeras',
     transmite.length ? 'ok' : 'neutro',
     transmite.length ? nomesDe(transmite, 'rotulo')
@@ -1132,8 +1132,9 @@ function pintarRail(d, s) {
     // TRANSMITINDO
     const ct = document.createElement('td');
     const estadoI = String((i && i.estado) || '').toLowerCase();
-    /* Quem manda no "transmitindo" e' o PROCESSO (a mesma fonte do tile la' em cima): o `individual` so'
-       entra quando nao ha processo. Assim a rail e o numero grande nunca se contradizem. */
+    /* Quem manda no "transmitindo" e' o PROCESSO (a mesma fonte do tile la' em cima) — e desde a 064 o
+       servidor do bordo MEDE a path no mediamtx, em vez de ler so' a ordem do `ligados.json`. O
+       `individual` so' entra quando nao ha processo. Assim a rail e o numero grande nunca se contradizem. */
     let noAr = false;
     if (p) { noAr = !!TRANSMITINDO[p.estado]; }
     else if (i) {

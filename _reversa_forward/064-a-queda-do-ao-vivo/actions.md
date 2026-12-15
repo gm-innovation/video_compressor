@@ -32,7 +32,7 @@ Cada linha termina no checkbox do Reversa. As chaves fecham na ordem; nenhum `[X
 
 | ID | Ação | Onde | Fase | Prio | Feito |
 |---|---|---|---|---|---|
-| T009 | O painel do bordo (`bordo/index.html:1140`) e o admin mostram o estado **medido** (o `mediamtx`), não só o processo | `bordo/index.html` + `admin/` | 4 | P1 | [ ] |
+| T009 | O painel do bordo mostra o estado **medido** (a path no `mediamtx`), não só a ordem do `ligados.json` | `ground/api.py` (`_processos_do_bordo`) + `bordo/index.html` | 4 | P1 | [X] |
 | T010 | Investigar por que o desejo do Radar oscila (`LIGAR`/`PARAR` repetidos de 16:52 a 17:11) — quem liga/desliga em sequência | `ground/` + bordo | 4 | P1 | [ ] |
 | T011 | Se o Radar voltar a cair sozinho com os itens acima, abrir item próprio com a medição | Reversa | 4 | P2 | [ ] |
 

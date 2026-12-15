@@ -194,6 +194,25 @@ def main() -> int:
     exigir(medido is True and m["i"] == 2,
            f"6) o timeout do mediamtx e' REPETIDO e a 2a tentativa MEDE ({medido}, tentativas={m['i']})")
 
+    # --- 7) o painel do bordo: "transmitindo" e' a MEDIDA, nao o desejo (o `ligados.json`) ----------
+    class _FakeBordo:
+        def _no_ar_do_bordo(self):
+            return [{"fluxo": "cam-1", "camera_id": "cam1", "desde": "", "ordem": ""}]
+
+        def _gravacoes_do_bordo(self):
+            return []
+
+    api._fluxo_no_ar_neste_lado = lambda f: False
+    linhas = api.Handler._processos_do_bordo(_FakeBordo())
+    exigir(len(linhas) == 1 and linhas[0]["transmitindo"] is False and linhas[0]["desejo"] is True
+           and linhas[0]["estado"] == "parado",
+           "7) o painel diz 'parado' quando o `ligados.json` diz ligado mas o mediamtx nao tem a path"
+           f" ({linhas[0]['estado'] if linhas else 'sem linha'})")
+    api._fluxo_no_ar_neste_lado = lambda f: True
+    linhas = api.Handler._processos_do_bordo(_FakeBordo())
+    exigir(linhas[0]["transmitindo"] is True and linhas[0]["estado"] == "transmitindo",
+           f"7b) com a path no mediamtx a coluna volta para 'no ar' ({linhas[0]['estado'] if linhas else '?'})")
+
     print()
     if falhas:
         print(f"VERMELHO — {len(falhas)} ponto(s) falhou/ falharam:")

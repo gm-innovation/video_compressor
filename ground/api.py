@@ -8220,8 +8220,17 @@ class Handler(SimpleHTTPRequestHandler):
                                                 "hd": None, "observacao": ""})
 
         for x in self._no_ar_do_bordo():
-            p = _pega(str(x.get("fluxo") or ""), str(x.get("camera_id") or ""))
-            p["transmitindo"] = True
+            fluxo = str(x.get("fluxo") or "")
+            p = _pega(fluxo, str(x.get("camera_id") or ""))
+            # A MEDIDA, nao o desejo (064). O `ligados.json` e' o que o cliente/admin MANDOU subir; quando o
+            # vivo morre (o `ffmpeg` cai e o mediamtx fica sem a path) o painel continuava dizendo "no ar"
+            # porque so' lia a ordem — o dono (14/12/2026) via a coluna "Transmitindo" do radar de oleo
+            # mentindo. Aqui a coluna passa a ser o MESMO que a tela do terra ve': a path no mediamtx.
+            p["desejo"] = True
+            p["transmitindo"] = _fluxo_no_ar_neste_lado(fluxo)
+            if not p["transmitindo"]:
+                p["observacao"] = ("o cliente/admin mandou ligar (ligados.json), mas a imagem NAO esta "
+                                   "chegando no mediamtx desta maquina (medido agora)")
             p["desde"] = x.get("desde") or ""
             p["ordem"] = x.get("ordem") or ""
 
