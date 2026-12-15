@@ -28,7 +28,7 @@ em SRT; o **terra** (VPS/cliente) recebe, publica WebRTC/HLS e serve as telas de
 | Envio p/ VPS (bancada) | `ground/enviar_para_vps.py` | supervisor de webcam → SRT | 🟢 |
 | Agente de bordo (bancada) | `board/agent.py` | codifica N câmeras + watchdog + telemetria | 🟢 |
 | Analytics | `analytics/agente.py`, `detector.py`, `rastreador.py` | detecção ONNX YOLOv10n + contagem/zona | 🟢 |
-| Aplicativo Windows | `desktop/main.js`, `desktop/servidor.js` | Electron; sobe API+mediamtx do próprio pacote | 🟢 |
+| Aplicativo Windows (LEGADO) | `desktop/main.js`, `desktop/servidor.js` | Electron; substituído por bordo autônomo (board/ + bordo/) | 🟢 |
 | Publicação de releases | `tools/publicar-releases.py` (803 l.) | publica instaladores no GitHub | 🟢 |
 | Smoke | `tools/smoke/*.py` | jornadas J1–J10 com medida real | 🟢 |
 
@@ -37,7 +37,7 @@ em SRT; o **terra** (VPS/cliente) recebe, publica WebRTC/HLS e serve as telas de
 1. Boot do terra: `ground/api.py:inicializar()` (`api.py:2510`) aplica `db/schema*.sql`, migra papel
    (`db/migracao-tecnico.sql`, `db/migracao-observador.sql`) e sobe threads (`vigiar_transmissoes`,
    `_gravador_em_loop`, `api.py:2471`/`:2481`). 🟢
-2. Boot do bordo: o app Electron sobe `ground/api.py` local + mediamtx (`desktop/servidor.js:1`); o app
+2. Boot do bordo: o agente `board/agent.py` sobe `ground/api.py` local + mediamtx; o app
    varre os dispositivos e publica o cadastro (`ground/repasse.py:237 publicar_cadastro`). 🟢
 3. Cliente pede transmissão em `/app` → terra enfileira ordem (`api.py:659 enfileirar_ordem`,
    tabela `ordens_do_bordo` em `db/schema-transmissao.sql:38`). 🟢

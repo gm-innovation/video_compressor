@@ -21,15 +21,15 @@ código/SQL (ex.: `db/schema-fase7.sql:1-16`). O sistema está em operação rea
 
 - **Servidor/API:** Python 3 — `ground/api.py` (7.209 linhas) é o único servidor HTTP, rodando tanto no
   bordo (local) quanto no terra (`ground/api.py:1`). 🟢
-- **Aplicativo desktop:** Electron — `desktop/main.js`, `desktop/servidor.js` sobem a API + mediamtx do
-  próprio pacote (`desktop/servidor.js:1`). 🟢
+- **Aplicativo desktop (LEGADO):** Electron — `desktop/main.js`, `desktop/servidor.js` (substituído
+  pelo bordo autônomo `board/agent.py` + `bordo/`). 🟢
 - **Mídia:** ffmpeg/ffprobe embutidos (`tools/ffmpeg/`) e mediamtx v1.21.3 (`README.md:13,359`). 🟢
 - **Banco de operação:** SQLite (`db/pipeline.db`), schema em `db/schema*.sql` e migrações
   `db/migracao-*.sql`. 🟢
 - **Nuvem:** Supabase/Postgres com RLS e Edge Function de ingestão de telemetria
   (`supabase/migrations/20261109140000_pipeline_telemetria.sql:1`). 🟢
-- **Fronts:** HTML/CSS/JS estáticos em `app/` (cliente), `admin/` (operação), `bordo/`, `entrada/`
-  (login único), `portal/`, `licenca/` (`entrada/index.html:5`, `app/index.html:5`, `admin/index.html:5`). 🟢
+- **Fronts:** HTML/CSS/JS estáticos em `app/` (cliente), `admin/` (operação), `bordo/`, `licenca/`.
+  `entrada/` (login único) e `portal/` são LEGADO. (`app/index.html:5`, `admin/index.html:5`). 🟢
 
 **Bordo:** API local + mediamtx local + agentes (`agente_de_ordens`, `gravacao_continua`, analytics). O
 `runOnReady` do mediamtx dispara o **repasse** (`ground/repasse.py:1`), que reenvia o fluxo comprimido ao
@@ -130,14 +130,14 @@ Arquivos transversais: `ground/licenca.py` (licença), `ground/api.py` (núcleo)
   Python portátil — não se instala Python, não se copia repositório e não se edita JSON
   (`INSTALAR-PC-DE-CAPTURA.md:9-13`). 🟢
 - **Um aplicativo só** desde a `0.6.0`: a tela que abre é a do papel de quem entra — cliente → `/app`,
-  operação/admin → `/admin`, técnico → `/` (`INSTALAR-PC-DE-CAPTURA.md:5-7`, `entrada/index.html:5`). 🟢
+  operação/admin → `/admin`, técnico → `/` (`INSTALAR-PC-DE-CAPTURA.md:5-7`). Roteamento LEGADO via `entrada/index.html:5`. 🟢
 - **Licença na ativação:** instalar o app no PC de captura e inserir a chave já liga à empresa/embarcação
   cadastradas (`db/schema-fase7.sql:1-8`). 🟢
 - **Publicação de releases:** `tools/publicar-releases.py` (803 linhas) + `tools/publicar-releases.sh`;
   releases até `0.32.0` (`VERSION:1`, `git log`). 🟢
-- **Auto-update:** o app verifica e baixa atualização sozinho; `desktop/configuracao.js` e
-  `desktop/main.js` tratam versão e avisos (`README.md:141-145`). 🟢
-- **Empacotamento do servidor:** `desktop/baixar-servidor.sh` (`README.md:359`). 🟢
+- **Auto-update (LEGADO):** o app desktop verificava e baixava atualização; `desktop/configuracao.js` e
+  `desktop/main.js` tratavam versão e avisos — funcionalidade substituída pelo bordo autônomo. 🟢
+- **Empacotamento do servidor (LEGADO):** `desktop/baixar-servidor.sh` (`README.md:359`). 🟢
 - **Deploy na VPS:** citado nos commits (`... deploy 200/200/200/200 na VPS ...`), mas o passo a passo não
   foi verificado nesta sessão. 🔴
 

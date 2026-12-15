@@ -10,7 +10,7 @@ cadastro, saúde, configuração e ordens) (`README.md:176`, `ground/agente_de_o
 - **Aplicativo desktop:** Electron (`desktop/main.js`, `desktop/servidor.js`). 🟢
 - **Mídia:** ffmpeg/ffprobe (embutidos) + mediamtx v1.21.3 (`README.md:13,359`). 🟢
 - **Banco de operação:** SQLite (`db/pipeline.db`); **nuvem:** Supabase/Postgres (RLS + Edge Function). 🟢
-- **Fronts:** HTML/CSS/JS estáticos (`app/`, `admin/`, `bordo/`, `entrada/`, `portal/`, `licenca/`). 🟢
+- **Fronts:** HTML/CSS/JS estáticos (`app/`, `admin/`, `bordo/`, `licenca/`). `entrada/` e `portal/` são LEGADO. 🟢
 
 ## Containers e comunicação
 - Bordo: API local (`ground/api.py`) + mediamtx local + agentes (`agente_de_ordens`, `gravacao_continua`,

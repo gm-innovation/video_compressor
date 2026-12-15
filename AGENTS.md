@@ -43,3 +43,29 @@ Antes de criar, modificar ou apagar qualquer arquivo fora das pastas próprias d
 - `allowLegacyEdits: true` com `allowedPaths` vazio ou ausente: projeto liberado; avise uma vez por sessão que a liberação é irrestrita.
 
 Nunca crie nem edite `.reversa/reversa-config.json` por iniciativa própria: pedido na conversa não é liberação implícita, alterações nesse arquivo são ato exclusivo do usuário.
+
+## REGRA PERMANENTE (dono, 15/12/2026) — apps vivos e legado descontinuado
+
+**Válida para TODAS as sessões, TODOS os perfis, antes de qualquer ação no repo.**
+
+### Apps VIVOS (os únicos que existem)
+
+| App | Função | Onde |
+|-----|--------|------|
+| **bordo/board** (captura) | PC de captura autônomo: comprime câmeras, publica SRT, watchdog | `board/agent.py`, `bordo/` (painel informativo local) |
+| **ground** (terra) | Recepção, distribuição, API, VPS | `ground/` (API + mediamtx + agentes) |
+
+### WEB (via VPS :8085, não são apps instaláveis)
+
+| Rota | Quem usa |
+|------|----------|
+| `/admin` | Operação/administração |
+| `/app` | Cliente |
+
+### LEGADO DESCONTINUADO — não abrir, não ler para decidir, não testar, não corrigir, não citar como app atual
+
+- `desktop/` — Electron (main.js, servidor.js, package.json, configuração.js, construção de instaladores)
+- `entrada/` — tela de login único
+- `portal/` — front do operador (Enviar vídeo)
+
+**A regra é permanente:** as pastas acima são referência histórica. O produto hoje é bordo (captura) + ground (terra) + web /admin e /app na VPS.

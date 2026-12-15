@@ -7,7 +7,7 @@ o caminho completo **bordo → terra → tela** rodando na bancada com vídeo pr
 - `bench/`  — scripts de medição (corte de banda, VMAF, latência, benchmark de encode)
 - `board/`  — agente de bordo: codifica N câmeras, publica em SRT, watchdog e telemetria
 - `ground/` — lado terra: mediamtx (SRT → WebRTC/HLS/RTSP) + API/banco do acompanhamento
-- `portal/` — front do operador (fluxos ao vivo por WebRTC/WHEP) + módulo de acompanhamento
+- `portal/` — LEGADO (era front do operador — substituído por /admin e /app na VPS :8085)
 - `db/`     — schema/migrations e o banco local da bancada (SQLite)
 - `tests/`  — testes automatizados
 - `tools/`  — binários de bancada (mediamtx v1.21.3 windows_amd64)
