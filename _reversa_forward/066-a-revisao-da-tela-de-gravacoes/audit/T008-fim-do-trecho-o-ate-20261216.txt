@@ -1,0 +1,46 @@
+T008 — O FIM DO TRECHO (o `até`): FECHA NO `até` CERTO, SEM O "AGORA" INVADIR
+Medido em 16/12/2026, na prova `tests/e2e-gravacoes-por-embarcacao.py`, papel CLIENTE (web, VPS:8085).
+
+A REGRA
+  o trecho marcado na fita é o que o cliente pede: os blocos que COBREM `de`..`ate`
+  (`minutosDaSelecao` = `ceil(ate) - floor(de)`, `app/app.js:1201-1207`) — e a terra corta a janela em
+  `[de, de+minutos)` (`_blocos_do_intervalo`, `ground/api.py:3048-3064`). O "agora" NÃO entra no pedido.
+
+O CATALOGO DA PROVA (na câmera EM FOCO na tela do cliente: `cam-a-cam1`, tipo "camera")
+  5 blocos de 1 min, de propósito com **2 DEPOIS do `até`**:
+  **17:53 · 17:54 · 17:55** (cobrindo) + **17:58 · 17:59** (depois do `até`, antes do agora)
+
+MEDIDO — A MARCAÇÃO
+  arrasto na fita: `S.selecao = {de: 1073.5, ate: 1075.5}` = **17:53:30 → 17:55:30**
+  rótulo da tela: **"Trecho marcado: 17:53:30 → 17:55:30 (3 min)"**
+  botões: `assistir dali` · **`baixar o trecho (3 min)`** · `limpar`
+
+MEDIDO — O PEDIDO QUE A TELA DISPARA (clique no "baixar o trecho")
+  `S.intervalo = {de: "2026-12-16T17:53:00Z", camera_id: "cam-a-cam1", **minutos: 3**, dia: "2026-12-16",
+                  ok: true, chave: "180c8867d18b6e85", **total: 3**, prontos: 0, faltando: 3, pronto: false}`
+  → **fechou no `até`**: pediu **3 min** (o trecho marcado), e não os **~17 min** que vão do `de` até o agora.
+  catálogo com **5 blocos**; dentro de `[17:53, 17:56)` = **3** (17:53, 17:54, 17:55) = `total` do pedido;
+  os de **17:58 e 17:59 ficaram FORA**.
+
+MEDIDO — CONTROLE (os blocos de fora existem; só não invadem)
+  o mesmo `de` com **minutos = 7** → `200 {total: 5, minutos: 7}` — os dois blocos de fora ENTRAM. Ou seja:
+  eles estão no catálogo e só ficaram de fora porque a janela do pedido FECHA no `até` marcado.
+
+RESULTADO: **7 checagens novas, TODAS VERDES**. Prova inteira: **101 checagens, 2 falhas** (as 2 da
+T009b/A007, já registradas).
+
+LEITURA
+1. **O tamanho do trecho sai da marcação** (`app/app.js:1201-1206`): `ceil(ate) - floor(de)` — o pedido de
+   11:47:07 a 11:49:32 pede 3 blocos (11:47, 11:48, 11:49) e nada além.
+2. **A terra corta a janela no `até`** (`ground/api.py:3048-3064`): `ini <= t < ini+minutos` — o bloco que
+   começa exatamente em `de+minutos` fica de fora (fecha o trecho, não abre o próximo).
+3. **O "agora" não é o fim do trecho**: o pedido leva os minutos MARCADOS (3), não a distância até o agora
+   (~17 min) — era essa a dúvida do Muse.
+
+NOTA DE BANCADA (medida ao montar esta prova — não é do produto)
+- A tela do cliente desenha a fita SÓ da câmera em foco, e o foco é por TIPO (`S.cameraDoHd`). Publicar o
+  catálogo de teste em outra câmera (cam-a-radar) fazia a fita ficar sem bloco e dizer "sem gravação neste
+  trecho" — o defeito era da prova, não da tela. O catálogo da prova passou a ser publicado na câmera EM
+  FOCO (`cam-a-cam1`, tipo "camera").
+
+SEM DEFEITO NOVO nesta ação (não há A0xx para T008).
