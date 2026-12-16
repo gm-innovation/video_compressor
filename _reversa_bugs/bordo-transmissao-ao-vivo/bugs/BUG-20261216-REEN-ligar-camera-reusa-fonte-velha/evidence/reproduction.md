@@ -20,3 +20,18 @@
 4. `ground/ingestao.py:947` - `disp` sai de `d.get("dispositivo")` (o seletor velho) ou da propria
    `fonte`.
 5. Nenhum ponto compara `disp` com `listar_dispositivos()` (1047) nem com o cadastro atual.
+
+## Medicao de campo no bordo (2026-12-16 13:25 -03, leitura `mode=ro` no `pipeline.db`)
+
+Leitura direta do banco do bordo (`C:\Users\HAVOX\AppData\Roaming\LECSOR\pipeline.db`), sem escrita:
+
+- **Cadastro (`config_local`, chave `dispositivo`)** - Cam2 `...6&253C6A30**&1**&0000`, Cam1 `...6&37F61AD5**&0**&0000`,
+  Radar `...6&F6953F7&0&0000` (todos reescritos pela varredura em `2026-12-16T16:24:24Z` = 13:24:24 -03).
+- **Ultimo envio (`ingestoes`, id desc)** - a divergencia fica visivel no historico: os envios de
+  **11:59 a 12:02** da Cam2 gravaram a fonte `...6&253C6A30**&0**&0000` (seletor HERDADO), enquanto o
+  cadastro da mesma camera ja apontava o mesmo dispositivo pela instancia **`&1`**. Ou seja, o ligar
+  reusou a fonte velha depois da reenumeracao da placa, exatamente o caminho do `ground/ingestao.py:947`.
+- **Estado atual (13:25) -** as tres cameras estao com ingestao `estado=no_ar` (vivo de pe) criada as
+  13:19; a Cam2 (id 728) e a Cam1 (id 729) ja subiram na instancia `&1`/`&0` do cadastro.
+- **Ressalva de fechamento -** o bordo ainda roda a **0.72.0**; falta instalar a 0.73.0 e repetir a
+  ligacao pos-reenumeracao para assinar o aceite de campo (path ready + YAVG normal).
