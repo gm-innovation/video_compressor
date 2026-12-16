@@ -1,0 +1,39 @@
+T009e — DOWNLOAD PARCIAL E BLOCO ILEGÍVEL (revisão do Muse)
+Medido em 16/12/2026, na prova `tests/e2e-gravacoes-por-embarcacao.py`, papel CLIENTE (web, VPS:8085),
+pela SESSÃO de verdade (fetch no contexto dele) + o bordo mandando o corpo cru (`POST /api/hd/trecho`).
+
+BLOCO ILEGÍVEL — o bordo manda um arquivo que NÃO é mp4 que fecha
+- Corpo de 72 B começando com uma caixa de 4 bytes (`< 8`), que não é mp4 válido:
+  resposta `200 {'ok': True, 'estado': 'erro', 'bytes': 72, 'motivo': "o trecho chegou cortado
+  (o bloco ainda estava sendo gravado)"}` → **o pedido NÃO vira 'enviado'**.
+- Também medido: um mp4 cortado de outro jeito (sem SPS/PPS no `avcC`) cai no outro motivo —
+  *"o bloco foi gravado sem SPS/PPS (versão anterior a 0.32.0): o player não abre"*. Os dois lixos
+  são recusados, com motivo escrito.
+- O que o cliente vê (`fetch` na sessão dele): **`/api/hd/baixar?id=` → 404** e
+  **`/api/hd/tocar?id=` → 409** com o motivo no corpo ("o trecho chegou cortado…"). O arquivo ruim
+  não é servível nem baixável.
+
+DOWNLOAD PARCIAL
+- (b1) Trecho que o bordo **ainda está chegando** (`estado` pendente): `/api/hd/baixar?id=` → **404**
+  `{"erro": "trecho nao esta' pronto em terra"}` — nada de arquivo pela metade.
+- (b2) Trecho **pronto** (mp4 inteiro de 36 B: `ftyp`+`moov`+`avcC`, o mínimo que passa no `_trecho_inteiro`):
+  - `baixar` sem Range → **200, 36 B** (o arquivo inteiro) — ok;
+  - `baixar` com `Range: bytes=0-15` → **200 e 36 B**, `Content-Range` **vazio** = **o Range é IGNORADO**;
+  - `tocar` com o MESMO `Range: bytes=0-15` → **206 e 16 B** = o Range vale no player.
+
+RESULTADO: **7 checagens novas, TODAS VERDES**. Prova inteira: **58 checagens, 2 falhas** (as 2 da
+T009b/A007, já registradas).
+
+ACHADO REGISTRADO (A009) — o BAIXAR não tem download parcial (nem retomada)
+- Causa medida no código: `/api/hd/baixar` usa `_enviar_arquivo` (`ground/api.py:4197`), que **lê o
+  arquivo inteiro para a memória** e responde **200** sempre; o Range/206 vive só em
+  `_enviar_video_parcial` (`ground/api.py:4210`), usado pelo `/api/hd/tocar`. Consequências medidas:
+  um download que cai no meio **recomeça do zero** (sem retomada), e um trecho grande é lido todo para a
+  RAM do servidor.
+- **Não é defeito declarado pelo dono** (ninguém pediu retomada): fica registrado como achado P2 —
+  conserto em `ground/api.py` (usar o mesmo caminho do `_enviar_video_parcial` no `baixar`), com decisão
+  do dono.
+
+ISOLAMENTO DA PROVA (não é do produto, é da bancada)
+- A prova agora roda com `LECSOR_HD_DIR` apontando para uma pasta **temporária do próprio teste**: os
+  trechos que a prova cria (inclusive os ilegíveis) não caem mais no acervo real do dono.

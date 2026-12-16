@@ -132,8 +132,10 @@ def main() -> int:
     for k in ("LECSOR_SUPABASE_URL", "LECSOR_SUPABASE_ANON_KEY", "LECSOR_SUPABASE_SERVICE_KEY",
               "LECSOR_DESTINO_SRT", "LECSOR_LICENCA"):
         env.pop(k, None)
+    hd_do_teste = tmp / "hd"
+    hd_do_teste.mkdir(parents=True, exist_ok=True)
     env.update({"LECSOR_BANCO": str(banco), "LECSOR_SEM_AMBIENTE": "1", "LECSOR_TOKEN_INGESTAO": TOKEN,
-                "PYTHONIOENCODING": "utf-8"})
+                "LECSOR_HD_DIR": str(hd_do_teste), "PYTHONIOENCODING": "utf-8"})
     log = (tmp / "api.log").open("wb")
     api = subprocess.Popen([sys.executable, str(RAIZ / "ground" / "api.py"), str(porta)],
                            cwd=str(RAIZ), env=env, stdout=log, stderr=subprocess.STDOUT)
@@ -726,6 +728,91 @@ def main() -> int:
             ok("T009d. o pedido expirado NAO e' apagado (historico e auditoria ficam)",
                bool(o_exp) and bool(o_exp[0]["arquivo"]) and o_exp[0]["ha_segundos"] is not None,
                str(o_exp[:1])[:160])
+
+            # ---------------------------------------- DOWNLOAD PARCIAL E O BLOCO ILEGIVEL (T009e)
+            # (a) O BLOCO ILEGIVEL: o bordo manda um mp4 CORTADO (uma caixa passa do fim do arquivo). A terra
+            # NAO pode aceitar: o pedido vira 'erro' com o motivo e o lixo NAO pode ser servido ao cliente.
+            def enviar_cru(url: str, corpo: bytes, token: str):
+                req = urllib.request.Request(url, data=corpo, method="POST",
+                                             headers={"Content-Type": "application/octet-stream",
+                                                      "Authorization": f"Bearer {token}"})
+                try:
+                    with urllib.request.urlopen(req, timeout=30) as f:
+                        return f.status, json.loads(f.read() or b"{}")
+                except Exception as e:  # noqa: BLE001
+                    try:
+                        return getattr(e, "code", 0), json.loads(e.read() or b"{}")  # type: ignore[attr-defined]
+                    except Exception:  # noqa: BLE001
+                        return 0, {"erro": str(e)}
+
+            arq_ruim = "bloco-20261216-120000.mp4"
+            id_ruim = (json.loads(pedir_na_sessao(pagc, "cam-a-radar", arq_ruim).get("corpo") or "{}")
+                       or {}).get("id") or ""
+            cortado = b"\x00\x00\x00\x04junk" + b"x" * 64        # a 1a caixa diz 4 B (< 8): nao e' mp4 que fecha
+            st_ruim, r_ruim = enviar_cru(base + "/api/hd/trecho?id=%s&arquivo=%s" % (id_ruim, arq_ruim),
+                                         cortado, TOKEN)
+            print("BLOCO ILEGIVEL (mp4 cortado): %s %s" % (st_ruim, r_ruim))
+            ok("T009e. o trecho CORTADO nao vira trecho pronto (a terra recusa e diz por que)",
+               st_ruim == 200 and "cortado" in str(r_ruim.get("motivo") or "").lower(), str(r_ruim)[:200])
+            dep_i = pedidos_da_camera(pagc, "cam-a-radar")
+            o_i = [p for p in dep_i["pedidos"] if p["id"] == id_ruim]
+            ok("T009e. e o pedido do bloco ilegivel fica em 'erro' (nunca em 'enviado')",
+               bool(o_i) and o_i[0]["estado"] == "erro", str(o_i[:1])[:200])
+            lixo = pagc.evaluate("""async (pid) => {
+                const a = await fetch('/api/hd/baixar?id=' + pid);
+                const b = await fetch('/api/hd/tocar?id=' + pid);
+                return {baixar: a.status, tocar: b.status, recado: (await b.text()).slice(0, 120)};
+            }""", id_ruim)
+            print("O BLOCO ILEGIVEL NA MAO DO CLIENTE: %s" % (lixo,))
+            ok("T009e. o bloco ilegivel NAO e' baixavel (nao vira um arquivo ruim na mao do cliente)",
+               lixo.get("baixar") == 404, str(lixo))
+            ok("T009e. e o player tambem recusa o bloco ilegivel, com o motivo escrito",
+               lixo.get("tocar") == 409, str(lixo))
+
+            # (b) DOWNLOAD PARCIAL — (b1) o trecho que o bordo AINDA nao mandou nao e' baixavel pela metade:
+            arq_meio = "bloco-20261216-120100.mp4"
+            id_meio = (json.loads(pedir_na_sessao(pagc, "cam-a-radar", arq_meio).get("corpo") or "{}")
+                       or {}).get("id") or ""
+            chegando = pagc.evaluate("""async (pid) => {
+                const r = await fetch('/api/hd/baixar?id=' + pid);
+                return {status: r.status, recado: (await r.text()).slice(0, 120)};
+            }""", id_meio)
+            print("O TRECHO QUE AINDA ESTA' CHEGANDO: %s" % (chegando,))
+            ok("T009e. o trecho que ainda esta' chegando NAO e' baixavel (nada de arquivo pela metade)",
+               chegando.get("status") == 404, str(chegando))
+
+            # (b2) E O DOWNLOAD PARCIAL DO TRECHO PRONTO: o bordo manda um mp4 INTEIRO (36 B, com ftyp+moov+
+            # avcC, o minimo que passa no `_trecho_inteiro`) e o cliente pede um PEDACO (Range).
+            arq_ok = "bloco-20261216-120200.mp4"
+            id_ok = (json.loads(pedir_na_sessao(pagc, "cam-a-radar", arq_ok).get("corpo") or "{}")
+                     or {}).get("id") or ""
+            inteiro = (b"\x00\x00\x00\x10ftypmp42" + b"\x00\x00\x00\x00"        # ftyp: 16 B
+                       + b"\x00\x00\x00\x14moov" + b"\x00\x00\x00\x14avcC" + b"\x00\x00\x00\x00")  # moov: 20 B
+            st_ok, r_ok = enviar_cru(base + "/api/hd/trecho?id=%s&arquivo=%s" % (id_ok, arq_ok), inteiro, TOKEN)
+            print("O TRECHO INTEIRO (36 B): %s %s" % (st_ok, r_ok))
+            ok("T009e. o trecho INTEIRO e' aceito e o pedido fica 'enviado' (o caminho bom continua bom)",
+               st_ok == 200 and (r_ok.get("estado") or "") == "enviado", str(r_ok)[:160])
+            baixa = pagc.evaluate("""async (pid) => {
+                const a = await fetch('/api/hd/baixar?id=' + pid);
+                const ab = await a.arrayBuffer();
+                const b = await fetch('/api/hd/baixar?id=' + pid, {headers: {'Range': 'bytes=0-15'}});
+                const bb = await b.arrayBuffer();
+                const c = await fetch('/api/hd/tocar?id=' + pid, {headers: {'Range': 'bytes=0-15'}});
+                const cb = await c.arrayBuffer();
+                return {baixar_tudo: a.status, bytes_tudo: ab.byteLength,
+                        baixar_parcial: b.status, bytes_baixar_parcial: bb.byteLength,
+                        faixa: b.headers.get('Content-Range') || '',
+                        tocar: c.status, bytes_tocar: cb.byteLength};
+            }""", id_ok)
+            print("DOWNLOAD PARCIAL: %s" % (baixa,))
+            ok("T009e. o cliente BAIXA o trecho pronto inteiro",
+               baixa.get("baixar_tudo") == 200 and baixa.get("bytes_tudo") == len(inteiro), str(baixa))
+            ok("T009e. o PLAYER entrega o PEDACO pedido (Range/206: a barra do tempo avanca sem baixar tudo)",
+               baixa.get("tocar") == 206 and baixa.get("bytes_tocar") == 16, str(baixa))
+            ok("T009e. e o BAIXAR entrega o trecho inteiro mesmo com um Range pedido (sem download parcial)",
+               baixa.get("baixar_parcial") == 200 and baixa.get("bytes_baixar_parcial") == len(inteiro),
+               "status=%s bytes=%s faixa=%s" % (baixa.get("baixar_parcial"),
+                                                baixa.get("bytes_baixar_parcial"), baixa.get("faixa")))
 
 
             pag.screenshot(path=str(RAIZ / "scratch" / "e2e-gravacoes-por-embarcacao.png"), full_page=True)
