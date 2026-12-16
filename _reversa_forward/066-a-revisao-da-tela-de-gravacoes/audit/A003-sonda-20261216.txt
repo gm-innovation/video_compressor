@@ -1,0 +1,19 @@
+=== A003 — SONDA (T014b), medida em 16/12/2026 ~15:33 -03, nesta maquina ===
+Comando: python tests/e2e-gravacoes-por-embarcacao.py   (rc=1)
+
+--- AS 3 FALHAS (de ~26 checagens) ---
+16:  FALHA  C. em 'todas' a faixa diz que sao embarcacoes diferentes  [[]]
+18:  FALHA  C. a nota do dia lista as embarcacoes somadas  [nenhum minuto gravado neste dia · o HD do barco tem 9 bloco(s)]
+21:  FALHA  D. a faixa diz o nome da embarcacao escolhida  [[]]
+39:3 FALHA(S) de 30 checagens:
+
+--- O QUE PASSOU NO MESMO CAMINHO (a faixa RENDERIZA depois) ---
+17:  ok  C. em 'todas' a faixa NAO afirma 'costurados sem emenda'  [[]]
+20:  ok  D. a linha do tempo e' SO' da embarcacao escolhida  [['AHTS Terceiro']]
+22:  ok  D. a tela diz de qual embarcacao sao as gravacoes  [O radar de óleo e a FLIR no computador de captura — escolha o dia e o minuto. · AHTS Terceiro]
+23:  ok  D. a arvore marca a embarcacao escolhida  [['AHTS Terceiro']]
+26:  ok  G. 'todas as embarcacoes' volta a somar as 3 que publicaram  [['AHTS Terceiro', 'PSV Exemplo I', 'PSV Exemplo II']]
+
+--- A NOTA (a propria saida) ---
+  FALHA  C. a nota do dia lista as embarcacoes somadas  [nenhum minuto gravado neste dia · o HD do barco tem 9 bloco(s)]
+  - D. a faixa diz o nome da embarcacao escolhida  [[]]
