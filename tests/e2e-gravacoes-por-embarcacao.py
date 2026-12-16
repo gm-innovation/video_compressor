@@ -27,6 +27,7 @@ from __future__ import annotations
 import datetime
 import hashlib
 import json
+import math
 import os
 import pathlib
 import socket
@@ -545,6 +546,56 @@ def main() -> int:
             except Exception:  # noqa: BLE001
                 pass
             pag.wait_for_timeout(1500)
+
+            # -------------------------------------------------- A SELECAO DO TRECHO NO SEGUNDO (T004)
+            # O que se mede: clicar/arrastar na fita tem de marcar NO SEGUNDO (feature 019, 03/12/2026) — nao
+            # no minuto cheio — e o tamanho do trecho (quantos blocos) tem de sair da marcação real.
+            campo4 = pag.evaluate("""() => { const e = document.getElementById('ldd-campo');
+                if (!e) return null; const r = e.getBoundingClientRect();
+                return {l: r.left, t: r.top, w: r.width, h: r.height, janela: Number(S.janela) || 1440}; }""")
+            ok("T004. a fita esta' na tela com a janela de 24 h para marcar", bool(campo4), str(campo4)[:100])
+            if campo4:
+                # alvo: 31 s depois do minuto 504 do dia (um SEGUNDO IMPAR, que o minuto cheio nao representaria)
+                alvo_de = 504 + 31 / 60.0
+                alvo_ate = 505 + 47 / 60.0
+                x1 = campo4["l"] + campo4["w"] * (alvo_de / campo4["janela"])
+                x2 = campo4["l"] + campo4["w"] * (alvo_ate / campo4["janela"])
+                yy4 = campo4["t"] + campo4["h"] / 2
+                pag.mouse.move(x1, yy4)
+                pag.mouse.down()
+                pag.mouse.move(x2, yy4, steps=14)
+                pag.mouse.up()
+                pag.wait_for_timeout(1200)
+                marc = pag.evaluate("""() => {
+                    const sel = S.selecao || null;
+                    const rot = document.querySelector('.ldd-int-rotulo');
+                    return {selecao: sel, rotulo: rot ? rot.textContent : '',
+                            cursor: S.cursor,
+                            tem_assistir: !!document.querySelector('#ldd-intervalo button'),
+                            assistir_desabilitado: (() => { const b = document.querySelector('#ldd-intervalo button');
+                                return b ? !!b.disabled : null; })()};
+                }""")
+                print("T004 A MARCAÇÃO: %s" % (json.dumps(marc, ensure_ascii=False),))
+                sel4 = (marc.get("selecao") or {})
+                ok("T004. o arrasto marcou um trecho na fita", bool(sel4), str(sel4)[:120])
+                if sel4:
+                    de_seg, ate_seg = sel4.get("de", 0) * 60, sel4.get("ate", 0) * 60
+                    ok("T004. a marcação sai no SEGUNDO (nao no minuto cheio): 16:24:31 -> 16:25:47",
+                       abs(de_seg - round(de_seg)) < 0.02 and abs(ate_seg - round(ate_seg)) < 0.02
+                       and round(de_seg) % 60 == 31 and round(ate_seg) % 60 == 47,
+                       "de=%.4f min (%.1f s) ate=%.4f min (%.1f s)" % (sel4.get("de", 0), de_seg,
+                                                                       sel4.get("ate", 0), ate_seg))
+                    ok("T004. a agulha/clique ficou no SEGUNDO pedido (o de=504 min 31 s)",
+                       abs(de_seg - round(de_seg)) < 0.02 and abs(round(de_seg) - (504 * 60 + 31)) <= 1,
+                       str(marc.get("cursor")))
+                    esperado = max(1, min(120, (math.ceil(sel4["ate"]) - math.floor(sel4["de"])) or 1))
+                    ok("T004. e a tela diz o TAMANHO certo do trecho (o nº de blocos que cobrem a marcação)",
+                       ("(%d min)" % esperado) in (marc.get("rotulo") or ""),
+                       "esperado=%d rotulo=%s" % (esperado, marc.get("rotulo")))
+                    ok("T004. o rótulo mostra a marcação com os SEGUNDOS (hh:mm:ss), não o minuto cheio",
+                       ":31" in (marc.get("rotulo") or "") and ":47" in (marc.get("rotulo") or ""),
+                       str(marc.get("rotulo")))
+            pag.wait_for_timeout(400)
 
 
             # de oleo e camera flir, mas esta' dando a opcao de camera normal tambem, so' porque a cam1

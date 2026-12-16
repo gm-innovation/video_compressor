@@ -1,0 +1,31 @@
+T004 — A SELEÇÃO DO TRECHO NO SEGUNDO (revisão do Muse)
+Medido em 16/12/2026, na prova `tests/e2e-gravacoes-por-embarcacao.py`, papel OBSERVADOR (web, VPS:8085),
+na fita de 24 h (os blocos do bordo estão das 16:05 às 16:11).
+
+O QUE FOI FEITO
+- Arrasto de mouse na fita (`#ldd-campo`) mirando um SEGUNDO ÍMPAR: `de` = minuto 504 + 31 s e
+  `ate` = minuto 505 + 47 s. O ponteiro anda no pixel inteiro, então um arredondamento para o minuto cheio
+  apareceria aqui como `504.0`/`506.0`.
+
+MEDIDO (estado do app e a tela)
+  `S.selecao` = **{de: 504.51666666666665, ate: 505.78333333333336}** (minutos do dia, com os segundos)
+  em SEGUNDOS: **de = 30.271 s** (= 504 min 31 s) e **ate = 30.347 s** (= 505 min 47 s) — **cravado no
+  segundo**, sem sujeira sub-segundo e sem arredondar para o minuto cheio.
+  `S.cursor` = 504.51666666666665 (o mesmo ponto da marcação).
+  Tela: *"Trecho marcado: **08:24:31 → 08:25:47** (2 min) — sem gravação neste trecho"*.
+  `minutosDaSelecao`: `ceil(505.7833) − floor(504.5167) = 506 − 504 = **2**` = o "(2 min)" da tela.
+  O botão "assistir dali" está **desabilitado** porque não há bloco das 08:24 (os blocos são 16:05–16:11).
+
+RESULTADO: **5 checagens novas, TODAS VERDES**. Prova inteira: **73 checagens, 2 falhas** (as 2 da
+T009b/A007, já registradas).
+
+LEITURA
+1. **A marcação sai no SEGUNDO** (feature 019, 03/12/2026): `de`/`ate` são o segundo exato do ponteiro, não o
+   minuto cheio — e é o mesmo valor no `S.cursor` (a agulha e a marcação falam o mesmo relógio).
+2. **O rótulo mostra `hh:mm:ss`** (08:24:31 → 08:25:47), não `hh:mm` — o cliente lê o segundo que marcou.
+3. **O tamanho do trecho sai da marcação real:** `minutosDaSelecao` (regra da feature 019: do começo do bloco
+   que contém o `de` ao fim do bloco que contém o `ate`) deu **2 blocos**, e a tela escreve o mesmo.
+4. **A tela não oferece o que não existe:** sem bloco cobrindo a marcação, o "assistir dali" vem
+   **desabilitado** e o rótulo avisa *"sem gravação neste trecho"* (não leva o cliente a uma tela preta).
+
+SEM DEFEITO NOVO nesta ação (não há A0xx para T004).
