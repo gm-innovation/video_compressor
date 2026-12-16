@@ -480,6 +480,63 @@ def main() -> int:
                 ok("T009f. o cliente NAO abre o trecho pedido por outra pessoa (o id sozinho nao basta)",
                    olhos.get("status") == 403, str(olhos)[:160])
 
+            # ---------------------------------------------------- OS 3 ESTADOS DO PEDIDO (T009d)
+            # O dono pediu os tres caminhos medidos: o pedido REPETIDO, o pedido em ERRO e o pedido EXPIRADO
+            # (o "chegando..." que travava, 26/11/2026). O que se mede e' o ESTADO que a tela le'.
+            def pedidos_da_camera(pagina, cam_id: str) -> dict:
+                return pagina.evaluate("""async (cam) => {
+                    const r = await fetch('/api/hd/catalogo?camera_id=' + cam);
+                    const j = await r.json();
+                    return {status: r.status, limite: j.limite_sem_resposta_s,
+                            pedidos: (j.pedidos || []).map((p) => ({id: p.id, estado: p.estado,
+                                motivo: p.motivo || '', arquivo: p.arquivo, ha_segundos: p.ha_segundos}))};
+                }""", cam_id)
+
+            # (1) REPETIDO: pedir o MESMO trecho duas vezes nao pode criar DOIS pedidos para o bordo.
+            arq_rep = "bloco-20261216-090900.mp4"
+            p1 = pedir_na_sessao(pagc, "cam-a-radar", arq_rep)
+            p2 = pedir_na_sessao(pagc, "cam-a-radar", arq_rep)
+            id_rep = (json.loads(p1.get("corpo") or "{}") or {}).get("id") or ""
+            j2 = json.loads(p2.get("corpo") or "{}") or {}
+            print("PEDIDO REPETIDO: 1o=%s 2o=%s" % (p1.get("status"), j2))
+            ok("T009d. pedir o MESMO trecho duas vezes NAO cria dois pedidos (o 2o devolve o mesmo id)",
+               p1.get("status") in (200, 201) and bool(id_rep) and bool(j2.get("ja_tinha"))
+               and j2.get("id") == id_rep, "1o=%s 2o=%s" % (str(p1)[:80], str(j2)[:120]))
+
+            # (2) ERRO: o bordo responde COM MOTIVO (o bloco saiu do HD) -> o pedido vira 'erro' com o motivo.
+            _st, _corpo = pedir("POST", base + "/api/hd/trecho?id=%s&motivo=o_bloco_saiu_do_HD_do_bordo" % id_rep,
+                                None, token=TOKEN)
+            dep = pedidos_da_camera(pagc, "cam-a-radar")
+            o_erro = [p for p in dep["pedidos"] if p["id"] == id_rep]
+            print("PEDIDO EM ERRO: %s" % (o_erro[:1],))
+            ok("T009d. o pedido vira 'erro' com o MOTIVO quando o bordo responde com motivo",
+               bool(o_erro) and o_erro[0]["estado"] == "erro" and "saiu" in o_erro[0]["motivo"].lower(),
+               str(o_erro[:1]))
+
+            # (3) EXPIRADO: o pedido que o bordo NAO respondeu no prazo vira 'sem_resposta' com motivo, e a
+            # tela volta a oferecer "pedir" (nada e' apagado). Envelhece o pedido no banco (11 min > os 10
+            # min do prazo) MANTENDO o batimento de agora: quem fecha e' a regra do SEM RESPOSTA, nao a da
+            # tela ausente (60 s).
+            arq_exp = "bloco-20261216-091000.mp4"
+            id_exp = (json.loads(pedir_na_sessao(pagc, "cam-a-radar", arq_exp).get("corpo") or "{}") or {}).get("id") or ""
+            agora_utc = datetime.datetime.now(datetime.timezone.utc)
+            con = sqlite3.connect(str(banco))
+            con.execute("UPDATE hd_pedidos SET criado_em=?, batimento_em=? WHERE id=?",
+                        ((agora_utc - datetime.timedelta(minutes=11)).isoformat(timespec="seconds"),
+                         agora_utc.isoformat(timespec="seconds"), id_exp))
+            con.commit()
+            con.close()
+            dep2 = pedidos_da_camera(pagc, "cam-a-radar")
+            o_exp = [p for p in dep2["pedidos"] if p["id"] == id_exp]
+            print("PEDIDO EXPIRADO: limite=%ss %s" % (dep2.get("limite"), o_exp[:1]))
+            ok("T009d. o pedido que o bordo nao respondeu vira 'sem_resposta' (nao fica 'chegando...' para sempre)",
+               bool(o_exp) and o_exp[0]["estado"] == "sem_resposta", str(o_exp[:1]))
+            ok("T009d. e a tela sabe dizer POR QUE (o motivo vem escrito)",
+               bool(o_exp) and "nao respondeu" in o_exp[0]["motivo"], str(o_exp[:1])[:160])
+            ok("T009d. o pedido expirado NAO e' apagado (historico e auditoria ficam)",
+               bool(o_exp) and bool(o_exp[0]["arquivo"]) and o_exp[0]["ha_segundos"] is not None,
+               str(o_exp[:1])[:160])
+
 
             pag.screenshot(path=str(RAIZ / "scratch" / "e2e-gravacoes-por-embarcacao.png"), full_page=True)
             nav.close()

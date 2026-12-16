@@ -1,0 +1,22 @@
+=== T009d — OS TRES ESTADOS DO PEDIDO (16/12/2026, medido nesta maquina) ===
+Prova: tests/e2e-gravacoes-por-embarcacao.py, secao "OS 3 ESTADOS DO PEDIDO" (pedidos pela sessao do cliente;
+o motivo do bordo entra pela rota de ingestao, com o TOKEN do bordo). Prova inteira: 39 checagens ok (era 34).
+
+(1) REPETIDO — pedir o MESMO trecho duas vezes:
+  PEDIDO REPETIDO: 1o=201 2o={'ok': True, 'ja_tinha': True, 'id': 'ce7655061d24b133',
+                              'recado': "este trecho ja' foi pedido: o PC de captura esta' enviando"}
+  => NAO cria um segundo pedido: o mesmo id volta, com o recado. (O pedido duplicado era achado de 26/11/2026.)
+
+(2) ERRO — o bordo responde COM MOTIVO (POST /api/hd/trecho?id=..&motivo=..):
+  PEDIDO EM ERRO: [{'id': 'ce7655061d24b133', 'estado': 'erro', 'motivo': 'o_bloco_saiu_do_HD_do_bordo',
+                    'arquivo': 'bloco-20261216-090900.mp4', 'ha_segundos': 0}]
+  => o pedido vira 'erro' e o MOTIVO fica na tela (nada de "chegando..." mudo).
+
+(3) EXPIRADO — o pedido que o bordo nao respondeu no prazo (o pedido foi envelhecido 11 min no banco,
+    MANTENDO o batimento de agora: quem fecha e' a regra do SEM RESPOSTA, nao a da tela ausente de 60 s):
+  PEDIDO EXPIRADO: limite=600s [{'id': 'ce0adcb7c8b69cfa', 'estado': 'sem_resposta',
+      'motivo': "o computador de captura nao respondeu em 10 min — a embarcacao pode estar sem bordo no ar
+                 ou o trecho ja' saiu do HD dela",
+      'arquivo': 'bloco-20261216-091000.mp4', 'ha_segundos': 660}]
+  => vira 'sem_resposta' com o motivo escrito, o pedido NAO e' apagado (arquivo e idade continuam la') e a
+     tela volta a oferecer "pedir". O prazo saiu da propria resposta: limite_sem_resposta_s = 600.
