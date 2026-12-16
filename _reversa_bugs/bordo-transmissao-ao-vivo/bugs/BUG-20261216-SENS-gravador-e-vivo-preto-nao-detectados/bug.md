@@ -54,10 +54,16 @@ change_set:
     artifact: "ground/gravacao_continua.py"
     state: proposed
     diff: "fix/CHG-001.diff"
+    note: "rev. 2 (16/12/2026) — corrige o defeito de desenho apontado na revisao do Muse: o
+      lateral passa a ser POR CAMERA (`gravador-<camera>-<pid>.quadro-preto`), com leitor
+      (`lateral_do_quadro_de`) e limpeza na subida do gravador (`limpar_laterais_antigos`)."
   - id: CHG-002
     kind: code
     artifact: "ground/agente_de_ordens.py"
     state: planned
+    note: "o agente ler o lateral do gravador e agir: janela/confirmacao, degraus de recuperacao,
+      declaracao de falha de dispositivo e gate de CPU. Desenho com numeros na revisao abaixo — a
+      EXECUCAO nao esta aprovada sem este CHG fechado."
   - id: CHG-003
     kind: test
     artifact: "tests/test-bug-sens-saude-do-fluxo-por-imagem.py"
@@ -140,3 +146,37 @@ comprimido, onde o filtro de imagem nao roda. Nos dois caminhos que a Cam1 usava
 - **Risco declarado do CHG-001**: um filtro de CPU antes do encoder `h264_qsv` pode forcar a volta das
   superficies para a memoria do sistema. O gate do fix mede o custo de CPU e o caminho `libx264`
   segue como reversao (`LECSOR_ENCODE=libx264`, regra de 14/12/2026).
+
+## Revisao do Muse (2026-12-16, commit 2371d8b)
+
+**Veredito: direcao certa, EXECUCAO NAO APROVADA** — o desenho (medir no gravador, unico que sempre
+decodifica) foi aprovado; falta o `CHG-002` completo com numeros. O `CHG-001` foi corrigido para
+lateral POR CAMERA.
+
+- **Lateral unico para todas as cameras (defeito de desenho)** — corrigido no `CHG-001` rev. 2: o
+  nome leva o `camera_id` e o `pid`; ha o leitor por camera e a limpeza na subida. Lateral de sessao
+  antiga nao dispara.
+- **`CHG-002` (o agente ler e declarar) — desenho com numeros:**
+  - **Janela e confirmacao:** o lateral so' vale se for fresco (`agora - mtime <= 120 s`) e o evento
+    de preto tem de durar **>= 30 s** (o `blackdetect` reporta inicio e fim, entao a duracao e'
+    lida); congelado: **>= 20 s** (`freezedetect=d=20:n=-60dB`). Cena escura/estatica legitima nao
+    dispara com essas duracoes — o teste de bancada exige **0 evento** numa cena fixa e escura de
+    10 min.
+  - **Degraus:** (1) reabrir o gravador **1x** por `reiniciar_gravador()`, com o freio que ja existe
+    (`TETO_REABERTURAS = 5` em `JANELA_TETO_S = 600`); (2) se o preto voltar depois da reabertura,
+    **declarar falha de dispositivo** (`estado: "falha_dispositivo"` no estado contado ao terra, com
+    o motivo e o `YAVG` medido antes/depois); (3) teto atingido: para de tentar e mantem a falha
+    declarada.
+  - **Quem ve:** o operador (o `estado`/`falha_dispositivo` que sobe ao terra) e o log do bordo.
+  - **Dependencia declarada:** o agente acha o lateral pelo `camera_id` do BORDO; se a divergencia de
+    ID (**IDLO**) nao estiver resolvida, o agente nao acha o arquivo e o SENS nao mede — por isso
+    IDLO vem antes na ordem.
+- **Custo no caminho quente (gate com numero):** medir o CPU do processo do gravador **antes e
+  depois** do filtro (amostra de 60 s, 1 camera), alvo de **<= 5% relativo**; se estourar, o valor
+  fica registrado e o caminho `libx264` (`LECSOR_ENCODE=libx264`) segue como reversao obrigatoria.
+- **Crescimento do lateral — medido:** o `metadata=print` **trunca** o arquivo ao abrir (ffmpeg
+  7.x; 15 s de preto = 4 linhas / 2 eventos), entao cada subida do gravador zera o arquivo e a
+  limpeza remove os das sessoes anteriores. O tamanho de uma sessao de 24 h fica para o aceite de
+  campo (2 linhas por evento).
+
+A revisao como veio esta em `fix/review-2026-12-16-muse.md`.

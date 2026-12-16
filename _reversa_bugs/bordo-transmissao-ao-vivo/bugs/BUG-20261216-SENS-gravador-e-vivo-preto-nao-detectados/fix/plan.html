@@ -46,4 +46,36 @@ imagem no gravador e no vivo; reusa o leitor de lateral e o freio do PCAP, ja na
 <tr><td><a href="../bug.md">BUG-20261216-SENS</a></td><td>related-to</td><td>os demais</td><td>...</td><td>...</td></tr><tr><td><a href="../../BUG-20261216-PCAP-a-placa-de-captura-dorme/bug.md">BUG-20261216-PCAP-a-placa-de-captura-dorme</a></td><td>related-to</td><td>proposed</td><td>relacao levantada no registro do relatorio do Muse</td></tr><tr><td><a href="../../BUG-20261216-REEN-ligar-camera-reusa-fonte-velha/bug.md">BUG-20261216-REEN-ligar-camera-reusa-fonte-velha</a></td><td>related-to</td><td>proposed</td><td>relacao levantada no registro do relatorio do Muse</td></tr><tr><td><a href="../../BUG-20261215-EXPA-o-vivo-nao-publica/bug.md">BUG-20261215-EXPA-o-vivo-nao-publica</a></td><td>related-to</td><td>proposed</td><td>relacao levantada no registro do relatorio do Muse</td></tr></table>
 <p class="fraco">Todas as arestas nascem <code>proposed</code>: relacao entre defeitos levantada no
 registro, ainda sem prova cruzada. A investigacao promove (ou rejeita) com evidencia.</p>
+
+<h2>8. Revisao do Muse (2026-12-16)</h2>
+<div class="card"><p><span class="selo s-high">REVISADO PELO MUSE EM 16/12/2026 — DIRECAO CERTA, EXECUCAO NAO APROVADA</span></p>
+
+<p>O Muse confirmou o achado de causa raiz (o vivo que le do gravador usa <code>copiar=True</code> e
+o <code>blackdetect</code> so' entra com <code>not copiar</code>, <code>ingestao.py:341</code> —
+por isso o lateral tinha 0 bytes com a tela preta) e aprovou o desenho (medir no
+<strong>gravador</strong>, unico que sempre decodifica). <strong>Nao aprovou a execucao</strong>: o
+plano estava incompleto. O que mudou:</p>
+<ul>
+<li><strong>Lateral unico para todas as cameras (defeito de desenho)</strong> — corrigido no
+<code>CHG-001</code> rev. 2: o lateral e' <strong>por camera</strong>
+(<code>gravador-&lt;camera&gt;-&lt;pid&gt;.quadro-preto</code>), com leitor
+(<code>lateral_do_quadro_de</code>) e limpeza na subida (<code>limpar_laterais_antigos</code>), para
+lateral velho nao disparar nem se juntar.</li>
+<li><strong>CHG-002 com numeros</strong> (a implementar): janela do lateral fresco
+<strong>&lt;= 120 s</strong>; preto <strong>&gt;= 30 s</strong>; congelado <strong>&gt;= 20 s</strong>;
+degraus: reabrir o gravador <strong>1x</strong> com o freio que ja existe (5 em 10 min) e, se o preto
+voltar, <strong>declarar falha de dispositivo</strong> no estado contado ao terra; o
+<code>YAVG</code> antes/depois fica no motivo.</li>
+<li><strong>Limiar contra cena legitima</strong> — teste de bancada exige <strong>0 evento</strong>
+numa cena fixa e escura de 10 min (noite/lente tampada nao disparam com essas duracoes).</li>
+<li><strong>Custo no caminho quente</strong> — gate com numero: medir o CPU do gravador antes e
+depois do filtro (60 s, 1 camera), alvo <strong>&lt;= 5% relativo</strong>; estourando, vale a
+reversao <code>LECSOR_ENCODE=libx264</code>.</li>
+<li><strong>Crescimento do lateral — medido:</strong> o <code>metadata=print</code> trunca o arquivo
+ao abrir (15 s de preto = 4 linhas / 2 eventos); cada subida zera e a limpeza remove as sessoes
+antigas.</li>
+<li><strong>Dependencia declarada:</strong> o agente acha o lateral pelo <code>camera_id</code> do
+bordo — sem o IDLO resolvido, o SENS nao mede (por isso IDLO antes).</li>
+</ul>
+<p class="fraco">Revisao recebida do Muse em 16/12/2026 sobre o commit <code>2371d8b</code>. Registro em <a href="review-2026-12-16-muse.md">review-2026-12-16-muse.md</a>.</p></div>
 </div></body></html>

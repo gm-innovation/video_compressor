@@ -1,0 +1,13 @@
+--- a/ground/ingestao.py
++++ b/ground/ingestao.py
+@@ -910,7 +910,9 @@
+     with conexao() as c:
+         cam = c.execute("SELECT * FROM cameras WHERE id=?", (camera_id,)).fetchone()
+         if not cam:
+-            return {"erro": "camera nao encontrada"}
++            # BUG-20261216-IDLO (ajuste do Muse, 16/12/2026): a PROVA da divergencia de ID precisa
++            # ser um CODIGO, nao um texto - o agente casava a frase "camera nao encontrada".
++            return {"erro": "camera nao encontrada", "codigo": "camera_nao_encontrada"}
+         ult = c.execute("SELECT * FROM ingestoes WHERE fluxo_id=? ORDER BY id DESC LIMIT 1",
+                         (cam["fluxo_id"],)).fetchone()
+     if str(cam["ip"] or "").strip():

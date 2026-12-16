@@ -51,6 +51,9 @@ change_set:
     artifact: "ground/ingestao.py"
     state: proposed
     diff: "fix/CHG-001.diff"
+    note: "rev. 2 (16/12/2026) — incorpora os ajustes da revisao do Muse: o nome amigavel nao prova
+      a existencia (so o seletor prova) e a lista de dispositivos ganha cache curto de 15 s para
+      nao prender a API local por 60 s."
   - id: CHG-002
     kind: test
     artifact: "tests/test-bug-reen-ligar-camera-apos-reenumeracao.py"
@@ -134,3 +137,22 @@ anterior" ignora o cadastro por completo.
 - **Fora da correcao:** consertar a reenumeracao em si (a causa do dispositivo mudar de instancia); o
   escopo aqui e o ligar sobreviver a ela. O rele fisico tambem fica fora (ver o breviario do rele no
   `intake/relato-2026-12-16-1528-muse.md`).
+
+## Revisao do Muse (2026-12-16, commit 2371d8b)
+
+**Veredito: aprovado com ajustes** — causa raiz e diff aceitos; os ajustes entraram no `CHG-001`
+rev. 2.
+
+- **Nome amigavel nao prova existencia** — `_seletor_ainda_existe` agora prova pelo SELETOR
+  (`@device_pnp_...`, unico por dispositivo); o nome amigavel so' vale quando o proprio herdado e' um
+  nome (com duas placas iguais, o nome da outra faria o seletor morto parecer vivo).
+- **Timeout de 60 s dentro do ligar** — `_dispositivos_agora()` cacheia a lista por 15 s
+  (`CACHE_DISP_S`), entao a rajada do mesmo pedido paga uma listagem so'; encurtar o timeout do
+  `listar_dispositivos` e' a alternativa se o cache nao bastar.
+- **Testes exigidos (CHG-002)** — `&0 -> &1` depois da reenumeracao; cadastro igual ao herdado (nao
+  paga a listagem); cadastro ausente; `ffmpeg` fora do PATH (nao troca no escuro).
+- **Aceite de campo** — ligar depois da reenumeracao e provar o `ready` com `YAVG` normal, sem
+  editar o banco na mao. E' o `closure: production-service` (fecha com prova no bordo, nao com
+  deploy).
+
+A revisao como veio esta em `fix/review-2026-12-16-muse.md`.

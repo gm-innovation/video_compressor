@@ -1,41 +1,63 @@
 --- a/ground/ingestao.py
 +++ b/ground/ingestao.py
-@@ -857,6 +857,34 @@
+@@ -857,6 +857,56 @@
          return ""
  
  
++CACHE_DISP_S = 15.0                 # o cache curto da lista de dispositivos (bug REEN, ajuste do Muse)
++_CACHE_DISP: dict = {"t": 0.0, "d": None}
++
++
++def _dispositivos_agora(recarregar: bool = False) -> dict:
++    """A lista de dispositivos desta maquina, com um cache CURTO (15 s).
++
++    BUG-20261216-REEN (ajuste do Muse, 16/12/2026): `listar_dispositivos` roda um `ffmpeg` com
++    timeout de 60 s e o `ligar_camera` e' chamado DENTRO da API local: sem cache, cada tentativa de
++    ligar paga a listagem inteira e o pior caso segura a API por 60 s. O cache de 15 s cobre a
++    rajada do mesmo pedido sem esconder uma troca de dispositivo por muito tempo.
++    """
++    agora = time.time()
++    if not recarregar and _CACHE_DISP["d"] is not None and (agora - _CACHE_DISP["t"]) < CACHE_DISP_S:
++        return _CACHE_DISP["d"]
++    d = listar_dispositivos()
++    _CACHE_DISP.update(t=agora, d=d)
++    return d
++
++
 +def _seletor_ainda_existe(dispositivo: str) -> bool:
 +    """O seletor `dshow:` herdado do ultimo envio AINDA existe nesta maquina?
 +
 +    A placa de captura USB reenumera quando o Windows religa o dispositivo (o sufixo da instancia
-+    muda: `&0` vira `&1`) e o ULTIMO envio guarda o seletor VELHO. Sem esta conferencia o `ligar`
-+    reabre o caminho morto e falha em laco (`Error opening input files`), mesmo com o cadastro
-+    atualizado. **Medido no bordo (16/12/2026, relato do Muse):** o cadastro da Cam2 foi para `&1`
-+    e o ligar continuou abrindo `&0`. Sem medicao (ffmpeg fora do PATH) devolve True: nao se troca
-+    o seletor no escuro e o caminho antigo continua valendo.
++    muda: `&0` vira `&1`) e o ULTIMO envio guarda o seletor VELHO. **Medido no bordo (16/12/2026,
++    relato do Muse):** o cadastro da Cam2 foi para `&1` e o ligar continuou abrindo `&0`.
++
++    QUEM PROVA A EXISTENCIA (ajuste do Muse, 16/12/2026): o SELETOR (`@device_pnp_...`, unico por
++    dispositivo). O NOME AMIGAVEL NAO PROVA: duas placas iguais aparecem com o mesmo nome ("USB
++    Video Device") e o nome da outra faria o seletor morto parecer vivo (e' o mesmo risco que o
++    `_normalizar_dispositivo` documenta). O nome so' vale quando o proprio heredado e' nome.
++    Sem medicao (ffmpeg fora do PATH ou lista vazia) devolve True: nao se troca o seletor no escuro.
 +    """
 +    alvo = _normalizar_dispositivo(dispositivo)
 +    if not alvo:
 +        return False
 +    try:
-+        disp = listar_dispositivos() or {}
++        disp = _dispositivos_agora() or {}
 +    except Exception:  # noqa: BLE001  (sem a lista nao ha' o que concluir: nao quebra quem funciona)
 +        return True
 +    if not disp.get("video"):
 +        return True
-+    presentes = set()
-+    for x in disp.get("dispositivos") or []:
-+        presentes.add(_normalizar_dispositivo(x.get("seletor")))
-+        presentes.add(_normalizar_dispositivo(x.get("video")))
-+    for nome in disp.get("video") or []:
-+        presentes.add(str(nome).strip())
++    if alvo.startswith("@"):     # seletor: so' outro seletor prova
++        return alvo in {_normalizar_dispositivo(x.get("seletor"))
++                        for x in (disp.get("dispositivos") or [])}
++    presentes = {str(x.get("video") or "").strip() for x in (disp.get("dispositivos") or [])}
++    presentes |= {str(n).strip() for n in (disp.get("video") or [])}
 +    return alvo in presentes
 +
 +
  def licenca_bloqueia_captura() -> str:
      """Motivo pelo qual a LICENCA desta maquina proibe capturar ("" = liberada).
  
-@@ -945,6 +973,16 @@
+@@ -945,6 +995,16 @@
          d = dict(d or {})
          d["dispositivo"] = cadastrado
      disp = d.get("dispositivo") or (fonte.split("dshow:", 1)[1] if "dshow:" in fonte else DISPOSITIVO_PADRAO)

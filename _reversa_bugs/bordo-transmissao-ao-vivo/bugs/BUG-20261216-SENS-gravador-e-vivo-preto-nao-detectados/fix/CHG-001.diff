@@ -1,34 +1,77 @@
 --- a/ground/gravacao_continua.py
 +++ b/ground/gravacao_continua.py
-@@ -1511,6 +1511,22 @@
-     return ["-c:v", "libx264", "-preset", "veryfast", "-tune", "zerolatency"], "yuv420p"
+@@ -336,6 +336,65 @@
+     return v in ("1", "sim", "true", "on", "ligada")
  
  
++def _nome_seguro(texto: str) -> str:
++    """O `camera_id` dentro do nome de arquivo, sem caractere que o Windows nao aceita."""
++    return re.sub(r"[^A-Za-z0-9._-]+", "_", str(texto or "").strip()) or "camera"
++
++
 +def _lateral_do_quadro() -> str:
-+    """O LATERAL onde a MEDICAO do quadro ruim do gravador anota o que a imagem mostra.
++    """O LATERAL do quadro ruim do gravador DESTA camera (um arquivo por camera e por processo).
 +
 +    BUG-20261216-SENS (medido no bordo em 16/12/2026, relato do Muse): o gravador entrega preto ou
-+    congelado e NADA percebe — o sistema ve' publish e bytes subindo. Pior: o vivo que LE do
-+    gravador passa o fluxo comprimido (`copiar`), entao o `blackdetect` que so' existe no vivo do
-+    `dshow` NUNCA roda nesse caminho (medido: o lateral com 0 bytes com o quadro preto na tela).
-+    O lugar de medir e' o gravador — o UNICO que sempre DECODIFICA a placa. O canal de sinal e' o
-+    MESMO do vivo (feature 023): um arquivo ao lado do `log`, com a extensao `.quadro-preto`, que o
-+    agente de ordens le'.
++    congelado e NADA percebe - o sistema ve' publish e bytes subindo. O vivo que LE do gravador passa
++    o fluxo comprimido (`copiar`), entao o `blackdetect` que so' existe no vivo do `dshow` NUNCA roda
++    nesse caminho (medido: o lateral com 0 bytes com a tela preta).
++
++    UM ARQUIVO POR CAMERA (ajuste do Muse, 16/12/2026): ha um gravador por camera (Cam1, Radar...) e
++    um lateral unico faria os processos escreverem no mesmo arquivo, sem identidade. O nome leva o
++    `camera_id` e o `pid`: o leitor acha o arquivo DA camera e o de um processo antigo nao se confunde
++    com o do atual. O `metadata=print` TRUNCA o arquivo ao abrir (medido nesta maquina em 16/12/2026:
++    15 s de preto = 4 linhas / 2 eventos), logo cada subida do gravador comeca um arquivo novo.
 +    """
 +    d = diretorio() / "log"
 +    d.mkdir(parents=True, exist_ok=True)
-+    return str(d / "gravador.quadro-preto")
++    return str(d / f"gravador-{_nome_seguro(camera_id())}-{os.getpid()}.quadro-preto")
 +
 +
- def comando_do_gravador() -> list:
-     p = perfil()
-     d = diretorio()           # a raiz do ACERVO (o `acervo.ts` de cada camera mora em `d/<camera>/`)
-@@ -1534,6 +1550,14 @@
++def lateral_do_quadro_de(camera_id_ou_nome: str) -> str:
++    """O lateral do quadro ruim do gravador DAQUELA camera (o mais recente), ou "" (quem LE e' o agente).
++
++    Sem arquivo devolve "": o agente nao mede o que nao existe e NAO inventa falha.
++    """
++    d = diretorio() / "log"
++    if not d.is_dir():
++        return ""
++    alvos = sorted(d.glob(f"gravador-{_nome_seguro(camera_id_ou_nome)}-*.quadro-preto"),
++                   key=lambda p: p.stat().st_mtime, reverse=True)
++    return str(alvos[0]) if alvos else ""
++
++
++def limpar_laterais_antigos() -> int:
++    """Remove os laterais DESTA camera de sessoes anteriores (o gravador roda 24 h).
++
++    Lateral de sessao antiga nao pode disparar NEM ficar juntando arquivo: a limpeza roda na subida do
++    gravador e so' mexe nos arquivos da MESMA camera.
++    """
++    d = diretorio() / "log"
++    if not d.is_dir():
++        return 0
++    atual = os.path.basename(_lateral_do_quadro())
++    n = 0
++    for p in d.glob(f"gravador-{_nome_seguro(camera_id())}-*.quadro-preto"):
++        if p.name == atual:
++            continue
++        try:
++            p.unlink()
++            n += 1
++        except OSError:
++            pass        # em uso por outro processo: tenta na proxima subida
++    return n
++
++
+ def _arquivo_do_pid(nome: str = "") -> pathlib.Path:
+     return diretorio() / f"gravador{_sufixo_do_estado(nome)}.pid"
+ 
+@@ -1534,6 +1593,14 @@
                # decodificam (o Chrome tolera, mas errava a duracao: 2,2 s de 60 s no arquivo servido cru).
                # Forcar `yuv420p` aqui NAO re-encoda de novo: e' o proprio encoder que converte.
                # No `h264_qsv` o formato e' `nv12` (`_encoder_do_gravador` decide os dois juntos).
 +              # A MEDICAO DA IMAGEM (BUG-20261216-SENS): o filtro NAO altera o quadro (passa adiante) e
-+              # escreve no LATERAL o que a imagem mostra — preto em 98% do quadro por 2 s
++              # escreve no LATERAL o que a imagem mostra - preto em 98% do quadro por 2 s
 +              # (`blackdetect`) e congelado por 20 s (`freezedetect`). O caminho vai RELATIVO a RAIZ
 +              # pelo mesmo motivo do lado do vivo: o `:` do drive nao e' aceito no `file=` do
 +              # `metadata=print`.
@@ -38,3 +81,17 @@
                "-pix_fmt", _pix]
      if acervo:
          # o relogio do ARQUIVO continua de onde parou (o processo anterior pode ter morrido no meio):
+@@ -1594,6 +1661,13 @@
+         _arquivo_do_pid().write_text(f"{os.getpid()}\n{processos.criado_em(os.getpid())}", encoding="utf-8")
+     except Exception:
+         pass
++    # BUG-20261216-SENS: o lateral de uma sessao ANTERIOR desta camera nao pode disparar nem se juntar.
++    try:
++        _n = limpar_laterais_antigos()
++        if _n:
++            _log(f"laterais de quadro ruim de sessoes anteriores removidos: {_n}")
++    except Exception as e:  # noqa: BLE001
++        _log(f"aviso: nao limpei os laterais antigos ({type(e).__name__}: {e})")
+     # O ACERVO ANTIGO NAO PODE FICAR PARA TRAS (dono, 30/11/2026): quem gravou na pasta do aplicativo
+     # (o padrao ate' a 0.34.0) tem os blocos MOVIDOS para a pasta fixa ANTES de o gravador subir.
+     mig = migrar_acervo_antigo()

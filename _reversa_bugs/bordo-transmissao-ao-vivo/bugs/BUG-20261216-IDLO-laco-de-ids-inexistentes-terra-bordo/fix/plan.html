@@ -46,4 +46,28 @@ hoje esconde o diagnostico. Depois <b>REEN</b> (o ligar sobreviver a reenumeraca
 <tr><td><a href="../bug.md">BUG-20261216-IDLO</a></td><td>related-to</td><td>os demais</td><td>...</td><td>...</td></tr><tr><td><a href="../../BUG-20261216-REEN-ligar-camera-reusa-fonte-velha/bug.md">BUG-20261216-REEN-ligar-camera-reusa-fonte-velha</a></td><td>related-to</td><td>proposed</td><td>relacao levantada no registro do relatorio do Muse</td></tr><tr><td><a href="../../BUG-20261216-SENS-gravador-e-vivo-preto-nao-detectados/bug.md">BUG-20261216-SENS-gravador-e-vivo-preto-nao-detectados</a></td><td>related-to</td><td>proposed</td><td>relacao levantada no registro do relatorio do Muse</td></tr></table>
 <p class="fraco">Todas as arestas nascem <code>proposed</code>: relacao entre defeitos levantada no
 registro, ainda sem prova cruzada. A investigacao promove (ou rejeita) com evidencia.</p>
+
+<h2>8. Revisao do Muse (2026-12-16)</h2>
+<div class="card"><p><span class="selo s-ok">REVISADO PELO MUSE EM 16/12/2026 — APROVADO COM AJUSTES</span></p>
+
+<p>O Muse aprovou o essencial (declarar a divergencia uma vez por versao do desejo, parar de chamar a
+API local em laco e expor <code>divergencia</code> no estado contado ao terra; a <code>ultima</code>
+filtrada por camera esta correta). Os ajustes entraram no <code>CHG-001</code> rev. 2 e num
+<code>CHG-002</code> novo:</p>
+<ul>
+<li><strong>Cache sem expiracao prendia a correcao</strong> — a declaracao ganhou TTL
+(<code>TTL_DIVERGENCIA_S = 600</code> s): o alvo e' reconferido quando a <em>versao do desejo</em>
+muda <strong>ou</strong> quando o TTL vence (cobre versao sempre 0 e cadastro corrigido em terra),
+sem depender de reiniciar.</li>
+<li><strong>Casamento por texto era fragil</strong> — novo <code>CHG-002</code>: a API local
+(<code>ground/ingestao.py</code>) devolve <code>codigo: "camera_nao_encontrada"</code>; o agente
+prova a divergencia pelo <strong>codigo</strong> e o texto fica so' como rede.</li>
+<li><strong>Quem consome <code>divergencia</code> no terra</strong> — o campo sobe no estado contado
+ao terra, mas <strong>nenhuma mudanca do lado terra</strong> esta no plano; o alinhamento dos IDs das
+duas pontas continua <strong>sem dono</strong> (tarefa de operacao). Pendencia para o dono decidir.</li>
+<li><strong><code>ok:false</code>/<code>erro</code> a cada ciclo</strong> — o <code>reais</code>
+continua subindo (e' o estado do bordo), mas a divergencia e' declarada uma vez por versao/TTL e o
+<code>divergencia: true</code> diz ao terra que a acao e' divergencia, nao falha nova.</li>
+</ul>
+<p class="fraco">Revisao recebida do Muse em 16/12/2026 sobre o commit <code>2371d8b</code>. Registro em <a href="review-2026-12-16-muse.md">review-2026-12-16-muse.md</a>.</p></div>
 </div></body></html>

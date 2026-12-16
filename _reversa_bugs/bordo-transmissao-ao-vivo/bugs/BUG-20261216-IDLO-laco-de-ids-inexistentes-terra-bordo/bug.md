@@ -48,11 +48,21 @@ change_set:
     artifact: "ground/agente_de_ordens.py"
     state: proposed
     diff: "fix/CHG-001.diff"
+    note: "rev. 2 (16/12/2026) — incorpora a revisao do Muse: a declaracao ganha TTL (o alvo e'
+      reconferido quando a versao do desejo muda ou quando o TTL vence) e a divergencia e' provada
+      por CODIGO estruturado, nao por texto."
   - id: CHG-002
+    kind: code
+    artifact: "ground/ingestao.py"
+    state: proposed
+    diff: "fix/CHG-002.diff"
+    note: "a API local passa a devolver `codigo: camera_nao_encontrada` junto do `erro` — a prova
+      estruturada da divergencia de ID."
+  - id: CHG-003
     kind: test
     artifact: "tests/test-bug-idlo-divergencia-de-id-sem-laco.py"
     state: planned
-  - id: CHG-003
+  - id: CHG-004
     kind: specification
     artifact: "_reversa_sdd/addenda/bug-BUG-20261216-IDLO-v001.md"
     state: planned
@@ -116,3 +126,24 @@ abertura e repetido indefinidamente.
   falha real; o sintoma pior e o terra achar que a ordem esta sendo executada).
 - **Decisao registrada:** a correcao **nao** inventa camera no bordo. O alinhamento dos IDs entre as
   pontas e do cadastro; o que o codigo garante e declarar a divergencia e parar de tentar.
+
+## Revisao do Muse (2026-12-16, commit 2371d8b)
+
+**Veredito: aprovado com ajustes** — o diff foi aceito no essencial; os ajustes entraram no
+`CHG-001` rev. 2 e num `CHG-002` novo.
+
+- **Cache sem expiracao prendia a correcao** — a declaracao agora tem TTL (`TTL_DIVERGENCIA_S =
+  600` s): o alvo e' reconferido quando a versao do desejo muda **ou** quando o TTL vence, sem
+  depender de reiniciar o bordo (cobre o caso da versao sempre 0 e o do cadastro corrigido em terra).
+- **Casamento por texto era fragil** — a divergencia e' PROVADA pelo codigo estruturado devolvido
+  pela API local (`codigo: "camera_nao_encontrada"`, novo `CHG-002` em `ground/ingestao.py`); o texto
+  fica so' como rede para uma API local anterior ao codigo.
+- **Quem consome `divergencia` no terra** — o campo sobe no estado contado ao terra
+  (`divergencia: true` na acao), mas **nenhuma mudanca do lado terra** esta neste plano. O
+  alinhamento dos IDs das duas pontas continua **sem dono** (tarefa de operacao): este fix para o
+  ruido, nao faz o terra acender a camera certa. Pendencia registrada para o dono decidir.
+- **`ok:false`/`erro` a cada ciclo** — o `reais` continua subindo a cada ciclo (e' o estado do
+  bordo), mas a divergencia e' **declarada uma vez** por versao/TTL e o motivo fica no log; o
+  `divergencia: true` diz ao terra que a acao e' divergencia, nao falha nova.
+
+A revisao como veio esta em `fix/review-2026-12-16-muse.md`.

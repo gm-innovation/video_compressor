@@ -1,61 +1,76 @@
 --- a/ground/agente_de_ordens.py
 +++ b/ground/agente_de_ordens.py
-@@ -383,6 +383,32 @@
+@@ -383,6 +383,44 @@
  ESPERA_PROGRESSIVA = (5.0, 15.0, 30.0, 60.0)
  TETO_REABERTURAS = 5
  JANELA_TETO_S = 600.0
 +# BUG-20261216-IDLO (medido no bordo em 16/12/2026, relato do Muse): o lado terra pede cameras que o
 +# cadastro DESTE bordo nao tem (`cam-01`, `cam-02`, `cam-device-...-0408-...`). O agente tentava a
 +# cada ciclo (~4 s) e enchia o log com `NAO consegui ligar a camera ... (camera nao encontrada)`:
-+# laco sem freio e sem declarar a divergencia. Aqui a divergencia e' declarada UMA vez por versao do
-+# pedido; enquanto o pedido nao mudar, o agente nao repete a chamada a API local nem o log.
-+DIVERGENCIAS_DE_ID: dict[str, int] = {}      # camera_id -> versao do desejo ja' declarada
++# laco sem freio e sem declarar a divergencia.
++DIVERGENCIAS_DE_ID: dict[str, dict] = {}    # camera_id -> {versao, t, motivo} da divergencia declarada
++# TTL da declaracao (ajuste do Muse, 16/12/2026): se o cadastro do bordo for corrigido SEM a versao
++# do desejo mudar (ou se a versao vier sempre 0), o agente nunca tentaria de novo ate reiniciar. O
++# TTL reabre a conferencia sozinho, sem depender de reinicio.
++TTL_DIVERGENCIA_S = 600.0
++CODIGO_CAMERA_NAO_ENCONTRADA = "camera_nao_encontrada"
 +
 +
 +def _divergencia_de_id(cam_id: str, versao: int) -> bool:
-+    """O ID que o terra pede JA' foi declarado como inexistente aqui? (entao nem tenta de novo)
++    """A divergencia deste ID ja' foi declarada e ainda esta' no prazo? (entao nem tenta de novo)
 +
-+    `versao` e' a versao do pedido do terra: se ela muda, o pedido mudou e a divergencia volta a ser
-+    conferida — e' o que deixa o lado terra corrigir o cadastro sem reiniciar o bordo.
++    Reconfere quando a VERSAO do pedido do terra muda ou quando o TTL vence — as duas portas para o
++    lado terra (ou o cadastro) se corrigirem sem reiniciar o bordo.
 +    """
-+    return DIVERGENCIAS_DE_ID.get(cam_id) == versao
++    d = DIVERGENCIAS_DE_ID.get(cam_id)
++    if not d or d.get("versao") != versao:
++        return False
++    return (time.time() - float(d.get("t") or 0.0)) < TTL_DIVERGENCIA_S
 +
 +
 +def _declarar_divergencia(cam_id: str, versao: int, motivo: str) -> None:
-+    """Grava a divergencia (uma vez por versao) e explica no log: ID inexistente nao vira ruido."""
-+    if DIVERGENCIAS_DE_ID.get(cam_id) == versao:
++    """Grava a divergencia (uma vez por versao e por TTL) e explica no log.
++
++    ID inexistente nao vira ruido eterno: o motivo sai no log e vai no estado contado ao terra
++    (`divergencia: true`), e o agente para de chamar a API local ate' o direito de reconferir voltar.
++    """
++    d = DIVERGENCIAS_DE_ID.get(cam_id)
++    if d and d.get("versao") == versao and (time.time() - float(d.get("t") or 0.0)) < TTL_DIVERGENCIA_S:
 +        return
-+    DIVERGENCIAS_DE_ID[cam_id] = versao
++    DIVERGENCIAS_DE_ID[cam_id] = {"versao": versao, "t": time.time(), "motivo": motivo}
 +    _log(f"flag: divergencia de ID — o terra pede '{cam_id}', que NAO existe neste bordo ({motivo}). "
-+         f"Declaro uma vez e nao tento em laco; alinhe os IDs das duas pontas.")
++         f"Declaro e reconfiro em {TTL_DIVERGENCIA_S / 60:.0f} min; alinhe os IDs das duas pontas.")
 +
 +
  # BUG-20261216-PCAP: o preto CONTINUO que reabre a camera e a janela em que ele conta.
  # O 023 reabria com 2 s (`SEM_PRETO_S`) — curto demais para separar a placa DORMINDO de uma cena
  # legitimamente escura (noite, lente tampada). Decisao do plano: 30 s CONTINUOS de preto, e so o
-@@ -490,7 +516,12 @@
+@@ -490,7 +528,13 @@
                  else:
                      _log(f"reconciliacao: NAO reabri a camera {cam_id} — {motivo}")
          if desejo == "ligar" and not fluxo_ligado:
 -            s, r = _chamar_local(local, "iniciar", cam_id)
-+            # BUG-20261216-IDLO: divergencia de ID ja' declarada nao vira tentativa nova.
++            # BUG-20261216-IDLO: divergencia de ID ja' declarada (na versao ou no TTL) nao vira tentativa nova.
 +            versao = int((cam or {}).get("versao") or 0)
 +            if _divergencia_de_id(cam_id, versao):
-+                s, r = 0, {"erro": "camera nao encontrada (divergencia de ID ja' declarada)"}
++                s, r = 0, {"erro": "camera nao encontrada (divergencia de ID ja' declarada)",
++                           "codigo": CODIGO_CAMERA_NAO_ENCONTRADA}
 +            else:
 +                s, r = _chamar_local(local, "iniciar", cam_id)
              if s == 200 and not r.get("erro"):
                  fluxo = str(r.get("fluxo_id") or (cam or {}).get("fluxo_id") or cam_id)
                  LIGADOS[fluxo] = {"camera_id": cam_id, "desde": time.time()}
-@@ -499,8 +530,15 @@
+@@ -499,8 +543,17 @@
                  acoes.append({"camera_id": cam_id, "acao": "ligar", "ok": True})
              else:
                  erro = str(r.get("erro") or f"a API local respondeu {s}")
 -                _log(f"flag: NAO consegui ligar a camera {cam_id} ({erro})")
 -                acoes.append({"camera_id": cam_id, "acao": "ligar", "ok": False, "erro": erro})
-+                # BUG-20261216-IDLO: ID que nao existe neste bordo se declara UMA vez e para de
-+                # tentar; o motivo sai no estado contado ao terra, nao so' no log.
-+                if "nao encontrada" in erro:
++                # BUG-20261216-IDLO: a divergencia e' PROVADA pelo codigo estruturado que a API local
++                # devolve (ajuste do Muse, 16/12/2026: casar por texto e' fragil a mudanca de
++                # mensagem). O texto fica so' como rede para uma API local anterior ao codigo.
++                codigo = str(r.get("codigo") or "")
++                if codigo == CODIGO_CAMERA_NAO_ENCONTRADA or "nao encontrada" in erro:
 +                    _declarar_divergencia(cam_id, versao, erro)
 +                    acoes.append({"camera_id": cam_id, "acao": "ligar", "ok": False,
 +                                  "erro": erro, "divergencia": True})
@@ -65,13 +80,13 @@
          elif desejo == "parar" and fluxo_ligado:
              s, r = _chamar_local(local, "desligar", cam_id)
              if s == 200 and not r.get("erro"):
-@@ -549,7 +587,9 @@
+@@ -549,7 +602,9 @@
                                             time.localtime(LIGADOS.get(fluxo_agora, {}).get("desde", time.time())))
                               if fluxo_agora else ""),
                     "alvo": alvo_da_camera(cam_id),
 -                   "versao_desejo": int((cam or {}).get("versao") or 0)}
 +                   "versao_desejo": int((cam or {}).get("versao") or 0),
-+                   # BUG-20261216-IDLO: a divergencia de ID aparece DECLARADA no estado que vai ao terra.
++                   # BUG-20261216-IDLO: a divergencia de ID aparece DECLARADA no estado contado ao terra.
 +                   "divergencia": bool(ultima and ultima[-1].get("divergencia"))}
          # GRAVANDO A BORDO (dono, 26/11/2026): a medida e' DESTA maquina. Nao consegui medir (None) =
          # a chave NAO vai — em terra isso fica "nao medido", nunca "desligado".

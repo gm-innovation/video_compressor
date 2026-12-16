@@ -51,4 +51,29 @@ segue poluido e mascara o proprio diagnostico.</span></div>
 <tr><td><a href="../bug.md">BUG-20261216-REEN</a></td><td>related-to</td><td>os demais</td><td>...</td><td>...</td></tr><tr><td><a href="../../BUG-20261216-SENS-gravador-e-vivo-preto-nao-detectados/bug.md">BUG-20261216-SENS-gravador-e-vivo-preto-nao-detectados</a></td><td>related-to</td><td>proposed</td><td>relacao levantada no registro do relatorio do Muse</td></tr><tr><td><a href="../../BUG-20261216-PCAP-a-placa-de-captura-dorme/bug.md">BUG-20261216-PCAP-a-placa-de-captura-dorme</a></td><td>related-to</td><td>proposed</td><td>relacao levantada no registro do relatorio do Muse</td></tr><tr><td><a href="../../BUG-20261216-IDLO-laco-de-ids-inexistentes-terra-bordo/bug.md">BUG-20261216-IDLO-laco-de-ids-inexistentes-terra-bordo</a></td><td>related-to</td><td>proposed</td><td>relacao levantada no registro do relatorio do Muse</td></tr></table>
 <p class="fraco">Todas as arestas nascem <code>proposed</code>: relacao entre defeitos levantada no
 registro, ainda sem prova cruzada. A investigacao promove (ou rejeita) com evidencia.</p>
+
+<h2>8. Revisao do Muse (2026-12-16)</h2>
+<div class="card"><p><span class="selo s-ok">REVISADO PELO MUSE EM 16/12/2026 — APROVADO COM AJUSTES</span></p>
+
+<p>O Muse leu o <code>bug.md</code> e o <code>CHG-001.diff</code> em <code>origin/main</code>
+(commit <code>2371d8b</code>) e aceitou a <strong>causa raiz</strong> e o diff enxuto (so confere a
+lista quando o cadastro difere do seletor herdado, troca <code>disp</code> pelo cadastro e o
+<code>ao_vivo</code> grava a nova ingestao com o seletor corrigido). Os ajustes foram
+<strong>incorporados no CHG-001 rev. 2</strong>:</p>
+<ul>
+<li><strong>Nome amigavel nao prova existencia</strong> — a prova passa a ser o SELETOR
+(<code>@device_pnp_...</code>, unico por dispositivo); o nome so' vale quando o proprio herdado e' um
+nome. Com duas placas iguais, o nome da outra faria o seletor morto parecer vivo (risco que o
+proprio <code>_normalizar_dispositivo</code> documenta).</li>
+<li><strong>Timeout de 60 s dentro do ligar</strong> — <code>_dispositivos_agora()</code> cacheia a
+lista por <strong>15 s</strong> (<code>CACHE_DISP_S</code>): a rajada do mesmo pedido paga uma
+listagem so' e a API local nao fica presa 60 s a cada tentativa.</li>
+<li><strong>Testes exigidos</strong> — <code>&amp;0 -&gt; &amp;1</code> depois da reenumeracao;
+cadastro igual ao herdado (nao paga a listagem); cadastro ausente; <code>ffmpeg</code> fora do PATH
+(nao troca no escuro).</li>
+<li><strong>Aceite de campo</strong> — ligar depois da reenumeracao e provar o <code>ready</code>
+com <code>YAVG</code> normal, sem editar o banco na mao. O <code>closure</code> e'
+<code>production-service</code>: fecha com prova no bordo, nao com deploy.</li>
+</ul>
+<p class="fraco">Revisao recebida do Muse em 16/12/2026 sobre o commit <code>2371d8b</code>. Registro em <a href="review-2026-12-16-muse.md">review-2026-12-16-muse.md</a>.</p></div>
 </div></body></html>
