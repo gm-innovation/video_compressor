@@ -1,0 +1,19 @@
+PC de captura (bordo) HAVOX@100.123.98.62 — 16/12/2026
+Comando: Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'python|ffmpeg' }
+
+10756 | python.exe | C:\Users\HAVOX\AppData\Local\Programs\LECSOR\resources\servidor\python\python.exe C:\Users\HAVOX\AppData\Local\Programs\LECSOR\resources\servidor\ground\api.py 8765
+ 9116 | python.exe | C:\Users\HAVOX\AppData\Local\Programs\LECSOR\resources\servidor\python\python.exe -u C:\Users\HAVOX\AppData\Local\Programs\LECSOR\resources\servidor\ground\agente_de_ordens.py
+11960 | python.exe | C:\Users\HAVOX\AppData\Local\Programs\LECSOR\resources\servidor\python\python.exe C:\Users\HAVOX\AppData\Local\Programs\LECSOR\resources\servidor\ground\gravacao_continua.py
+11212 | python.exe | C:\Users\HAVOX\AppData\Local\Programs\LECSOR\resources\servidor\python\python.exe C:\Users\HAVOX\AppData\Local\Programs\LECSOR\resources\servidor\ground\gravacao_continua.py
+ 6068 | python.exe | python ground/repasse.py cam-device-pnp-usb-vid-345f-pid-2131-mi-00-6-f69
+ 6264 | python.exe | python ground/repasse.py cam-device-pnp-usb-vid-534d-pid-2109-mi-00-6-253
+14364 | python.exe | python ground/repasse.py cam-device-pnp-usb-vid-534d-pid-2109-mi-00-6-37f
+ 7652 | ffmpeg.exe | ...\ffmpeg\ffmpeg.exe -hide_banner -nostdin -loglevel warning -rtsp_transport tcp -rtbufsize 256M -fflags nobuffer -i rtsp://127.0.0.1:8554/gravador-cam-device-pnp-usb-vid-345f-pid-2131-mi-00-6-f69 -c:v h264_qsv -preset veryfast -b:v 1200k -maxrate 1200k -bufsize 1M -r 30 -g 30 -pix_fmt nv12 -vf blackdetect=d=2:pic_th=0.98,metadata=print:file=ground/envios/log/cam-device-pnp-usb-vid-345f-pid-2131-mi-00-6-f69-1797421560.quadro-preto -an -f mpegts -progress pipe:1 -nostats srt://127.0.0.1:8890?mode=caller&latency=200&pkt_size=1316&streamid=publish:cam-device-pnp-usb-vid-345f-pid-2131-mi-00-6-f69
+10944 | ffmpeg.exe | ...\ffmpeg.exe ... -f dshow ... -i video=@device_pnp_\\?\usb#vid_534d&pid_2109&mi_00#6&253c6a30&0&0000#{65e8773d-...}\global ... -vf blackdetect=d=2:pic_th=0.98,metadata=print:file=ground/envios/log/cam-device-pnp-usb-vid-534d-pid-2109-mi-00-6-253-1797421573.quadro-preto ... srt://127.0.0.1:8890?...streamid=publish:cam-device-pnp-usb-vid-534d-pid-2109-mi-00-6-253
+14948 | ffmpeg.exe | ...\ffmpeg.exe ... -i rtsp://127.0.0.1:8554/gravador-cam-device-pnp-usb-vid-534d-pid-2109-mi-00-6-37f ... -vf blackdetect=d=2:pic_th=0.98,metadata=print:file=ground/envios/log/cam-device-pnp-usb-vid-534d-pid-2109-mi-00-6-37f-1797421575.quadro-preto ... srt://127.0.0.1:8890?...streamid=publish:cam-device-pnp-usb-vid-534d-pid-2109-mi-00-6-37f
+ 5720 | ffmpeg.exe | ...\ffmpeg.exe ... -i rtsp://127.0.0.1:8554/cam-device-pnp-usb-vid-345f-pid-2131-mi-00-6-f69 -c copy -f mpegts srt://187.127.60.250:8890?...streamid=publish:cam-device-pnp-usb-vid-345f-pid-2131-mi-00-6-f69
+ 7116 | ffmpeg.exe | ...\ffmpeg.exe ... -i rtsp://127.0.0.1:8554/cam-device-pnp-usb-vid-534d-pid-2109-mi-00-6-253 -c copy -f mpegts srt://187.127.60.250:8890?...streamid=publish:cam-device-pnp-usb-vid-534d-pid-2109-mi-00-6-253
+13536 | ffmpeg.exe | ...\ffmpeg.exe ... -i rtsp://127.0.0.1:8554/cam-device-pnp-usb-vid-534d-pid-2109-mi-00-6-37f -c copy -f mpegts srt://187.127.60.250:8890?...streamid=publish:cam-device-pnp-usb-vid-534d-pid-2109-mi-00-6-37f
+
+>>> Os processos do PC de captura sao: api.py, agente_de_ordens.py, gravacao_continua.py (2x),
+>>> repasse.py (3x) e os ffmpeg. NAO ha' enviar_para_vps.py — o unico leitor do arquivo do quadro preto.

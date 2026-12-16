@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>PCAP — a placa de captura que dorme (plano de correção)</title>
+<style>
+  :root{--bg:#0e1116;--card:#161b22;--bd:#2a3240;--fg:#e6edf3;--mut:#9aa7b4;--ok:#3fb950;--bad:#f85149;--warn:#d29922;--az:#58a6ff}
+  body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.55 system-ui,Segoe UI,Roboto,sans-serif;padding:28px}
+  h1{font-size:22px;margin:0 0 4px} h2{font-size:16px;margin:26px 0 8px;color:var(--az)}
+  .sub{color:var(--mut);font-size:13px;margin-bottom:18px}
+  .card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:14px 16px;margin:10px 0}
+  code{background:#0b0f14;border:1px solid var(--bd);border-radius:4px;padding:1px 5px;font-size:12.5px}
+  table{border-collapse:collapse;width:100%;font-size:13.5px;margin-top:6px}
+  th,td{border:1px solid var(--bd);padding:7px 9px;text-align:left;vertical-align:top}
+  th{background:#1b2129;color:var(--mut);font-weight:600}
+  .tag{display:inline-block;border-radius:20px;padding:1px 9px;font-size:12px;border:1px solid var(--bd)}
+  .p0{color:var(--bad);border-color:var(--bad)} .hi{color:var(--warn);border-color:var(--warn)}
+  .ok{color:var(--ok);border-color:var(--ok)} .mut{color:var(--mut)}
+  .kv{display:grid;grid-template-columns:190px 1fr;gap:6px 12px;font-size:13.5px}
+  .kv b{color:var(--mut);font-weight:600}
+  ul{margin:6px 0 0 18px;padding:0} li{margin:3px 0}
+  .flow{font-family:ui-monospace,Consolas,monospace;font-size:12.5px;color:var(--mut)}
+  a{color:var(--az)}
+</style>
+</head>
+<body>
+
+<h1>BUG-20261216-PCAP — a placa de captura que dorme (quadro preto) não é reaberta no bordo</h1>
+<div class="sub">plano de correção · <span class="tag hi">severity high</span> <span class="tag p0">P0</span> ·
+<code>closure: production-service</code> · commit base <code>1d50405</code></div>
+
+<h2>A causa (medida, não inferida)</h2>
+<div class="card">
+  A correção da <b>feature 023</b> ("a câmera que dorme") existe no código — mas foi ligada no
+  <b>vigia errado</b>: o leitor do quadro preto está só no <code>__main__</code> do
+  <code>ground/enviar_para_vps.py</code> (o script de bancada), e o PC de captura <b>não sobe esse processo</b>.
+  <ul>
+    <li>Medido no bordo (16/12): os processos vivos são <code>api.py 8765</code>,
+      <code>agente_de_ordens.py</code>, 2× <code>gravacao_continua.py</code>, 3× <code>repasse.py</code> e os
+      <code>ffmpeg</code>. <b>Não existe <code>enviar_para_vps.py</code>.</b></li>
+    <li><code>desktop/servidor.js</code> sobe <code>mediamtx</code>, <code>api</code>, <code>agente-ordens</code>,
+      <code>gravacao-continua</code> — nunca o <code>enviar_para_vps</code>.</li>
+    <li>O comando do vivo do bordo <b>tem</b> o <code>blackdetect</code> e escreve o lateral
+      <code>…quadro-preto</code> — e <b>ninguém lê</b>.</li>
+    <li>O <code>agente_de_ordens</code> só reabre quando a path <b>desaparece</b> do mediamtx; o preto
+      mantém a path <code>ready:true</code> → nada reabre a placa.</li>
+  </ul>
+  <div class="flow" style="margin-top:8px">mediamtx do bordo: 3× <code>cam-device-…</code> ready/online,
+  bytes 27.8 MB / 21.7 MB / 17.0 MB — <b>subindo</b>.</div>
+</div>
+
+<h2>Estratégia escolhida</h2>
+<div class="card">
+  Levar a leitura do <b>quadro preto para o processo que já roda no PC de captura</b> — o
+  <code>ground/agente_de_ordens.py</code> — reusando o <b>mesmo freio</b> (<code>_deixo_reabrir</code>) e a
+  <b>mesma</b> rotina de reabertura (<code>_reconciliar</code>) que já existem. Nada de novo processo, nada de
+  novo estado em disco: o caminho do lateral sai da própria linha (<code>&lt;log&gt;.quadro-preto</code>).
+  <ul>
+    <li><b>Alternativa descartada —</b> mandar o <code>servidor.js</code> subir o
+      <code>enviar_para_vps.py</code>: aquele script é <b>de bancada</b> (ele mesmo abre a webcam por
+      <code>DISPOSITIVO_PADRAO</code>) e brigaria com o agente de ordens pelo dispositivo.</li>
+    <li><b>Alternativa descartada —</b> reabrir por contagem de bytes no preto: o preto <b>manda bytes</b>
+      (medido 04/12: 52.264 B/5 s contínuos) — só olhar bytes é exatamente o que já falha hoje.</li>
+  </ul>
+</div>
+
+<h2>Change set</h2>
+<table>
+  <tr><th>CHG</th><th>tipo</th><th>artefato</th><th>propósito</th><th>estado</th></tr>
+  <tr><td>CHG-001</td><td>código</td><td><code>ground/agente_de_ordens.py</code></td>
+      <td><code>_quadro_preto_do_fluxo()</code> + dispara a reconciliação quando o preto está de pé
+      (<code>ausente_confirmado OR preto</code>), com o mesmo freio</td>
+      <td><span class="tag p0">proposed</span></td></tr>
+  <tr><td>CHG-002</td><td>teste</td><td><code>tests/test-bug-pcap-a-placa-de-captura-dorme.py</code></td>
+      <td>alvo: quadro preto no lateral → o agente chama <code>_reconciliar</code>; quadro normal → não chama.
+      Vermelho no código atual (a função não existe)</td><td><span class="tag mut">planned</span></td></tr>
+  <tr><td>CHG-003</td><td>spec</td><td><code>_reversa_sdd/addenda/bug-BUG-20261216-PCAP-v001.md</code></td>
+      <td>adendo: o vigia do preto pertence ao <b>PC de captura</b>, não ao remetente de bancada</td>
+      <td><span class="tag mut">planned</span></td></tr>
+</table>
+
+<h2>Testes planejados</h2>
+<div class="card">
+  <ul>
+    <li><b>Reprodução (vermelho antes):</b> com o código de hoje, uma unidade que force o lateral em
+      <code>black_start</code> sem <code>black_end</code> <b>não</b> é atendida — o agente segue sem reabrir
+      (e <code>_quadro_preto_do_fluxo</code> nem existe: <code>AttributeError</code> = vermelho de assinatura).</li>
+    <li><b>Verde depois:</b> o agente chama <code>_reconciliar</code> quando o preto está de pé, e <b>não</b>
+      chama com quadro normal.</li>
+    <li><b>Sem regressão:</b> a suíte da área (<code>test-062</code>/<code>063</code>/<code>064</code>/<code>065</code>)
+      verde — o ramo novo só entra com <code>desde &gt; 20 s</code> e preto confirmado (&ge; 2 s), pelo freio.</li>
+  </ul>
+</div>
+
+<h2>Riscos</h2>
+<div class="card">
+  <ul>
+    <li><b>Vaivém de reabertura</b> — mitigado pelo freio existente (5/15/30/60 s, teto de 5 por câmera em 10 min).</li>
+    <li><b>Leitura do banco a cada ciclo</b> — 1 <code>SELECT</code> por câmera no ar por ciclo (2 s); é o mesmo
+      custo já pago pelo <code>estado_gravado_do_fluxo</code> no <code>_ligado</code>.</li>
+    <li><b>O app de captura é congelado</b> — a correção só chega ao bordo na <b>ida presencial</b> (build novo +
+      pendrive). O fechamento (<code>production-service</code>) exige <b>janela de observação sem recorrência</b>.</li>
+  </ul>
+</div>
+
+<h2>Ordem sugerida</h2>
+<div class="card">
+  <svg width="100%" height="120" viewBox="0 0 760 120" xmlns="http://www.w3.org/2000/svg">
+    <defs><marker id="ar" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto">
+      <path d="M0,0 L7,3 L0,6 z" fill="#58a6ff"/></marker></defs>
+    <a href="../../BUG-20261215-EXPA-o-vivo-nao-publica/bug.md">
+      <rect x="6" y="34" width="210" height="52" rx="9" fill="#161b22" stroke="#3fb950"/>
+      <text x="20" y="56" fill="#e6edf3" font-size="12.5">BUG-20261215-EXPA</text>
+      <text x="20" y="73" fill="#9aa7b4" font-size="11">o vivo no alvo errado — corrigido</text>
+    </a>
+    <line x1="218" y1="60" x2="268" y2="60" stroke="#58a6ff" stroke-width="2" marker-end="url(#ar)"/>
+    <a href="../bug.md">
+      <rect x="272" y="24" width="220" height="72" rx="9" fill="#161b22" stroke="#f85149" stroke-width="2"/>
+      <text x="286" y="48" fill="#e6edf3" font-size="12.5">BUG-20261216-PCAP</text>
+      <text x="286" y="65" fill="#9aa7b4" font-size="11">a placa que dorme não é reaberta</text>
+      <text x="286" y="82" fill="#f85149" font-size="11">este plano · P0</text>
+    </a>
+    <line x1="494" y1="60" x2="544" y2="60" stroke="#58a6ff" stroke-width="2" marker-end="url(#ar)" stroke-dasharray="4 3"/>
+    <a href="../../BUG-20261215-S6IU-bombear-morre-no-lock/bug.md">
+      <rect x="548" y="34" width="206" height="52" rx="9" fill="#161b22" stroke="#2a3240"/>
+      <text x="562" y="56" fill="#e6edf3" font-size="12.5">BUG-20261215-S6IU</text>
+      <text x="562" y="73" fill="#9aa7b4" font-size="11">o lock do SQLite (vizinho)</text>
+    </a>
+  </svg>
+  <div class="sub" style="margin:4px 0 0">Relação <code>related-to</code> — os três se encontram no mesmo
+  caminho (o vivo do bordo). Corrigir <b>EXPA → PCAP</b>, nesta ordem.</div>
+</div>
+
+<h2>Gate</h2>
+<div class="card">
+  <span class="tag bad">apply recusado</span> — <code>.reversa/reversa-config.json</code> = 
+  <code>{"allowLegacyEdits": false, "allowedPaths": []}</code>. O diff fica em
+  <code>fix/CHG-001.diff</code> aguardando liberação do dono. O config é ato exclusivo do usuário.
+</div>
+
+</body>
+</html>
