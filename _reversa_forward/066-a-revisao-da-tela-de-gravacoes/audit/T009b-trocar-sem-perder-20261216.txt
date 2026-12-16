@@ -1,0 +1,36 @@
+T009b — TROCAR DE CAMERA / DIA / ZOOM / EMBARCACAO SEM PERDER O QUE O CLIENTE MARCOU
+Medido em 16/12/2026, na prova `tests/e2e-gravacoes-por-embarcacao.py`, papel OBSERVADOR (web, VPS:8085),
+no estado "todas as embarcacoes" (3 embarcacoes, cameras radar + flir, fita desenhada).
+
+COMO FOI MEDIDO
+- Marca-se um trecho na fita com o mouse (arrasto), le-se o estado do app (`S.selecao`, `S.cursor`,
+  `S.cameraDoHd`, `#hd-de-data`, `S.tocando`) e entao se faz UMA troca.
+- Antes de cada troca a marcacao e' refeita, para cada troca ser medida a partir de uma selecao valida.
+- Marcacao de partida: {"de": 504, "ate": 792} (35% -> 55% da janela de 24 h).
+
+O QUE FOI MEDIDO (fato bruto)
+  T009b ANTES:       selecao={'de': 504, 'ate': 792}  cursor=504   camera=radar  dia=2026-12-16  janela=1440
+  trocar CAMERA:     selecao=None   cursor=987.17  camera=flir   -> PERDEU a selecao      [FALHA]
+  trocar ZOOM 24h->1h: selecao={'de': 504, 'ate': 792}  cursor=504  -> PRESERVOU          [ok]
+  trocar EMBARCACAO: selecao={'de': 504, 'ate': 792}  cursor=504  -> PRESERVOU            [ok]
+  trocar DIA:        selecao=None   cursor=720     dia=2026-12-15 -> PERDEU a selecao    [FALHA]
+
+RESULTADO DA PROVA: 2 FALHA(S) de 45 checagens (eram 39 antes da T009b).
+
+CAUSA MEDIDA (codigo, `app/app.js` — fora do `allowedPaths` do gate)
+- CAMERA: `app/app.js:3568` — `S.cameraDoHd = seletorCamera.value; S.cursor = null; S.selecao = null;`
+  A troca de camera APAGA cursor e selecao de proposito.
+- DIA: `app/app.js:1310` — quando `S.diaEscolhido !== dia`, zera `S.cursor`, `S.selecao`, `S.intervalo`,
+  `S.janelaIni`; e o campo do dia (`:3544`) e o "voltar para hoje" (`:3560`) tambem zeram.
+- ZOOM: nenhum ponto zera a selecao na troca de janela -> a selecao sobrevive (medido).
+- EMBARCACAO: a troca pela arvore nao passa por nenhum dos pontos acima -> sobrevive (medido).
+
+O QUE NAO FOI MEDIDO AQUI (registrado, sem virar verde mentiroso)
+- A invariante do PLAYER ("o trecho que esta' tocando nao fecha"): nesta prova os blocos do catalogo
+  NAO tem bytes em terra (so' o catalogo foi publicado), entao o "assistir dali" nao abre bloco
+  (`S.tocando` = None) e nao ha' player para preservar. Fica para a prova do CLIENTE (T009f/T009d),
+  onde o bordo ja' mandou o trecho.
+
+DEFEITO REGISTRADO (Fase 4 da 066 — defeito real de produto, como A005)
+- A007: trocar a CAMERA (radar <-> flir) e trocar o DIA apagam a selecao marcada pelo cliente.
+  Conserto exige `app/app.js` (linhas 3568 e 1310/3544/3560) — fora do `allowedPaths`; liberacao do dono.

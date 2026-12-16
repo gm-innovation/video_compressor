@@ -354,6 +354,121 @@ def main() -> int:
             ok("G. 'todas as embarcacoes' volta a somar as 3 que publicaram",
                voltou == ["AHTS Terceiro", "PSV Exemplo I", "PSV Exemplo II"], str(voltou))
 
+            # -------------------------------------- T009b — TROCAR SEM PERDER A SELECAO E O PLAYER (revisao do Muse)
+            # O que se mede: com um TRECHO MARCADO e o PLAYER ABERTO, trocar camera / dia / zoom / embarcacao.
+            # O que o dono exige: o que ele marcou e o trecho que toca NAO somem na troca.
+            def est(pagina) -> dict:
+                return pagina.evaluate("""() => ({
+                    selecao: S.selecao || null, cursor: S.cursor, camera: S.cameraDoHd || '',
+                    dia: (document.getElementById('hd-de-data') || {}).value || '',
+                    tocando: (S.tocando || {}).arquivo || null,
+                    titulo: (document.getElementById('hd-trecho-h') || {}).textContent || '',
+                    janela: S.janela
+                })""")
+
+            campo = pag.evaluate("""() => { const e = document.getElementById('ldd-trilha');
+                if (!e) return null; const r = e.getBoundingClientRect();
+                return {l: r.left, t: r.top, w: r.width, h: r.height}; }""")
+            ok("T009b. a fita esta' na tela para marcar o trecho", bool(campo) and campo["w"] > 50, str(campo)[:80])
+
+            def marcar(pagina, c) -> dict:
+                """Marca um trecho na fita e devolve o estado — o ponto de partida de cada troca."""
+                yy = c["t"] + c["h"] / 2
+                pagina.mouse.move(c["l"] + c["w"] * 0.35, yy)
+                pagina.mouse.down()
+                pagina.mouse.move(c["l"] + c["w"] * 0.55, yy, steps=12)
+                pagina.mouse.up()
+                pagina.wait_for_timeout(900)
+                return est(pagina)
+
+            if campo:
+                # O PLAYER: nesta prova os blocos do catalogo NAO tem bytes em terra (so' o catalogo foi
+                # publicado), entao o "assistir dali" nao abre bloco — a invariante do PLAYER fica para a
+                # prova do cliente (onde o bordo ja' mandou o trecho) e aqui se mede o que da' para medir:
+                # a SELECAO. Fica registrado, sem virar verde mentiroso.
+                antes = marcar(pag, campo)
+                print("T009b ANTES:  %s" % (antes,))
+                print("T009b (o player fica sem medicao aqui: os blocos do catalogo nao tem bytes em terra)")
+                ok("T009b. a fita ACEITA a marcacao do trecho (o ponto de partida das trocas)",
+                   bool(antes["selecao"]), str(antes["selecao"]))
+                sel_inicial = dict(antes["selecao"] or {})
+
+                # (a) CAMERA: trocar o tipo de camera (radar -> FLIR) — com a selecao marcada de novo
+                marcar(pag, campo)
+                try:
+                    pag.select_option("#hd-camera", "flir")
+                except Exception:  # noqa: BLE001
+                    pass
+                pag.wait_for_timeout(1500)
+                cam = est(pag)
+                print("T009b CAMERA: %s" % (cam,))
+                ok("T009b. trocar a CAMERA nao perde a selecao marcada",
+                   bool(cam["selecao"]), "antes=%s depois=%s" % (sel_inicial, cam["selecao"]))
+
+                # (b) ZOOM: 24 h -> 1 h (a selecao marcada de novo antes da troca)
+                try:
+                    pag.select_option("#hd-camera", "radar")
+                except Exception:  # noqa: BLE001
+                    pass
+                pag.wait_for_timeout(1200)
+                marcar(pag, campo)
+                try:
+                    pag.click('#ldd-zoom button[data-janela="60"]', timeout=8000)
+                except Exception:  # noqa: BLE001
+                    pass
+                pag.wait_for_timeout(1500)
+                zoom = est(pag)
+                print("T009b ZOOM: %s" % (zoom,))
+                ok("T009b. trocar o ZOOM nao perde a selecao marcada", bool(zoom["selecao"]), str(zoom["selecao"]))
+
+                # (c) EMBARCACAO: 'todas' -> o armador -> PSV Exemplo I (marcada de novo antes da troca)
+                try:
+                    pag.click('#ldd-zoom button[data-janela="1440"]', timeout=8000)
+                except Exception:  # noqa: BLE001
+                    pass
+                pag.wait_for_timeout(1200)
+                marcar(pag, campo)
+                try:
+                    pag.click('.lateral .arvore-empresa[data-empresa="Armador Exemplo"]')
+                    pag.wait_for_timeout(500)
+                    pag.click('.lateral .arvore-embarcacao:has-text("PSV Exemplo I")')
+                except Exception:  # noqa: BLE001
+                    pass
+                pag.wait_for_timeout(2500)
+                emb = est(pag)
+                print("T009b EMBARCACAO: %s" % (emb,))
+                ok("T009b. trocar a EMBARCACAO nao perde a selecao marcada", bool(emb["selecao"]), str(emb["selecao"]))
+
+                # (d) DIA: a volta para 'todas' + um dia sem gravacao (marcada de novo antes da troca)
+                try:
+                    pag.click(".lateral .arvore-todas")
+                except Exception:  # noqa: BLE001
+                    pass
+                pag.wait_for_timeout(1500)
+                campo2 = pag.evaluate("""() => { const e = document.getElementById('ldd-trilha');
+                    if (!e) return null; const r = e.getBoundingClientRect();
+                    return {l: r.left, t: r.top, w: r.width, h: r.height}; }""")
+                if campo2:
+                    marcar(pag, campo2)
+                try:
+                    pag.fill("#hd-de-data", "2026-12-15")
+                    pag.dispatch_event("#hd-de-data", "change")
+                except Exception:  # noqa: BLE001
+                    pass
+                pag.wait_for_timeout(2000)
+                dia = est(pag)
+                print("T009b DIA: %s" % (dia,))
+                ok("T009b. trocar o DIA nao perde a selecao marcada", bool(dia["selecao"]), str(dia["selecao"]))
+                try:                                            # devolve a tela ao estado do resto da prova
+                    pag.click(".lateral .arvore-todas")
+                    pag.fill("#hd-de-data", "")
+                    pag.dispatch_event("#hd-de-data", "change")
+                    pag.select_option("#hd-camera", "radar")
+                except Exception:  # noqa: BLE001
+                    pass
+                pag.wait_for_timeout(1500)
+
+
             # J. A CAMERA COMUM NAO E' DO OBSERVADOR (dono, 10/12/2026: "o observador so' pode ver radar
             # de oleo e camera flir, mas esta' dando a opcao de camera normal tambem, so' porque a cam1
             # esta' gravando tambem, mas essa gravacao so' quem tem acesso e' o cliente").
