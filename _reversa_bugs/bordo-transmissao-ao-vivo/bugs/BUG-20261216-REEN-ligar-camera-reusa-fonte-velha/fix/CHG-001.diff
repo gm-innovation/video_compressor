@@ -1,0 +1,54 @@
+--- a/ground/ingestao.py
++++ b/ground/ingestao.py
+@@ -857,6 +857,34 @@
+         return ""
+ 
+ 
++def _seletor_ainda_existe(dispositivo: str) -> bool:
++    """O seletor `dshow:` herdado do ultimo envio AINDA existe nesta maquina?
++
++    A placa de captura USB reenumera quando o Windows religa o dispositivo (o sufixo da instancia
++    muda: `&0` vira `&1`) e o ULTIMO envio guarda o seletor VELHO. Sem esta conferencia o `ligar`
++    reabre o caminho morto e falha em laco (`Error opening input files`), mesmo com o cadastro
++    atualizado. **Medido no bordo (16/12/2026, relato do Muse):** o cadastro da Cam2 foi para `&1`
++    e o ligar continuou abrindo `&0`. Sem medicao (ffmpeg fora do PATH) devolve True: nao se troca
++    o seletor no escuro e o caminho antigo continua valendo.
++    """
++    alvo = _normalizar_dispositivo(dispositivo)
++    if not alvo:
++        return False
++    try:
++        disp = listar_dispositivos() or {}
++    except Exception:  # noqa: BLE001  (sem a lista nao ha' o que concluir: nao quebra quem funciona)
++        return True
++    if not disp.get("video"):
++        return True
++    presentes = set()
++    for x in disp.get("dispositivos") or []:
++        presentes.add(_normalizar_dispositivo(x.get("seletor")))
++        presentes.add(_normalizar_dispositivo(x.get("video")))
++    for nome in disp.get("video") or []:
++        presentes.add(str(nome).strip())
++    return alvo in presentes
++
++
+ def licenca_bloqueia_captura() -> str:
+     """Motivo pelo qual a LICENCA desta maquina proibe capturar ("" = liberada).
+ 
+@@ -945,6 +973,16 @@
+         d = dict(d or {})
+         d["dispositivo"] = cadastrado
+     disp = d.get("dispositivo") or (fonte.split("dshow:", 1)[1] if "dshow:" in fonte else DISPOSITIVO_PADRAO)
++    # BUG-20261216-REEN (medido no bordo em 16/12/2026, relato do Muse): o seletor herdado do ULTIMO
++    # envio pode ter MORRIDO — a placa USB reenumera (o sufixo da instancia muda: `&0` vira `&1`) e o
++    # caminho velho passa a dar `Error opening input files` em laco. O cadastro DESTA maquina
++    # (`_dispositivo_cadastrado`, que a varredura atualiza) e' a fonte NOVA: se o seletor herdado nao
++    # esta mais na maquina e o cadastro aponta outro, quem manda e' o cadastro.
++    _cadastrado = _dispositivo_cadastrado(camera_id)
++    if _cadastrado and _cadastrado != disp and not _seletor_ainda_existe(disp):
++        print(f"aviso: a camera {camera_id} herdou o seletor morto '{disp}'; "
++              f"uso o cadastro '{_cadastrado}'", flush=True)
++        disp = _cadastrado
+     # O ID DO CADASTRO VAI JUNTO (11/12/2026 — medido no bordo do dono): sem ele o vivo NAO sabia que
+     # esta camera e' a do GRAVADOR (`_rele_do_gravador(camera_id)`/`dono_da_camera`) e caia no caminho
+     # de abrir o `dshow` + `liberar_camera()` — que e' o que derruba o gravador/relé (log do bordo:

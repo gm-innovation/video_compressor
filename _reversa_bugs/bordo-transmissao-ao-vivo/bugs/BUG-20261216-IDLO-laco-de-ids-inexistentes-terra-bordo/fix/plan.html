@@ -1,0 +1,49 @@
+<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Plano de correcao - BUG-20261216-IDLO</title><style>
+:root{--bg:#0d1117;--card:#161b22;--borda:#30363d;--txt:#e6edf3;--fraco:#8b949e;--ok:#3fb950;
+--aviso:#d29922;--erro:#f85149;--azul:#58a6ff;--roxo:#bc8cff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--txt);
+font:15px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;padding:28px}
+.wrap{max-width:1080px;margin:0 auto}
+h1{font-size:24px;margin:0 0 6px}h2{font-size:17px;margin:26px 0 10px;color:var(--azul);
+border-bottom:1px solid var(--borda);padding-bottom:6px}
+h3{font-size:14px;margin:16px 0 6px;color:var(--fraco);text-transform:uppercase;letter-spacing:.5px}
+.meta{color:var(--fraco);font-size:13px;margin-bottom:18px}
+.card{background:var(--card);border:1px solid var(--borda);border-radius:8px;padding:14px 16px;margin:10px 0}
+table{width:100%;border-collapse:collapse;margin:10px 0;font-size:14px}
+th,td{border:1px solid var(--borda);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:#1c2128;color:var(--fraco);font-weight:600}
+code{background:#1c2128;padding:1px 5px;border-radius:4px;font-size:13px;color:var(--roxo)}
+.selo{display:inline-block;padding:2px 9px;border-radius:20px;font-size:12px;font-weight:600;
+border:1px solid;margin-right:6px}
+.s-high{color:var(--erro);border-color:var(--erro)}.s-med{color:var(--aviso);border-color:var(--aviso)}
+.s-ok{color:var(--ok);border-color:var(--ok)}.s-info{color:var(--azul);border-color:var(--azul)}
+ul{margin:6px 0 6px 18px;padding:0}li{margin:3px 0}a{color:var(--azul)}.fraco{color:var(--fraco)}
+svg{max-width:100%;height:auto;display:block;margin:8px 0}
+</style></head><body><div class="wrap">
+<h1>Plano de correcao · IDs que o terra pede nao existem no cadastro do bordo</h1>
+<div class="meta"><b>BUG-20261216-IDLO</b> (display #6) · contexto <code>bordo-transmissao-ao-vivo</code> · plano de correcao de 16/12/2026 ·
+<span class="selo s-high">severidade medium</span> <span class="selo s-info">prioridade P1</span>
+<span class="selo s-med">change_risk baixo</span></div>
+<h2>1. Resumo do defeito e causa raiz</h2><div class="card">O lado terra pede, no desejo, IDs de camera que o bordo <b>nao tem</b> (<code>cam-01</code>, <code>cam-02</code>, <code>cam-device-pnp-usb-vid-0408-pid-403d-mi-00-7-210</code>). O agente tenta ligar a cada ciclo (~4 s) e enche o log com <code>NAO consegui ligar a camera ... (camera nao encontrada)</code>, sem freio e sem declarar a divergencia. ID inexistente vira ruido eterno <b>e</b> mascara falha real.</div>
+<h3>Causa raiz (estado: confirmed)</h3><div class="card">No <code>aplicar_flag</code> (<code>ground/agente_de_ordens.py:492</code>), o ramo <code>desejo == &quot;ligar&quot; and not fluxo_ligado</code> chama <code>_chamar_local(local, &quot;iniciar&quot;, cam_id)</code> a CADA ciclo e, no erro, apenas registra a linha (<code>:502</code>) e segue. Nao ha freio para esse caso: <code>_deixo_reabrir</code> (<code>:394</code>) e <code>TETO_REABERTURAS</code> (<code>:384</code>) cobrem a REABERTURA de um fluxo que ja existia. Medido pelo Muse: mensagem a cada ~4 s de 11:28 a 12:04 (36 min) para tres IDs que nao existem no banco do bordo (<code>...-37f</code>, <code>...-253</code>, <code>...-f69</code>).</div>
+<h2>2. Estrategia escolhida</h2><div class="card"><b>Correcao direta.</b> Distinguir a divergencia de cadastro da falha transitoria de abertura: quando o erro e 'camera nao encontrada', o agente <b>declara uma vez</b> (log explicito + <code>divergencia: true</code> no estado contado ao terra) e <b>para de tentar</b> enquanto a versao do pedido do terra nao mudar. O resto do fluxo (estado real, freio de reabertura) fica igual.<br><br>
+<span class="fraco">Por que: o ID nao vai passar a existir por insistencia: quem resolve a divergencia e o alinhamento do cadastro das duas pontas, e o agente nao pode esconder isso atras de uma linha de log por ciclo.</span></div>
+<h2>3. Change set proposto</h2>
+<table><tr><th>CHG</th><th>tipo</th><th>artefato</th><th>proposito</th><th>state</th></tr><tr><td><code>CHG-001</code></td><td>codigo</td><td><code>ground/agente_de_ordens.py</code></td><td><code>_divergencia_de_id()</code>/<code>_declarar_divergencia()</code> + guarda por versao do pedido + <code>divergencia</code> no estado real - diff pronto</td><td><span class=selo s-ok>proposed (diff pronto)</span></td></tr><tr><td><code>CHG-002</code></td><td>teste</td><td><code>tests/test-bug-idlo-divergencia-de-id-sem-laco.py</code></td><td>um ID inexistente gera UMA declaracao e nenhuma chamada repetida em N ciclos</td><td><span class=selo s-info>planned</span></td></tr><tr><td><code>CHG-003</code></td><td>spec</td><td><code>_reversa_sdd/addenda/bug-BUG-20261216-IDLO-v001.md</code></td><td>ID inexistente e divergencia declarada, nunca ruido de log</td><td><span class=selo s-info>planned</span></td></tr></table>
+<p class="fraco">O diff do CHG-001 esta em <code>fix/CHG-001.diff</code> e passa por
+<code>git apply --check</code>. Nada e aplicado sem o Gate 2 do ciclo de correcao.</p>
+<h2>4. Testes planejados</h2><ul><li>Reproducao: com um ID fora do cadastro no desejo, o agente declara a divergencia e, nos ciclos seguintes, NAO chama <code>iniciar</code> nem repete o log (vermelho antes).</li><li>Regressao: falha transitoria (timeout da API local) continua tentando e nao vira divergencia.</li><li>Regressao: quando a versao do pedido muda, a divergencia e reconferida (o terra pode consertar sem reiniciar o bordo).</li></ul>
+<h2>5. Riscos e o que fica de fora</h2><h3>Riscos</h3><ul><li>Declarar cedo demais e calar uma falha real: por isso a divergencia exige a mensagem exata 'nao encontrada' (a API local responde assim quando o ID nao existe no banco).</li><li>Ficar em silencio apos o terra corrigir o cadastro: a guarda e por VERSAO do pedido, entao um pedido novo reabre a conferencia.</li><li>O estado <code>divergencia</code> e um campo NOVO no JSON do estado real: se o lado terra validar o esquema de forma estrita, ele precisa aceitar a chave (verificado no gate do fix).</li></ul>
+<h3>Fora da correcao (Agent Notes)</h3><ul><li>Criar/alinhar as cameras no cadastro (acao de operacao, nas duas pontas).</li><li>Mudar o freio de reabertura de um fluxo que existe (o PCAP cuida disso).</li></ul><h2>5b. Ordem sugerida de correcao</h2><div class="card">Este e o PRIMEIRO da serie do
+relatorio do Muse: a troca e pequena e isolada, nao depende dos outros dois, e tira do log o ruido que
+hoje esconde o diagnostico. Depois <b>REEN</b> (o ligar sobreviver a reenumeracao) e por fim
+<b>SENS</b>.</div>
+<h2>6. Mini-grafo do bug</h2><svg viewBox="0 0 900 396" role="img" aria-label="Relacoes do bug"><defs><marker id="seta" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8b949e"/></marker></defs><line x1="450" y1="215" x2="92" y2="174" stroke="#8b949e" stroke-width="1.4" stroke-dasharray="6 4" marker-end="url(#seta)"/><a href="../../BUG-20261216-REEN-ligar-camera-reusa-fonte-velha/bug.md"><rect x="16" y="180" width="152" height="48" rx="8" fill="#1c2128" stroke="#8b949e" stroke-dasharray="5 3"/><text x="92" y="199" fill="#e6edf3" font-size="12" font-weight="600" text-anchor="middle">velha</text><text x="92" y="217" fill="#8b949e" font-size="10.5" text-anchor="middle">REEN: ligar apos reenumerar</text></a><line x1="450" y1="186" x2="450" y2="80" stroke="#8b949e" stroke-width="1.4" stroke-dasharray="6 4" marker-end="url(#seta)"/><a href="../../BUG-20261216-SENS-gravador-e-vivo-preto-nao-detectados/bug.md"><rect x="374" y="42" width="152" height="48" rx="8" fill="#1c2128" stroke="#8b949e" stroke-dasharray="5 3"/><text x="450" y="61" fill="#e6edf3" font-size="12" font-weight="600" text-anchor="middle">detectados</text><text x="450" y="79" fill="#8b949e" font-size="10.5" text-anchor="middle">SENS: preto/congelado</text></a><a href="../bug.md"><rect x="332" y="184" width="236" height="62" rx="10" fill="#1c2128" stroke="#f85149" stroke-width="2"/><text x="450" y="210" fill="#e6edf3" font-size="14" text-anchor="middle" font-weight="700">BUG-20261216-IDLO</text><text x="450" y="231" fill="#8b949e" font-size="11" text-anchor="middle">IDs que o terra pede nao existem aqui</text></a><text x="16" y="386" fill="#8b949e" font-size="11">arestas tracejadas = relacao proposed (hipotese) · clique num no para abrir o bug.md</text></svg>
+<h2>7. Matriz de relacoes</h2>
+<table><tr><th>origem</th><th>tipo</th><th>destino</th><th>state</th><th>evidencia</th></tr>
+<tr><td><a href="../bug.md">BUG-20261216-IDLO</a></td><td>related-to</td><td>os demais</td><td>...</td><td>...</td></tr><tr><td><a href="../../BUG-20261216-REEN-ligar-camera-reusa-fonte-velha/bug.md">BUG-20261216-REEN-ligar-camera-reusa-fonte-velha</a></td><td>related-to</td><td>proposed</td><td>relacao levantada no registro do relatorio do Muse</td></tr><tr><td><a href="../../BUG-20261216-SENS-gravador-e-vivo-preto-nao-detectados/bug.md">BUG-20261216-SENS-gravador-e-vivo-preto-nao-detectados</a></td><td>related-to</td><td>proposed</td><td>relacao levantada no registro do relatorio do Muse</td></tr></table>
+<p class="fraco">Todas as arestas nascem <code>proposed</code>: relacao entre defeitos levantada no
+registro, ainda sem prova cruzada. A investigacao promove (ou rejeita) com evidencia.</p>
+</div></body></html>

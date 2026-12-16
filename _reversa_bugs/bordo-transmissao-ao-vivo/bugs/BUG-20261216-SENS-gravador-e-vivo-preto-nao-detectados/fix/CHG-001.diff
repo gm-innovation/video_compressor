@@ -1,0 +1,40 @@
+--- a/ground/gravacao_continua.py
++++ b/ground/gravacao_continua.py
+@@ -1511,6 +1511,22 @@
+     return ["-c:v", "libx264", "-preset", "veryfast", "-tune", "zerolatency"], "yuv420p"
+ 
+ 
++def _lateral_do_quadro() -> str:
++    """O LATERAL onde a MEDICAO do quadro ruim do gravador anota o que a imagem mostra.
++
++    BUG-20261216-SENS (medido no bordo em 16/12/2026, relato do Muse): o gravador entrega preto ou
++    congelado e NADA percebe — o sistema ve' publish e bytes subindo. Pior: o vivo que LE do
++    gravador passa o fluxo comprimido (`copiar`), entao o `blackdetect` que so' existe no vivo do
++    `dshow` NUNCA roda nesse caminho (medido: o lateral com 0 bytes com o quadro preto na tela).
++    O lugar de medir e' o gravador — o UNICO que sempre DECODIFICA a placa. O canal de sinal e' o
++    MESMO do vivo (feature 023): um arquivo ao lado do `log`, com a extensao `.quadro-preto`, que o
++    agente de ordens le'.
++    """
++    d = diretorio() / "log"
++    d.mkdir(parents=True, exist_ok=True)
++    return str(d / "gravador.quadro-preto")
++
++
+ def comando_do_gravador() -> list:
+     p = perfil()
+     d = diretorio()           # a raiz do ACERVO (o `acervo.ts` de cada camera mora em `d/<camera>/`)
+@@ -1534,6 +1550,14 @@
+               # decodificam (o Chrome tolera, mas errava a duracao: 2,2 s de 60 s no arquivo servido cru).
+               # Forcar `yuv420p` aqui NAO re-encoda de novo: e' o proprio encoder que converte.
+               # No `h264_qsv` o formato e' `nv12` (`_encoder_do_gravador` decide os dois juntos).
++              # A MEDICAO DA IMAGEM (BUG-20261216-SENS): o filtro NAO altera o quadro (passa adiante) e
++              # escreve no LATERAL o que a imagem mostra — preto em 98% do quadro por 2 s
++              # (`blackdetect`) e congelado por 20 s (`freezedetect`). O caminho vai RELATIVO a RAIZ
++              # pelo mesmo motivo do lado do vivo: o `:` do drive nao e' aceito no `file=` do
++              # `metadata=print`.
++              "-vf", ("blackdetect=d=2:pic_th=0.98,freezedetect=n=-60dB:d=20,"
++                      "metadata=print:file="
++                      + os.path.relpath(_lateral_do_quadro(), RAIZ).replace(os.sep, "/")),
+               "-pix_fmt", _pix]
+     if acervo:
+         # o relogio do ARQUIVO continua de onde parou (o processo anterior pode ter morrido no meio):
