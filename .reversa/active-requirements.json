@@ -1,33 +1,28 @@
 {
   "schema-version": 1,
-  "feature-dir": "_reversa_forward/065-o-bordo-que-nao-se-ouve",
-  "feature-id": "065-o-bordo-que-nao-se-ouve",
-  "short-name": "o-bordo-que-nao-se-ouve",
-  "started-at": "2026-12-15T10:11:52-03:00",
-  "updated-at": "2026-12-15T10:37:19-03:00",
-  "current-stage": "clarify",
+  "feature-dir": "_reversa_forward/066-a-revisao-da-tela-de-gravacoes",
+  "feature-id": "066-a-revisao-da-tela-de-gravacoes",
+  "short-name": "a-revisao-da-tela-de-gravacoes",
+  "started-at": "2026-12-15T17:21:48-03:00",
+  "updated-at": "2026-12-15T17:30:59-03:00",
+  "current-stage": "to-do",
   "stages-completed": [
     "requirements",
     "clarify",
     "plan",
-    "to-do",
-    "coding",
-    "sync"
+    "to-do"
   ],
   "artifacts": {
-    "requirements": "_reversa_forward/065-o-bordo-que-nao-se-ouve/requirements.md",
-    "clarify": "_reversa_forward/065-o-bordo-que-nao-se-ouve/clarify.md",
-    "roadmap": "_reversa_forward/065-o-bordo-que-nao-se-ouve/roadmap.md",
-    "actions": "_reversa_forward/065-o-bordo-que-nao-se-ouve/actions.md",
-    "prova": "tests/test-065-o-bordo-que-nao-se-ouve.py",
-    "audit": "_reversa_forward/065-o-bordo-que-nao-se-ouve/audit/cross-check.md",
-    "sync": "_reversa_sdd/addenda/065-o-bordo-que-nao-se-ouve.md"
+    "requirements": "_reversa_forward/066-a-revisao-da-tela-de-gravacoes/requirements.md",
+    "clarify": "_reversa_forward/066-a-revisao-da-tela-de-gravacoes/clarify.md",
+    "roadmap": "_reversa_forward/066-a-revisao-da-tela-de-gravacoes/roadmap.md",
+    "actions": "_reversa_forward/066-a-revisao-da-tela-de-gravacoes/actions.md"
   },
-  "feature-anterior": "064-a-queda-do-ao-vivo",
-  "round": "0.70.0",
-  "note": "ABERTA em 15/12/2026 a partir do achado A001 do audit da 064. MEDIDO no bordo DESKTOP-78DSH57 (15/12/2026 ~10:10): a API local do bordo atende em 8765 (netstat: 127.0.0.1:8765 LISTENING, 'python api.py 8765') e o AGENTE fala com ela em 8085 (ground/agente_de_ordens.py:135-137, base_local() = LECSOR_PORTA_LOCAL or LECSOR_PORTA_API or '8085'); o ambiente.json do bordo NAO traz nenhuma das duas (so' LECSOR_LADO_TERRA_API=http://187.127.60.250:8085) -> http://127.0.0.1:8085/api/saude responde 'Unable to connect to the remote server' e o agente-de-ordens.log acumula URLError: WinError 10060/10065. O mediamtx do bordo so' tem as 2 paths do GRAVADOR (gravador-...-345f e -534d-37f, ready 09:25) e o vivo cam-... nao publica, apesar de os logs repasse-... escreverem. 2 [DUVIDA]. SEM bump/release. Proximo: clarify. CLARIFY (15/12/2026): as 2 [DUVIDA] respondidas por MEDICAO. D1: 8765 e' o default do PROPRIO servidor (ground/ferramentas.py:144-165, minha_porta() -> LECSOR_PORTA_API -> argumento -> 8765) e o agente usa 8085 (agente_de_ordens.py:135-137) — a correcao e' o agente usar a MESMA fonte, nao uma segunda constante. Prova no bordo agora: curl 127.0.0.1:8765 -> 200; curl 127.0.0.1:8085 -> 000. D2: MESMA causa na parte que importa — o aplicar_flag (agente_de_ordens.py:372) manda o `iniciar` para o `local` = 8085 morto, entao o vivo NAO sobe por ordem do agente; o mediamtx so' tem as 2 paths gravador-... (ready 09:25) e nenhuma cam-... . Fato NOVO: o URLError 10060/10065 do log NAO e' o terra fora do ar — medido agora, o bordo alcanca 187.127.60.250:8085 (http=200, ping 0%) e o pipeline-api esta' active (LISTEN 0.0.0.0:8085). Proximo: plan. PLAN (15/12/2026): o roadmap em 5 fases. F1 (P0) o base_local() deixa o '8085' proprio e resolve a porta pela FONTE UNICA do servidor (ferramentas.minha_porta() -> 8765), com LECSOR_PORTA_LOCAL como valvula; F2 (P0) com isso o aplicar_flag/_reconciliar alcancam a API local e a path cam-... APARECE no mediamtx; F3 (P1) o painel do bordo le o estado real (a medida do T009 da 064); F4 (P1/P2) distinguir no log o erro LOCAL do erro do TERRA; F5 o fecho (suites 062/063/064 + teste novo + audit + release + o teste do dono). Proximo: to-do (o actions.md). CODING (15/12/2026): F1 escrita — ground/agente_de_ordens.py base_local() deixou o '8085' proprio e resolve LECSOR_PORTA_LOCAL -> LECSOR_PORTA_API -> 8765 (o default do servidor); F4 — o log da rodada passa a dizer 'falha na rodada no LADO TERRA'. Prova: tests/test-065-o-bordo-que-nao-se-ouve.py 7/7 VERDE, com PROVA VERMELHA de 5 pontos (git stash do agente: base_local volta a 8085). 062 7/7, 063 20/20 e 064 12/12 SEM regressao. ABERTAS: T002 (P1, o installer — dispensavel), T009 (P2), T011 (release + instalacao) e T012 (o teste do dono). AUDIT (15/12/2026): o cross-check leu os 3 artefatos contra o codigo do main (8fb85ea) e reporta 4 achados — A001 MEDIUM (o roadmap dizia 'reusar minha_porta()' e o codigo resolve por ambiente + 8765, porque minha_porta() varre o sys.argv do AGENTE: corrigido na redacao do roadmap), A002 LOW (T002 dispensavel), A003 LOW (a causa do URLError segue nao isolada) e A004 LOW (a morte de um vivo ja aberto = a lacuna da 064, fora de escopo). Nenhum CRITICAL/HIGH; os 3 criterios de aceite com prova; prova vermelha de 5 pontos. ABERTOS de proposito: T002, T009, T011 (release) e T012 (o teste do dono). SYNC (15/12/2026): a fase de coding nao tinha deixado os artefatos que o /reversa-coding exige (legacy-impact.md, regression-watch.md, progress.jsonl) — gerados agora para a 065, mais o adendo _reversa_sdd/addenda/065-o-bordo-que-nao-se-ouve.md (vigente desde 2026-12-15). Sync PARCIAL: 8 de 12 acoes entregues; T002/T009/T011/T012 seguem abertos de proposito (o addendo sera complementado quando fecharem). ERRATA (15/12/2026): a medicao direta do bordo REFUTOU a premissa da 065 — o log do agente registra 'API local http://127.0.0.1:8765' (14/12 16:42:50 e 15/12 09:24:58); o app (servidor.js:241, desde a 0.6.10) sobe o agente com LECSOR_PORTA_LOCAL=portaApi(8765), entao o default 8085 de base_local() nunca foi exercido. O URLError 10060/10065 e' o LADO TERRA (janela de rede), nao a API local. A correcao da 065 e' robustez, nao correcao de defeito; o defeito real (vivo cam- fora do mediamtx) e' da 064 (_reconciliar, nao instalada). Achado novo que muda escopo => volta ao clarify (regra do Reversa). A001 do audit elevado a CRITICAL. CLARIFY REESCRITO (15/12/2026): a premissa da 065 caiu (ver ERRATA) e o escopo real foi medido. Achado novo no caminho do vivo: api-erro.log 14/12 17:30:12 mostra o thread _bombear morrendo em sqlite3.OperationalError: database is locked (ingestao.py:665, o UPDATE dentro de 'with conexao()' nao trata o erro). E' o unico erro medido no caminho do vivo (candidato, nao provado). O mediamtx.yml aceita cam- (all_others -> repasse.py). Agora nao ha vivo pedido (ligados.json vazio), entao o defeito nao e' reprodutivel sem o dono mandar LIGAR. Aguarda o dono sobre o escopo corrigido.",
-  "feature": "o-bordo-que-nao-se-ouve",
-  "hermes-plan": ".hermes/plans/2026-12-15-o-bordo-que-nao-se-ouve.md",
+  "feature-anterior": "065-o-bordo-que-nao-se-ouve",
+  "round": "sem versao nova (VERSION segue 0.71.0)",
+  "note": "ABERTA em 15/12/2026 por pedido do dono, depois da v0.71.0 publicada: REVISAR a tela de Gravacoes do app do CLIENTE (/app, web na VPS :8085) com TESTES COMPLETOS, RELATORIO e CORRECOES DE BUGS. MEDIDO (15/12/2026): app/app.js 3.771 linhas sobre app/index.html 197 (aba inicial 'Linha do tempo', index.html:131); o player em .janela-do-player (index.html:139) com a fita abaixo (:163); a tela consome 22 rotas /api/* (transmissao, hd, gravacoes, embarcacoes, cameras, trechos/<id>/atestado...) e o servidor tem as correspondentes (api.py); 22 e2e + 8 unit dedicados a ela; e' a tela MAIS RETRABALHADA do sistema (~20 rodadas forward: 008,009,012-025,034,037-039). 2 [DUVIDA] (escopo por papel; ambiente da prova). SEM bump/release. Proximo: clarify. CLARIFY (15/12/2026): D1 RESPONDIDA pelo dono — \"primeiro cliente\": a rodada cobre a tela no papel CLIENTE; o observador (arvore por embarcacao, index.html:34-36) fica FORA. D2 (ambiente da prova) com resolucao proposta: rodar contra a instalacao REAL (/app na VPS :8085) com os pedidos de HD limitados (1 camera por vez, cada pedido medido em /api/hd/pedido/<id>) — se a Fase 1 mostrar efeito colateral, a D2 volta ao dono com o numero medido. PLAN (15/12/2026): roadmap em 5 fases (F1 a suite inteira contra a instalacao real + o mapa verde/vermelho classificado; F2 a medicao funcional dos 5 blocos da emenda; F3 o relatorio audit/cross-check.md; F4 as correcoes com a prova vermelha antes; F5 o re-teste + o teste do dono), cada fase com os itens P0/P1/P2 marcados. SEM codigo antes do \"aprovado\". Proximo: to-do. PROSSIGA (15/12/2026): o dono aprovou — o to-do (actions.md, 20 acoes em 5 fases, T001-T020 com P0/P1/P2) esta escrito e a Fase 1 (T001) entrou: a suite da tela roda por scratch/066/rodar-fase1.sh, com o mapa verde/vermelho por prova em scratch/066/. Proximo: o resultado da suite + a classificacao dos vermelhos (T002).",
+  "feature": "a-revisao-da-tela-de-gravacoes",
+  "hermes-plan": ".hermes/plans/2026-12-15-a-revisao-da-tela-de-gravacoes.md",
   "closed-features": [
     {
       "feature-dir": "_reversa_forward/058-radar-do-gravador-le-o-rele",
@@ -355,6 +350,24 @@
       "paused-at": "2026-12-15T10:11:52-03:00",
       "paused-from-stage": "audit",
       "note": "PAUSADA em 15/12/2026 para abrir a 065 (o achado A001 do audit). ITENS ABERTOS: T013 (release + instalacao no bordo — depende do `git push`, barrado pelo gate de escopo) e T014 (o TESTE DO DONO). O codigo das Fases 1-3 e do T009 esta' no `main` LOCAL (7d0f389, 6bdf621) e o audit em baab27f; nada foi empacotado (regra do dono)."
+    },
+    {
+      "feature-dir": "_reversa_forward/065-o-bordo-que-nao-se-ouve",
+      "feature-id": "065-o-bordo-que-nao-se-ouve",
+      "short-name": "o-bordo-que-nao-se-ouve",
+      "started-at": "2026-12-15T10:11:52-03:00",
+      "current-stage": "clarify",
+      "stages-completed": [
+        "requirements",
+        "clarify",
+        "plan",
+        "to-do",
+        "coding",
+        "sync"
+      ],
+      "paused-at": "2026-12-15T17:21:48-03:00",
+      "paused-from-stage": "coding-em-progresso",
+      "note": "PAUSADA em 15/12/2026 para abrir a 066 (a revisao da tela de Gravacoes do cliente, pedido do dono). ESTAGIO FISICO = coding-em-progresso (actions.md: 4 abertos, 8 fechados). ITEM ABERTO: o vivo cam-... fora do mediamtx e' da 064 (nao instalada no bordo) e o default 8085->8765 do base_local() e' robustez sem defeito medido. RETOMAR pelo /reversa-resume quando o dono pedir."
     }
   ]
 }
