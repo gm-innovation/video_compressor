@@ -1041,6 +1041,76 @@ def main() -> int:
             pagc.evaluate("() => { S.tocando = null; desenharTrecho(); }")
             pagc.wait_for_timeout(500)
 
+            # --------------------------- A AGULHA ONDE SE CLICA E O VIDEO NAO PUXA A AGULHA (T006)
+            # O dono (03/12/2026): "clico em uma posicao e a agulha fica ao lado, nao onde eu cliquei".
+            # A regra (feature 021): o clique poe a agulha NO SEGUNDO clicado e o FILME nao puxa a agulha
+            # (`S.agulhaDoUsuario` = true); quando o <video> TROCA de bloco, a agulha volta a ser do filme.
+            def ler_agulha(pagina) -> dict:
+                return pagina.evaluate("""() => {
+                    const cur = document.getElementById('ldd-cursor');
+                    const rot = cur ? ((cur.querySelector('b') || {}).textContent || '') : '';
+                    return {cursor: S.cursor, agulha_do_usuario: !!S.agulhaDoUsuario,
+                            esquerda: cur ? (cur.style.left || '') : '', rotulo: rot,
+                            janela: Number(S.fitaJanela) || Number(S.janela) || 0,
+                            ini: (S.fitaIni === null || S.fitaIni === undefined) ? null : Number(S.fitaIni),
+                            tocando: (S.tocando || {}).arquivo || null, tela: S.tela};
+                }""")
+
+            pagc.evaluate("([cam, arq]) => tocarTrecho(cam, arq)", [cam5, arq5])
+            pagc.wait_for_timeout(1800)
+            do_filme = ler_agulha(pagc)
+            print("T006 COM O TRECHO ABERTO (a agulha e' do FILME): %s" % (do_filme,))
+            ok("T006. aberto o trecho, a agulha e' do FILME (o bloco trocou: `agulhaDoUsuario` cai)",
+               do_filme["tocando"] == arq5 and do_filme["agulha_do_usuario"] is False, str(do_filme))
+
+            box6 = pagc.evaluate("""() => { const e = document.getElementById('ldd-campo');
+                const r = e.getBoundingClientRect();
+                return {l: r.left, t: r.top, w: r.width, h: r.height,
+                        ini: (S.fitaIni === null || S.fitaIni === undefined) ? 0 : Number(S.fitaIni),
+                        janela: Number(S.fitaJanela) || Number(S.janela) || 1440}; }""")
+            # O ponto ONDE se clica sai da JANELA aberta (abrir o trecho poe a fita em 20 min, centrada no
+            # "agora": um minuto absoluto como 16:05 cairia FORA do campo e o clique viraria um clique no vazio).
+            # ...e num SEGUNDO QUEBRADO (:24), nao num minuto redondo: e' o que separa "agulha no segundo"
+            # de "agulha arredondada para o minuto do lado" (`Math.round` antigo, feature 019).
+            alvo6 = box6["ini"] + box6["janela"] * 0.6 + 24 / 60.0
+            x6 = box6["l"] + box6["w"] * ((alvo6 - box6["ini"]) / box6["janela"])
+            esperado6 = box6["ini"] + ((x6 - box6["l"]) / box6["w"]) * box6["janela"]
+            pagc.mouse.click(x6, box6["t"] + box6["h"] / 2)
+            pagc.wait_for_timeout(1200)
+            do_usuario = ler_agulha(pagc)
+            print("T006 DEPOIS DO CLIQUE (a agulha e' do USUARIO): %s" % (do_usuario,))
+
+            def hhmmss(minuto: float) -> str:
+                t = int(round((minuto or 0) * 60))
+                return "%02d:%02d:%02d" % (t // 3600, (t % 3600) // 60, t % 60)
+
+            ok("T006. o clique leva a agulha ONDE se clicou (no SEGUNDO, nao no minuto do lado)",
+               abs((do_usuario["cursor"] or 0) * 60 - round(esperado6 * 60)) <= 1.5,
+               "clicou em %.1f s da fita (%.4f min), a agulha foi para %.4f min" % (
+                   round(esperado6 * 60), esperado6, do_usuario["cursor"] or -1))
+            ok("T006. e a agulha passa a ser do USUARIO (`agulhaDoUsuario` = true)",
+               do_usuario["agulha_do_usuario"] is True, str(do_usuario["agulha_do_usuario"]))
+            esperado_pct = ((do_usuario["cursor"] - box6["ini"]) / box6["janela"]) * 100
+            try:
+                desenhada = float(str(do_usuario["esquerda"]).replace("%", ""))
+            except ValueError:
+                desenhada = -999.0
+            ok("T006. o DESENHO da agulha (`#ldd-cursor`) esta' na posicao do cursor",
+               abs(desenhada - esperado_pct) < 0.6,
+               "left=%s esperado=%.2f%%" % (do_usuario["esquerda"], esperado_pct))
+            ok("T006. e o balao da agulha conta o SEGUNDO clicado",
+               do_usuario["rotulo"] == hhmmss(do_usuario["cursor"]),
+               "balao=%s cursor=%s" % (do_usuario["rotulo"], hhmmss(do_usuario["cursor"])))
+
+            quadro = pagc.evaluate("""() => {
+                const s = S.cursor, u = !!S.agulhaDoUsuario;
+                agulhaDoVideo(PLAYER && PLAYER.ativo ? PLAYER.ativo : 0);   // o MESMO que o `timeupdate` chama
+                return {antes: s, depois: S.cursor, agulha_do_usuario: !!S.agulhaDoUsuario};
+            }""")
+            print("T006 O QUADRO DO VIDEO: %s" % (quadro,))
+            ok("T006. o desenho do VIDEO nao sobrescreve `S.cursor` (o quadro passa e a agulha fica)",
+               quadro["depois"] == quadro["antes"] and quadro["agulha_do_usuario"] is True, str(quadro))
+
 
             pag.screenshot(path=str(RAIZ / "scratch" / "e2e-gravacoes-por-embarcacao.png"), full_page=True)
             nav.close()

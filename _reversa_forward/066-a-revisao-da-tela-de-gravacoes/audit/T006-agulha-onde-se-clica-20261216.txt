@@ -1,0 +1,39 @@
+T006 — A AGULHA ONDE SE CLICA (E O VÍDEO NÃO PUXA A AGULHA)
+Medido em 16/12/2026, na prova `tests/e2e-gravacoes-por-embarcacao.py`, papel CLIENTE (web, VPS:8085).
+
+A QUEIXA DO DONO (03/12/2026)
+  "clico em uma posição e a agulha fica ao lado, não onde eu cliquei".
+
+MEDIDO — O CLIQUE (o cliente com o trecho `bloco-20261216-160500.mp4` aberto)
+  fita: janela de **20 min**, `fitaIni = 1047` (17:27)
+  clique **onde aponta** → o cálculo do pixel deu **17:39:24** (um segundo QUEBRADO, não um minuto redondo)
+  a agulha foi para `S.cursor = 1059.4000 min` = **17:39:24** — o MESMO segundo do clique
+  o DESENHO `#ldd-cursor`: `left = 62%` (esperado 62,00%) e o balão do cursor = **"17:39:24"**
+  `S.agulhaDoUsuario = true` — a agulha passou a ser DO USUÁRIO
+
+MEDIDO — O VÍDEO NÃO PUXA A AGULHA
+  quadro do vídeo (`agulhaDoVideo(PLAYER.ativo)`, a MESMA chamada que o `timeupdate` do `<video>` faz):
+    `S.cursor` antes = 1059.4 → depois = **1059.4** (NÃO mexeu), `agulhaDoUsuario` segue `true`
+
+MEDIDO — E QUANDO O FILME TROCA DE BLOCO, A AGULHA VOLTA A SER DELE
+  aberto o trecho (o `<video>` troca de bloco em `usarSlot`): `S.agulhaDoUsuario = false` e a agulha
+  acompanhou o filme (17:44:15), como manda a feature 021
+
+RESULTADO: **6 checagens novas, TODAS VERDES**. Prova inteira: **86 checagens, 2 falhas** (as 2 da
+T009b/A007, já registradas).
+
+LEITURA
+1. **O clique manda no segundo** (`app/app.js:1545-1566`): o evento da fita grava o segundo clicado e sobe
+   `S.agulhaDoUsuario = true` — nada de arredondar para o minuto do bloco.
+2. **O desenho do vídeo respeita a agulha do usuário** (`app/app.js:2129-2133`): `agulhaDoVideo` sai ANTES
+   de tocar em `S.cursor` quando `S.agulhaDoUsuario` é `true` — por isso o quadro do vídeo passou e o
+   cursor não se moveu.
+3. **Só a TROCA DE BLOCO devolve a agulha ao filme** (`app/app.js:1930-1932`, `usarSlot`): aí sim
+   `agulhaDoUsuario` cai e o filme volta a conduzir.
+
+NOTA DE BANCADA (medida ao montar esta prova)
+- Abrir um trecho põe a fita na janela de **20 min** centrada no "agora" — a janela de 24 h da T004 não
+  vale mais. O ponto do clique tem de sair da JANELA ABERTA (`S.fitaIni` / `S.fitaJanela`), e não de um
+  minuto absoluto: foi o que eu errei na primeira tentativa (o clique caiu fora do campo e não fez nada).
+
+SEM DEFEITO NOVO nesta ação (não há A0xx para T006).
