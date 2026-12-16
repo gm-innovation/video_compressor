@@ -442,6 +442,45 @@ def main() -> int:
             ok("H. desmarcar a embarcacao tira os trechos dela da linha do tempo",
                depois == ["PSV Exemplo I"], str(depois))
 
+            # ---------------------------------------------------------------- ISOLAMENTO NO PEDIDO (T009f)
+            # NAO BASTA A LISTA ESCONDER: o PEDIDO (e o abrir/baixar do trecho) tem de recusar por si. Estes
+            # pedidos saem da SESSAO de verdade do cliente (fetch no contexto dele, com o cookie da sessao).
+            def pedir_na_sessao(pagina, cam_id: str, arquivo: str):
+                return pagina.evaluate("""async ([cam, arq]) => {
+                    const r = await fetch('/api/hd/pedir', {method: 'POST',
+                        headers: {'Content-Type': 'application/json'},
+                        body: JSON.stringify({camera_id: cam, arquivo: arq})});
+                    return {status: r.status, corpo: (await r.text()).slice(0, 200)};
+                }""", [cam_id, arquivo])
+
+            meu = pedir_na_sessao(pagc, "cam-a-radar", "bloco-20261210-160500.mp4")
+            alheio = pedir_na_sessao(pagc, "cam-c-radar", "bloco-20261210-160800.mp4")
+            print("PEDIDO DO CLIENTE: minha=%s alheia=%s" % (meu, alheio))
+            ok("T009f. o cliente PEDE o trecho do radar da empresa dele (o caminho bom continua bom)",
+               meu.get("status") in (200, 201), str(meu)[:160])
+            ok("T009f. o cliente NAO PEDE o trecho do radar de OUTRA empresa (403 no PEDIDO, nao so' na lista)",
+               alheio.get("status") == 403, str(alheio)[:160])
+
+            # E O TRECHO PEDIDO POR OUTRA PESSOA: o observador pede um radar da 'outra' (o escopo dele, por
+            # desenho) e o CLIENTE tenta abrir o MESMO id — o id sozinho nao pode dar acesso (IDOR).
+            obs_ped = pedir_na_sessao(pag, "cam-c-radar", "bloco-20261210-160800.mp4")
+            pid_alheio = ""
+            try:
+                pid_alheio = (json.loads(obs_ped.get("corpo") or "{}") or {}).get("id") or ""
+            except Exception:  # noqa: BLE001
+                pid_alheio = ""
+            ok("T009f. o observador pede o radar de outra empresa (e' o escopo dele)",
+               obs_ped.get("status") in (200, 201) and bool(pid_alheio), str(obs_ped)[:160])
+            if pid_alheio:
+                olhos = pagc.evaluate("""async (pid) => {
+                    const r = await fetch('/api/hd/tocar?id=' + pid);
+                    return {status: r.status, corpo: (await r.text()).slice(0, 160)};
+                }""", pid_alheio)
+                print("O CLIENTE TENTANDO ABRIR O TRECHO DO OUTRO: %s" % (olhos,))
+                ok("T009f. o cliente NAO abre o trecho pedido por outra pessoa (o id sozinho nao basta)",
+                   olhos.get("status") == 403, str(olhos)[:160])
+
+
             pag.screenshot(path=str(RAIZ / "scratch" / "e2e-gravacoes-por-embarcacao.png"), full_page=True)
             nav.close()
     finally:

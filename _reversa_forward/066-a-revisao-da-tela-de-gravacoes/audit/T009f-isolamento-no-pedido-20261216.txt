@@ -1,0 +1,14 @@
+=== T009f — ISOLAMENTO DE PERMISSAO NO PEDIDO (16/12/2026, medido nesta maquina) ===
+Prova: tests/e2e-gravacoes-por-embarcacao.py (secao nova 'ISOLAMENTO NO PEDIDO'), pedidos feitos pela SESSAO
+de verdade do cliente/observador (fetch no contexto do navegador, cookie da sessao).
+
+PEDIDO DO CLIENTE (armador, dono das cameras cam-a-*):
+  cam-a-radar (a DELE):  201 {"ok": true, "id": "11abb45959f06558", ...}
+  cam-c-radar (da OUTRA): 403 {"erro": "esta camera nao e' da sua empresa"}
+  (o mesmo 403 saiu do /api/hd/pedir no corpo: 'esta camera nao e\' da sua empresa')
+
+OBSERVADOR pede o radar de outra empresa (escopo dele, por desenho): 201 {"ok": true, "id": "a188cfde4bd019ba"}
+CLIENTE tenta ABRIR o pedido do observador (id na mao): 403 {"erro": "este trecho nao e' seu"}
+
+RESULTADO DA PROVA INTEIRA: 34 checagens ok (era 30 - ganhou as 4 do isolamento).
+Conclusao: o isolamento nao esta' so' na listagem - o PEDIDO e o ABRIR recusam por si, e o id sozinho nao da' acesso.
