@@ -4,7 +4,7 @@ id: BUG-20261216-PCAP
 display_number: 3
 title: "A placa de captura que dorme (quadro preto) nao e' reaberta no bordo: o vigia do preto nao roda no PC de captura"
 status: active
-phase: planning
+phase: fixing
 severity: high
 priority: P0
 created: 2026-12-16
@@ -46,12 +46,12 @@ change_set:
   - id: CHG-001
     kind: code
     artifact: "ground/agente_de_ordens.py"
-    state: proposed
+    state: applied
     diff: "fix/CHG-001.diff"
   - id: CHG-002
     kind: test
     artifact: "tests/test-bug-pcap-a-placa-de-captura-dorme.py"
-    state: planned
+    state: applied
   - id: CHG-003
     kind: specification
     artifact: "_reversa_sdd/addenda/bug-BUG-20261216-PCAP-v001.md"
@@ -154,3 +154,33 @@ Ver Evidence.
 - Severidade/prioridade **assumidas na rota expressa**: `high`/`P0` (o dono chamou de critico e cobrou).
 - A correcao entra pela mesma **ida presencial** do bordo (o app de captura e' congelado) — o caso de
   `production-service` exige **janela de observacao sem recorrencia** para fechar.
+
+## Quem sobe o processo no bordo (medido — ajuste 1 da revisao)
+
+Cadeia de pais medida no bordo (16/12/2026, `Get-CimInstance Win32_Process`):
+
+| processo | pai | o que e' |
+|---|---|---|
+| `LECSOR.exe` (pid 4564) | — | processo PRINCIPAL do Electron, carrega `resources/app.asar` |
+| `python …\servidor\ground\api.py 8765` (10756) | 4564 | a API local |
+| `python -u …\servidor\ground\agente_de_ordens.py` (9116) | **4564** | **quem sobe o agente e' o `LECSOR.exe`** |
+| `python …\gravacao_continua.py` (11960, 11212) | 10756 | a gravacao (quem sobe e' o `api.py`) |
+
+**Conflito declarado (nao resolvido por conta propria):** o `app.asar` e' montado a partir de `desktop/`
+(`desktop/package.json` → `"main": "main.js"`, `build.files` inclui `servidor.js`). A pasta `desktop/`,
+declarada **legado descontinuado** na regra permanente, **continua no caminho de producao** como a casca
+do app. A regra e a realidade estao em conflito. Nada foi tocado em `desktop/`.
+
+## Decisao do limiar e aceite numerico (ajustes 2 e 4)
+
+- **Preto continuo:** `PRETO_CONTINUO_S = 30 s` (o 023 usava 2 s). **Quadro:** `pic_th=0.98`
+  (>=98% preto) no `blackdetect` — cena escura com qualquer detalhe nao dispara.
+- **Cena legitimamente escura:** so' o **INICIO** do preto reabre (`PRETO_JANELA_S = 120 s`); a
+  reabertura e' **software** (religa a sessao de captura) — nunca corta energia nem reseta hardware. Teto:
+  o freio (`5/15/30/60 s`, 5 por camera em 10 min) — no teto o agente **para** e loga.
+- **Lateral velho nao dispara:** `mtime >= desde` (desta sessao) + `agora - mtime <= 120 s`.
+- **Aceite de campo:** instalado no bordo, o **tempo ate a imagem voltar** tem de ser **≤ 60 s** do inicio
+  do preto; **janela de observacao de 7 dias** sem tela preta **presa** e sem reabertura fora do freio.
+- **Prova:** `tests/test-bug-pcap-a-placa-de-captura-dorme.py` — **VERMELHO** antes (comportamento: o
+  `aplicar_flag` real nao reabria) e **TUDO VERDE** depois (5/5, incluindo o caso do lateral velho);
+  regressao `test-062/063/064/065` VERDE.

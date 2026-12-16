@@ -2,13 +2,14 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<title>PCAP — a placa de captura que dorme (plano de correção)</title>
+<title>PCAP — a placa de captura que dorme (plano de correção, rev. 2)</title>
 <style>
   :root{--bg:#0e1116;--card:#161b22;--bd:#2a3240;--fg:#e6edf3;--mut:#9aa7b4;--ok:#3fb950;--bad:#f85149;--warn:#d29922;--az:#58a6ff}
-  body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.55 system-ui,Segoe UI,Roboto,sans-serif;padding:28px}
-  h1{font-size:22px;margin:0 0 4px} h2{font-size:16px;margin:26px 0 8px;color:var(--az)}
+  body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.55 system-ui,Segoe UI,Roboto,sans-serif;padding:28px;max-width:1080px}
+  h1{font-size:21px;margin:0 0 4px} h2{font-size:16px;margin:26px 0 8px;color:var(--az)}
   .sub{color:var(--mut);font-size:13px;margin-bottom:18px}
   .card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:14px 16px;margin:10px 0}
+  .dec{border-left:3px solid var(--warn)} .gap{border-left:3px solid var(--bad)} .done{border-left:3px solid var(--ok)}
   code{background:#0b0f14;border:1px solid var(--bd);border-radius:4px;padding:1px 5px;font-size:12.5px}
   table{border-collapse:collapse;width:100%;font-size:13.5px;margin-top:6px}
   th,td{border:1px solid var(--bd);padding:7px 9px;text-align:left;vertical-align:top}
@@ -16,9 +17,9 @@
   .tag{display:inline-block;border-radius:20px;padding:1px 9px;font-size:12px;border:1px solid var(--bd)}
   .p0{color:var(--bad);border-color:var(--bad)} .hi{color:var(--warn);border-color:var(--warn)}
   .ok{color:var(--ok);border-color:var(--ok)} .mut{color:var(--mut)}
-  .kv{display:grid;grid-template-columns:190px 1fr;gap:6px 12px;font-size:13.5px}
+  .kv{display:grid;grid-template-columns:170px 1fr;gap:6px 12px;font-size:13.5px}
   .kv b{color:var(--mut);font-weight:600}
-  ul{margin:6px 0 0 18px;padding:0} li{margin:3px 0}
+  ul{margin:6px 0 0 18px;padding:0} li{margin:4px 0}
   .flow{font-family:ui-monospace,Consolas,monospace;font-size:12.5px;color:var(--mut)}
   a{color:var(--az)}
 </style>
@@ -26,20 +27,18 @@
 <body>
 
 <h1>BUG-20261216-PCAP — a placa de captura que dorme (quadro preto) não é reaberta no bordo</h1>
-<div class="sub">plano de correção · <span class="tag hi">severity high</span> <span class="tag p0">P0</span> ·
-<code>closure: production-service</code> · commit base <code>1d50405</code></div>
+<div class="sub">plano de correção · rev. 2 (os 4 ajustes da revisão) · <span class="tag hi">high</span>
+<span class="tag p0">P0</span> · <code>closure: production-service</code> · base <code>416cfd5</code></div>
 
-<h2>A causa (medida, não inferida)</h2>
+<h2>1. A causa (medida, não inferida)</h2>
 <div class="card">
-  A correção da <b>feature 023</b> ("a câmera que dorme") existe no código — mas foi ligada no
-  <b>vigia errado</b>: o leitor do quadro preto está só no <code>__main__</code> do
-  <code>ground/enviar_para_vps.py</code> (o script de bancada), e o PC de captura <b>não sobe esse processo</b>.
+  A correção da <b>feature 023</b> existe no código, mas foi ligada no <b>vigia errado</b>: o leitor do
+  quadro preto está só no <code>__main__</code> do <code>ground/enviar_para_vps.py</code> (o script de
+  <b>bancada</b>), e o PC de captura <b>não sobe esse processo</b>.
   <ul>
     <li>Medido no bordo (16/12): os processos vivos são <code>api.py 8765</code>,
       <code>agente_de_ordens.py</code>, 2× <code>gravacao_continua.py</code>, 3× <code>repasse.py</code> e os
       <code>ffmpeg</code>. <b>Não existe <code>enviar_para_vps.py</code>.</b></li>
-    <li><code>desktop/servidor.js</code> sobe <code>mediamtx</code>, <code>api</code>, <code>agente-ordens</code>,
-      <code>gravacao-continua</code> — nunca o <code>enviar_para_vps</code>.</li>
     <li>O comando do vivo do bordo <b>tem</b> o <code>blackdetect</code> e escreve o lateral
       <code>…quadro-preto</code> — e <b>ninguém lê</b>.</li>
     <li>O <code>agente_de_ordens</code> só reabre quando a path <b>desaparece</b> do mediamtx; o preto
@@ -49,93 +48,116 @@
   bytes 27.8 MB / 21.7 MB / 17.0 MB — <b>subindo</b>.</div>
 </div>
 
-<h2>Estratégia escolhida</h2>
-<div class="card">
-  Levar a leitura do <b>quadro preto para o processo que já roda no PC de captura</b> — o
-  <code>ground/agente_de_ordens.py</code> — reusando o <b>mesmo freio</b> (<code>_deixo_reabrir</code>) e a
-  <b>mesma</b> rotina de reabertura (<code>_reconciliar</code>) que já existem. Nada de novo processo, nada de
-  novo estado em disco: o caminho do lateral sai da própria linha (<code>&lt;log&gt;.quadro-preto</code>).
+<h2>2. Ajuste 1 — quem sobe o bordo (medido; o conflito com a regra, declarado)</h2>
+<div class="card gap">
+  <b>Medido no bordo (16/12/2026, cadeia de pais no <code>Get-CimInstance</code>):</b>
+  <div class="kv" style="margin-top:6px">
+    <b>pid 4564</b><span><code>LECSOR.exe</code> — processo PRINCIPAL do Electron, carrega
+      <code>resources/app.asar</code></span>
+    <b>pid 10756 ← 4564</b><span><code>python.exe …\servidor\ground\api.py 8765</code></span>
+    <b>pid 9116 ← 4564</b><span><code>python.exe -u …\servidor\ground\agente_de_ordens.py</code> ← <b>é o LECSOR.exe que sobe o agente</b></span>
+    <b>pid 11960/11212 ← 10756</b><span><code>gravacao_continua.py</code> (o <code>api.py</code> sobe a gravação)</span>
+  </div>
+  <p style="margin:10px 0 0"><b>O conflito (declarado, não resolvido por conta própria):</b> o app.asar é
+  montado a partir de <code>desktop/</code> — <code>desktop/package.json</code> tem
+  <code>"main": "main.js"</code> e <code>build.files</code> inclui <code>servidor.js</code>. Ou seja: a
+  pasta <code>desktop/</code>, declarada <b>legado descontinuado</b> na regra permanente, <b>continua no
+  caminho de produção</b> como a casca do app. A regra e a realidade estão em conflito — o plano
+  <b>nomeia</b> o processo vivo (<code>LECSOR.exe</code> / <code>app.asar</code> ← <code>desktop/main.js</code>
+  + <code>desktop/servidor.js</code>) e deixa a decisão para o dono: (a) a regra vale para <b>abrir o app
+  local</b> (<code>desktop/node_modules/electron/dist/electron.exe</code>), que segue proibido; ou (b) a
+  casca do app precisa sair de <code>desktop/</code> um dia. <b>Não corrigi nada em <code>desktop/</code>.</b></p>
+</div>
+
+<h2>3. Ajuste 2 — o limiar do preto e a cena legitimamente escura (decisão)</h2>
+<div class="card dec">
+  <p style="margin:0 0 6px"><b>Decisão (declarada, com números e com o porquê):</b></p>
+  <div class="kv">
+    <b>quanto tempo</b><span><code>PRETO_CONTINUO_S = 30 s</code> de preto <b>contínuo</b> (o 023 usava
+      2 s — curto demais para separar a placa dormindo de uma cena escura)</span>
+    <b>quanto do quadro</b><span><code>pic_th=0.98</code> no <code>blackdetect</code> — ≥ 98% do quadro
+      preto. Uma noite com <b>qualquer</b> detalhe (luz, reflexo, estrela) NÃO dispara; só o preto
+      praticamente total</span>
+    <b>cena escura legítima</b><span>só o <b>INÍCIO</b> do preto reabre (<code>PRETO_JANELA_S = 120 s</code>):
+      uma cena escura que já dura horas <b>não</b> fica reabrindo. E a reabertura é
+      <b>software</b> (religa a sessão de captura) — <b>nunca</b> corta energia nem reseta hardware</span>
+    <b>teto</b><span>o freio existente (<code>5/15/30/60 s</code>, teto 5 por câmera em 10 min) vale aqui:
+      no teto, o agente <b>para</b> e loga — não briga com uma cena escura</span>
+  </div>
+  <p style="margin:10px 0 0" class="mut">Alternativa registrada para o dono: se 30 s ainda assustar, o
+  mesmo par vira <code>60 s / 98%</code> trocando duas constantes — sem tocar no resto.</p>
+</div>
+
+<h2>4. Ajuste 3 — o lateral velho não pode disparar (guarda nova)</h2>
+<div class="card gap">
+  O arquivo <code>…quadro-preto</code> persiste em disco e o <code>blackdetect</code> escreve só nas
+  transições: um <code>black_start</code> <b>órfão</b> (o ffmpeg morreu no meio do preto, ou o bordo
+  reiniciou) ficaria lá como "preto atual" e reabriria uma câmera <b>saudável</b>. Guardas, na ordem:
   <ul>
-    <li><b>Alternativa descartada —</b> mandar o <code>servidor.js</code> subir o
-      <code>enviar_para_vps.py</code>: aquele script é <b>de bancada</b> (ele mesmo abre a webcam por
-      <code>DISPOSITIVO_PADRAO</code>) e brigaria com o agente de ordens pelo dispositivo.</li>
-    <li><b>Alternativa descartada —</b> reabrir por contagem de bytes no preto: o preto <b>manda bytes</b>
-      (medido 04/12: 52.264 B/5 s contínuos) — só olhar bytes é exatamente o que já falha hoje.</li>
+    <li><b>é desta sessão:</b> <code>mtime &gt;= desde</code> (o carimbo da sessão atual) — mata o órfão;</li>
+    <li><b>é o início:</b> <code>agora - mtime &le; 120 s</code> — mata a cena escura longa;</li>
+    <li><b>é contínuo:</b> <code>quadro_preto(caminho, 30 s)</code> — o último evento é <code>black_start</code>
+      e o arquivo está quieto há ≥ 30 s.</li>
+  </ul>
+  O teste ganhou o <b>terceiro caso</b> (o perigoso): lateral de sessão anterior <b>não</b> reabre.
+</div>
+
+<h2>5. Ajuste 4 — aceite de campo com número</h2>
+<div class="card dec">
+  <ul>
+    <li><b>Instalação no bordo:</b> provocar (ou esperar) o preto e medir o <b>tempo até a imagem
+      voltar</b> — alvo <b>≤ 60 s</b> do início do preto (30 s de confirmação + ≤ 2 s de ciclo + reabertura).</li>
+    <li><b>Janela de observação: 7 dias</b> — <b>zero</b> tela preta <b>presa</b> (a imagem sempre volta
+      sozinha) e <b>zero</b> reaberturas fora do freio (o teto de 5 por câmera em 10 min é o limite).</li>
+    <li>Fechar (<code>production-service</code>) só depois da janela; sem número, "fechado" é opinião.</li>
   </ul>
 </div>
 
-<h2>Change set</h2>
+<h2>6. Change set</h2>
 <table>
   <tr><th>CHG</th><th>tipo</th><th>artefato</th><th>propósito</th><th>estado</th></tr>
   <tr><td>CHG-001</td><td>código</td><td><code>ground/agente_de_ordens.py</code></td>
-      <td><code>_quadro_preto_do_fluxo()</code> + dispara a reconciliação quando o preto está de pé
-      (<code>ausente_confirmado OR preto</code>), com o mesmo freio</td>
-      <td><span class="tag p0">proposed</span></td></tr>
+      <td><code>_quadro_preto_do_fluxo()</code> (com as 3 guardas) + dispara a reconciliação em
+      <code>ausente_confirmado OR preto</code>; <code>PRETO_CONTINUO_S=30</code>,
+      <code>PRETO_JANELA_S=120</code></td>
+      <td><span class="tag ok">applied</span></td></tr>
   <tr><td>CHG-002</td><td>teste</td><td><code>tests/test-bug-pcap-a-placa-de-captura-dorme.py</code></td>
-      <td>alvo: quadro preto no lateral → o agente chama <code>_reconciliar</code>; quadro normal → não chama.
-      Vermelho no código atual (a função não existe)</td><td><span class="tag mut">planned</span></td></tr>
+      <td>comportamento (não assinatura): preto desta sessão reabre; normal não; <b>lateral velho não</b>;
+      preto longo não; limiares</td>
+      <td><span class="tag ok">applied</span></td></tr>
   <tr><td>CHG-003</td><td>spec</td><td><code>_reversa_sdd/addenda/bug-BUG-20261216-PCAP-v001.md</code></td>
-      <td>adendo: o vigia do preto pertence ao <b>PC de captura</b>, não ao remetente de bancada</td>
-      <td><span class="tag mut">planned</span></td></tr>
+      <td>adendo: o vigia do preto pertence ao <b>PC de captura</b>, não ao remetente de bancada; e os
+      limiares 30 s / 98% / 120 s</td><td><span class="tag mut">planned</span></td></tr>
 </table>
 
-<h2>Testes planejados</h2>
+<h2>7. Prova (medida nesta rodada)</h2>
+<div class="card done">
+  <div class="flow">
+    ANTES: <b>VERMELHO</b> — <code>1) preto contínuo … REABRE</code> FALHA · <code>5) limiares</code> FALHA<br>
+    DEPOIS: <b>TUDO VERDE</b> — 5/5, incluindo <code>3) lateral de sessão anterior → NÃO reabre</code><br>
+    Regressão da área: <code>test-062</code> VERDE · <code>test-063</code> VERDE · <code>test-064</code>
+    VERDE · <code>test-065</code> VERDE
+  </div>
+  <p style="margin:8px 0 0" class="mut">O vermelho que importa é <b>de comportamento</b> (o
+  <code>aplicar_flag</code> real não reabria) — não o <code>AttributeError</code> de assinatura.</p>
+</div>
+
+<h2>8. Riscos</h2>
 <div class="card">
   <ul>
-    <li><b>Reprodução (vermelho antes):</b> com o código de hoje, uma unidade que force o lateral em
-      <code>black_start</code> sem <code>black_end</code> <b>não</b> é atendida — o agente segue sem reabrir
-      (e <code>_quadro_preto_do_fluxo</code> nem existe: <code>AttributeError</code> = vermelho de assinatura).</li>
-    <li><b>Verde depois:</b> o agente chama <code>_reconciliar</code> quando o preto está de pé, e <b>não</b>
-      chama com quadro normal.</li>
-    <li><b>Sem regressão:</b> a suíte da área (<code>test-062</code>/<code>063</code>/<code>064</code>/<code>065</code>)
-      verde — o ramo novo só entra com <code>desde &gt; 20 s</code> e preto confirmado (&ge; 2 s), pelo freio.</li>
+    <li><b>Vaivém</b> — freio existente (5/15/30/60 s + teto 5/10 min).</li>
+    <li><b>Cena escura de verdade</b> — mitigada pelo <code>pic_th=0.98</code> + janela de 120 s + teto;
+      se ainda incomodar, 30 s → 60 s.</li>
+    <li><b>1 <code>SELECT</code>/câmera/ciclo</b> — mesmo custo do <code>_ligado</code> que já roda.</li>
+    <li><b>App congelado</b> — a correção só chega ao bordo na <b>ida presencial</b>.</li>
   </ul>
 </div>
 
-<h2>Riscos</h2>
-<div class="card">
-  <ul>
-    <li><b>Vaivém de reabertura</b> — mitigado pelo freio existente (5/15/30/60 s, teto de 5 por câmera em 10 min).</li>
-    <li><b>Leitura do banco a cada ciclo</b> — 1 <code>SELECT</code> por câmera no ar por ciclo (2 s); é o mesmo
-      custo já pago pelo <code>estado_gravado_do_fluxo</code> no <code>_ligado</code>.</li>
-    <li><b>O app de captura é congelado</b> — a correção só chega ao bordo na <b>ida presencial</b> (build novo +
-      pendrive). O fechamento (<code>production-service</code>) exige <b>janela de observação sem recorrência</b>.</li>
-  </ul>
-</div>
-
-<h2>Ordem sugerida</h2>
-<div class="card">
-  <svg width="100%" height="120" viewBox="0 0 760 120" xmlns="http://www.w3.org/2000/svg">
-    <defs><marker id="ar" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto">
-      <path d="M0,0 L7,3 L0,6 z" fill="#58a6ff"/></marker></defs>
-    <a href="../../BUG-20261215-EXPA-o-vivo-nao-publica/bug.md">
-      <rect x="6" y="34" width="210" height="52" rx="9" fill="#161b22" stroke="#3fb950"/>
-      <text x="20" y="56" fill="#e6edf3" font-size="12.5">BUG-20261215-EXPA</text>
-      <text x="20" y="73" fill="#9aa7b4" font-size="11">o vivo no alvo errado — corrigido</text>
-    </a>
-    <line x1="218" y1="60" x2="268" y2="60" stroke="#58a6ff" stroke-width="2" marker-end="url(#ar)"/>
-    <a href="../bug.md">
-      <rect x="272" y="24" width="220" height="72" rx="9" fill="#161b22" stroke="#f85149" stroke-width="2"/>
-      <text x="286" y="48" fill="#e6edf3" font-size="12.5">BUG-20261216-PCAP</text>
-      <text x="286" y="65" fill="#9aa7b4" font-size="11">a placa que dorme não é reaberta</text>
-      <text x="286" y="82" fill="#f85149" font-size="11">este plano · P0</text>
-    </a>
-    <line x1="494" y1="60" x2="544" y2="60" stroke="#58a6ff" stroke-width="2" marker-end="url(#ar)" stroke-dasharray="4 3"/>
-    <a href="../../BUG-20261215-S6IU-bombear-morre-no-lock/bug.md">
-      <rect x="548" y="34" width="206" height="52" rx="9" fill="#161b22" stroke="#2a3240"/>
-      <text x="562" y="56" fill="#e6edf3" font-size="12.5">BUG-20261215-S6IU</text>
-      <text x="562" y="73" fill="#9aa7b4" font-size="11">o lock do SQLite (vizinho)</text>
-    </a>
-  </svg>
-  <div class="sub" style="margin:4px 0 0">Relação <code>related-to</code> — os três se encontram no mesmo
-  caminho (o vivo do bordo). Corrigir <b>EXPA → PCAP</b>, nesta ordem.</div>
-</div>
-
-<h2>Gate</h2>
-<div class="card">
-  <span class="tag bad">apply recusado</span> — <code>.reversa/reversa-config.json</code> = 
-  <code>{"allowLegacyEdits": false, "allowedPaths": []}</code>. O diff fica em
-  <code>fix/CHG-001.diff</code> aguardando liberação do dono. O config é ato exclusivo do usuário.
+<h2>9. Gate</h2>
+<div class="card done">
+  <span class="tag ok">liberado (estreito)</span> —
+  <code>.reversa/reversa-config.json</code> = <code>{"version":1,"allowLegacyEdits":true,"allowedPaths":["ground/agente_de_ordens.py","tests/test-bug-pcap-a-placa-de-captura-dorme.py"]}</code>,
+  conforme a liberação autorizada pelo dono. Nada fora desses dois caminhos foi tocado.
 </div>
 
 </body>

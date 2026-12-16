@@ -1,4 +1,4 @@
-<!-- GENERATED, DO NOT EDIT: regenerado por /reversa-debugger-graph em 2026-12-16T09:01:37-03:00 a partir de 3 bugs -->
+<!-- GENERATED, DO NOT EDIT: regenerado por /reversa-debugger-graph em 2026-12-16T09:09:59-03:00 a partir de 3 bugs -->
 
 # Bugs — contexto `bordo-transmissao-ao-vivo`
 
@@ -12,7 +12,8 @@
 
 | phase | total |
 |---|---|
-| planning | 3 |
+| fixing | 1 |
+| planning | 2 |
 
 ## Abertos / ativos
 
