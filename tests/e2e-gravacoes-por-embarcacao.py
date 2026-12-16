@@ -814,6 +814,60 @@ def main() -> int:
                "status=%s bytes=%s faixa=%s" % (baixa.get("baixar_parcial"),
                                                 baixa.get("bytes_baixar_parcial"), baixa.get("faixa")))
 
+            # ------------------------------------------------- REFRESH NO MEIO DO DOWNLOAD (T009g)
+            # O que se mede: o cliente esta' BAIXANDO um trecho e a pagina recarrega (F5). O download em curso
+            # morre com a pagina; o que NAO pode morrer e' o PEDIDO (o estado mora no servidor) nem o trecho
+            # (o abort nao pode deixar um arquivo pela metade mentindo que esta' pronto).
+            def visao_do_pedido(pagina, pid: str) -> dict:
+                return pagina.evaluate("""async (pid) => {
+                    const r = await fetch('/api/hd/catalogo?camera_id=cam-a-radar');
+                    const j = await r.json();
+                    const t = (j.pedidos || []).find((x) => x.id === pid) || null;
+                    const d = (((S.hd || {}).pedidos) || []).find((x) => x.id === pid) || null;
+                    return {terra: t ? {estado: t.estado, motivo: t.motivo || '', bytes: t.bytes || 0} : null,
+                            tela: d ? {estado: d.estado, motivo: d.motivo || ''} : null,
+                            em_voo: (((S.hd || {}).pedidos) || []).filter(
+                                (x) => x.estado === 'pedido' || x.estado === 'pedindo').length,
+                            em_voo_terra: (j.pedidos || []).filter(
+                                (x) => x.estado === 'pedido' || x.estado === 'pedindo').length};
+                }""", pid)
+
+            antes_g = visao_do_pedido(pagc, id_ok)
+            print("T009g ANTES DO REFRESH: %s" % (antes_g,))
+            ok("T009g. partimos com o trecho PRONTO na terra (o pedido existe e o arquivo esta' la')",
+               (antes_g.get("terra") or {}).get("estado") == "enviado", str(antes_g)[:200])
+            em_voo_antes = antes_g.get("em_voo")
+
+            pagc.evaluate("""(pid) => { window.__baixando = fetch('/api/hd/baixar?id=' + pid); }""", id_ok)
+            pagc.reload(wait_until="domcontentloaded")
+            pagc.wait_for_timeout(1500)
+            try:                                                # volta para Gravacoes, que e' onde o pedido vive
+                pagc.click('.lateral .item[data-tela="gravacoes"]')
+            except Exception:  # noqa: BLE001
+                pass
+            pagc.wait_for_timeout(3000)
+            depois_g = visao_do_pedido(pagc, id_ok)
+            print("T009g DEPOIS DO REFRESH: %s" % (depois_g,))
+            ok("T009g. o PEDIDO sobrevive ao refresh no meio do download (o estado mora no servidor)",
+               (depois_g.get("terra") or {}).get("estado") == "enviado"
+               and (depois_g.get("terra") or {}).get("bytes") == (antes_g.get("terra") or {}).get("bytes"),
+               "antes=%s depois=%s" % (antes_g.get("terra"), depois_g.get("terra")))
+            ok("T009g. e a TELA volta a enxergar o pedido depois do refresh (nao some do historico)",
+               (depois_g.get("tela") or {}).get("estado") == "enviado", str(depois_g.get("tela"))[:160])
+            ok("T009g. depois do refresh a TELA e a TERRA contam os MESMOS pedidos em voo (a tela sincroniza)",
+               depois_g.get("em_voo") == depois_g.get("em_voo_terra"),
+               "tela=%s terra=%s (antes do refresh a tela tinha %s)" % (
+                   depois_g.get("em_voo"), depois_g.get("em_voo_terra"), em_voo_antes))
+
+            pos_refresh = pagc.evaluate("""async (pid) => {
+                const r = await fetch('/api/hd/baixar?id=' + pid);
+                const b = await r.arrayBuffer();
+                return {status: r.status, bytes: b.byteLength};
+            }""", id_ok)
+            print("T009g O DOWNLOAD REFEITO: %s" % (pos_refresh,))
+            ok("T009g. o download refeito depois do refresh vem INTEIRO (o abort nao deixou arquivo pela metade)",
+               pos_refresh.get("status") == 200 and pos_refresh.get("bytes") == len(inteiro), str(pos_refresh))
+
 
             pag.screenshot(path=str(RAIZ / "scratch" / "e2e-gravacoes-por-embarcacao.png"), full_page=True)
             nav.close()

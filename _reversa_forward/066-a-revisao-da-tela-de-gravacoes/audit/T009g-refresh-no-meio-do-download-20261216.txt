@@ -1,0 +1,33 @@
+T009g — REFRESH NO MEIO DO DOWNLOAD (revisão do Muse)
+Medido em 16/12/2026, na prova `tests/e2e-gravacoes-por-embarcacao.py`, papel CLIENTE (web, VPS:8085).
+
+O QUE FOI FEITO (o cliente baixando e a página recarregando no meio)
+1. O cliente parte com um trecho PRONTO na terra: pedido `515dee18a35ce89e`, estado **`enviado`**, **36 B**.
+2. Começa um download (`fetch('/api/hd/baixar?id=…')` sem esperar a resposta) e a página **recarrega** no
+   meio (`pagc.reload()`) — o download em curso morre junto com a página.
+3. Depois do refresh: volta para a tela de Gravações e lê de novo o pedido (do servidor e da tela).
+
+MEDIDO
+  ANTES  do refresh: terra={'estado': 'enviado', 'bytes': 36}  |  a tela tinha 0 pedido em voo, a terra 2
+  DEPOIS do refresh: terra={'estado': 'enviado', 'bytes': 36}  |  a tela vê o pedido 'enviado'
+                            tela em voo = 2  ==  terra em voo = 2
+  O download REFEITO depois do refresh: 200, **36 B** (o mesmo tamanho — nada pela metade)
+
+RESULTADO: **4 checagens novas, TODAS VERDES**. Prova inteira: **63 checagens, 2 falhas** (as 2 da
+T009b/A007, já registradas).
+
+LEITURA DO QUE FOI VISTO (o que o refresh faz e o que ele NÃO faz)
+- **O que ele NÃO faz:** não perde o pedido. O estado do pedido mora no SERVIDOR (`hd_pedidos`), não na
+  memória da página — depois do F5 o mesmo pedido volta com o mesmo estado e o mesmo tamanho.
+- **O que ele NÃO faz (2):** não deixa arquivo pela metade. O download abortado pelo refresh não corrompe o
+  trecho guardado: baixar de novo devolve os 36 B inteiros (a terra guarda o arquivo que o BORDO mandou
+  inteiro; o download é só leitura).
+- **O que ele FAZ de bom:** **sincroniza a tela**. A tela estava DESATUALIZADA antes do F5 (mostrava 0
+  pedidos em voo enquanto a terra tinha 2); depois do refresh ela conta os MESMOS 2 do servidor. Ou seja,
+  o refresh conserta a defasagem em vez de criar pedido preso.
+- Sem defeito novo aqui: **não há achado A0xx para esta ação**.
+
+OBSERVAÇÃO DE BANCADA (não é do produto)
+- O "download parcial/retomada" continua sendo o achado **A009** (o `baixar` ignora o `Range`): depois de um
+  refresh, o download **recomeça do zero** — o que se mediu aqui é que ele recomeça e chega INTEIRO, não que
+  ele retoma.
