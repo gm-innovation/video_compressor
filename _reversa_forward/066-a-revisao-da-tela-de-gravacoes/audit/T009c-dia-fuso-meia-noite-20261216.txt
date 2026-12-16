@@ -1,0 +1,33 @@
+T009c — DIA / FUSO E A MEIA-NOITE (revisão do Muse)
+Medido em 16/12/2026, na prova `tests/e2e-gravacoes-por-embarcacao.py`, papel OBSERVADOR (web, VPS:8085).
+
+O FUSO (já tinha prova própria e verde — não se refaz o que está medido)
+`tests/test-o-fuso-do-bloco-e-do-dono.py` roda **TUDO VERDE** (8 checagens), e diz o eixo do tempo:
+  OK  o `inicio` do bloco carrega o FUSO: 2026-12-07T08:12:00-03:00
+  OK  o instante é o do NOME na hora LOCAL do bordo (08:12-03:00 == 08:12-03:00)
+  OK  a terra lê o `inicio` COM fuso e cai no instante certo
+  OK  catálogo VELHO, sem fuso, é hora do BORDO (-03:00) — 08:12 BRT = 11:12 UTC
+  OK  o fuso do bordo é de PRODUTO e a instalação corrige (LECSOR_FUSO_BORDO=-04:00)
+  OK  sem `LECSOR_FUSO_BORDO`, o padrão do produto é o fuso do Brasil (-03:00)
+
+A MEIA-NOITE (o que faltava medir) — o bloco que COMEÇA ontem 23:58 e TERMINA hoje 00:03
+Publicado o catálogo do AHTS Terceiro (cam-c-radar) com 2 blocos de virada:
+  23:58 de ONTEM com `segundos: 300` (termina 00:03 de hoje)  +  00:01 de HOJE com `segundos: 60`.
+
+MEDIDO, com o dia escolhido na tela:
+  DIA = ONTEM (2026-12-15): fita = "23:58 → 23:59 · 1 bloco(s) de 1 min · 1200 kbps · AHTS Terceiro"
+  DIA = HOJE  (2026-12-16): fita = "00:01 → 00:02 · 1 bloco(s) de 1 min · 1200 kbps · AHTS Terceiro"
+                                    + "16:08 → 16:11 · 3 bloco(s) de 1 min · 667 kbps · AHTS Terceiro"
+
+RESULTADO: **4 checagens novas, TODAS VERDES** — o dia do `inicio` é o dono do bloco, e o bloco do outro
+dia não invade a fita. Prova inteira: **49 checagens, 2 falhas** (as 2 da T009b/A007, já registradas).
+
+ACHADO REGISTRADO (A008) — o bloco que CRUZA a meia-noite é RECORTADO às 23:59
+- O bloco de 5 minutos (23:58 → 00:03) é desenhado no dia de ONTEM como **1 minuto** ("23:58 → 23:59"),
+  e no dia de HOJE a fita **começa em 00:01**: os 4 minutos que correm de 00:00 a 00:03 (o rabo do bloco)
+  **não aparecem em nenhum dos dois dias**.
+- Causa no código: o filtro do dia compara a DATA do `inicio` (`app/app.js:1060`, `blocosDoDia`:
+  `String(b.inicio).slice(0,10) === dia`) e o desenho corta na janela do dia.
+- O que decide: **o dono** — ou o recorte às 23:59 é aceito (o bloco pertence ao dia em que começou e o
+  cliente não vê o rabo), ou a tela do dia seguinte precisa mostrar o pedaço que veio de ontem.
+  `app/app.js` está **fora do `allowedPaths`**: conserto só com a liberação do dono.

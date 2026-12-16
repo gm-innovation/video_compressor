@@ -469,7 +469,82 @@ def main() -> int:
                 pag.wait_for_timeout(1500)
 
 
-            # J. A CAMERA COMUM NAO E' DO OBSERVADOR (dono, 10/12/2026: "o observador so' pode ver radar
+            # ------------------------------------------- T009c — DIA / FUSO E A MEIA-NOITE (REVISAO DO MUSE)
+            # O FUSO ja' tem prova propria e verde (`tests/test-o-fuso-do-bloco-e-do-dono.py`: o `inicio` do
+            # bloco carrega o fuso, catalogo velho cai na hora do bordo, `LECSOR_FUSO_BORDO` manda). O que
+            # ainda NAO tinha prova e' a VIRADA DO DIA: o bloco que COMECA ontem 23:58 e TERMINA hoje 00:03.
+            ontem = (datetime.date.today() - datetime.timedelta(days=1)).isoformat()
+            hoje = datetime.date.today().isoformat()
+            # NA MESMA EMBARCACAO DO LADO DE FORA (emb-c/AHTS Terceiro): assim a lista do CLIENTE nao ganha
+            # embarcacao nova e o "PSV Sem HD" continua sem HD (as checagens H e a nota do dia seguem valendo).
+            pedir("POST", base + "/api/hd/catalogo",
+                  {"embarcacao_id": "emb-c", "camera_id": "cam-c-radar",
+                   "resumo": {"camera": "radar", "camera_rotulo": "Radar de óleo", "blocos": 5},
+                   "blocos": [{"arquivo": f"cam-c-radar-{i}.mp4", "inicio": f"{hoje}T16:{8 + i:02d}:00Z",
+                               "segundos": 60, "bytes": 5_000_000 + i} for i in range(3)]
+                             + [{"arquivo": "cam-c-radar-2358.mp4", "inicio": f"{ontem}T23:58:00-03:00",
+                                 "segundos": 300, "bytes": 9_000_000},       # 23:58 -> 00:03 (cruza!)
+                                {"arquivo": "cam-c-radar-0001.mp4", "inicio": f"{hoje}T00:01:00-03:00",
+                                 "segundos": 60, "bytes": 9_000_100}], "indice": []}, token=TOKEN)
+
+            def ver_o_dia(dia_alvo: str) -> dict:
+                """Escolhe a embarcacao da meia-noite, poe o DIA pedido e le' a fita."""
+                try:
+                    pag.click('.lateral .arvore-empresa[data-empresa="Outra Empresa"]')
+                    pag.wait_for_timeout(400)
+                    pag.click('.lateral .arvore-embarcacao:has-text("AHTS Terceiro")')
+                except Exception:  # noqa: BLE001
+                    pass
+                pag.wait_for_timeout(1500)
+                if dia_alvo == hoje:
+                    try:
+                        pag.fill("#hd-de-data", "")
+                        pag.dispatch_event("#hd-de-data", "change")
+                    except Exception:  # noqa: BLE001
+                        pass
+                else:
+                    try:
+                        pag.fill("#hd-de-data", dia_alvo)
+                        pag.dispatch_event("#hd-de-data", "change")
+                    except Exception:  # noqa: BLE001
+                        pass
+                pag.wait_for_timeout(2500)
+                return pag.evaluate("""() => {
+                    const faixas = [...document.querySelectorAll('#ldd-fita .ldd-faixa')];
+                    const cat = (S.hd && S.hd.catalogos) || [];
+                    return {dia: S.diaEscolhido || '',
+                            titulos: faixas.map((f) => f.title || ''),
+                            arquivos_no_catalogo: cat.flatMap((c) => (c.blocos || []).map((b) => b.arquivo)),
+                            conta: (document.getElementById('conta-do-dia') || {}).innerText || ''};
+                }""")
+
+            no_ontem = ver_o_dia(ontem)
+            print("T009c NO DIA DE ONTEM: %s" % (json.dumps(no_ontem, ensure_ascii=False),))
+            ok("T009c. no dia de ONTEM aparece o bloco que comecou 23:58 (o dia do `inicio` e' o dono do bloco)",
+               any("2358" in t for t in no_ontem["titulos"])
+               or any("23:58" in t for t in no_ontem["titulos"]), str(no_ontem["titulos"]))
+            ok("T009c. no dia de ONTEM o bloco das 00:01 de HOJE nao invade a fita",
+               not any("00:01" in t for t in no_ontem["titulos"]), str(no_ontem["titulos"]))
+
+            no_hoje = ver_o_dia(hoje)
+            print("T009c NO DIA DE HOJE: %s" % (json.dumps(no_hoje, ensure_ascii=False),))
+            ok("T009c. no dia de HOJE aparece o bloco das 00:01",
+               any("00:01" in t for t in no_hoje["titulos"]), str(no_hoje["titulos"]))
+            ok("T009c. no dia de HOJE o bloco de ONTEM 23:58 nao invade a fita",
+               not any("23:58" in t for t in no_hoje["titulos"]), str(no_hoje["titulos"]))
+            print("T009c (a virada: o bloco que comeca ontem 23:58 e termina hoje 00:03 e' do dia de ONTEM;"
+                  " no dia de HOJE a fita comeca em 00:01 — o vao de 00:00 a 00:01 e' o pedaco do bloco"
+                  " que ficou no dia anterior)")
+
+            try:                                            # devolve a tela ao estado do resto da prova
+                pag.fill("#hd-de-data", "")
+                pag.dispatch_event("#hd-de-data", "change")
+                pag.click(".lateral .arvore-todas")
+            except Exception:  # noqa: BLE001
+                pass
+            pag.wait_for_timeout(1500)
+
+
             # de oleo e camera flir, mas esta' dando a opcao de camera normal tambem, so' porque a cam1
             # esta' gravando tambem, mas essa gravacao so' quem tem acesso e' o cliente").
             try:
