@@ -48,3 +48,19 @@ ABERTO (para fechar a fundo, se o dono quiser): o fixture publica `indice: []` (
   prova nao distingue (a) prova podre por data fixa (conserto em tests/) de (b) o produto deveria PULAR
   para o dia com gravacao quando o dia de hoje esta' vazio (conserto em app/app.js, hoje fora do
   allowedPaths). Separar: publicar os blocos com a data de HOJE e ver se a fita desenha.
+
+--- TERCEIRO PASSO (16/12, ~16:00): FECHADO — CONSERTO NO FIXTURE E VERMELHO -> VERDE ---
+A prova copiada, com os blocos publicados na data de HOJE (mesmo formato do fixture), rodou as 30 checagens
+com ZERO falhas; a fita desenhou e as frases voltaram:
+  EM 'TODAS':  "16:05 -> 16:11 · 9 bloco(s) de 1 min · 667 kbps · 3 embarcações (PSV Exemplo I, PSV Exemplo II,
+                AHTS Terceiro) · trechos de embarcações diferentes"  /  conta: "9 minuto(s) gravado(s) neste dia..."
+  ESCOLHIDO:   "16:08 -> 16:11 · 3 bloco(s) de 1 min · 667 kbps · AHTS Terceiro · costurados sem emenda"
+  "30 checagens ok — a tela de Gravacoes e' POR EMBARCACAO..."
+=> CONFIRMADO: o produto estava certo; o que apodreceu foi a DATA FIXA do fixture.
+
+CONSERTO FEITO (tests/e2e-gravacoes-por-embarcacao.py, T014b):
+  - `import datetime` no topo;
+  - `hoje = datetime.date.today().isoformat()` e `"inicio": f"{hoje}T{h}:..."` (era "2026-12-10T..." fixo).
+PROVA DEPOIS DO CONSERTO (a PROVA de verdade, nao a copia):
+  python tests/e2e-gravacoes-por-embarcacao.py  ->  "30 checagens ok — a tela de Gravacoes e' POR EMBARCACAO..."
+  (antes: "3 FALHA(S) de 30 checagens")

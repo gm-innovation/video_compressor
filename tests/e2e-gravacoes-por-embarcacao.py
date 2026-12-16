@@ -24,6 +24,7 @@ nada publicado — e 9 blocos de 1 min das 16:05 as 16:11 publicados pelo bordo)
 """
 from __future__ import annotations
 
+import datetime
 import hashlib
 import json
 import os
@@ -153,7 +154,12 @@ def main() -> int:
                                            ("emb-a", "cam-a-cam1", "Câmera 1", "camera", "16:09"),
                                            ("emb-c", "cam-c-radar", "Radar de óleo", "radar", "16:08")):
             h, m = inicio.split(":")
-            blocos = [{"arquivo": f"{cam}-{i}.mp4", "inicio": f"2026-12-10T{h}:{int(m) + i:02d}:00Z",
+            # A DATA E' A DE HOJE (T014b, 16/12/2026): a tela de Gravacoes desenha o dia do CAMPO DA DATA,
+            # que abre em hoje. Com a data FIXA no passado ("2026-12-10", escrita na rodada 054, quando
+            # aquele dia ERA hoje) a fita ficava vazia — catalogo certo, faixa vazia — e a prova acusava
+            # defeito de produto onde havia prova podre por data fixa. Medido: `audit/A003-sonda-20261216.txt`.
+            hoje = datetime.date.today().isoformat()
+            blocos = [{"arquivo": f"{cam}-{i}.mp4", "inicio": f"{hoje}T{h}:{int(m) + i:02d}:00Z",
                        "segundos": 60, "bytes": 5_000_000 + i} for i in range(3)]
             pedir("POST", base + "/api/hd/catalogo",
                   {"embarcacao_id": emb, "camera_id": cam,
