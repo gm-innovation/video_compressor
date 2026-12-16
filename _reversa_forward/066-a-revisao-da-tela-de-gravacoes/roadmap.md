@@ -26,6 +26,16 @@
 - **P1** **O fim do trecho (o `até`)**: fecha no `até` certo e o marcador do "agora" não invade (`app/app.js:1444-1483/:1462`).
 - **P2** A varredura visual (tela cheia, caber na tela, o piscar) — como sintoma, não como prova principal.
 
+**Blocos que a Fase 2 passou a ter de medir (revisão do Muse, 16/12/2026):**
+
+- **P0** **Troca de embarcação/câmera/dia/zoom sem perder a seleção e o player** (o estado tem de sobreviver à troca).
+- **P0** **Dia/fuso e meia-noite**: o bloco que cruza a virada do dia e o fuso do dono (`test-o-fuso-do-bloco-e-do-dono.py`).
+- **P0** **Pedido em erro / expirado / repetido**: os três estados do `/api/hd/pedir` (não só o caminho feliz).
+- **P1** **Download parcial** e **bloco ilegível**: o que a tela faz quando o arquivo não fecha / não abre.
+- **P1** **Isolamento de permissão no PEDIDO** (não só na lista): o cliente não pode pedir bloco de embarcação que não é dele.
+- **P1** **Refresh no meio do download**: o link do trecho sobrevive ao recarregar a tela.
+- **P1** O **custo real do pedido** medido junto (= T003: nº de pedidos, `estado` de cada um, consumo no bordo).
+
 ## Fase 3 — o RELATÓRIO
 
 - **P0** `_reversa_forward/066-*/audit/cross-check.md`: cada achado com **ID, severidade e evidência**
@@ -37,23 +47,35 @@
 ## Fase 4 — as CORREÇÕES
 
 **Defeitos CONFIRMADOS** (medidos em 15/12/2026: repetiram vermelho na re-rodada — não é flake; fonte
-`scratch/066/fase1-vermelhos.txt` + `audit/cross-check.md`):
+`scratch/066/fase1-vermelhos.txt` + `audit/cross-check.md`; reclassificados pela revisão do Muse de 16/12):
 
 | ID | Defeito (a saída da própria prova) | Prio | O que a correção tem de fechar |
 |---|---|---|---|
-| **A004** | `tests/e2e-hd-do-radar-cliente-pede-trecho.py` — *"a gravacao continua encheu o HD (0 bloco(s)) sem ninguem pedir"* (repetiu, 95 s) | **P0** | o HD do cliente não pode ser consumido **sem pedido**; provar pelo caminho do pedido (`/api/hd/pedir`) e pelo `e2e-...-cliente-pede-trecho.py` verde |
-| **A003** | `tests/e2e-gravacoes-por-embarcacao.py` — *"C. a nota do dia lista as embarcacoes somadas"* + *"D. a faixa diz o nome da embarcacao escolhida [[]]"* (repetiu, 59 s) | **P1** | a nota do dia e o nome da embarcação na faixa saem com o dado da embarcação escolhida |
-| **A005** | `tests/e2e-tela-cheia-e-pausa.py` — *"a CONTAGEM aparece no destaque; e ela ANDA"* (repetiu, 11 s) | **P1** | o contador do destaque aparece e acompanha o tick (não fica congelado) |
+| **A003** | `tests/e2e-gravacoes-por-embarcacao.py` — *"C. a nota do dia lista as embarcacoes somadas [nenhum minuto gravado neste dia · o HD do barco tem 9 bloco(s)]"* + *"D. a faixa diz o nome da embarcacao escolhida [[]]"* (repetiu, 59 s) | **P1** | **defeito de verdade, e maior que rótulo:** `titulos: [[]]` = **nenhuma faixa renderizada** para a embarcação escolhida, com a nota dizendo "nenhum minuto neste dia" e o HD com 9 blocos — **catálogo certo, fita vazia** (defeito entre o catálogo e o desenho da linha do tempo) |
+| **A005** | `tests/e2e-tela-cheia-e-pausa.py` — *"a CONTAGEM aparece no destaque; e ela ANDA"* (repetiu, 11 s) | **P1** | **defeito de verdade** (a regra é do dono, de 25/11 — não é regra congelada): o contador do destaque tem de aparecer e andar com o tick |
 
-**NÃO viraram defeito — medir antes do patch:** **A001** (`e2e-a-agulha-onde-eu-clico`) é **prova congelada** (a
-sonda de 15/12 provou que o app já move a agulha e abre o bloco clicado, como o dono pediu); **A002**
-(`e2e-a-faixa-nao-fecha-o-player-e-o-baixar-do-trecho`) é a gêmea de A001 e a **mesma regra congelada** — entra na
-sonda funcional da Fase 2 antes de virar patch. **A006** era flake do driver (`VERDE` na re-rodada).
+**A004 — leitura INVERTIDA, e há prova congelada (entra na sonda, não no patch):** o texto *"a gravacao continua
+encheu o HD (0 bloco(s)) sem ninguem pedir"* é a **frase de SUCESSO** da prova — ela exige **≥2 blocos em 90 s**
+(`tests/e2e-hd-do-radar-cliente-pede-trecho.py:203`, `exigir(espera(lambda: len(list(hd.glob("bloco-*.mp4"))) >= 2, 90.0), ...)`)
+e falhou com **0**. **Não há medição de consumo sem pedido** — nem no terra, nem na tela — e o HD **não** encheu no
+harness. Causa provável de **prova congelada:** a prova usa `LECSOR_HD_CAMERA=radar-01` (`:185`/`:197`) e lê
+`bloco-*.mp4` na **raiz** do HD (`:203`), mas `pasta_dos_blocos()` (`ground/gravacao_continua.py:950-959`) só grava na
+pasta **plana** para a câmera interna **`radar`** (`CAMERA_PADRAO`, `:77`) — `radar-01` vai para `blocos/radar-01/`.
+O glob lê **0 para sempre**, mesmo gravando. **Sonda barata antes do patch:** listar o `tmp` do harness e ler o
+`hd.log` (`:189`). Se for defeito, o arquivo é **`ground/gravacao_continua.py`** — **não** `api.py` nem `app.js`.
+
+**Também na sonda (sem patch antes):** **A001** (`e2e-a-agulha-onde-eu-clico`) é **prova congelada** medida (a sonda
+de 15/12 deu `clique B esperado=1070.000 | cursor depois=1070.000` — o app já move a agulha e abre o bloco clicado);
+**A002** (`e2e-a-faixa-nao-fecha-o-player-e-o-baixar-do-trecho`) é a gêmea de A001 e entra na mesma sonda. **A006** era
+flake do driver (`VERDE` na re-rodada).
 
 - **P0** Cada defeito acima corrigido na mesma rodada, com a **prova vermelha antes** (o código
   antigo rodando a prova) e a suíte comparada contra o `HEAD`.
-- **P0** O gate do Reversa: `ground/`, `tests/` e `app/` estão fora das pastas Reversa
-  (`allowLegacyEdits: false`) — a liberação é do dono; sem ela nada é aplicado (a lição da 064).
+- **P0** O gate do Reversa — **medido em 16/12/2026:** `.reversa/reversa-config.json` tem
+  **`allowLegacyEdits: true`** (no working tree E em `origin/main` — o texto anterior deste roadmap dizia
+  `false`, estava errado) e o `allowedPaths` lista **5 caminhos** (`ground/agente_de_ordens.py`,
+  `ground/ingestao.py` e os 3 testes dos bugs). **`app/app.js` e `ground/gravacao_continua.py` NÃO estão na
+  lista** — a liberação é do dono; sem ela nada é aplicado (a lição da 064).
 - **P1** Correção cirúrgica: patch mínimo e revisável, sem reescrever o que funciona.
 - **P2** O que não for defeito (comportamento querido) vira nota no relatório, **não** vira patch.
 

@@ -1,7 +1,9 @@
 # 066 — Ações (o to-do)
 
-**Resumo:** 24 ações · 5 fases · maior cadeia: T001 → T004 → T009 → T016. Os 3 defeitos confirmados pela Fase 1
-(A004 P0, A003 P1, A005 P1) entram em T014a–T014c; a A002 só vira patch depois da sonda (T014d). Nenhuma `[//]`.
+**Resumo:** 31 ações · 5 fases · maior cadeia: T001 → T004 → T009 → T016. Após a revisão do Muse (16/12): os
+defeitos reais são **A003** e **A005** (T014b/T014c; a leitura anterior do A004 estava invertida) e **A004**, **A001** e
+**A002** entram na **sonda antes do patch** (T014a/T014d — a A004 lê a raiz do HD e o `pasta_dos_blocos()` grava em
+`blocos/<camera>/`). A Fase 2 ganhou T009b–T009h. Nenhuma `[//]`.
 Cada linha termina no checkbox do Reversa. As chaves fecham na ordem; nenhum `[X]` antes de a prova entrar.
 
 ## Fase 1 — A suíte da tela rodada inteira, contra a instalação real
@@ -24,6 +26,13 @@ Cada linha termina no checkbox do Reversa. As chaves fecham na ordem; nenhum `[X
 | T007 | Provar o **início da reprodução** (`/api/hd/tocar`, o bloco que cresce) e a recuperação do player do erro | `app/app.js:1753/:1659/:902` | 2 | P0 | [ ] |
 | T008 | Provar o **fim do trecho (o `até`)**: fecha no `até` certo, sem o "agora" invadir | `app/app.js:1444-1483/:1462` | 2 | P1 | [ ] |
 | T009 | A varredura visual (tela cheia, caber na tela, o piscar) como sintoma — não como prova principal | a tela `/app` | 2 | P2 | [ ] |
+| T009b | **REVISÃO DO MUSE (16/12)** — trocar embarcação/câmera/dia/zoom **sem perder** a seleção e o player | `app/app.js` | 2 | P0 | [ ] |
+| T009c | **REVISÃO DO MUSE** — dia/fuso e **meia-noite**: o bloco que cruza a virada do dia e o fuso do dono | `app/app.js` + `test-o-fuso-do-bloco-e-do-dono.py` | 2 | P0 | [ ] |
+| T009d | **REVISÃO DO MUSE** — o pedido em **erro / expirado / repetido** (os 3 estados do `/api/hd/pedir`) | `/api/hd/pedir` | 2 | P0 | [ ] |
+| T009e | **REVISÃO DO MUSE** — **download parcial** e **bloco ilegível** | `app/app.js` / `ground/api.py` | 2 | P1 | [ ] |
+| T009f | **REVISÃO DO MUSE** — **isolamento de permissão no PEDIDO** (não só na lista) | `/api/hd/pedir` | 2 | P1 | [ ] |
+| T009g | **REVISÃO DO MUSE** — **refresh no meio do download**: o link do trecho sobrevive ao recarregar | `app/app.js` | 2 | P1 | [ ] |
+| T009h | **REVISÃO DO MUSE** — o **custo real do pedido** medido junto (= T003) | o bordo + `/api/hd/pedir` | 2 | P1 | [ ] |
 
 ## Fase 3 — O relatório
 
@@ -39,10 +48,10 @@ Cada linha termina no checkbox do Reversa. As chaves fecham na ordem; nenhum `[X
 |---|---|---|---|---|---|
 | T013 | A **prova vermelha antes**: rodar a prova do defeito contra o código antigo e guardar a saída | `tests/` (a prova nova) | 4 | P0 | [ ] |
 | T014 | Corrigir cada defeito achado dentro do escopo (patch mínimo) | `app/app.js` / `ground/api.py` | 4 | P0 | [ ] |
-| T014a | **A004 (P0)** — o HD do cliente não pode ser consumido **sem pedido**; fechar com `tests/e2e-hd-do-radar-cliente-pede-trecho.py` verde | `ground/api.py` / `app/app.js` | 4 | P0 | [ ] |
-| T014b | **A003 (P1)** — a nota do dia e o nome da embarcação na faixa saem com o dado da embarcação escolhida (`tests/e2e-gravacoes-por-embarcacao.py`) | `app/app.js` | 4 | P1 | [ ] |
-| T014c | **A005 (P1)** — o contador do destaque aparece e anda com o tick (`tests/e2e-tela-cheia-e-pausa.py`) | `app/app.js` | 4 | P1 | [ ] |
-| T014d | **A002** — antes do patch: rodar a sonda da Fase 2 e decidir **prova congelada × defeito** (gêmea da A001) | `tests/` (a sonda) | 4 | P1 | [ ] |
+| T014a | **A004 — SONDA, não patch** (a leitura estava invertida): listar o `tmp` do harness e ler o `hd.log`; a prova usa `LECSOR_HD_CAMERA=radar-01` e lê a **raiz** do HD, mas `pasta_dos_blocos()` grava em `blocos/radar-01/` — se for defeito, o arquivo é `ground/gravacao_continua.py` | `tests/` (a sonda) + `ground/gravacao_continua.py` | 4 | P1 | [ ] |
+| T014b | **A003 (P1)** — **catálogo certo, fita vazia**: `titulos: [[]]` = nenhuma faixa renderizada para a embarcação escolhida, com a nota dizendo "nenhum minuto neste dia" e o HD com 9 blocos (defeito entre o catálogo e o desenho da linha do tempo) | `app/app.js` | 4 | P1 | [ ] |
+| T014c | **A005 (P1)** — o contador do destaque aparece e anda com o tick (regra do dono, 25/11 — **não** é regra congelada) | `app/app.js` | 4 | P1 | [ ] |
+| T014d | **A001 + A002 — SONDA antes do patch**: decidir **prova congelada × defeito** (A002 é a gêmea da A001, que a sonda de 15/12 mediu como congelada) | `tests/` (a sonda) | 4 | P1 | [ ] |
 | T015 | A **prova verde depois** + a suíte inteira comparada contra o `HEAD` | `tests/` | 4 | P0 | [ ] |
 
 ## Fase 5 — O re-teste e o fechamento
