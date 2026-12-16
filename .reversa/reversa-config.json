@@ -1,5 +1,5 @@
 {
   "version": 1,
-  "allowLegacyEdits": false,
-  "allowedPaths": []
+  "allowLegacyEdits": true,
+  "allowedPaths": ["ground/agente_de_ordens.py", "tests/test-bug-pcap-a-placa-de-captura-dorme.py"]
 }

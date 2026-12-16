@@ -383,6 +383,11 @@ def _confirmar_ausencia(fluxo_id: str, medido) -> bool:
 ESPERA_PROGRESSIVA = (5.0, 15.0, 30.0, 60.0)
 TETO_REABERTURAS = 5
 JANELA_TETO_S = 600.0
+# BUG-20261216-PCAP: o preto CONTINUO que reabre a camera e a janela em que ele conta.
+# O 023 reabria com 2 s (`SEM_PRETO_S`) — curto demais para separar a placa DORMINDO de uma cena
+# legitimamente escura (noite, lente tampada). Decisao do plano: 30 s CONTINUOS de preto, e so o
+# INICIO do preto reabre (nao uma cena escura que ja dura horas). O `blackdetect` do comando do vivo
+ # usa `pic_th=0.98` (>=98% do quadro preto) — cena com detalhe escuro nao conta.
 _FREIO: dict[str, dict] = {}
 
 
@@ -406,6 +411,52 @@ def _anotar_reabertura(cam_id: str, agora: float) -> None:
     f["proxima"] = agora + ESPERA_PROGRESSIVA[min(len(f["tentativas"]) - 1, len(ESPERA_PROGRESSIVA) - 1)]
 
 
+PRETO_CONTINUO_S = 30.0
+PRETO_JANELA_S = 120.0
+
+
+def _quadro_preto_do_fluxo(fluxo_id: str, desde: float) -> bool:
+    """A camera DESTE fluxo esta' mandando um quadro PRETO agora? (feature 023; bug BUG-20261216-PCAP)
+
+    A placa de captura que "dorme" continua SUBINDO bytes: nem o vigia de bytes (`SEM_BYTES_S`, que so'
+    dispara quando os bytes param) nem a medicao de publicacao (`_no_ar_medido`, que so' olha `ready` e
+    faixas) percebem a diferenca. O unico sinal do preto e' o arquivo LATERAL que o `blackdetect` escreve
+    (ver `ingestao._comando`), e quem sabia le'-lo era o `enviar_para_vps.py` — que NAO roda no PC de
+    captura (medido 16/12/2026: o app sobe api.py, agente_de_ordens.py, gravacao_continua.py e repasse.py).
+
+    Guardas (BUG-20261216-PCAP), na ordem:
+      1. o lateral tem de ser DESTA sessao (`mtime >= desde`): um `black_start` antigo, sem `black_end`
+         (o ffmpeg morreu no meio do preto, ou o bordo reiniciou), NAO reabre camera saudavel;
+      2. so' o INICIO do preto conta (`agora - mtime <= PRETO_JANELA_S`): uma cena legitimamente escura
+         que ja dura horas nao fica reabrindo a camera de tempo em tempo;
+      3. o preto tem de ser CONTINUO por `PRETO_CONTINUO_S` (30 s) — o mesmo `pic_th=0.98` do comando.
+    O caminho do lateral sai da coluna `log` da linha (`<log>.quadro-preto`), sem schema novo.
+    """
+    try:
+        import sqlite3
+        if str(RAIZ / "ground") not in sys.path:
+            sys.path.insert(0, str(RAIZ / "ground"))
+        from ferramentas import caminho_banco
+        from ingestao import quadro_preto
+        c = sqlite3.connect(caminho_banco(), timeout=10)
+        c.row_factory = sqlite3.Row
+        try:
+            linha = c.execute("SELECT log FROM ingestoes WHERE fluxo_id=? ORDER BY id DESC LIMIT 1",
+                              (fluxo_id,)).fetchone()
+        finally:
+            c.close()
+        log = str((linha["log"] if linha else "") or "")
+        if not log:
+            return False
+        caminho = str(Path(log).with_suffix(".quadro-preto"))
+        mtime = os.path.getmtime(caminho)
+        if mtime < float(desde or 0.0) or (time.time() - mtime) > PRETO_JANELA_S:
+            return False
+        return quadro_preto(caminho, PRETO_CONTINUO_S)
+    except Exception:  # noqa: BLE001  (banco/lateral ausente nao pode derrubar o atendimento)
+        return False
+
+
 def aplicar_flag(cameras: list, local: str, base: str, token: str, emb: str) -> dict:
     """Compara a flag de terra com o que ESTA' no ar aqui e age so' na diferenca. Nunca finge sucesso."""
     acoes, reais = [], []
@@ -425,7 +476,11 @@ def aplicar_flag(cameras: list, local: str, base: str, token: str, emb: str) -> 
             # vivo sumiu do `mediamtx` (o `ffmpeg` morreu), reabre: "reconectar o mais rapido possivel".
             # A folga de 20 s evita o vaivem enquanto o vivo novo ainda esta' publicando.
             desde = float((LIGADOS.get(fluxo_ligado) or {}).get("desde") or 0)
-            if (time.time() - desde) > 20 and ausente_confirmado:
+            # BUG-20261216-PCAP: a placa que DORME continua `ready` no mediamtx (o
+            # `ausente_confirmado` NAO pega). O sinal dela e' o arquivo LATERAL do `blackdetect`:
+            # reabre pela AUSENCIA da path OU pelo QUADRO PRETO, com o mesmo freio.
+            preto = _quadro_preto_do_fluxo(fluxo_ligado, desde)
+            if (time.time() - desde) > 20 and (ausente_confirmado or preto):
                 # 064/T004 (dono, 15/12/2026): o FREIO antes de reabrir. Neste ramo o desejo ainda e'
                 # "ligar" e o `_ligado` ja' conferiu o estado gravado (a sessao continua valida).
                 libero, motivo = _deixo_reabrir(cam_id, time.time())
@@ -550,7 +605,8 @@ def _reconciliar(cam_id: str, local: str, fluxo_ligado: str) -> str:
             LIGADOS.pop(fluxo_ligado, None)
         _salvar_ligados()
         _anotar_reabertura(cam_id, time.time())
-        _log(f"reconciliacao: o vivo {fluxo_ligado} tinha morrido (sem publish no mediamtx local) "
+        _log(f"reconciliacao: o vivo {fluxo_ligado} nao estava entregando imagem (sem publish no "
+             f"mediamtx local ou quadro preto) "
              f"— reabri ({fluxo})")
         return fluxo
     _log(f"reconciliacao: o vivo {fluxo_ligado} morreu e eu NAO consegui reabrir ({r.get('erro') or s})")
