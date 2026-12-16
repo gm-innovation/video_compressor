@@ -1111,6 +1111,118 @@ def main() -> int:
             ok("T006. o desenho do VIDEO nao sobrescreve `S.cursor` (o quadro passa e a agulha fica)",
                quadro["depois"] == quadro["antes"] and quadro["agulha_do_usuario"] is True, str(quadro))
 
+            # ------------------------- O PLAY DO BLOCO QUE CRESCE E A RECUPERACAO DO PLAYER (T007)
+            # O dono (27/11/2026, D4 = "do bordo em tempo real"): o player tem de tocar o trecho QUE AINDA
+            # ESTA' CHEGANDO do bordo — o bloco e' mp4 FRAGMENTADO, entao o prefixo ja' decodifica. E, se o
+            # <video> montar com 0 byte, o erro de midia fica PEGADO (007): a terra responde 409 em vez de
+            # um corpo vazio, e o cliente so' monta quando ha' bytes.
+            import http.client
+            import struct
+            import threading
+            import time as _time
+            from urllib.parse import urlparse as _urlparse
+
+            def ler_size_tocar(pid: str) -> dict:
+                return pagc.evaluate("""async (pid) => {
+                    const r = await fetch('/api/hd/tocar?id=' + pid, {headers: {'Range': 'bytes=0-15'}});
+                    const b = await r.arrayBuffer();
+                    return {status: r.status, bytes: b.byteLength,
+                            cr: r.headers.get('Content-Range') || '',
+                            corpo: r.status >= 400 ? (new TextDecoder().decode(b)).slice(0, 90) : ''};
+                }""", pid)
+
+            arq_g = "bloco-20261216-163000.mp4"
+            id_g = (json.loads(pedir_na_sessao(pagc, "cam-a-radar", arq_g).get("corpo") or "{}")
+                    or {}).get("id") or ""
+            pagc.evaluate("() => { carregarHd().then(() => desenharTela()); }")
+            pagc.wait_for_timeout(1000)
+            antes_do_bordo = ler_size_tocar(id_g)
+            print("T007 SEM O BORDO MANDAR NADA: %s" % (antes_do_bordo,))
+            ok("T007. com o arquivo em 0 byte a rota do play responde 409 (nao um corpo vazio que gruda erro)",
+               antes_do_bordo["status"] == 409 and "nao comecou a chegar" in antes_do_bordo["corpo"],
+               str(antes_do_bordo))
+            nao_monta = pagc.evaluate("""([cam, arq]) => {
+                const p = pedidoDoTrecho(cam, arq);
+                const semBytes = !trechoTemBytes(p);
+                tocarTrecho(cam, arq);                    // o cliente abre o trecho do "agora"
+                const arqs = (PLAYER ? PLAYER.vids : []).map((v) => v.dataset.arquivo || '');
+                return {tem_bytes: !semBytes, arquivos: arqs, tocando: (S.tocando || {}).arquivo || null};
+            }""", ["cam-a-radar", arq_g])
+            print("T007 O CLIENTE COM O TRECHO DE 0 BYTE: %s" % (nao_monta,))
+            ok("T007. e a tela NAO monta <video> para um trecho de 0 byte (o erro pegajoso nao nasce)",
+               not nao_monta["tem_bytes"] and arq_g not in nao_monta["arquivos"], str(nao_monta))
+
+            grande = inteiro + struct.pack(">I", 8 + 3_000_000) + b"mdat" + b"\x00" * 3_000_000
+            resultado_env = {}
+            def _enviar_em_pedacos() -> None:
+                u = _urlparse(base + "/api/hd/trecho?id=%s&arquivo=%s" % (id_g, arq_g))
+                con = http.client.HTTPConnection(u.hostname, u.port, timeout=90)
+                con.putrequest("POST", u.path + ("?" + u.query if u.query else ""))
+                con.putheader("Content-Type", "application/octet-stream")
+                con.putheader("Authorization", "Bearer " + TOKEN)
+                con.putheader("Content-Length", str(len(grande)))
+                con.endheaders()
+                ped = 1 << 20
+                for i in range(0, len(grande), ped):
+                    con.send(grande[i:i + ped])
+                    _time.sleep(0.35)                     # o bordo MANDANDO: da' janela para a tela ler
+                rr = con.getresponse()
+                resultado_env["status"] = rr.status
+                resultado_env["corpo"] = rr.read()
+
+            _t0 = _time.time()
+            th = threading.Thread(target=_enviar_em_pedacos, daemon=True)
+            th.start()
+            vistos = []
+            for _ in range(60):
+                v = ler_size_tocar(id_g)
+                tamanho = 0
+                if v["cr"].startswith("bytes 0-15/"):
+                    try:
+                        tamanho = int(v["cr"].split("/")[1])
+                    except ValueError:
+                        tamanho = 0
+                vistos.append({"status": v["status"], "tamanho": tamanho,
+                               "em": round(_time.time() - _t0, 2)})
+                if tamanho >= len(grande):
+                    break
+                pagc.wait_for_timeout(200)
+            th.join(90)
+            tamanhos = [x["tamanho"] for x in vistos]
+            print("T007 O BLOCO ENQUANTO CHEGA (tamanho servido por leitura): %s" % (vistos[:8],))
+            print("T007 ... e o fim do envio: %s %s" % (resultado_env.get("status"),
+                                                        (resultado_env.get("corpo") or b"")[:120]))
+            ok("T007. o trecho QUE AINDA CHEGA ja' da' play (206 no meio do envio, com o prefixo em terra)",
+               any(x["status"] == 206 and 0 < x["tamanho"] < len(grande) for x in vistos), str(vistos[:6]))
+            ok("T007. e o arquivo CRESCE enquanto o bordo manda (a tela le' tamanhos diferentes)",
+               len([t for t in tamanhos if t]) >= 2 and max(tamanhos) > min([t for t in tamanhos if t]),
+               "leituras: %s" % (tamanhos[:10],))
+            fim = ler_size_tocar(id_g)
+            print("T007 DEPOIS DO ENVIO INTEIRO: %s" % (fim,))
+            ok("T007. terminado o envio, o play entrega o bloco inteiro (206 do comeco, 3 MB)",
+               fim["status"] == 206 and fim["cr"].endswith("/%d" % len(grande)), str(fim))
+            _p = pagc.evaluate("""async () => { await carregarHd(); return null; }""")
+            pagc.wait_for_timeout(800)
+            pagc.wait_for_timeout(2500)          # o <video> tenta abrir o bloco de teste e o app conta a falha
+            url_g = pagc.evaluate("""([cam, arq]) => {
+                const contadas = TENTATIVAS[arq] || 0;     // a RE-MONTAGEM que o proprio app ja' contou
+                delete TENTATIVAS[arq];
+                const u = urlDoTrecho({camera_id: cam, arquivo: arq});   // 1a montagem: sem `t`
+                TENTATIVAS[arq] = 1;
+                const u2 = urlDoTrecho({camera_id: cam, arquivo: arq});  // re-montagem: com `t`
+                TENTATIVAS[arq] = contadas;                  // devolve o contador como estava
+                return {u: u, u2: u2, contadas: contadas};
+            }""", ["cam-a-radar", arq_g])
+            print("T007 A URL DO TRECHO: %s" % (url_g,))
+            ok("T007. a URL do play leva o pedido e o quanto ja' chegou (`q=<bytes>`)",
+               ("id=%s" % id_g) in (url_g["u"] or "") and "q=" in (url_g["u"] or ""), str(url_g["u"]))
+            ok("T007. e a RE-MONTAGEM muda a URL (o cache-buster `t`), que e' como o player sai do erro",
+               "t=1" in (url_g["u2"] or "") and "t=1" not in (url_g["u"] or ""), str(url_g))
+            ok("T007. o proprio app JA' contou a re-montagem do bloco que nao abre (`TENTATIVAS` >= 1)",
+               (url_g["contadas"] or 0) >= 1, "TENTATIVAS=%s" % (url_g["contadas"],))
+            pagc.evaluate("() => { S.tocando = null; if (PLAYER) { PLAYER.vids.forEach((v) => { v.pause(); v.removeAttribute('src'); v.load(); }); } }")
+            pagc.wait_for_timeout(400)
+
 
             pag.screenshot(path=str(RAIZ / "scratch" / "e2e-gravacoes-por-embarcacao.png"), full_page=True)
             nav.close()

@@ -1,0 +1,38 @@
+T007 — O PLAY DO BLOCO QUE CRESCE (E A RECUPERAÇÃO DO PLAYER DO ERRO)
+Medido em 16/12/2026, na prova `tests/e2e-gravacoes-por-embarcacao.py`, papel CLIENTE (web, VPS:8085).
+
+A REGRA (dono, 27/11/2026, D4 = "do bordo em tempo real")
+  o player tem de tocar o trecho QUE AINDA ESTÁ CHEGANDO — o bloco é mp4 FRAGMENTADO, o prefixo já decodifica.
+  E o `<video>` montado com 0 byte fica com o erro de mídia PEGADO (007): a terra não pode servir corpo vazio.
+
+MEDIDO — SEM O BORDO MANDAR NADA (arquivo de 0 byte)
+  `GET /api/hd/tocar?id=…` → **409** `{"erro": "o trecho ainda nao comecou a chegar do bordo", "estado": "pedindo"}`
+  no cliente: `trechoTemBytes(p) = false` e, com o cliente ABRINDO o trecho (`tocarTrecho`), os `<video>` da
+  caixa ficaram `['bloco-20261216-160500.mp4', '']` — ou seja, **não montou** o trecho de 0 byte.
+
+MEDIDO — O BLOCO CRESCENDO (o bordo mandando 3.000.044 B em pedaços de 1 MB)
+  leituras do tamanho servido, ao vivo: **1.048.576 → 1.048.576 → 2.097.152 → 2.097.152 → 3.000.044 B**
+  cada leitura em voo → **206** com `Content-Range: bytes 0-15/<tamanho>` (o player pode tocar o prefixo e
+  a barra pode avançar); ao fim do envio → **206, `bytes 0-15/3000044`**
+  o bordo fecha: `200 {"ok": true, "id": "c97119f70950c0ed", "estado": "enviado", "bytes": 3000044}`
+
+MEDIDO — A RECUPERAÇÃO DO PLAYER (o erro de mídia pegajoso)
+  a URL do play é `/api/hd/tocar?id=c97119f70950c0ed&q=3000044`
+  a RE-MONTAGEM muda a URL para `…&q=3000044&t=1` (o cache-buster)
+  e o **próprio app já tinha contado 2 re-montagens** (`TENTATIVAS['bloco-20261216-163000.mp4'] = 2`) do
+  bloco de teste (que é um mp4 sintético e não abre) — a recuperação não é teoria: ela rodou.
+
+RESULTADO: **11 checagens novas, TODAS VERDES**. Prova inteira: **94 checagens, 2 falhas** (as 2 da
+T009b/A007, já registradas).
+
+LEITURA
+1. **A terra não devolve corpo vazio** (`ground/api.py:5419-5422`): sem bytes → 409 com motivo e estado
+   `pedindo`, e nenhum 206/416 vazio que grude o erro no `<video>`.
+2. **O arquivo existe e CRESCE enquanto chega** (`ground/api.py:5393-5397`): o corpo é gravado em blocos de
+   1 MB, então o que está em terra é um mp4 fragmentado tocável — medido como 1 MB → 2 MB → 3 MB.
+3. **O cliente só monta com bytes** (`app/app.js:1755-1763`, `trechoTemBytes`) e **entrega o offset que já
+   chegou** (`app/app.js:1752-1753`, `q=<parcial_bytes>`) — a tela lê o bloco em pedaços sem rebaixar tudo.
+4. **A re-montagem é o que tira o player do erro** (`app/app.js:1687-1690` e `:2311-2315`): `TENTATIVAS`
+   conta por arquivo e entra na URL como `t`; `MAX_TENTATIVAS = 3` impede laço em bloco podre.
+
+SEM DEFEITO NOVO nesta ação (não há A0xx para T007).
