@@ -1,0 +1,9 @@
+=== A001 — SONDA/CONSERTO (T014d), 16/12/2026, nesta maquina ===
+Antes do conserto: 'FALHOU (2) - o player NAO trocou de bloco no clique... - a agulha NAO voltou para o bloco do video (cursor 964.000, bloco do video 964.000)'
+Medido: o clique em 80% da fita levou a agulha EXATAMENTE ao minuto clicado e abriu o bloco DELE.
+
+     clique A=bloco-20261216-155400.mp4 | clique B esperado=965.000 | cursor depois=965.000 | ainda tocando=bloco-20261216-160500.mp4
+OK    a agulha ficou ONDE o dono clicou (cursor 965.000, clique 965.000) — na 0.53.0 voltava para o bloco do video
+OK    o clique ABRE o bloco debaixo do cursor (tocando=bloco-20261216-160500.mp4, minuto 965)
+OK    a agulha acompanha o bloco que abriu (cursor 965.000, bloco 965.000) — o video manda quando TROCA
+TUDO VERDE

@@ -1,0 +1,17 @@
+
+=== A002 — SONDA/CONSERTO (T014d), 16/12/2026 ===
+Antes do conserto: 'FALHARAM (2): o clique na fita NAO troca o trecho que esta tocando por um bloco sem bytes | o titulo do player continua o mesmo trecho'
+
+== 2. O CLIQUE NA FITA NAO FECHA O PLAYER (nem apaga a marcacao)
+     antes:  tocando={'camera_id': 'radar-01', 'arquivo': 'bloco-20261216-090000.mp4'}
+     depois: tocando={'camera_id': 'radar-01', 'arquivo': 'bloco-20261216-131200.mp4'} selecao={'de': 432, 'ate': 864}
+     h2 do player: 'Reprodução do trecho · 16/12/2026 09:00:00' -> 'Reprodução do trecho · 16/12/2026 13:12:00'
+     estado: 'o bordo está enviando este trecho — o vídeo abre assim que os primeiros bytes chegarem há '
+OK   o clique na fita ABRE o bloco debaixo do cursor (clique = assistir dali)
+OK   o titulo do player acompanha o bloco que abriu
+OK   o clique na fita NAO fecha o player (o palco do trecho continua no ar, com o mesmo estado)
+OK   o clique na fita NAO apaga o trecho marcado
+OK   a tela NAO pula depois do clique (a fita fica onde estava, +-2 px)
+
+== 3. SEM O TRECHO EM TERRA, O 'BAIXAR O TRECHO' NAO PODE OFERECER UM LINK QUE DA' 404
+TUDO VERDE

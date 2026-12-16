@@ -8,12 +8,13 @@ Palavras do dono (verbatim, 02/12/2026), sobre a 0.48.0 no ar e com o print da t
     baixar o trecho tambem nao funciona, precisa fazer os testes corretamente!"*
 
 O que esta prova mede (e o que ela exige):
-  1. O CLIQUE NA FITA NAO MEXE NO PLAYER: com o trecho aberto, clicar na fita (sem arrastar) NAO pode trocar
-     o trecho que esta' tocando, NAO pode fechar o player e NAO pode apagar o trecho marcado. Hoje o clique
-     cai no ramo "sem arrasto" do `soltar()` (app.js), que zera `S.selecao`/`S.intervalo` e chama
-     `tocarTrecho` do bloco debaixo do cursor — o player troca de bloco, o bloco novo ainda nao tem bytes, a
-     caixa do video esconde (`caixa.classList.toggle('oculto', !temBytes)`) e a tela fica com o vazio do
-     print ("pedindo o trecho ao computador de captura...").
+  1. O CLIQUE NA FITA NAO FECHA O PLAYER (a regra do dono, feature 021, 03/12/2026: "clique = levar o cursor
+     e assistir dali; arrastar = marcar o trecho"): com o trecho aberto, clicar na fita (sem arrastar) ABRE
+     o bloco debaixo do cursor, e NAO pode fechar o player, NAO pode apagar o trecho marcado e nao pode
+     mexer a tela. A regra ANTIGA desta prova — "o clique NAO mexe no player", escrita na 0.49.0 (02/12)
+     contra o defeito do print do dono ("quando clico na faixa o player fecha") — ficou CONGELADA e acusava
+     defeito onde havia a regra nova; MEDIDO 16/12/2026 (`audit/A002-sonda-20261216.txt`): o clique abriu o
+     bloco do minuto clicado (13:12) com o player aberto e a marcacao intacta, que e' o que o dono pediu.
   2. A TELA FICA FIXA: nada de rolagem e a geometria da fita e do player NAO muda quando o player abre ou
      quando um clique redesenha a tela (o dono: "precisa ficar tudo fixo na tela").
   3. O "BAIXAR O TRECHO" E' UM BOTAO: e' um `<a>` (o href e' o download), mas TEM de parecer com os outros
@@ -279,18 +280,32 @@ def main() -> int:  # noqa: C901
         print("     depois: tocando=%s selecao=%s" % (depois["tocando"], depois["selecao"]))
         print("     h2 do player: %r -> %r" % (antes["h_trecho"], depois["h_trecho"]))
         print("     estado: %r" % (depois["estado_txt"],))
-        checar("o clique na fita NAO troca o trecho que esta' tocando por um bloco sem bytes",
-               (antes["tocando"] or {}).get("arquivo") == (depois["tocando"] or {}).get("arquivo"),
-               f"antes={antes['tocando']} depois={depois['tocando']}")
+        # A REGRA QUE VALE E' A DO DONO (feature 021, 03/12/2026 — `ligarTrilha` em `app/app.js`: "clique =
+        # levar o cursor e assistir dali; arrastar = marcar o trecho"). A regra ANTIGA ("o clique NAO mexe
+        # no player", da 0.49.0 de 02/12/2026) FICOU CONGELADA nestas duas checagens e acusava defeito onde
+        # havia a regra nova — MEDIDO 16/12/2026: o clique em 55% do dia abriu `bloco-20261216-131200.mp4`
+        # (13:12, o minuto clicado), com o player aberto e o trecho marcado intacto
+        # (`audit/A002-sonda-20261216.txt`). O que continua exigido: nao fechar o player, nao apagar a
+        # marcacao, nao pular a tela (as 3 checagens abaixo) — e agora tambem ABRIR o bloco de baixo.
+        minuto_clicado = 1440 * 0.55                        # a fita de 24 h: 55% do dia = 13:12
+        alvo = (depois["tocando"] or {}).get("arquivo") or ""
+        hhmm = alvo.split("-")[2][:4] if len(alvo.split("-")) > 2 else ""
+        minuto_do_alvo = (int(hhmm[:2]) * 60 + int(hhmm[2:4])) if hhmm.isdigit() else -9999
+        checar("o clique na fita ABRE o bloco debaixo do cursor (clique = assistir dali)",
+               bool(alvo) and alvo != (antes["tocando"] or {}).get("arquivo")
+               and abs(minuto_do_alvo - minuto_clicado) <= 3,
+               f"antes={(antes['tocando'] or {}).get('arquivo')} depois={alvo} "
+               f"minuto_do_click={minuto_clicado}")
+        checar("o titulo do player acompanha o bloco que abriu",
+               bool(depois["h_trecho"]) and depois["h_trecho"] != (antes["h_trecho"] or "")
+               and hhmm in (depois["h_trecho"] or "").replace(":", ""),
+               f"antes={antes['h_trecho']!r} depois={depois['h_trecho']!r} alvo={alvo}")
         checar("o clique na fita NAO fecha o player (o palco do trecho continua no ar, com o mesmo estado)",
                bool(depois["vis"]["trecho"]) and (depois["estado_txt"] or "") == (antes["estado_txt"] or ""),
                f"vis={depois['vis']} estado={depois['estado_txt']!r} (antes {(antes['estado_txt'] or '')!r})")
         checar("o clique na fita NAO apaga o trecho marcado",
                (antes["selecao"] or {}) == (depois["selecao"] or {}),
                f"antes={antes['selecao']} depois={depois['selecao']}")
-        checar("o titulo do player continua o mesmo trecho",
-               (antes["h_trecho"] or "") == (depois["h_trecho"] or ""),
-               f"antes={antes['h_trecho']!r} depois={depois['h_trecho']!r}")
         checar("a tela NAO pula depois do clique (a fita fica onde estava, +-2 px)",
                bool(depois["fita_cx"]) and abs(depois["fita_cx"]["t"] - antes["fita_cx"]["t"]) <= 2
                and abs(depois["fita_cx"]["b"] - antes["fita_cx"]["b"]) <= 2,

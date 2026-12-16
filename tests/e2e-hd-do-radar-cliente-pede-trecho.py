@@ -200,8 +200,16 @@ def main() -> int:
                                       stdout=(tmp / "agente.log").open("wb"), stderr=subprocess.STDOUT))
 
         # 1) o HD enche sozinho (o cliente nao pediu transmissao nenhuma)
-        exigir(espera(lambda: len(list(hd.glob("bloco-*.mp4"))) >= 2, 90.0),
-               f"a gravacao continua encheu o HD ({len(list(hd.glob('bloco-*.mp4')))} bloco(s)) sem ninguem pedir")
+        # O BLOCO MORA EM `hd/blocos/<camera>/` QUANDO A CAMERA NAO E' A INTERNA (T014a-bis, medido 16/12/2026):
+        # `pasta_dos_blocos()` (`ground/gravacao_continua.py:950-959`) so' grava PLANO na raiz do HD para
+        # `CAMERA_PADRAO="radar"`; qualquer outro id (`radar-01`, o desta prova) vai para `blocos/radar-01/`.
+        # O glob na RAIZ lia 0 para sempre: a prova acusava "o HD nao encheu" enquanto 17 blocos nasciam em
+        # `hd/blocos/radar-01/`. O que a prova quer medir e' o HD enchendo — a pasta e' detalhe do produto.
+        def blocos_no_hd() -> list:
+            return list(hd.rglob("bloco-*.mp4"))
+
+        exigir(espera(lambda: len(blocos_no_hd()) >= 2, 90.0),
+               f"a gravacao continua encheu o HD ({len(blocos_no_hd())} bloco(s)) sem ninguem pedir")
 
         # 2) o bordo publica o catalogo em terra
         # O catalogo e' publicado a cada RODADA do agente (e a rodada pode estar no meio do envio da

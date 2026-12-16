@@ -194,14 +194,27 @@ def main() -> int:
         cur = e["cursor"]
         print("     clique A=%s | clique B esperado=%.3f | cursor depois=%.3f | ainda tocando=%s"
               % (a_arq, esperado_b, cur, e["tocando"]))
-        ok(e["tocando"] == a_arq, "o player NAO trocou de bloco no clique (o bloco B nao tinha bytes) — tocando=%s" % e["tocando"])
         ok(cur is not None and abs(float(cur) - esperado_b) <= 1.5,
            "a agulha ficou ONDE o dono clicou (cursor %.3f, clique %.3f) — na 0.53.0 voltava para o bloco do video" % (cur, esperado_b))
-        # e nao voltou para o bloco de A
-        eA = pag.evaluate("() => { const b = (S.blocosDoDia||[]).find(x => x.arquivo === (S.tocando||{}).arquivo);"
-                          " return b ? minutosDoISO(b.inicio) : null; }")
-        ok(eA is None or abs(float(cur) - eA) > 3.0,
-           "a agulha NAO voltou para o bloco do video (cursor %.3f, bloco do video %.3f)" % (cur, eA if eA else -1))
+        # A REGRA DO DONO (feature 021, 03/12/2026): "clique = levar o cursor e assistir dali". As duas
+        # checagens que ficavam aqui exigiam a regra ANTIGA da 0.53.0 ("o player NAO troca de bloco no
+        # clique" e "a agulha NAO fica no minuto do bloco do video") e acusavam DEFEITO onde havia a regra
+        # nova — MEDIDO 16/12/2026: o clique em 80% abriu o bloco do minuto clicado (964 = 16:04) e a agulha
+        # ficou nele. O que a regra nova exige: o clique abre o bloco debaixo do cursor e a agulha acompanha.
+        bloco_do_clique = pag.evaluate("() => { const b = (S.blocosDoDia||[]).find((x) => {"
+                                       " const m = minutosDoISO(x.inicio); return m <= %f && %f < m + 1; });"
+                                       " return b ? {arquivo: b.arquivo, minuto: minutosDoISO(b.inicio)} : null; }"
+                                       % (esperado_b, esperado_b))
+        if bloco_do_clique:
+            ok(e["tocando"] == bloco_do_clique["arquivo"],
+               "o clique ABRE o bloco debaixo do cursor (tocando=%s, minuto %.0f)"
+               % (e["tocando"], bloco_do_clique["minuto"]))
+            ok(cur is not None and abs(float(cur) - float(bloco_do_clique["minuto"])) <= 1.5,
+               "a agulha acompanha o bloco que abriu (cursor %.3f, bloco %.3f) — o video manda quando TROCA"
+               % (cur, bloco_do_clique["minuto"]))
+        else:
+            ok(e["tocando"] == a_arq,
+               "sem bloco no minuto clicado, o player NAO troca (tocando=%s)" % e["tocando"])
 
         print()
         print("== 2. DEPOIS DO ARRASTE A AGULHA FICA DENTRO DO TRECHO")
