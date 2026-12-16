@@ -7,7 +7,7 @@ Comando: python tests/e2e-gravacoes-por-embarcacao.py   (rc=1)
 21:  FALHA  D. a faixa diz o nome da embarcacao escolhida  [[]]
 39:3 FALHA(S) de 30 checagens:
 
---- O QUE PASSOU NO MESMO CAMINHO (a faixa RENDERIZA depois) ---
+--- O QUE PASSOU NO MESMO CAMINHO (nenhuma destas le a FITA) ---
 17:  ok  C. em 'todas' a faixa NAO afirma 'costurados sem emenda'  [[]]
 20:  ok  D. a linha do tempo e' SO' da embarcacao escolhida  [['AHTS Terceiro']]
 22:  ok  D. a tela diz de qual embarcacao sao as gravacoes  [O radar de óleo e a FLIR no computador de captura — escolha o dia e o minuto. · AHTS Terceiro]
@@ -17,3 +17,34 @@ Comando: python tests/e2e-gravacoes-por-embarcacao.py   (rc=1)
 --- A NOTA (a propria saida) ---
   FALHA  C. a nota do dia lista as embarcacoes somadas  [nenhum minuto gravado neste dia · o HD do barco tem 9 bloco(s)]
   - D. a faixa diz o nome da embarcacao escolhida  [[]]
+
+--- SEGUNDO PASSO (16/12, ~15:40): DE ONDE VEM A FITA VAZIA ---
+Leitura de codigo (medida, nao suposta):
+1) a prova PUBLICA os 9 blocos com data FIXA no passado e em UTC:
+   tests/e2e-gravacoes-por-embarcacao.py:156
+     "inicio": f"2026-12-10T{h}:{int(m)+i:02d}:00Z"      <-- 2026-12-10, Z (UTC)
+2) o app desenha a linha do dia filtrando por DIA a partir do CAMPO DA DATA (hoje, 16/12):
+   app/app.js:1252  const dia = (($('hd-de-data')||{}).value||'').slice(0,10) || hoje;
+   app/app.js:1060  function blocosDoDia(dia) { return trechosDoCatalogo()
+                      .filter((b) => String(b.inicio).slice(0,10) === dia) ... }
+3) a prova NUNCA preenche #hd-de-data (grep: so' "#email", "#senha" e cliques).
+=> com o campo em HOJE (2026-12-16), os blocos de 2026-12-10 caem fora do filtro: zero faixa. E' o
+   "titulos: [[]]" das falhas C e D.
+
+A CONFIRMADO COM SONDA INSTRUMENTADA (16/12, ~15:45) — e o meu "renderiza depois" acima estava ERRADO:
+rodei a prova copiada com leitura do estado do app nos 3 pontos (`probe_a003.py`):
+  EM 'TODAS': camera_escolhida="radar", catalogo=["cam-a-flir:flir:3","cam-a-radar:radar:3","cam-b-radar:radar:3","cam-c-radar:radar:3"]
+    >>> {"dia":"2026-12-16","diaEscolhido":"2026-12-16",blocos_no_catalogo:12}   e a fita: 0 faixa
+  ESCOLHIDO O 'AHTS Terceiro': catalogo ok (["AHTS Terceiro"]), subtitulo ok
+    >>> {"dia":"2026-12-16","diaEscolhido":"2026-12-16",blocos_no_catalogo:3}    e a fita: 0 faixa
+  G: 0 faixa tambem — a checagem G NAO le a fita, ela le `S.hd.catalogos` + os nomes distintos das
+     embarcacoes (tests/e2e-gravacoes-por-embarcacao.py:346-349). Por isso ela fica verde sem provar
+     nada sobre a linha do tempo. NAO ha contradicao: a fita esta' vazia em C, D e G.
+=> causa medida: dia da tela = HOJE (2026-12-16) x blocos publicados em 2026-12-10 (data FIXA no fixture,
+   escrita na rodada 054, quando 10/12 ERA hoje) → `blocosDoDia(hoje)` devolve zero. Catalogo certo, fita
+   vazia. Ou seja: o que apodreceu foi a PROVA (data fixa), nao o produto — mesmo diagnostico que o Muse
+   pediu para separar.
+ABERTO (para fechar a fundo, se o dono quiser): o fixture publica `indice: []` (acervo vazio), entao esta
+  prova nao distingue (a) prova podre por data fixa (conserto em tests/) de (b) o produto deveria PULAR
+  para o dia com gravacao quando o dia de hoje esta' vazio (conserto em app/app.js, hoje fora do
+  allowedPaths). Separar: publicar os blocos com a data de HOJE e ver se a fita desenha.

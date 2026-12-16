@@ -1,9 +1,10 @@
 # 066 — Ações (o to-do)
 
-**Resumo:** 31 ações · 5 fases · maior cadeia: T001 → T004 → T009 → T016. Após a revisão do Muse (16/12): os
-defeitos reais são **A003** e **A005** (T014b/T014c; a leitura anterior do A004 estava invertida) e **A004**, **A001** e
-**A002** entram na **sonda antes do patch** (T014a/T014d — a A004 lê a raiz do HD e o `pasta_dos_blocos()` grava em
-`blocos/<camera>/`). A Fase 2 ganhou T009b–T009h. Nenhuma `[//]`.
+**Resumo:** 31 ações · 5 fases · maior cadeia: T001 → T004 → T009 → T016. Após a revisão do Muse (16/12) e das
+sondas de 16/12: o único defeito REAL de produto é **A005** (T014c); **A003** (T014b) era **prova podre por data fixa**
+(o fixture publica `2026-12-10T…Z` e a tela filtra pelo dia de hoje — 0 faixa com 12 blocos no catálogo); **A004**
+(T014a/T014a-bis), **A001** e **A002** (T014d) entram na **sonda antes do patch** — A004 lê a raiz do HD e o
+`pasta_dos_blocos()` grava em `blocos/<camera>/` (já medido: prova congelada). A Fase 2 ganhou T009b–T009h. Nenhuma `[//]`.
 Cada linha termina no checkbox do Reversa. As chaves fecham na ordem; nenhum `[X]` antes de a prova entrar.
 
 ## Fase 1 — A suíte da tela rodada inteira, contra a instalação real
@@ -50,7 +51,7 @@ Cada linha termina no checkbox do Reversa. As chaves fecham na ordem; nenhum `[X
 | T014 | Corrigir cada defeito achado dentro do escopo (patch mínimo) | `app/app.js` / `ground/api.py` | 4 | P0 | [ ] |
 | T014a | **A004 — SONDA, não patch** (a leitura estava invertida): listar o `tmp` do harness e ler o `hd.log`; a prova usa `LECSOR_HD_CAMERA=radar-01` e lê a **raiz** do HD, mas `pasta_dos_blocos()` grava em `blocos/radar-01/` — se for defeito, o arquivo é `ground/gravacao_continua.py` | `tests/` (a sonda) + `ground/gravacao_continua.py` | 4 | P1 | [X] |
 | T014a-bis | **MEDIDO 16/12/2026 (~15:26):** prova congelada CONFIRMADA — o catálogo viu 16 blocos e os arquivos nasceram em `hd/blocos/radar-01/` com a raiz do HD vazia; **o conserto é no `tests/`** (o glob), não no produto | `tests/e2e-hd-do-radar-cliente-pede-trecho.py` | 4 | P1 | [ ] |
-| T014b | **A003 (P1)** — **catálogo certo, fita vazia**: `titulos: [[]]` = nenhuma faixa renderizada para a embarcação escolhida, com a nota dizendo "nenhum minuto neste dia" e o HD com 9 blocos (defeito entre o catálogo e o desenho da linha do tempo) | `app/app.js` | 4 | P1 | [ ] |
+| T014b | **A003 (P1)** — **catálogo certo, fita vazia** MEDIDO em 16/12 (sonda instrumentada): a fita tem **0 faixa em C, D e G** com os **12 blocos no catálogo** e a tela em **2026-12-16** (hoje), porque o fixture publica `inicio="2026-12-10T…Z"` **fixo** (`tests/e2e-gravacoes-por-embarcacao.py:156`, escrito na rodada 054, quando 10/12 era hoje) e a tela filtra pelo dia do campo (`app/app.js:1252`/`:1060`). **Prova podre por data fixa** — conserto em `tests/` (publicar a data de HOJE), não no produto; EM ABERTO só se o produto deveria pular para o dia do acervo quando hoje está vazio (fixture traz `indice: []`) — sonda: `audit/A003-sonda-20261216.txt` | `tests/` (provável) / `app/app.js` (só se o aberto se confirmar) | 4 | P1 | [ ] |
 | T014c | **A005 (P1)** — o contador do destaque aparece e anda com o tick (regra do dono, 25/11 — **não** é regra congelada) | `app/app.js` | 4 | P1 | [ ] |
 | T014d | **A001 + A002 — SONDA antes do patch**: decidir **prova congelada × defeito** (A002 é a gêmea da A001, que a sonda de 15/12 mediu como congelada) | `tests/` (a sonda) | 4 | P1 | [ ] |
 | T015 | A **prova verde depois** + a suíte inteira comparada contra o `HEAD` | `tests/` | 4 | P0 | [ ] |
