@@ -4,7 +4,7 @@ id: BUG-20261216-IDLO
 display_number: 6
 title: "O agente repete camera nao encontrada em laco: IDs que o terra pede nao existem no cadastro do bordo"
 status: active
-phase: planning
+phase: fixing
 severity: medium
 priority: P1
 created: 2026-12-16
@@ -46,7 +46,7 @@ change_set:
   - id: CHG-001
     kind: code
     artifact: "ground/agente_de_ordens.py"
-    state: proposed
+    state: applied
     diff: "fix/CHG-001.diff"
     note: "rev. 2 (16/12/2026) — incorpora a revisao do Muse: a declaracao ganha TTL (o alvo e'
       reconferido quando a versao do desejo muda ou quando o TTL vence) e a divergencia e' provada
@@ -54,14 +54,14 @@ change_set:
   - id: CHG-002
     kind: code
     artifact: "ground/ingestao.py"
-    state: proposed
+    state: applied
     diff: "fix/CHG-002.diff"
     note: "a API local passa a devolver `codigo: camera_nao_encontrada` junto do `erro` — a prova
       estruturada da divergencia de ID."
   - id: CHG-003
     kind: test
     artifact: "tests/test-bug-idlo-divergencia-de-id-sem-laco.py"
-    state: planned
+    state: applied
   - id: CHG-004
     kind: specification
     artifact: "_reversa_sdd/addenda/bug-BUG-20261216-IDLO-v001.md"

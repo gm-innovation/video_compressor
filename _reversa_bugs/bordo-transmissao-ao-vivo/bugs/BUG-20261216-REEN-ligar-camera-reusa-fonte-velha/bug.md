@@ -4,7 +4,7 @@ id: BUG-20261216-REEN
 display_number: 4
 title: "O ligar_camera reusa a fonte do ultimo envio e ignora o cadastro: a reenumeracao da placa USB quebra o ligar"
 status: active
-phase: planning
+phase: fixing
 severity: high
 priority: P1
 created: 2026-12-16
@@ -49,7 +49,7 @@ change_set:
   - id: CHG-001
     kind: code
     artifact: "ground/ingestao.py"
-    state: proposed
+    state: applied
     diff: "fix/CHG-001.diff"
     note: "rev. 2 (16/12/2026) — incorpora os ajustes da revisao do Muse: o nome amigavel nao prova
       a existencia (so o seletor prova) e a lista de dispositivos ganha cache curto de 15 s para
@@ -57,7 +57,7 @@ change_set:
   - id: CHG-002
     kind: test
     artifact: "tests/test-bug-reen-ligar-camera-apos-reenumeracao.py"
-    state: planned
+    state: applied
   - id: CHG-003
     kind: specification
     artifact: "_reversa_sdd/addenda/bug-BUG-20261216-REEN-v001.md"

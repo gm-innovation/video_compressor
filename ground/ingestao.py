@@ -857,6 +857,56 @@ def _dispositivo_cadastrado(camera_id: str) -> str:
         return ""
 
 
+CACHE_DISP_S = 15.0                 # o cache curto da lista de dispositivos (bug REEN, ajuste do Muse)
+_CACHE_DISP: dict = {"t": 0.0, "d": None}
+
+
+def _dispositivos_agora(recarregar: bool = False) -> dict:
+    """A lista de dispositivos desta maquina, com um cache CURTO (15 s).
+
+    BUG-20261216-REEN (ajuste do Muse, 16/12/2026): `listar_dispositivos` roda um `ffmpeg` com
+    timeout de 60 s e o `ligar_camera` e' chamado DENTRO da API local: sem cache, cada tentativa de
+    ligar paga a listagem inteira e o pior caso segura a API por 60 s. O cache de 15 s cobre a
+    rajada do mesmo pedido sem esconder uma troca de dispositivo por muito tempo.
+    """
+    agora = time.time()
+    if not recarregar and _CACHE_DISP["d"] is not None and (agora - _CACHE_DISP["t"]) < CACHE_DISP_S:
+        return _CACHE_DISP["d"]
+    d = listar_dispositivos()
+    _CACHE_DISP.update(t=agora, d=d)
+    return d
+
+
+def _seletor_ainda_existe(dispositivo: str) -> bool:
+    """O seletor `dshow:` herdado do ultimo envio AINDA existe nesta maquina?
+
+    A placa de captura USB reenumera quando o Windows religa o dispositivo (o sufixo da instancia
+    muda: `&0` vira `&1`) e o ULTIMO envio guarda o seletor VELHO. **Medido no bordo (16/12/2026,
+    relato do Muse):** o cadastro da Cam2 foi para `&1` e o ligar continuou abrindo `&0`.
+
+    QUEM PROVA A EXISTENCIA (ajuste do Muse, 16/12/2026): o SELETOR (`@device_pnp_...`, unico por
+    dispositivo). O NOME AMIGAVEL NAO PROVA: duas placas iguais aparecem com o mesmo nome ("USB
+    Video Device") e o nome da outra faria o seletor morto parecer vivo (e' o mesmo risco que o
+    `_normalizar_dispositivo` documenta). O nome so' vale quando o proprio heredado e' nome.
+    Sem medicao (ffmpeg fora do PATH ou lista vazia) devolve True: nao se troca o seletor no escuro.
+    """
+    alvo = _normalizar_dispositivo(dispositivo)
+    if not alvo:
+        return False
+    try:
+        disp = _dispositivos_agora() or {}
+    except Exception:  # noqa: BLE001  (sem a lista nao ha' o que concluir: nao quebra quem funciona)
+        return True
+    if not disp.get("video"):
+        return True
+    if alvo.startswith("@"):     # seletor: so' outro seletor prova
+        return alvo in {_normalizar_dispositivo(x.get("seletor"))
+                        for x in (disp.get("dispositivos") or [])}
+    presentes = {str(x.get("video") or "").strip() for x in (disp.get("dispositivos") or [])}
+    presentes |= {str(n).strip() for n in (disp.get("video") or [])}
+    return alvo in presentes
+
+
 def licenca_bloqueia_captura() -> str:
     """Motivo pelo qual a LICENCA desta maquina proibe capturar ("" = liberada).
 
@@ -910,7 +960,9 @@ def ligar_camera(camera_id: str) -> dict:
     with conexao() as c:
         cam = c.execute("SELECT * FROM cameras WHERE id=?", (camera_id,)).fetchone()
         if not cam:
-            return {"erro": "camera nao encontrada"}
+            # BUG-20261216-IDLO (ajuste do Muse, 16/12/2026): a PROVA da divergencia de ID precisa
+            # ser um CODIGO, nao um texto - o agente casava a frase "camera nao encontrada".
+            return {"erro": "camera nao encontrada", "codigo": "camera_nao_encontrada"}
         ult = c.execute("SELECT * FROM ingestoes WHERE fluxo_id=? ORDER BY id DESC LIMIT 1",
                         (cam["fluxo_id"],)).fetchone()
     if str(cam["ip"] or "").strip():
@@ -945,6 +997,16 @@ def ligar_camera(camera_id: str) -> dict:
         d = dict(d or {})
         d["dispositivo"] = cadastrado
     disp = d.get("dispositivo") or (fonte.split("dshow:", 1)[1] if "dshow:" in fonte else DISPOSITIVO_PADRAO)
+    # BUG-20261216-REEN (medido no bordo em 16/12/2026, relato do Muse): o seletor herdado do ULTIMO
+    # envio pode ter MORRIDO — a placa USB reenumera (o sufixo da instancia muda: `&0` vira `&1`) e o
+    # caminho velho passa a dar `Error opening input files` em laco. O cadastro DESTA maquina
+    # (`_dispositivo_cadastrado`, que a varredura atualiza) e' a fonte NOVA: se o seletor herdado nao
+    # esta mais na maquina e o cadastro aponta outro, quem manda e' o cadastro.
+    _cadastrado = _dispositivo_cadastrado(camera_id)
+    if _cadastrado and _cadastrado != disp and not _seletor_ainda_existe(disp):
+        print(f"aviso: a camera {camera_id} herdou o seletor morto '{disp}'; "
+              f"uso o cadastro '{_cadastrado}'", flush=True)
+        disp = _cadastrado
     # O ID DO CADASTRO VAI JUNTO (11/12/2026 — medido no bordo do dono): sem ele o vivo NAO sabia que
     # esta camera e' a do GRAVADOR (`_rele_do_gravador(camera_id)`/`dono_da_camera`) e caia no caminho
     # de abrir o `dshow` + `liberar_camera()` — que e' o que derruba o gravador/relé (log do bordo:
