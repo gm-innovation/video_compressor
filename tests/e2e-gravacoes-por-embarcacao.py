@@ -162,7 +162,13 @@ def main() -> int:
             # aquele dia ERA hoje) a fita ficava vazia — catalogo certo, faixa vazia — e a prova acusava
             # defeito de produto onde havia prova podre por data fixa. Medido: `audit/A003-sonda-20261216.txt`.
             hoje = datetime.date.today().isoformat()
-            blocos = [{"arquivo": f"{cam}-{i}.mp4", "inicio": f"{hoje}T{h}:{int(m) + i:02d}:00Z",
+            data_do_nome = hoje.replace("-", "")
+            # O NOME E' O DO BORDO DE VERDADE (16/12/2026): `bloco-AAAAMMDD-HHMMSS.mp4` — e' o unico formato
+            # que a rota de PEDIDO aceita (`pedir_trecho_do_hd`, `ground/api.py:1239`). Com o nome da fixture
+            # (`cam-a-radar-0.mp4`) o pedido que a tela dispara sozinha ao marcar voltava 422 e o caminho do
+            # pedido ficava sem prova (medido ao montar a T005).
+            blocos = [{"arquivo": f"bloco-{data_do_nome}-{h}{int(m) + i:02d}00.mp4",
+                       "inicio": f"{hoje}T{h}:{int(m) + i:02d}:00Z",
                        "segundos": 60, "bytes": 5_000_000 + i} for i in range(3)]
             pedir("POST", base + "/api/hd/catalogo",
                   {"embarcacao_id": emb, "camera_id": cam,
@@ -483,11 +489,14 @@ def main() -> int:
             pedir("POST", base + "/api/hd/catalogo",
                   {"embarcacao_id": "emb-c", "camera_id": "cam-c-radar",
                    "resumo": {"camera": "radar", "camera_rotulo": "Radar de óleo", "blocos": 5},
-                   "blocos": [{"arquivo": f"cam-c-radar-{i}.mp4", "inicio": f"{hoje}T16:{8 + i:02d}:00Z",
+                   "blocos": [{"arquivo": f"bloco-{hoje.replace('-', '')}-16{8 + i:02d}00.mp4",
+                               "inicio": f"{hoje}T16:{8 + i:02d}:00Z",
                                "segundos": 60, "bytes": 5_000_000 + i} for i in range(3)]
-                             + [{"arquivo": "cam-c-radar-2358.mp4", "inicio": f"{ontem}T23:58:00-03:00",
+                             + [{"arquivo": f"bloco-{ontem.replace('-', '')}-235800.mp4",
+                                 "inicio": f"{ontem}T23:58:00-03:00",
                                  "segundos": 300, "bytes": 9_000_000},       # 23:58 -> 00:03 (cruza!)
-                                {"arquivo": "cam-c-radar-0001.mp4", "inicio": f"{hoje}T00:01:00-03:00",
+                                {"arquivo": f"bloco-{hoje.replace('-', '')}-000100.mp4",
+                                 "inicio": f"{hoje}T00:01:00-03:00",
                                  "segundos": 60, "bytes": 9_000_100}], "indice": []}, token=TOKEN)
 
             def ver_o_dia(dia_alvo: str) -> dict:
@@ -958,6 +967,79 @@ def main() -> int:
                   " pedido que chega custa o BLOCO e nao o acervo."
                   % (custo["pedidos"], json.dumps(custo["por_estado"], ensure_ascii=False),
                      custo["bytes_enviados"], custo["bytes_da_consulta"]))
+
+            # --------------------------------------------- O DOWNLOAD SO' SAI COM O ARQUIVO EM TERRA (T005)
+            # A tela NAO pode dar download de um trecho que nao esta' em terra: sem arquivo, o link do player
+            # fica SEM href (e o clique pede); e a rota responde o 404 "trecho nao esta' pronto em terra".
+            # Com o arquivo em terra, o link SAI com o href do baixar daquele pedido.
+            def link_do_player(pagina) -> dict:
+                return pagina.evaluate("""() => {
+                    const a = document.querySelector('#hd-trecho a[data-papel="baixarTrecho"]');
+                    return {tem_link: !!a, href: a ? (a.getAttribute('href') || '') : '',
+                            aria_disabled: a ? (a.getAttribute('aria-disabled') || '') : '',
+                            texto: a ? (a.textContent || '').trim() : '',
+                            tocando: (S.tocando || {}).arquivo || null};
+                }""")
+
+            bloco_do_cliente = pagc.evaluate("""() => {
+                const cat = (S.hd && S.hd.catalogos) || [];
+                const cam = cat.find((c) => c.camera_id === 'cam-a-radar') || (cat[0] || {});
+                const b = (cam.blocos || [])[0] || {};
+                return {camera_id: cam.camera_id || '', arquivo: b.arquivo || '',
+                        inicio: b.inicio || '', bytes: b.bytes || 0};
+            }""")
+            print("T005 O BLOCO DO CATALOGO DO CLIENTE: %s" % (bloco_do_cliente,))
+            ok("T005. a tela do cliente tem um bloco de verdade no catalogo para pedir",
+               bool(bloco_do_cliente.get("arquivo")), str(bloco_do_cliente))
+
+            arq5 = bloco_do_cliente.get("arquivo") or ""
+            cam5 = bloco_do_cliente.get("camera_id") or "cam-a-radar"
+            _p5 = pedir_na_sessao(pagc, cam5, arq5)
+            print("T005 O PEDIDO DO TRECHO: %s" % (_p5,))
+            id5 = (json.loads(_p5.get("corpo") or "{}") or {}).get("id") or ""
+            pagc.evaluate("() => { carregarHd().then(() => desenharTela()); }")
+            pagc.wait_for_timeout(1200)
+            pagc.evaluate("([cam, arq]) => tocarTrecho(cam, arq)", [cam5, arq5])   # o app abrindo o trecho
+            pagc.wait_for_timeout(1200)
+            sem_arquivo = link_do_player(pagc)
+            print("T005 SEM O ARQUIVO: %s" % (sem_arquivo,))
+            ok("T005. sem o arquivo em terra o link do player NAO tem href (nao da' para baixar o que nao existe)",
+               bool(sem_arquivo["tem_link"]) and not sem_arquivo["href"], str(sem_arquivo))
+            ok("T005. e o link AVISA que esta' esperando o barco (nao fica mudo)",
+               "aguardando o barco" in sem_arquivo["texto"], str(sem_arquivo["texto"]))
+            nao_pronto = pagc.evaluate("""async (pid) => {
+                const r = await fetch('/api/hd/baixar?id=' + pid);
+                return {status: r.status, corpo: (await r.text()).slice(0, 120)};
+            }""", id5)
+            print("T005 O BAIXAR SEM O ARQUIVO: %s" % (nao_pronto,))
+            ok("T005. e a rota responde 404 'trecho nao esta' pronto em terra' (o servidor tambem nao entrega)",
+               nao_pronto.get("status") == 404 and "pronto em terra" in (nao_pronto.get("corpo") or ""),
+               str(nao_pronto))
+
+            st5, r5 = enviar_cru(base + "/api/hd/trecho?id=%s&arquivo=%s" % (id5, arq5), inteiro, TOKEN)
+            print("T005 O BORDO MANDOU O BLOCO: %s %s" % (st5, r5))
+            pagc.evaluate("() => { carregarHd().then(() => desenharTela()); }")
+            pagc.wait_for_timeout(1200)
+            pagc.evaluate("([cam, arq]) => tocarTrecho(cam, arq)", [cam5, arq5])
+            pagc.wait_for_timeout(1500)
+            com_arquivo = link_do_player(pagc)
+            print("T005 COM O ARQUIVO: %s" % (com_arquivo,))
+            ok("T005. com o arquivo em terra o link SAI com o href do baixar",
+               (com_arquivo.get("href") or "").startswith("/api/hd/baixar?id="), str(com_arquivo))
+            ok("T005. e o href aponta para O PEDIDO daquele trecho (nao para outro)",
+               bool(id5) and id5 in (com_arquivo.get("href") or ""),
+               "href=%s id=%s" % (com_arquivo.get("href"), id5))
+            baixado = pagc.evaluate("""async (href) => {
+                if (!href) return {status: 0, bytes: -1};       // sem href nao se baixa nada (nao pega a pagina)
+                const r = await fetch(href);
+                const b = await r.arrayBuffer();
+                return {status: r.status, bytes: b.byteLength};
+            }""", com_arquivo.get("href") or "")
+            print("T005 O DOWNLOAD PELO LINK DA TELA: %s" % (baixado,))
+            ok("T005. e o link da propria tela entrega o arquivo (200, o bloco inteiro)",
+               baixado.get("status") == 200 and baixado.get("bytes") == len(inteiro), str(baixado))
+            pagc.evaluate("() => { S.tocando = null; desenharTrecho(); }")
+            pagc.wait_for_timeout(500)
 
 
             pag.screenshot(path=str(RAIZ / "scratch" / "e2e-gravacoes-por-embarcacao.png"), full_page=True)

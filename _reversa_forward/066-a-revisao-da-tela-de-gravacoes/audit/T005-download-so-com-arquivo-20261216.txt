@@ -1,0 +1,37 @@
+T005 — O DOWNLOAD SÓ SAI COM O ARQUIVO EM TERRA (revisão do Muse)
+Medido em 16/12/2026, na prova `tests/e2e-gravacoes-por-embarcacao.py`, papel CLIENTE (web, VPS:8085).
+
+O QUE FOI FEITO
+- O cliente tem um bloco de verdade no catálogo: `cam-a-radar` / **`bloco-20261216-160500.mp4`** (16:05).
+- Pedido feito pela SESSÃO dele (`201`, id **`bc32f78c2ae10c1c`**), com o **bordo ainda sem mandar nada**.
+- O app abre o trecho (`tocarTrecho`) e lê-se o link do player: `#hd-trecho a[data-papel="baixarTrecho"]`.
+
+MEDIDO — SEM O ARQUIVO EM TERRA
+  link do player: `href = ''` (VAZIO), `aria-disabled = "true"`,
+                  texto = **"baixar o trecho (1 min) — aguardando o barco"**
+  `GET /api/hd/baixar?id=bc32f78c2ae10c1c` → **404** `{"erro": "trecho nao esta' pronto em terra"}`
+
+MEDIDO — O BORDO MANDA O BLOCO (mp4 inteiro de 36 B)
+  `POST /api/hd/trecho` → `200 {'estado': 'enviado', 'bytes': 36}`
+  link do player: `href = "/api/hd/baixar?id=bc32f78c2ae10c1c"`, **sem** `aria-disabled`,
+                  texto = "baixar o trecho (1 min)"
+  o download PELO LINK DA PRÓPRIA TELA → **200, 36 B** (o bloco inteiro)
+
+RESULTADO: **7 checagens novas, TODAS VERDES**. Prova inteira: **80 checagens, 2 falhas** (as 2 da
+T009b/A007, já registradas).
+
+LEITURA
+1. **O link só sai com o arquivo em terra** (`app/app.js:2293-2303`): `pronto = estado === 'enviado'` — com
+   o arquivo, o `href` do baixar entra; sem ele, o `href` é **removido** e o link fica com `aria-disabled`.
+2. **O link sem destino avisa** (não é beco sem saída): o texto diz *"— aguardando o barco"*.
+3. **O servidor também não entrega**: `404 "trecho nao esta' pronto em terra"` (`ground/api.py:5356`).
+4. **O href aponta para O PEDIDO daquele trecho** (o id do bloco que o cliente pediu), não para outro trecho.
+
+CORREÇÃO DE BANCADA (medida ao montar esta prova — não é do produto)
+- A fixture publicava os blocos com nomes fora da convenção do bordo (`cam-a-radar-0.mp4`). A rota de
+  pedido só aceita **`bloco-AAAAMMDD-HHMMSS.mp4`** (`pedir_trecho_do_hd`, `ground/api.py:1239`) — com o nome
+  antigo, o pedido que a tela dispara sozinha ao marcar o trecho voltava **422** e este caminho ficava sem
+  prova. A fixture passou a publicar com o nome real do bordo (`bloco-20261216-160500.mp4`), e o pedido
+  pela sessão passou a responder **201**.
+
+SEM DEFEITO NOVO nesta ação (não há A0xx para T005).
