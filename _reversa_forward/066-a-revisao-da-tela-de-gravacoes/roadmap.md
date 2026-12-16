@@ -36,7 +36,21 @@
 
 ## Fase 4 — as CORREÇÕES
 
-- **P0** Cada defeito achado DENTRO do escopo corrigido na mesma rodada, com a **prova vermelha antes** (o código
+**Defeitos CONFIRMADOS** (medidos em 15/12/2026: repetiram vermelho na re-rodada — não é flake; fonte
+`scratch/066/fase1-vermelhos.txt` + `audit/cross-check.md`):
+
+| ID | Defeito (a saída da própria prova) | Prio | O que a correção tem de fechar |
+|---|---|---|---|
+| **A004** | `tests/e2e-hd-do-radar-cliente-pede-trecho.py` — *"a gravacao continua encheu o HD (0 bloco(s)) sem ninguem pedir"* (repetiu, 95 s) | **P0** | o HD do cliente não pode ser consumido **sem pedido**; provar pelo caminho do pedido (`/api/hd/pedir`) e pelo `e2e-...-cliente-pede-trecho.py` verde |
+| **A003** | `tests/e2e-gravacoes-por-embarcacao.py` — *"C. a nota do dia lista as embarcacoes somadas"* + *"D. a faixa diz o nome da embarcacao escolhida [[]]"* (repetiu, 59 s) | **P1** | a nota do dia e o nome da embarcação na faixa saem com o dado da embarcação escolhida |
+| **A005** | `tests/e2e-tela-cheia-e-pausa.py` — *"a CONTAGEM aparece no destaque; e ela ANDA"* (repetiu, 11 s) | **P1** | o contador do destaque aparece e acompanha o tick (não fica congelado) |
+
+**NÃO viraram defeito — medir antes do patch:** **A001** (`e2e-a-agulha-onde-eu-clico`) é **prova congelada** (a
+sonda de 15/12 provou que o app já move a agulha e abre o bloco clicado, como o dono pediu); **A002**
+(`e2e-a-faixa-nao-fecha-o-player-e-o-baixar-do-trecho`) é a gêmea de A001 e a **mesma regra congelada** — entra na
+sonda funcional da Fase 2 antes de virar patch. **A006** era flake do driver (`VERDE` na re-rodada).
+
+- **P0** Cada defeito acima corrigido na mesma rodada, com a **prova vermelha antes** (o código
   antigo rodando a prova) e a suíte comparada contra o `HEAD`.
 - **P0** O gate do Reversa: `ground/`, `tests/` e `app/` estão fora das pastas Reversa
   (`allowLegacyEdits: false`) — a liberação é do dono; sem ela nada é aplicado (a lição da 064).

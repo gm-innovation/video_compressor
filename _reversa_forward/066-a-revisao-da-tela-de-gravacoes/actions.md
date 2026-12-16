@@ -1,6 +1,7 @@
 # 066 — Ações (o to-do)
 
-**Resumo:** 20 ações · 5 fases · maior cadeia: T001 → T004 → T009 → T016. Nenhuma `[//]`.
+**Resumo:** 24 ações · 5 fases · maior cadeia: T001 → T004 → T009 → T016. Os 3 defeitos confirmados pela Fase 1
+(A004 P0, A003 P1, A005 P1) entram em T014a–T014c; a A002 só vira patch depois da sonda (T014d). Nenhuma `[//]`.
 Cada linha termina no checkbox do Reversa. As chaves fecham na ordem; nenhum `[X]` antes de a prova entrar.
 
 ## Fase 1 — A suíte da tela rodada inteira, contra a instalação real
@@ -38,6 +39,10 @@ Cada linha termina no checkbox do Reversa. As chaves fecham na ordem; nenhum `[X
 |---|---|---|---|---|---|
 | T013 | A **prova vermelha antes**: rodar a prova do defeito contra o código antigo e guardar a saída | `tests/` (a prova nova) | 4 | P0 | [ ] |
 | T014 | Corrigir cada defeito achado dentro do escopo (patch mínimo) | `app/app.js` / `ground/api.py` | 4 | P0 | [ ] |
+| T014a | **A004 (P0)** — o HD do cliente não pode ser consumido **sem pedido**; fechar com `tests/e2e-hd-do-radar-cliente-pede-trecho.py` verde | `ground/api.py` / `app/app.js` | 4 | P0 | [ ] |
+| T014b | **A003 (P1)** — a nota do dia e o nome da embarcação na faixa saem com o dado da embarcação escolhida (`tests/e2e-gravacoes-por-embarcacao.py`) | `app/app.js` | 4 | P1 | [ ] |
+| T014c | **A005 (P1)** — o contador do destaque aparece e anda com o tick (`tests/e2e-tela-cheia-e-pausa.py`) | `app/app.js` | 4 | P1 | [ ] |
+| T014d | **A002** — antes do patch: rodar a sonda da Fase 2 e decidir **prova congelada × defeito** (gêmea da A001) | `tests/` (a sonda) | 4 | P1 | [ ] |
 | T015 | A **prova verde depois** + a suíte inteira comparada contra o `HEAD` | `tests/` | 4 | P0 | [ ] |
 
 ## Fase 5 — O re-teste e o fechamento
