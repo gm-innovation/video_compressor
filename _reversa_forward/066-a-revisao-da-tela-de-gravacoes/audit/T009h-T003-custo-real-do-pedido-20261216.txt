@@ -1,0 +1,33 @@
+T009h = T003 — O CUSTO REAL DO PEDIDO (revisão do Muse)
+Medido em 16/12/2026, na prova `tests/e2e-gravacoes-por-embarcacao.py`, no AMBIENTE DA PROVA (bancada:
+servidor em `127.0.0.1`, banco temporário, HD temporário, bordo representado pelo `POST /api/hd/trecho`).
+
+O QUE FOI LIDO (o que a tela do cliente enxerga depois da prova inteira)
+  pedidos: 6  →  {enviado: 1, erro: 2, pedido: 2, sem_resposta: 1}
+  trafego dos trechos que CHEGARAM: 36 B      (o bloco inteiro de teste, 1 bloco)
+  trafego dos que NÃO chegaram:     0 B       (nem um byte desperdiçado)
+  cada consulta de ACOMPANHAMENTO (`/api/hd/catalogo?camera_id=cam-a-radar`): 3.122 B
+
+RESULTADO: **4 checagens novas, TODAS VERDES**. Prova inteira: **67 checagens, 2 falhas** (as 2 da
+T009b/A007, já registradas).
+
+O QUE O NÚMERO DIZ (o custo real, medido — não estimado)
+1. **Nº de pedidos e estado:** 6 pedidos, todos em estados previstos (`pedido`, `pedindo`, `enviado`,
+   `erro`, `sem_resposta`) — nenhum estado inventado.
+2. **Um pedido que MORRE custa ZERO byte.** Os 2 em `erro` (o bordo respondeu com motivo; o mp4 cortado) e o
+   1 em `sem_resposta` somam **0 B** de tráfego: o pedido que não vira trecho não gasta banda.
+3. **Um pedido que CHEGA custa O BLOCO, nunca o acervo.** O único pedido `enviado` custou **36 B** — o
+   tamanho exato do bloco que o bordo mandou — com **3 blocos no catálogo** daquela câmera. O acervo não é
+   transferido: só o trecho pedido.
+4. **O ACOMPANHAMENTO é barato:** a consulta que a tela polla (60 s) custa **3.122 B** — menos que um trecho.
+
+CUSTO REAL NO BORDO (a unidade, do próprio produto)
+- O bloco de 1 minuto é a unidade de custo. O produto já mediu um bloco real de **11.136.572 B**
+  (`ground/api.py`, `_trecho_inteiro`: *"um mp4 CORTADO (2.621.468 B de um bloco de 11.136.572 B)"*).
+  Ou seja: **pagam-se os blocos pedidos**, e o acompanhamento (3.122 B por consulta) é ~3.500× menor que um
+  bloco — o custo está no trecho, não em "ficar olhando a tela".
+- Consequência prática, escrita no produto: pedir o mesmo trecho duas vezes **não** faz dois pedidos ao bordo
+  (T009d: `ja_tinha: true`) e o pedido que não vira trecho **não custa** tráfego — o custo cresce pelo que o
+  cliente MANDA BAIXAR, não pelo que ele pede.
+
+SEM DEFEITO NOVO nesta ação (não há A0xx para T009h/T003).

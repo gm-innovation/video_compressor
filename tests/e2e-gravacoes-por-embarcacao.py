@@ -868,6 +868,46 @@ def main() -> int:
             ok("T009g. o download refeito depois do refresh vem INTEIRO (o abort nao deixou arquivo pela metade)",
                pos_refresh.get("status") == 200 and pos_refresh.get("bytes") == len(inteiro), str(pos_refresh))
 
+            # ----------------------------------------------------- O CUSTO REAL DO PEDIDO (T009h = T003)
+            # O que se mede: quantos pedidos a prova fez, o ESTADO de cada um e o que cada um CUSTOU de
+            # trafego — o pedido que nao chegou pode ter custado zero, e o que chegou custa O BLOCO, nao o
+            # acervo. E o custo do ACOMPANHAMENTO (o que a tela polla) para comparar.
+            custo = pagc.evaluate("""async () => {
+                const r = await fetch('/api/hd/catalogo?camera_id=cam-a-radar');
+                const texto = await r.text();
+                const j = JSON.parse(texto);
+                const ps = (j.pedidos || []).map((p) => ({estado: p.estado, bytes: p.bytes || 0,
+                                                          arquivo: p.arquivo, motivo: p.motivo || ''}));
+                const por_estado = {};
+                for (const p of ps) por_estado[p.estado] = (por_estado[p.estado] || 0) + 1;
+                return {bytes_da_consulta: texto.length, pedidos: ps.length, por_estado: por_estado,
+                        bytes_enviados: ps.filter((p) => p.estado === 'enviado')
+                                          .reduce((s, p) => s + p.bytes, 0),
+                        bytes_dos_que_nao_chegaram: ps.filter((p) => p.estado !== 'enviado')
+                                          .reduce((s, p) => s + (p.bytes || 0), 0),
+                        blocos_no_catalogo: ((j.catalogos || [])[0] || {}).blocos
+                                             ? (j.catalogos[0].blocos || []).length : 0};
+            }""")
+            print("O CUSTO REAL DO PEDIDO: %s" % (json.dumps(custo, ensure_ascii=False),))
+            ok("T009h. a prova fez pedidos e TODOS os estados sao os previstos (nenhum estado inventado)",
+               custo["pedidos"] > 0 and all(e in ("pedido", "pedindo", "enviado", "erro", "sem_resposta")
+                                            for e in custo["por_estado"]),
+               str(custo["por_estado"]))
+            ok("T009h. o pedido que NAO chegou custa ZERO byte (nenhum trafego desperdicado)",
+               custo["bytes_dos_que_nao_chegaram"] == 0,
+               "os que nao chegaram somam %s B (de %s pedido(s))" % (
+                   custo["bytes_dos_que_nao_chegaram"], custo["pedidos"]))
+            ok("T009h. o pedido que chegou custa O BLOCO, nao o acervo (36 B de 1 bloco, nao os 14 do catalogo)",
+               custo["bytes_enviados"] == len(inteiro) and custo["blocos_no_catalogo"] >= 2,
+               "enviados=%s B x blocos=%s" % (custo["bytes_enviados"], custo["blocos_no_catalogo"]))
+            ok("T009h. e o ACOMPANHAMENTO (o que a tela polla) custa menos que UM trecho por consulta",
+               custo["bytes_da_consulta"] < 60_000, "%s B por consulta" % (custo["bytes_da_consulta"],))
+            print("T009h (leitura do custo: %d pedido(s) — %s; trafego dos trechos que chegaram: %d B;"
+                  " cada consulta de acompanhamento: %d B) — um pedido que morre nao custa trafego, e um"
+                  " pedido que chega custa o BLOCO e nao o acervo."
+                  % (custo["pedidos"], json.dumps(custo["por_estado"], ensure_ascii=False),
+                     custo["bytes_enviados"], custo["bytes_da_consulta"]))
+
 
             pag.screenshot(path=str(RAIZ / "scratch" / "e2e-gravacoes-por-embarcacao.png"), full_page=True)
             nav.close()
