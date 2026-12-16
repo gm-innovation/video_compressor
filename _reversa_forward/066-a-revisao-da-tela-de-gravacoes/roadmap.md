@@ -61,8 +61,10 @@ e falhou com **0**. **Não há medição de consumo sem pedido** — nem no terr
 harness. Causa provável de **prova congelada:** a prova usa `LECSOR_HD_CAMERA=radar-01` (`:185`/`:197`) e lê
 `bloco-*.mp4` na **raiz** do HD (`:203`), mas `pasta_dos_blocos()` (`ground/gravacao_continua.py:950-959`) só grava na
 pasta **plana** para a câmera interna **`radar`** (`CAMERA_PADRAO`, `:77`) — `radar-01` vai para `blocos/radar-01/`.
-O glob lê **0 para sempre**, mesmo gravando. **Sonda barata antes do patch:** listar o `tmp` do harness e ler o
-`hd.log` (`:189`). Se for defeito, o arquivo é **`ground/gravacao_continua.py`** — **não** `api.py` nem `app.js`.
+O glob lê **0 para sempre**, mesmo gravando. **MEDIDO em 16/12/2026 (~15:26) — CONFIRMADO:** a prova rodou, o
+catálogo do cliente viu **16 blocos** e os arquivos nasceram em `hd/blocos/radar-01/bloco-*.mp4` (17 arquivos), com a
+**raiz do HD vazia**. **A004 é prova congelada** — o conserto é no `tests/` (o glob/prova), **não** no produto
+(`audit/A004-sonda-20261216.txt`).
 
 **Também na sonda (sem patch antes):** **A001** (`e2e-a-agulha-onde-eu-clico`) é **prova congelada** medida (a sonda
 de 15/12 deu `clique B esperado=1070.000 | cursor depois=1070.000` — o app já move a agulha e abre o bloco clicado);
