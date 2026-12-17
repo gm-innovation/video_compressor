@@ -1,6 +1,6 @@
-# 067 — Ações (Fases 1, 2 e 3: T001-T025)
+# 067 — Ações (Fases 1 a 4: T001-T036)
 
-**Resumo:** 43 ações no total · 5 fases · Fase 1: schema + motor + prova (T001-T003) · Fase 2: visão /admin provada em navegador real (T004-T015) · Fase 3: alertas no dashboard provados em navegador real (T016-T025)
+**Resumo:** 43 ações no total · 5 fases · Fase 1: schema + motor + prova (T001-T003) · Fase 2: visão /admin provada em navegador real (T004-T015) · Fase 3: alertas no dashboard provados em navegador real (T016-T025) · Fase 4: auto-reparo e sincronização bordo↔terra provados no fio (T026-T036)
 **Dependências:** T001 → T002 (o motor precisa do schema) · T003 depende de T001+T002
 **Gate Reversa:** `allowLegacyEdits=false` — tudo em `_reversa_forward/067-*/`
 (no repositório o gate ainda está `allowLegacyEdits: true`; a correção e a liberação de `allowedPaths` por fase são ato do dono — Alexandre)
@@ -44,9 +44,24 @@
 
 ## Fase 4 — Auto-reparo (T026-T036)
 
-Ver `roadmap.md` para a lista completa. (As rotas T026-T028 já foram construídas e
-provadas nesta rodada junto da Fase 3 — `test-alertas.py`; serão tickadas na rodada
-da Fase 4, que cobre também T029-T036.)
+| ID | Ação | Onde | Fase | Prio | Feito |
+|---|---|---|---|---|---|
+| T026 | Rota `POST /api/trilha/reparar` | `_reversa_forward/067-*/rotas.py` | 4 | P0 | [X] MEDIDO 17/12/2026 (quebrada → 200 reparado=true; íntegra → 409 reparado=false; e o botão "Reparar chain" da página chama esta rota) → audit/T004-prova-da-fase-4-20261217.txt |
+| T027 | Rota `GET /api/trilha/sincronizar` | `_reversa_forward/067-*/rotas.py` | 4 | P0 | [X] MEDIDO 17/12/2026 (sem ultimo_hash → 400; com → 200 + fragmentos + ha_mais; no probe o bordo baixou a trilha de terra em 3 lotes: 5+5+2 = 12 eventos) → audit/T004-prova-da-fase-4-20261217.txt |
+| T028 | Rota `GET /api/trilha/fragmento` | `_reversa_forward/067-*/rotas.py` | 4 | P0 | [X] MEDIDO 17/12/2026 (sem depois_de → 400; com hash → 200 com as entradas seguintes, encadeadas) → audit/T004-prova-da-fase-4-20261217.txt |
+| T029 | `reparar(ate_hash)` recalcula a partir do último íntegro | `_reversa_forward/067-*/trilha.py` | 4 | P0 | [X] MEDIDO 17/12/2026 (evento do meio apagado → reparar recalculou 13 linhas, 1 quebra de origem, cadeia íntegra de novo; test_autoreparo 4 cenários) → audit/T004-prova-da-fase-4-20261217.txt |
+| T030 | `sincronizar(ultimo_hash_conhecido, fragmentos)` mescla com terra | `_reversa_forward/067-*/trilha.py` | 4 | P0 | [X] MEDIDO 17/12/2026 (bordo terminou com os 12 eventos, cadeia íntegra e último hash IGUAL ao de terra; bordo 15 = 12 + 3 marcos) → audit/T004-prova-da-fase-4-20261217.txt |
+| T031 | Agendador: a cada 5 min verifica atraso e sincroniza | `_reversa_forward/067-*/trilha.py` | 4 | P0 | [X] MEDIDO 17/12/2026 (`AgendadorSincronizacao(intervalo=300)`; no probe com intervalo=2 ele sincronizou um bordo vazio até o hash de terra sozinho e parou ao pedido) → audit/T004-prova-da-fase-4-20261217.txt |
+| T032 | Cada reparo/sincronização vira evento na própria trilha | `_reversa_forward/067-*/trilha.py` | 4 | P0 | [X] MEDIDO 17/12/2026 (3 marcos `trilha.sincronizada` para 3 lotes e 1 `trilha.reparada`; ambos aparecem na tabela do /admin com o payload do que foi feito) → audit/T004-prova-da-fase-4-20261217.txt |
+| T033 | Prova de reparo: quebrada → reparar → íntegra | `tests/` | 4 | P0 | [X] MEDIDO 17/12/2026 (probe no fio + test_autoreparo: íntegra, corrige chain, hash_anterior quebrado, chain vazia) → audit/T004-prova-da-fase-4-20261217.txt |
+| T034 | Prova de sincronização: bordo atrasado → sincroniza → hashes conferem | `tests/` | 4 | P0 | [X] MEDIDO 17/12/2026 (probe: `verificar_atraso` atrasado=True antes e False depois, último hash igual; test_autoreparo: bordo atrasado, sem fragmentos, continuidade quebrada, hash inválido) → audit/T004-prova-da-fase-4-20261217.txt |
+| T035 | Prova de mesclagem: conflito resolvido por terra vence | `tests/` | 4 | P1 | [X] MEDIDO 17/12/2026 (probe: 11 conflitos contados e a linha do bordo passou a ser a de terra; test_autoreparo: conflito simples terra vence) → audit/T004-prova-da-fase-4-20261217.txt |
+| T036 | Prova de agendador: chamada periódica sincroniza sem intervenção | `tests/` | 4 | P1 | [X] MEDIDO 17/12/2026 (probe: bordo sincronizou sozinho com o agendador rodando; test_autoreparo: inicia-e-para, sincroniza automaticamente, reparo automático) → audit/T004-prova-da-fase-4-20261217.txt |
+
+## Fase 5 — Integração + aceite (T037-T043)
+
+Ver `roadmap.md` para a lista completa. (Depende da liberação do gate pelo dono:
+`allowLegacyEdits=false` + `allowedPaths` exatos por fase — ainda não liberado.)
 
 ## Fase 5 — Integração + aceite (T037-T043)
 

@@ -1,0 +1,25 @@
+   OK servidor de terra no ar :: http://127.0.0.1:8100
+1. terra semeado: 12 eventos · ultimo hash e6b3add1a20d7bbc...
+   OK bordo vazio aparece atrasado :: bordo=GENESIS terra=e6b3add1a20d...
+   OK sincronizou lote 1 :: 5 fragmentos · inserido=5
+   OK sincronizou lote 2 :: 5 fragmentos · inserido=5
+   OK sincronizou lote 3 :: 2 fragmentos · inserido=2
+   OK baixou tudo em mais de um lote :: 3 lotes
+   OK todos os eventos de terra entraram no bordo :: inserido=12 terra=12
+   OK cadeia do bordo ficou INTEGRA depois da mesclagem
+   OK ultimo hash do bordo == ultimo hash de terra :: e6b3add1a20d7bbc... vs e6b3add1a20d7bbc...
+   OK bordo deixou de estar atrasado :: bordo=15 terra=12
+   OK cada sincronizacao virou evento na trilha (T032) :: 3 marcos para 3 lotes
+   OK contagem do bordo = terra + marcos :: 15 = 12 + 3
+   OK quebra introduzida no bordo e detectada :: 1 quebra(s) · removido c278ad8d
+   OK reparar() reconstruiu a cadeia :: recalculadas=13 quebras_originais=1
+   OK cadeia INTEGRA depois do reparo (T033)
+   OK reparo registrado na trilha (T032)
+   OK linha do bordo ficou com conteudo adulterado
+   OK mesclagem contou o conflito (T035) :: conflito=11
+   OK terra venceu: a linha do bordo agora e a de terra :: {}
+   OK agendador iniciou
+   OK agendador sincronizou o bordo sozinho (T031/T036) :: ultimo hash do bordo2 e6b3add1a20d7bbc...
+   OK cadeia do bordo2 integra
+   OK agendador parou
+RESULTADO: 0 falha(s)
