@@ -6,6 +6,8 @@ Fase 2 — visão /admin:
   T010  GET  /api/trilha/csv          — exporta a consulta atual
         GET  /api/trilha/tipos        — tipos distintos (dropdown da página)
         GET  /admin/trilha            — serve admin.html
+Fase 3 — alertas:
+  T016  GET  /api/trilha/alertas      — alertas ativos (chain, lacunas, órfãos)
 Fase 4 — auto-reparo:
   T026  POST /api/trilha/reparar      — repara a chain local
   T027  GET  /api/trilha/sincronizar  — bordo baixa a trilha de terra
@@ -31,6 +33,7 @@ from urllib.parse import parse_qs, urlparse
 
 from trilha import (
     contar,
+    verificar_alertas,
     fragmento_apos,
     obter,
     reparar,
@@ -38,6 +41,7 @@ from trilha import (
     ultimo_hash,
     validar_integridade,
 )
+from trilha import LACUNA_PADRAO_SEGUNDOS
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 
@@ -371,8 +375,26 @@ def rota_csv(handler, db_path: str = DEFAULT_DB_PATH):
 
 
 # ---------------------------------------------------------------------------
-# Auxiliar — GET /api/trilha/integridade
+# T016 — GET /api/trilha/alertas
 # ---------------------------------------------------------------------------
+
+def rota_alertas(handler, db_path: str = DEFAULT_DB_PATH):
+    """GET /api/trilha/alertas?lacuna_segundos=900
+
+    Devolve os alertas ativos: chain quebrada (erro), lacunas de tempo e
+    eventos órfãos (aviso) — com a contagem por severidade.
+    """
+    qs = parse_qs(urlparse(handler.path).query)
+    try:
+        limite = int((qs.get('lacuna_segundos') or [LACUNA_PADRAO_SEGUNDOS])[0])
+    except (ValueError, TypeError):
+        limite = LACUNA_PADRAO_SEGUNDOS
+    try:
+        _json(handler, 200, verificar_alertas(db_path=db_path, limite_segundos=limite))
+    except Exception as e:
+        _json(handler, 500, {"erro": f"{type(e).__name__}: {e}"})
+
+
 
 def rota_integridade(handler, db_path: str = DEFAULT_DB_PATH):
     """GET /api/trilha/integridade"""
@@ -391,6 +413,7 @@ ROTAS_TRILHA: dict[str, dict[str, Any]] = {
         '/api/trilha': (rota_listar, {}),
         '/api/trilha/tipos': (rota_tipos, {}),
         '/api/trilha/integridade': (rota_integridade, {}),
+        '/api/trilha/alertas': (rota_alertas, {}),
         '/api/trilha/csv': (rota_csv, {}),
         '/api/trilha/sincronizar': (rota_sincronizar, {}),
         '/api/trilha/fragmento': (rota_fragmento, {}),

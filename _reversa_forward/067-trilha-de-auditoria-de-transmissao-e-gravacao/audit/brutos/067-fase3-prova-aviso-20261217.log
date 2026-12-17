@@ -1,0 +1,14 @@
+1. widget de alertas respondeu: True
+2. estado lido: classe='aviso' titulo='3 alerta(s) ativo(s)' linhas=3 sev=(0 erro/3 aviso)
+   chain='✅ Chain íntegra' reparar_visivel=False
+   OK widget amarelo :: aviso
+   OK 3 alertas listados :: 3
+   OK titulo conta os alertas :: 3 alerta(s) ativo(s)
+   OK contador de aviso aceso :: 3 aviso
+   OK contador de erro apagado :: 0 erro
+   OK sem botao de reparo (nada a reparar)
+   OK lacuna aparece na lista
+   OK orfao transmissao sem ordem na lista
+   OK orfao ordem sem transmissao na lista
+4. captura: audit/capturas/fase3-alertas-aviso.png
+RESULTADO (aviso): 0 falha(s)

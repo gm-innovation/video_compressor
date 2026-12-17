@@ -1,0 +1,131 @@
+067 — FASE 3 (Alertas no dashboard) — PROVA MEDIDA
+================================================================================
+Data .............. 17/12/2026 (Hora oficial do Brasil, UTC-03:00)
+Base .............. commit local b4ab82d (Fase 2) — origin/main segue 611bc53
+Escopo ............ T016 a T025 (Fase 3) — nada fora de _reversa_forward/067-*/
+Máquina ........... Windows 11 · Python 3.14.7 · pytest via uv · Chrome headless (CDP)
+
+1. O QUE FOI ACRESCENTADO
+--------------------------------------------------------------------------------
+trilha.py (motor) — API de alertas:
+  EVENTO_ALERTAS = 'trilha.alertas'      marco da reconciliação na própria trilha
+  SEVERIDADE_ERRO / AVISO / INFO
+  LACUNA_PADRAO_SEGUNDOS = 900           (15 min)
+  FAMILIA_TRANSMISSAO = 'transmissao.'   FAMILIA_ORDEM = 'ordem.'
+  _eh_evento_de_sistema()                eventos de sistema não geram alerta
+  _epoch()                               lê carimbo "AAAA-MM-DDTHH:MM:SS.mmmZ"
+  validar_lacunas(limite_segundos=900)   buracos entre entradas consecutivas
+  detectar_orfaos()                      transmissão sem ordem e ordem sem transmissão
+  verificar_alertas()                    {total, por_severidade, alertas[], ...}
+  ReconciliacaoAlertas(intervalo=60)     passada periódica + marco quando o estado muda
+  fragmento_apos(): 'GENESIS' agora significa "desde o começo" (ver item 5)
+
+rotas.py: GET /api/trilha/alertas?lacuna_segundos=900   (T016)
+admin.html:
+  #widget-alertas (T019) — borda e fundo verde/amarelo/vermelho por estado,
+    contadores .sev erro/aviso/info que só acendem quando há alerta,
+    lista de alertas com selo de severidade e o botão "🔧 Reparar chain"
+    (visível SÓ quando há chain quebrada)
+  #toast-area (T020) — aviso no canto quando um alerta SURGE e quando um
+    alerta DESAPARECE ("✅ Resolvido"); fecha ao clicar, sai em 9 s
+  carregarAlertas() a cada 60 s reconcilia a tela (T021)
+
+Por que 900 s de lacuna: o bordo publica a cada 5 min — uma janela menor que isso
+daria alarme falso a cada publicação normal.
+
+2. AMOSTRA DE ALERTAS (nova, para a prova)
+--------------------------------------------------------------------------------
+audit/semear-amostra-alertas.py  →  audit/amostra-alertas.db
+  S-1 completa (transmissão + ordem) · S-2 só transmissão · S-3 só ordem
+  buraco de 40 min entre duas entradas · trilha.sincronizada (evento de sistema)
+Saída real (python audit/semear-amostra-alertas.py):
+  cadeia integra: True  (quebras: 0)
+  alertas: 3  por severidade: {'erro': 0, 'aviso': 3, 'info': 0}
+    - [aviso] lacuna-...          :: Lacuna de 2400s na trilha — ordem.pedido → transmissao.no_ar
+    - [aviso] orfao-S-2-transmissao :: Transmissão sem ordem correspondente — sessão S-2
+    - [aviso] orfao-S-3-ordem       :: Ordem sem transmissão correspondente — sessão S-3
+  => o evento de sistema (trilha.sincronizada) NÃO virou alerta; a lacuna e os dois
+     órfãos viraram. Cadeia íntegra e ainda assim há alertas — são coisas separadas.
+
+3. ROTAS — MEDIÇÃO DIRETA (curl /api/trilha/alertas)
+--------------------------------------------------------------------------------
+  8095 amostra íntegra      -> total 0  {'erro': 0, 'aviso': 0, 'info': 0}
+  8096 amostra quebrada     -> total 1  {'erro': 1, 'aviso': 0, 'info': 0}
+  8097 amostra vazia        -> total 0  {'erro': 0, 'aviso': 0, 'info': 0}
+  8098 amostra de alertas   -> total 3  {'erro': 0, 'aviso': 3, 'info': 0}
+
+4. PROVA NA PÁGINA REAL (headless Chrome via CDP) — 4 MODOS, 0 FALHAS
+--------------------------------------------------------------------------------
+Ferramenta: audit/prova-alertas-fase3-cdp.py <url> <png> <modo>
+Logs: audit/brutos/067-fase3-prova-{ok,aviso,erro,vazia}-20261217.log
+Capturas: audit/capturas/fase3-alertas-{ok,aviso,erro,vazia}.png
+
+  MODO ok (8095, trilha íntegra/sem alertas)
+    widget verde · título "Nenhum alerta ativo" · lista vazia · botão de reparo
+    escondido · nenhum contador aceso · RESULTADO: 0 falha(s)
+
+  MODO aviso (8098, 1 lacuna + 2 órfãos)
+    widget amarelo · "3 alerta(s) ativo(s)" · 3 linhas na lista · "3 aviso" aceso ·
+    "0 erro" apagado · nada a reparar (sem botão) · os 2 órfãos aparecem como
+    "Transmissão sem ordem..." e "Ordem sem transmissão..." · RESULTADO: 0 falha(s)
+
+  MODO erro (8096, evento do meio apagado) → o fluxo completo de operador
+    antes:  widget vermelho · "1 alerta(s) ativo(s)" · "1 erro" aceso ·
+            alerta "Chain quebrada — 1 quebra(s) elo_quebrado em bc45cdd7" ·
+            botão "Reparar chain" VISÍVEL · topo "❌ Chain QUEBRADA"
+    clique no botão da própria página e o resultado lido de volta:
+            título "Nenhum alerta ativo" · chain "✅ Chain íntegra" ·
+            botão de reparo sumiu · lista esvaziou
+            toasts na tela: "Chain reparada — 5 entrada(s) recalculada(s) ·
+                             1 quebra(s) de origem"
+                            "✅ Resolvido — Chain quebrada"
+            RESULTADO: 0 falha(s)
+    (a captura fase3-alertas-erro.png mostra o estado final: widget verde,
+     toasts no canto e o evento trilha.reparada no topo da tabela — o reparo
+     ficou registrado na própria trilha, com o payload do que foi feito)
+
+  MODO vazia (8097, trilha vazia)
+    widget verde · "Nenhum alerta ativo" · topo "🔗 Trilha vazia" ·
+    RESULTADO: 0 falha(s)
+
+5. DEFEITO REAL ENCONTRADO E CORRIGIDO DURANTE A PROVA
+--------------------------------------------------------------------------------
+test_T027_rota_sincronizar_devolve_fragmentos falhou com 0 fragmentos: a primeira
+sincronização do bordo (trilha local vazia) pede os fragmentos a partir de
+'GENESIS' — e fragmento_apos('GENESIS') devolvia [] porque 'GENESIS' não é o hash
+de nenhuma linha (é o elo anterior à primeira). Ou seja: a rota existia, mas o
+bordo nunca conseguiria fazer a PRIMEIRA sincronização.
+Correção (trilha.py): 'GENESIS' → rowid_ref = 0 (trilha desde o começo). O
+comportamento para hash inexistente ficou intacto — test_fragmento_apos_hash_inexistente
+('HASH_INEXISTENTE' → []) continua verde.
+
+6. TESTES
+--------------------------------------------------------------------------------
+Comando:
+  uv run --with pytest --python 3.14 python -m pytest test-trilha.py test-regressao-fase1.py \
+      test-hooks.py test-rotas.py test-autoreparo.py test-alertas.py -q
+Saída: 111 passed in 20.90s        (log: audit/brutos/067-fase3-suite-20261217.log)
+   test-trilha.py 13 · test-regressao-fase1.py 4 · test-hooks.py 29 ·
+   test-rotas.py 30 · test-autoreparo.py 16 · test-alertas.py 19 (novo, T016-T028)
+
+Novo arquivo de prova: test-alertas.py  (T022 lacuna · T023 órfão · T024 contagem
+e rota · T025 reconciliação — inclusive "o alerta some depois do reparo" e
+"a passada sem mudança não polui a trilha") + as rotas de reparo/sincronização.
+
+7. O QUE ESTA PROVA **NÃO** DIZ
+--------------------------------------------------------------------------------
+- Não prova bordo real: eventos reais no sistema do bordo são a Fase 5, que
+  depende da liberação do gate (allowLegacyEdits=false + allowedPaths exatos) —
+  não liberado, não pedido ainda.
+- Não prova a integração do widget no painel /admin principal (Fase 5, ground/api.py).
+- Nada foi empurrado/mergeado: o trabalho está só no commit local da Fase 3.
+
+8. COMANDOS REPRODUZÍVEIS
+--------------------------------------------------------------------------------
+  cd _reversa_forward/067-trilha-de-auditoria-de-transmissao-e-gravacao
+  python audit/semear-amostra-alertas.py
+  python audit/quebrar-cadeia-fase2.py
+  python rotas.py audit/amostra-alertas.db 8098            # (em background)
+  python audit/prova-alertas-fase3-cdp.py http://127.0.0.1:8098/admin/trilha \
+         audit/capturas/fase3-alertas-aviso.png aviso
+  uv run --with pytest --python 3.14 python -m pytest test-alertas.py -q

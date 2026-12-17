@@ -1,0 +1,21 @@
+1. widget de alertas respondeu: True
+2. estado lido: classe='erro' titulo='1 alerta(s) ativo(s)' linhas=1 sev=(1 erro/0 aviso)
+   chain='❌ Chain QUEBRADA' reparar_visivel=True
+   OK widget vermelho :: erro
+   OK 1 alerta ativo :: 1 alerta(s) ativo(s)
+   OK contador de erro aceso :: 1 erro
+   OK alerta e de chain quebrada :: ['erroChain quebrada — 1 quebra(s)elo_quebrado em bc45cdd7chain-quebrada']
+   OK botao de reparo VISIVEL
+   OK chain acusada na tela :: ❌ Chain QUEBRADA
+3. clicando em "Reparar chain" na propria pagina...
+   OK widget voltou a verde depois do reparo
+   pos-reparo: titulo='Nenhum alerta ativo' chain='✅ Chain íntegra'
+   toasts: ['Chain reparada5 entrada(s) recalculada(s) · 1 quebra(s) de origem', '✅ ResolvidoChain quebrada']
+   OK sem alerta ativo :: Nenhum alerta ativo
+   OK lista de alertas esvaziou
+   OK chain nao esta mais quebrada :: ✅ Chain íntegra
+   OK botao de reparo sumiu
+   OK toast de reparo apareceu :: Chain reparada5 entrada(s) recalculada(s) · 1 quebra(s) de origem | ✅ ResolvidoChain quebrada
+   OK toast de resolvido apareceu (reconciliacao) :: Chain reparada5 entrada(s) recalculada(s) · 1 quebra(s) de origem | ✅ ResolvidoChain quebrada
+4. captura: audit/capturas/fase3-alertas-erro.png
+RESULTADO (erro): 0 falha(s)

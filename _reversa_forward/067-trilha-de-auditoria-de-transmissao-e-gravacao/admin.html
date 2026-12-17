@@ -121,6 +121,57 @@
     background: var(--erro);
   }
 
+  /* --- Widget de alertas (T019) e toast (T020) --- */
+  #widget-alertas {
+    border: 1px solid var(--border); border-radius: 10px;
+    padding: 14px 18px; margin-bottom: 20px; background: var(--card);
+  }
+  #widget-alertas.ok    { border-color: #166534; background: rgba(34,197,94,0.06); }
+  #widget-alertas.aviso { border-color: #854d0e; background: rgba(234,179,8,0.08); }
+  #widget-alertas.erro  { border-color: #991b1b; background: rgba(239,68,68,0.08); }
+  .alerta-cabecalho { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .icone-alerta { font-size: 22px; }
+  .alerta-titulo { font-size: 15px; font-weight: 600; }
+  .alerta-sub { font-size: 12px; color: var(--texto2); }
+  .severidades { display: flex; gap: 6px; margin-left: auto; }
+  .sev {
+    font-size: 12px; font-weight: 600; padding: 2px 10px; border-radius: 999px;
+    border: 1px solid var(--border2); color: var(--texto2);
+  }
+  .sev.erro.on  { background: var(--erro);  color: #fff; border-color: var(--erro); }
+  .sev.aviso.on { background: var(--aviso); color: #422006; border-color: var(--aviso); }
+  .sev.info.on  { background: var(--ok);    color: #052e16; border-color: var(--ok); }
+  .alerta-lista { list-style: none; margin-top: 10px; }
+  .alerta-lista li {
+    display: flex; gap: 8px; align-items: baseline;
+    font-size: 13px; padding: 6px 0; border-top: 1px solid var(--border);
+  }
+  .alerta-lista li:first-child { border-top: 0; }
+  .alerta-lista .selo {
+    font-size: 11px; font-weight: 700; text-transform: uppercase;
+    padding: 1px 7px; border-radius: 4px;
+  }
+  .selo.erro  { background: var(--erro);  color: #fff; }
+  .selo.aviso { background: var(--aviso); color: #422006; }
+  .selo.info  { background: var(--ok);    color: #052e16; }
+  .alerta-lista .quando { color: var(--muted); font-size: 11px; margin-left: auto; }
+
+  /* --- Toasts (T020) --- */
+  #toast-area {
+    position: fixed; right: 18px; bottom: 18px; z-index: 50;
+    display: flex; flex-direction: column; gap: 8px; max-width: 380px;
+  }
+  .toast {
+    border-radius: 8px; padding: 10px 14px; font-size: 13px; cursor: pointer;
+    border-left: 4px solid var(--border2); background: var(--card2);
+    box-shadow: 0 6px 20px rgba(0,0,0,0.45); animation: entra 0.25s ease-out;
+  }
+  .toast.erro  { border-left-color: var(--erro); }
+  .toast.aviso { border-left-color: var(--aviso); }
+  .toast.info  { border-left-color: var(--ok); }
+  .toast div { color: var(--texto2); font-size: 12px; margin-top: 2px; }
+  @keyframes entra { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
   /* --- Badge de alerta (T011) --- */
   #badge-alerta {
     display: inline-flex; align-items: center; gap: 6px;
@@ -279,6 +330,24 @@
   </details>
 </div>
 
+<!-- T019: Widget de alertas ativos -->
+<div id="widget-alertas" class="ok">
+  <div class="alerta-cabecalho">
+    <span class="icone-alerta">🔔</span>
+    <div>
+      <div class="alerta-titulo" id="alertas-titulo">Verificando alertas...</div>
+      <div class="alerta-sub" id="alertas-detalhe"></div>
+    </div>
+    <div class="severidades">
+      <span class="sev erro"  id="sev-erro">0 erro</span>
+      <span class="sev aviso" id="sev-aviso">0 aviso</span>
+      <span class="sev info"  id="sev-info">0 info</span>
+    </div>
+    <button class="btn secundario" id="btn-reparar" style="display:none">🔧 Reparar chain</button>
+  </div>
+  <ul class="alerta-lista" id="alertas-lista"></ul>
+</div>
+
 <!-- T007: Filtros -->
 <div id="filtros">
   <div class="filtro-grupo">
@@ -338,6 +407,9 @@
   <div id="estado-carregando" class="carregando">Carregando</div>
 </div>
 
+<!-- T020: área de toasts -->
+<div id="toast-area"></div>
+
 <!-- Paginação -->
 <div id="paginacao">
   <button id="btn-pag-ant" disabled>◀ Anterior</button>
@@ -363,6 +435,7 @@
     cores: {},
     carregando: false,
     dbPath: '',  // vazio = default do servidor
+    alertasVistos: null,  // ids dos alertas na última verificação (T020)
   };
 
   // ---- DOM refs ----
@@ -522,6 +595,110 @@
     carregarDados();
   }
 
+  // ---- T019/T020/T021: alertas ativos — widget, toast e reconciliação ----
+  async function carregarAlertas() {
+    try {
+      const params = new URLSearchParams();
+      if (state.dbPath) params.set('db_path', state.dbPath);
+      const r = await fetch('/api/trilha/alertas?' + params.toString());
+      if (!r.ok) throw new Error('Erro HTTP ' + r.status);
+      renderizarAlertas(await r.json());
+    } catch (e) {
+      $('alertas-titulo').textContent = '⚠ Não foi possível verificar os alertas';
+      $('alertas-detalhe').textContent = e.message;
+    }
+  }
+
+  function rotuloDoAlerta(id) {
+    if (id === 'chain-quebrada') return 'Chain quebrada';
+    if (String(id).indexOf('lacuna-') === 0) return 'Lacuna na trilha';
+    return 'Evento órfão';
+  }
+
+  function renderizarAlertas(dados) {
+    const widget = $('widget-alertas');
+    const lista = $('alertas-lista');
+    const alertas = dados.alertas || [];
+    const porSev = dados.por_severidade || {};
+    const ids = alertas.map(a => a.id);
+
+    // reconciliação: alerta que surgiu agora vira toast; alerta que sumiu vira "resolvido"
+    if (state.alertasVistos !== null) {
+      alertas.filter(a => state.alertasVistos.indexOf(a.id) < 0).forEach(mostrarToast);
+      state.alertasVistos.filter(id => ids.indexOf(id) < 0).forEach(id => mostrarToast({
+        severidade: 'info', titulo: '✅ Resolvido', detalhe: rotuloDoAlerta(id)
+      }));
+    }
+    state.alertasVistos = ids;
+
+    const temErro = (porSev.erro || 0) > 0;
+    widget.className = alertas.length === 0 ? 'ok' : (temErro ? 'erro' : 'aviso');
+
+    if (alertas.length === 0) {
+      $('alertas-titulo').textContent = 'Nenhum alerta ativo';
+      $('alertas-detalhe').textContent = 'Chain verificada, sem lacunas nem eventos órfãos.';
+    } else {
+      $('alertas-titulo').textContent = alertas.length + ' alerta(s) ativo(s)';
+      $('alertas-detalhe').textContent = 'Verificado às ' +
+        String(dados.verificado_em || '').substring(11, 19) +
+        ' · lacuna acima de ' + (dados.limite_segundos || 0) + 's';
+    }
+
+    [['erro', 'sev-erro'], ['aviso', 'sev-aviso'], ['info', 'sev-info']].forEach(par => {
+      const n = porSev[par[0]] || 0;
+      const el = $(par[1]);
+      el.textContent = n + ' ' + par[0];
+      el.className = 'sev ' + par[0] + (n > 0 ? ' on' : '');
+    });
+
+    lista.innerHTML = alertas.map(a =>
+      '<li><span class="selo ' + esc(a.severidade) + '">' + esc(a.severidade) + '</span>' +
+      '<span><strong>' + esc(a.titulo) + '</strong>' +
+      (a.detalhe ? '<div style="color:var(--texto2);font-size:12px">' + esc(a.detalhe) + '</div>' : '') +
+      '</span><span class="quando">' + esc(String(a.id).substring(0, 22)) + '</span></li>').join('');
+
+    $('btn-reparar').style.display = ids.indexOf('chain-quebrada') >= 0 ? 'inline-flex' : 'none';
+  }
+
+  function mostrarToast(alerta) {
+    const area = $('toast-area');
+    if (!area) return;
+    const el = document.createElement('div');
+    el.className = 'toast ' + (alerta.severidade || 'info');
+    el.innerHTML = '<strong>' + esc(alerta.titulo || 'Alerta') + '</strong>' +
+      (alerta.detalhe ? '<div>' + esc(alerta.detalhe) + '</div>' : '');
+    el.addEventListener('click', () => el.remove());
+    area.appendChild(el);
+    setTimeout(() => el.remove(), 9000);
+  }
+
+  // ---- T026 pela página: reparar a chain e refazer a tela ----
+  async function repararChain() {
+    const btn = $('btn-reparar');
+    btn.disabled = true;
+    btn.textContent = '🔧 Reparando...';
+    try {
+      const r = await fetch('/api/trilha/reparar', {
+        method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}'
+      });
+      const dados = await r.json();
+      mostrarToast({
+        severidade: dados.reparado ? 'info' : 'aviso',
+        titulo: dados.reparado ? 'Chain reparada' : 'Nada a reparar',
+        detalhe: dados.reparado
+          ? (dados.total_reparado || 0) + ' entrada(s) recalculada(s)' +
+            (dados.quebras_originais ? ' · ' + dados.quebras_originais.length + ' quebra(s) de origem' : '')
+          : (dados.motivo || 'a chain já estava íntegra')
+      });
+    } catch (e) {
+      mostrarToast({ severidade: 'erro', titulo: 'Falha ao reparar', detalhe: e.message });
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '🔧 Reparar chain';
+      await Promise.all([carregarIntegridade(), carregarAlertas(), carregarDados()]);
+    }
+  }
+
   // ---- Carregar integridade (T008) ----
   async function carregarIntegridade() {
     try {
@@ -676,6 +853,7 @@
     $('btn-pag-ant').addEventListener('click', () => irPagina(state.pagina - 1));
     $('btn-pag-prox').addEventListener('click', () => irPagina(state.pagina + 1));
     $('btn-csv').addEventListener('click', exportarCSV);
+    $('btn-reparar').addEventListener('click', repararChain);
 
     // Tecla Enter nos campos de texto aplica filtro
     $('filtro-embarcacao').addEventListener('keydown', e => {
@@ -692,8 +870,10 @@
     ]);
     await carregarDados();
 
-    // Recarrega integridade a cada 30s
+    // Recarrega integridade a cada 30s e reconcilia os alertas a cada 60s
     setInterval(carregarIntegridade, 30000);
+    carregarAlertas();
+    setInterval(carregarAlertas, 60000);
   }
 
   if (document.readyState === 'loading') {

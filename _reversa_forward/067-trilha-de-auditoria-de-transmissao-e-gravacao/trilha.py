@@ -626,13 +626,20 @@ def fragmento_apos(hash_ref: str,
     """
     conn = _conectar(db_path)
     try:
-        row = conn.execute(
-            "SELECT rowid FROM eventos_auditoria "
-            "WHERE hash = ? LIMIT 1",
-            (hash_ref,)
-        ).fetchone()
-        if not row:
-            return []
+        if hash_ref == 'GENESIS':
+            # 'GENESIS' não é o hash de nenhuma linha: é o elo ANTERIOR à primeira.
+            # Pedir a partir dele é pedir a trilha desde o começo — é o que o bordo faz
+            # na primeira sincronização, quando ainda não registrou nada.
+            rowid_ref = 0
+        else:
+            row = conn.execute(
+                "SELECT rowid FROM eventos_auditoria "
+                "WHERE hash = ? LIMIT 1",
+                (hash_ref,)
+            ).fetchone()
+            if not row:
+                return []
+            rowid_ref = row['rowid']
 
         rows = conn.execute(
             """SELECT id, seq, criado_em, hora_local, desvio_utc,
@@ -642,7 +649,7 @@ def fragmento_apos(hash_ref: str,
                FROM eventos_auditoria
                WHERE rowid > ?
                ORDER BY rowid ASC LIMIT ?""",
-            (row['rowid'], limite)
+            (rowid_ref, limite)
         ).fetchall()
         return [dict(r) for r in rows]
     finally:
@@ -815,6 +822,275 @@ def verificar_atraso(db_path_bordo: str,
         'total_bordo': total_bordo,
         'total_terra': total_terra,
     }
+
+
+# ---------------------------------------------------------------------------
+# API pública — Fase 3: Alertas (T016-T021)
+# ---------------------------------------------------------------------------
+
+EVENTO_ALERTAS = 'trilha.alertas'
+
+SEVERIDADE_ERRO = 'erro'
+SEVERIDADE_AVISO = 'aviso'
+SEVERIDADE_INFO = 'info'
+
+# 15 min: o bordo publica a cada 5 min; abaixo disso seria alarme falso.
+LACUNA_PADRAO_SEGUNDOS = 900
+
+FAMILIA_TRANSMISSAO = 'transmissao.'
+FAMILIA_ORDEM = 'ordem.'
+
+
+def _eh_evento_de_sistema(tipo: str) -> bool:
+    """Marcadores da própria trilha (reparo, sincronização, alertas)."""
+    return bool(tipo) and tipo.startswith('trilha.')
+
+
+def _epoch(criado_em: str) -> Optional[float]:
+    """Converte o carimbo da trilha ('...T14:49:36.154Z') em epoch UTC."""
+    texto = (criado_em or '').strip().rstrip('Z')
+    if not texto:
+        return None
+    for formato in ('%Y-%m-%dT%H:%M:%S.%f', '%Y-%m-%dT%H:%M:%S'):
+        try:
+            return datetime.strptime(texto, formato).replace(
+                tzinfo=timezone.utc).timestamp()
+        except ValueError:
+            continue
+    return None
+
+
+def validar_lacunas(db_path: str = ':memory:',
+                    limite_segundos: int = LACUNA_PADRAO_SEGUNDOS,
+                    limite: int = 100) -> list[dict]:
+    """Lacunas na trilha: buracos de tempo entre entradas consecutivas.
+
+    Um buraco maior que `limite_segundos` significa que a trilha ficou sem
+    registrar nada naquele intervalo — janela em que um evento pode ter se
+    perdido sem deixar rastro. Os marcadores da própria trilha não contam
+    (senão a reconciliação viraria alarme de si mesma).
+    """
+    conn = _conectar(db_path)
+    try:
+        rows = conn.execute(
+            """SELECT id, tipo, origem, criado_em
+               FROM eventos_auditoria ORDER BY rowid ASC"""
+        ).fetchall()
+    finally:
+        conn.close()
+
+    lacunas: list[dict] = []
+    anterior = None
+    for row in rows:
+        atual = _epoch(row['criado_em'])
+        if anterior is not None and atual is not None:
+            segundos = atual - anterior['epoch']
+            if (segundos > limite_segundos
+                    and not _eh_evento_de_sistema(anterior['tipo'])
+                    and not _eh_evento_de_sistema(row['tipo'])):
+                lacunas.append({
+                    'id': f"lacuna-{anterior['id']}-{row['id']}",
+                    'de': anterior['criado_em'],
+                    'para': row['criado_em'],
+                    'segundos': round(segundos, 3),
+                    'tipo_antes': anterior['tipo'],
+                    'tipo_depois': row['tipo'],
+                    'origem_antes': anterior['origem'],
+                    'origem_depois': row['origem'],
+                })
+                if len(lacunas) >= limite:
+                    break
+        anterior = {'id': row['id'], 'tipo': row['tipo'], 'origem': row['origem'],
+                    'criado_em': row['criado_em'], 'epoch': atual}
+    return lacunas
+
+
+def detectar_orfaos(db_path: str = ':memory:', limite: int = 100) -> list[dict]:
+    """Evento de transmissão sem ordem correspondente — ou o contrário.
+
+    A correspondência é pela `sessao`: numa sessão de operação, transmissão e
+    ordem de câmera andam juntas. Sessão com uma família e sem a outra indica
+    evento perdido (a trilha registrou meio par). Sessões vazias ficam de fora:
+    nem todo evento nasce dentro de uma sessão de operação.
+    """
+    conn = _conectar(db_path)
+    try:
+        rows = conn.execute(
+            """SELECT id, tipo, sessao, origem, criado_em
+               FROM eventos_auditoria
+               WHERE sessao IS NOT NULL AND sessao <> ''
+               ORDER BY rowid ASC"""
+        ).fetchall()
+    finally:
+        conn.close()
+
+    por_sessao: dict[str, dict[str, list[dict]]] = {}
+    for row in rows:
+        if row['tipo'].startswith(FAMILIA_TRANSMISSAO):
+            familia = 'transmissao'
+        elif row['tipo'].startswith(FAMILIA_ORDEM):
+            familia = 'ordem'
+        else:
+            continue
+        por_sessao.setdefault(row['sessao'], {'transmissao': [], 'ordem': []})
+        por_sessao[row['sessao']][familia].append({
+            'id': row['id'], 'tipo': row['tipo'],
+            'origem': row['origem'], 'criado_em': row['criado_em'],
+        })
+
+    orfaos: list[dict] = []
+    for sessao in sorted(por_sessao):
+        familias = por_sessao[sessao]
+        tem_transmissao = bool(familias['transmissao'])
+        tem_ordem = bool(familias['ordem'])
+        if tem_transmissao == tem_ordem:
+            continue
+        evento = (familias['transmissao'] or familias['ordem'])[0]
+        orfaos.append({
+            'id': f"orfao-{sessao}-{'transmissao' if tem_transmissao else 'ordem'}",
+            'sessao': sessao,
+            'motivo': 'transmissao_sem_ordem' if tem_transmissao else 'ordem_sem_transmissao',
+            'evento_id': evento['id'],
+            'tipo': evento['tipo'],
+            'origem': evento['origem'],
+            'criado_em': evento['criado_em'],
+        })
+        if len(orfaos) >= limite:
+            break
+    return orfaos
+
+
+def verificar_alertas(db_path: str = ':memory:',
+                      limite_segundos: int = LACUNA_PADRAO_SEGUNDOS) -> dict[str, Any]:
+    """Consolida os alertas ativos da trilha (chain, lacunas e órfãos)."""
+    alertas: list[dict] = []
+
+    ok, falhas = validar_integridade(db_path=db_path)
+    if not ok:
+        alertas.append({
+            'id': 'chain-quebrada',
+            'tipo': 'chain_quebrada',
+            'severidade': SEVERIDADE_ERRO,
+            'titulo': f"Chain quebrada — {len(falhas)} quebra(s)",
+            'detalhe': '; '.join(
+                f"{f.get('motivo', '?')} em {str(f.get('linha'))[:8]}" for f in falhas[:3]),
+            'quantidade': len(falhas),
+            'dados': falhas[:20],
+        })
+
+    for lacuna in validar_lacunas(db_path=db_path, limite_segundos=limite_segundos):
+        alertas.append({
+            'id': lacuna['id'],
+            'tipo': 'lacuna',
+            'severidade': SEVERIDADE_AVISO,
+            'titulo': f"Lacuna de {int(lacuna['segundos'])}s na trilha",
+            'detalhe': (f"{lacuna['tipo_antes']} → {lacuna['tipo_depois']} "
+                        f"({lacuna['de']} → {lacuna['para']})"),
+            'quantidade': 1,
+            'dados': lacuna,
+        })
+
+    for orfao in detectar_orfaos(db_path=db_path):
+        alertas.append({
+            'id': orfao['id'],
+            'tipo': 'evento_orfao',
+            'severidade': SEVERIDADE_AVISO,
+            'titulo': ('Transmissão sem ordem correspondente'
+                       if orfao['motivo'] == 'transmissao_sem_ordem'
+                       else 'Ordem sem transmissão correspondente'),
+            'detalhe': (f"sessão {orfao['sessao']} · evento {orfao['tipo']} "
+                        f"({str(orfao['evento_id'])[:8]})"),
+            'quantidade': 1,
+            'dados': orfao,
+        })
+
+    por_severidade = {SEVERIDADE_ERRO: 0, SEVERIDADE_AVISO: 0, SEVERIDADE_INFO: 0}
+    for alerta in alertas:
+        por_severidade[alerta['severidade']] = por_severidade.get(alerta['severidade'], 0) + 1
+
+    return {
+        'total': len(alertas),
+        'por_severidade': por_severidade,
+        'alertas': alertas,
+        'limite_segundos': limite_segundos,
+        'verificado_em': _agora_local()[0],
+    }
+
+
+class ReconciliacaoAlertas:
+    """Reconciliação periódica dos alertas (T021).
+
+    A cada passada verifica os alertas ativos e, quando o CONJUNTO muda, registra
+    um evento 'trilha.alertas' na própria trilha — o histórico dos alertas fica
+    auditável como todo o resto.
+    """
+
+    def __init__(self, db_path: str = ':memory:',
+                 intervalo: int = 60,
+                 limite_segundos: int = LACUNA_PADRAO_SEGUNDOS):
+        self.db_path = db_path
+        self.intervalo = intervalo
+        self.limite_segundos = limite_segundos
+        self.ultimo_estado: Optional[dict] = None
+        self.novos: list[dict] = []
+        self._thread: Optional[threading.Thread] = None
+        self._ativo = threading.Event()
+
+    def rodar_uma_vez(self, registrar_evento: bool = True) -> dict:
+        estado = verificar_alertas(db_path=self.db_path,
+                                   limite_segundos=self.limite_segundos)
+        estado_anterior = self.ultimo_estado
+        antes = sorted(a['id'] for a in estado_anterior['alertas']) if estado_anterior else []
+        agora = sorted(a['id'] for a in estado['alertas'])
+
+        self.novos = [] if estado_anterior is None else [
+            a for a in estado['alertas'] if a['id'] not in antes]
+
+        if registrar_evento and antes != agora:
+            _registrar_reparo(EVENTO_ALERTAS, {
+                'total': estado['total'],
+                'por_severidade': estado['por_severidade'],
+                'ids': agora,
+                'novos': [a['id'] for a in self.novos],
+            }, self.db_path, origem='bordo')
+
+        self.ultimo_estado = estado
+        return estado
+
+    def _loop(self):
+        while not self._ativo.is_set():
+            try:
+                self.rodar_uma_vez()
+            except Exception as e:  # nunca derruba quem chamou
+                import sys
+                print(f"[ReconciliacaoAlertas] erro: {e}", file=sys.stderr)
+            self._ativo.wait(timeout=self.intervalo)
+
+    def iniciar(self):
+        if self._thread and self._thread.is_alive():
+            return
+        self._ativo.clear()
+        self._thread = threading.Thread(target=self._loop, daemon=True)
+        self._thread.start()
+
+    def parar(self):
+        self._ativo.set()
+        if self._thread:
+            self._thread.join(timeout=10)
+
+    @property
+    def rodando(self) -> bool:
+        return self._thread is not None and self._thread.is_alive()
+
+
+def reconciliar_alertas(db_path: str = ':memory:',
+                        intervalo: int = 60,
+                        limite_segundos: int = LACUNA_PADRAO_SEGUNDOS) -> ReconciliacaoAlertas:
+    """Liga a reconciliação periódica de alertas e devolve o reconciliador."""
+    rec = ReconciliacaoAlertas(db_path=db_path, intervalo=intervalo,
+                               limite_segundos=limite_segundos)
+    rec.iniciar()
+    return rec
 
 
 # ---------------------------------------------------------------------------
