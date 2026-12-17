@@ -1,0 +1,37 @@
+
+== 1. a tela cheia e' pedida na JANELA (nao no <video>) e o CSS a sustenta
+  OK    ha' uma unica linha de tela cheia e ela e' a da janela (alternarTelaCheia) — ['else if (alvo && alvo.requestFullscreen) alvo.requestFullscreen();']
+  OK    e nenhum <video> pede a tela cheia
+  OK    o CSS tem a regra da janela em tela cheia (.janela:fullscreen)
+  OK    e o card fica no rodape da tela cheia (.card-cam dentro do :fullscreen)
+
+== 2. a transmissao no ar e o DESTAQUE com o MESMO controle da grade
+  OK    a transmissao subiu (1 sessao aberta) — 1 aberta(s)
+  OK    o destaque tem o card DENTRO da janela e o controle DENTRO do card
+  OK    e o controle do destaque e' o do mesmo contrato ([data-st])
+  OK    o destaque pinta o estado da transmissao (no ar / conectando) — conectando…
+  OK    e o botao 'Parar transmissao' esta visivel no destaque
+  FALHA a CONTAGEM aparece no destaque — · sem limite
+  FALHA e ela ANDA (o destaque e' alcancado pelo tick, nao fica congelado) — · sem limite -> · sem limite
+  OK    e o aviso do ultimo minuto existe no destaque (o mesmo que a grade usa)
+
+== 3. o duplo clique poe a JANELA em tela cheia (card e contagem vao junto)
+  OK    a tela cheia e' a JANELA (com o card dentro), nao o <video> sozinho — {'classe': 'janela selecionada', 'card': True, 'ctrl': True}
+
+== 4. a proporcao da grade e' a MEDIANA (uma camera fora do padrao nao encolhe as outras)
+  OK    com tres 16:9 e uma de retrato, a grade vale 16:9 — {'mediana': 1.7777778, 'antigo': 0.5625}
+  OK    a MENOR (o criterio antigo) encolheria tudo — {'mediana': 1.7777778, 'antigo': 0.5625}
+
+== 4b. MEDICAO (a tela que 'diminui'): a celula com a proporcao errada x a do fluxo
+      proporcao 1:1 (a camera parada pelo criterio antigo) -> celula [611, 611] imagem [611, 344] (209993 px2)
+      proporcao do fluxo 16:9 (a que a mediana sustenta) -> celula [1028, 578] imagem [1028, 578] (594441 px2)
+       ganho de area da imagem: 2.83x  (+183%)
+  OK    com a proporcao do fluxo a imagem pintada e' maior que com a errada — {'errada': {'rotulo': 'proporcao 1:1 (a camera parada pelo criterio antigo)', 'razao': 1, 'celula': [611, 611], 'imagem': [611, 344], 'area': 209993}, 'fluxo': {'rotulo': 'proporcao do fluxo 16:9 (a que a mediana sustenta)', 'razao': 1.7777777777777777, 'celula': [1028, 578], 'imagem': [1028, 578], 'area': 594441}}
+
+== 5. a proporcao do encoder vale quando o video e' um quadro de 'sem sinal'
+  OK    um quadro 1x1 NAO sobrescreve a proporcao conhecida — {'sem_sinal': 0, 'real': 1.7777777777777777, 'declarada': 1.7777777777777777, 'lixo': 0}
+  OK    um quadro 1280x720 vale 16:9 — {'sem_sinal': 0, 'real': 1.7777777777777777, 'declarada': 1.7777777777777777, 'lixo': 0}
+  OK    e a resolucao do encoder vira a proporcao declarada — {'sem_sinal': 0, 'real': 1.7777777777777777, 'declarada': 1.7777777777777777, 'lixo': 0}
+  OK    sem erro de JS na tela
+
+FALHOU: 2 prova(s): a CONTAGEM aparece no destaque; e ela ANDA (o destaque e' alcancado pelo tick, nao fica congelado)

@@ -1,0 +1,36 @@
+T013 — A PROVA VERMELHA ANTES DO CONSERTO (o "antes" do A005)
+==============================================================
+Data: 17/12/2026   Papel: cliente (web)   Prova: tests/e2e-tela-cheia-e-pausa.py
+Comando: python tests/e2e-tela-cheia-e-pausa.py      rc = 1 (VERMELHO, como esperado)
+
+O DEFEITO (A005, o contador do destaque nao aparece e nao anda com o tique — regra do dono, 25/11):
+
+  14:  FALHA a CONTAGEM aparece no destaque — · sem limite
+  15:  FALHA e ela ANDA (o destaque e' alcancado pelo tick, nao fica congelado) — · sem limite -> · sem limite
+
+LEITURA: as DUAS queixas sao a MESMA coisa medida em dois tempos — o destaque nao mostra contagem
+nenhuma ("· sem limite", o vazio do campo) e, por isso, tambem nao "anda": nao ha' numero para mudar
+entre um tique e o seguinte. O que cerca o defeito esta' VERDE na mesma rodada, ou seja o defeito e'
+localizado, nao e' a tela inteira:
+
+  OK  o destaque pinta o estado da transmissao (no ar / conectando) — conectando…
+  OK  e o botao 'Parar transmissao' esta visivel no destaque
+  OK  e o aviso do ultimo minuto existe no destaque (o mesmo que a grade usa)
+  OK  a tela cheia e' a JANELA (com o card dentro), nao o <video> sozinho — {'classe': 'janela selecionada', 'card': True, 'ctrl': True}
+  OK  sem erro de JS na tela
+
+RESTO DA RODADA (provado no mesmo comando, para o "antes" nao ser so' a falha):
+  5. a proporcao do encoder vale quando o video e' um quadro de 'sem sinal'
+     OK  um quadro 1x1 NAO sobrescreve a proporcao conhecida — {'sem_sinal': 0, 'real': 1.7777777777777777, ...}
+     OK  um quadro 1280x720 vale 16:9
+     OK  e a resolucao do encoder vira a proporcao declarada
+  4. o ganho de area com a proporcao certa: 2.83x (+183%) — {'errada': {'razao': 1, 'celula': [611, 611], 'imagem': [611, 344], 'area': 209993}, 'fluxo': {'razao': 1.7777777777777777, 'celula': [1028, 578], 'imagem': [1028, 578], 'area': 594441}}
+
+FECHAMENTO DA RODADA (a linha crua, sem recorte):
+  FALHOU: 2 prova(s): a CONTAGEM aparece no destaque; e ela ANDA (o destaque e' alcancado pelo tick, nao fica congelado)
+
+O "DEPOIS": quando o conserto entrar (T014c), este MESMO comando tem de sair rc = 0 — e' essa a prova
+verde que a T015 cobra. Enquanto o conserto nao entrar (o arquivo do defeito e' app/app.js, fora do
+`allowedPaths` do `.reversa/reversa-config.json`), a rodada de hoje e' a evidencia do "antes".
+
+SAIDA CRUA COMPLETA (36 linhas): audit/brutos/T013-antes-tela-cheia-e-pausa-20261217.log
