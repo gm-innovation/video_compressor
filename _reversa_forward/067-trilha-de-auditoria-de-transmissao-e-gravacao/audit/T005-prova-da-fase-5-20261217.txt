@@ -1,0 +1,128 @@
+# T005 — Prova da Fase 5 (integração + aceite parcial): 17/12/2026
+
+**Base:** pacote 067 em `_reversa_forward/067-trilha-de-auditoria-de-transmissao-e-gravacao/`,
+commit local anterior `f4bd323` (Fases 1–4 fechadas + preparo da Fase 5); `origin/main` = `611bc53`
+(nada empurrado).
+
+**O que esta rodada prova, e como:** até aqui a Fase 5 estava provada "dentro do pacote" (hooks
+exercitados por `test-hooks.py` e os 21 pontos de chamada conferidos linha a linha). Aqui a medição
+muda de nível: **o `ground/api.py` de verdade foi ligado à trilha e exerceu o sistema real** — o
+próprio `api.py` cria o banco, e são as FUNÇÕES do sistema (não tabelas de prova) que produzem os
+eventos. A tela foi provada no `/admin` real, no Chrome, contra o servidor real.
+
+## 1. Gate (o que estava pedido)
+
+`audit/PEDIDO-DE-LIBERACAO-DO-GATE-FASE-5.md` pedia `allowLegacyEdits:false` + `allowedPaths` por
+fase. O estado medido hoje em `.reversa/reversa-config.json`:
+
+```
+allowLegacyEdits: false
+allowedPaths: ground/api.py, admin/admin.js, admin/index.html,
+              _reversa_forward/067-trilha-de-auditoria-de-transmissao-e-gravacao/**
+```
+
+Bate com a decisão registrada na nota do projeto (`allowLegacyEdits: false (por decisão de
+Alexandre)`). O legado tocado ficou dentro dessa lista: `ground/api.py`, `admin/index.html`,
+`admin/admin.js`. **Nada fora dela foi alterado** — nem `db/`, nem `tests/`, nem `ground/ingestao.py`.
+
+## 2. A ponte registra na MESMA transação da operação
+
+`ponte_api.py` (183 linhas) — `antes_de` / `depois_de` / `inserido` / `linhas` / `depois_de_todas`.
+Cada chamada roda na conexão/transação da operação; um rollback da operação desfaz o evento junto, e
+falha da trilha **nunca** derruba a operação. `test-ponte-api.py` = **7 testes verdes**
+(`uv run --with pytest --python 3.14 python -m pytest test-ponte-api.py -q` → `7 passed`), incluindo
+o teste que força `_conectar` a explodir para provar que a trilha não abre conexão própria.
+
+## 3. O SISTEMA REAL alimenta a trilha — medido
+
+Comando: `python audit/probe-hooks-api-real-fase5.py`
+Log bruto: `audit/brutos/067-fase5-probe-api-real-20261217.log` → **`RESULTADO: 0 falha(s)`**
+
+O probe importa o `ground/api.py` real, deixa ele criar o banco (`inicializar`, como no boot do
+bordo), e chama as funções do sistema:
+
+| Passo (função REAL do sistema) | Evento que nasceu |
+|---|---|
+| `enfileirar_ordem(...)` | `ordem.pedido` |
+| `publicar_config(...,'alvo_kbps','2000',...)` ×1 e depois `'1200'` | `config.publicada` ×2 |
+| `publicar_config(...,'2000')` repetido (mesmo valor) | **nenhum** (não duplica) |
+| `registrar_gravacao_comecou(...)` | `gravacao.iniciada` |
+| `registrar_gravacao_pronta(...)` | `gravacao.pronta` |
+| `guardar_estado_real(... no_ar ...)` | `transmissao.no_ar` + `ordem.atendida` |
+| `_desejo_das_cameras(...)` | `desejo.ligar` |
+| `fechar_transmissao(...)` | `transmissao.encerrada` |
+
+Checagens verdes: banco criado pelo próprio `api.py`; **a tabela `eventos_auditoria` nasce junto do
+esquema** no `inicializar()` (por isso um bordo novo já sai com ela); os 6 tipos esperados
+registrados; `config.publicada` = exatamente 2 para 3 publicações (a repetição do mesmo valor não
+conta); `validar_integridade` = **`True`, `[]`**; 9 eventos com empresa/embarcação/câmera/origem.
+
+Ajuste de desenho feito nesta rodada: o `ponte_trilha.instalar(BANCO)` saiu do `principal()` e
+entrou no **`inicializar()`**, no mesmo lugar onde o banco é criado pelo esquema — um lugar só, e
+provado pelo próprio boot.
+
+## 4. As rotas `/api/trilha*` no sistema real — medido
+
+Comando: `python audit/probe-rotas-trilha-api-real-fase5.py`
+(subiu o `Handler` REAL do `api.py` e bateu por HTTP)
+Log bruto: `audit/brutos/067-fase5-probe-api-real-20261217.log` → **`RESULTADO: 0 falha(s)`**
+
+- `GET /api/trilha/integridade` → 200; cadeia vazia = íntegra (`ultimo_hash: GENESIS`).
+- `GET /api/trilha/alertas` → 200; sem alerta quando não há o que alarmar.
+- `GET /api/trilha?limite=50` → 200; devolve os eventos do sistema, mais novo primeiro (`desc`);
+  cada evento traz empresa/embarcação/câmera/origem/hash/tipo.
+- `GET /api/trilha?tipo=gravacao.%25` → filtro por família funciona (`gravacao.iniciada`,
+  `gravacao.pronta`).
+- `GET /api/trilha?embarcacao=BARCO-01&limite=5` → filtro + limite respeitados.
+- **Cadeia quebrada de verdade** (UPDATE sem gatilhos, `trilha._conectar_sem_gatilhos`) →
+  `/api/trilha/integridade` acusa `ok=False` com 1 quebra → `/api/trilha/alertas` devolve
+  `por_severidade: {erro: 1, aviso: 0, info: 0}` com um alerta `chain_quebrada`.
+- `POST /api/trilha/reparar` → **200**, `reparado=True`, `total_reparado=4`; depois: integridade
+  íntegra de novo, alertas zerados, e **1 evento `trilha.reparada` na própria trilha** (o reparo não
+  é silencioso).
+- `POST /api/trilha/reparar` com a cadeia íntegra → **409** ("nada a reparar").
+- Permissão: leitura exige sessão ou máquina local; o reparo é da operação/admin (ou local), como as
+  outras rotas de operação do arquivo.
+
+## 5. A tela no /admin REAL — provada no Chrome
+
+Comando: `python audit/prova-admin-real-fase5-cdp.py`
+Log bruto: `audit/brutos/067-fase5-prova-admin-real-20261217.log` → **`RESULTADO: 0 falha(s)`**
+Capturas: `audit/capturas/fase5-admin-real-quebrada.png`, `...-reparada.png`
+
+O probe subiu o **servidor real** (`Handler` do `api.py`) com um banco de prova, autenticou com uma
+sessão de verdade (cookie `sessao`; **nenhuma senha foi digitada**), abriu `/admin` no Chrome
+(headless/CDP), clicou o item de menu novo e leu a tela:
+
+- o item **"Trilha de auditoria"** existe no menu e leva à tela;
+- selo **`❌ Cadeia QUEBRADA · 1 quebra(s)`**, contadores `Erro: 1 / Aviso: 0 / Info: 0`, o alerta de
+  erro listado (`Erro · Chain quebrada — 1 quebra(s)`, `hash_alterado em a7ef8a5c`);
+- **paridade**: o número de alertas na tela é EXATAMENTE o que `/api/trilha/alertas` responde;
+- a tabela consolidada (Empresa → Embarcação → Câmera → Evento → Origem → Quando) traz os eventos que
+  o próprio sistema gravou;
+- botões `Reparar cadeia`, `🔔 Som ligado`, `Atualizar agora`;
+- **contador no menu**: o item do menu carrega o selo vermelho com o número de alertas (`1`),
+  visível de qualquer tela do /admin; depois do reparo o selo some (16 checagens verdes no total);
+- **som**: uma mudança de conjunto de alertas cria o `AudioContext` (o alarme tem por onde sair) e o
+  botão de som alterna (desliga/religa). A primeira pintura **não** apita (por desenho);
+- clicar **"Reparar cadeia"** → a tela volta a `✅ Cadeia íntegra · 7 evento(s)`, os alertas somem,
+  aparece o recado do reparo na tela, e no BANCO a cadeia ficou íntegra com 1 `trilha.reparada`
+  registrado.
+
+Inspeção visual da captura (feita com leitura de imagem, não por suposição): a captura
+`fase5-admin-real-quebrada.png` mostra o menu com "Trilha de auditoria" selecionado, o selo vermelho,
+os contadores, o alerta de erro e a tabela de eventos.
+
+## 6. Suíte completa (sem regressão)
+
+```
+uv run --with pytest --python 3.14 python -m pytest test-trilha.py test-regressao-fase1.py \
+  test-hooks.py test-rotas.py test_autoreparo.py test-alertas.py test-ponte-api.py -q
+→ 118 passed
+```
+
+## 7. O que continua ABERTO
+
+- **T043 — aceite do dono no bordo real** (sessão de 30 min com a operação de verdade). É o único
+  item aberto da Fase 5: tudo o que dava para medir em bancada foi medido.
+- Nada foi empurrado: `origin/main` continua `611bc53`.

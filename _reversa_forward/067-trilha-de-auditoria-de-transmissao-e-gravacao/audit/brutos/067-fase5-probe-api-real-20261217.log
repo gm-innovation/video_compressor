@@ -1,0 +1,35 @@
+banco de prova: C:\Users\ENGENH~1\AppData\Local\Temp\tmp1ccmugs4.db
+[api] migracao aplicada: batimento_em em hd_pedidos
+   OK banco do sistema criado pelo proprio api.py
+   OK api.py criou a tabela da trilha no banco do sistema
+
+2. trilha escrita pelo sistema (eventos por tipo):
+     2  config.publicada
+     1  desejo.ligar
+     1  gravacao.iniciada
+     1  gravacao.pronta
+     1  ordem.atendida
+     1  ordem.pedido
+     1  transmissao.encerrada
+     1  transmissao.no_ar
+   OK T039: evento "ordem.pedido" registrado
+   OK T041: evento "config.publicada" registrado
+   OK T038: evento "gravacao.iniciada" registrado
+   OK T038: evento "gravacao.pronta" registrado
+   OK T037: evento "transmissao.no_ar" registrado
+   OK T037: evento "transmissao.encerrada" registrado
+   OK T041: config repetida NAO gerou evento duplicado :: 2 eventos para 3 publicacoes (2000, 2000 repetido, 1200) — a repeticao do mesmo valor nao conta
+   OK a cadeia da trilha do sistema esta INTEGRA
+   OK a cadeia tem mais de um elo :: 9 eventos
+
+3. eventos com contexto (empresa/embarcacao/camera):
+   ordem.pedido           BARCO-01  cam-1   terra  {"ordem_id": "9ebe44f4d1ea2915", "camera_id": "cam-1", "emba
+   config.publicada       BARCO-01  cam-1   terra  {"embarcacao_id": "BARCO-01", "camera_id": "cam-1", "chave":
+   config.publicada       BARCO-01  cam-1   terra  {"embarcacao_id": "BARCO-01", "camera_id": "cam-1", "chave":
+   gravacao.iniciada      BARCO-01  cam-1   terra  {"transmissao_id": "TX-1", "camera_id": "cam-1", "embarcacao
+   gravacao.pronta        BARCO-01  cam-1   terra  {"transmissao_id": "TX-1", "camera_id": "cam-1", "embarcacao
+   transmissao.no_ar      BARCO-01  cam-1   terra  {"transmissao_id": "TX-2", "camera_id": "cam-1", "embarcacao
+   ordem.atendida         BARCO-01  cam-1   terra  {"ordem_id": "9ebe44f4d1ea2915", "camera_id": "cam-1", "emba
+   desejo.ligar           BARCO-01  cam-1   terra  {"camera_id": "cam-1", "embarcacao_id": "BARCO-01", "desejo"
+
+RESULTADO: 0 falha(s)

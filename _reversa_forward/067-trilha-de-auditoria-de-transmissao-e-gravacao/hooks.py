@@ -27,10 +27,12 @@ o hook loga o erro e deixa a operação principal prosseguir.
 import json
 import logging
 import sqlite3
+import threading
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Optional
 
-from trilha import registrar, SCHEMA_SQL
+from trilha import registrar, registrar_na_conexao, SCHEMA_SQL
 
 logger = logging.getLogger("trilha.hooks")
 
@@ -61,21 +63,41 @@ def instalar_trilha(db_path: str | Path) -> None:
 # Helper: registrar com proteção (nunca quebra a operação principal)
 # ---------------------------------------------------------------------------
 
+# A trilha pode ser registrada por dentro de uma operação do sistema (Fase 5): nesse
+# caso o evento tem de entrar na MESMA conexão/transação da operação. Quem chama abre
+# `usar_conexao(c)` e o registro daqui obedece; sem isso, abre conexão própria.
+_conexao_corrente = threading.local()
+
+
+@contextmanager
+def usar_conexao(conn: sqlite3.Connection):
+    """Faz os registros da trilha usarem a conexão dada (a transação de quem chama)."""
+    anterior = getattr(_conexao_corrente, 'conn', None)
+    _conexao_corrente.conn = conn
+    try:
+        yield conn
+    finally:
+        _conexao_corrente.conn = anterior
+
+
 def _registrar_seguro(db_path: str | Path, tipo: str, payload: dict,
                       origem: str = 'terra') -> None:
     """Registra na trilha. Se falhar, loga e não propaga a exceção."""
+    corrente = getattr(_conexao_corrente, 'conn', None)
+    campos = dict(
+        empresa=str(payload.get('empresa') or ''),
+        embarcacao=str(payload.get('embarcacao_id')
+                       or payload.get('embarcacao') or ''),
+        camera=str(payload.get('camera_id') or payload.get('camera') or ''),
+        usuario=str(payload.get('usuario') or payload.get('usuario_email') or ''),
+        motivo=str(payload.get('motivo') or ''),
+        detalhes=json.dumps(payload, ensure_ascii=False),
+    )
     try:
-        registrar(
-            tipo, origem,
-            empresa=str(payload.get('empresa') or ''),
-            embarcacao=str(payload.get('embarcacao_id')
-                           or payload.get('embarcacao') or ''),
-            camera=str(payload.get('camera_id') or payload.get('camera') or ''),
-            usuario=str(payload.get('usuario') or payload.get('usuario_email') or ''),
-            motivo=str(payload.get('motivo') or ''),
-            detalhes=json.dumps(payload, ensure_ascii=False),
-            db_path=str(db_path),
-        )
+        if corrente is not None:
+            registrar_na_conexao(corrente, tipo, origem, **campos)
+        else:
+            registrar(tipo, origem, db_path=str(db_path), **campos)
     except Exception as exc:
         logger.error("Falha ao registrar '%s' na trilha: %s", tipo, exc)
 

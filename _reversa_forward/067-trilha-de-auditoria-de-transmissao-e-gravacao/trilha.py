@@ -209,49 +209,82 @@ def registrar(
     conn = _conectar(db_path)
     try:
         conn.execute("BEGIN IMMEDIATE")
-
-        row = conn.execute(
-            "SELECT hash FROM eventos_auditoria "
-            "ORDER BY rowid DESC LIMIT 1"
-        ).fetchone()
-        hash_anterior = row['hash'] if row else 'GENESIS'
-
-        row_seq = conn.execute(
-            "SELECT COALESCE(MAX(seq), 0) + 1 AS prox "
-            "FROM eventos_auditoria WHERE origem = ?",
-            (origem,)
-        ).fetchone()
-        seq = row_seq['prox']
-
-        evento_id = str(uuid.uuid4())
-        criado_em, hora_local, desvio_utc = _agora_local()
-
-        hash_atual = _calcular_hash(
-            tipo, seq, criado_em, hora_local, desvio_utc,
-            empresa, embarcacao, camera, usuario, sessao,
-            origem, motivo, versao, detalhes, hash_anterior,
+        evento = registrar_na_conexao(
+            conn, tipo, origem,
+            empresa=empresa, embarcacao=embarcacao, camera=camera,
+            usuario=usuario, sessao=sessao, motivo=motivo,
+            detalhes=detalhes, versao=versao,
         )
-
-        conn.execute(
-            """INSERT INTO eventos_auditoria
-            (id, seq, criado_em, hora_local, desvio_utc,
-             empresa, embarcacao, camera, usuario, sessao,
-             origem, tipo, motivo, versao, detalhes,
-             hash_anterior, hash)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
-                    ?, ?, ?, ?, ?, ?, ?)""",
-            (evento_id, seq, criado_em, hora_local, desvio_utc,
-             empresa, embarcacao, camera, usuario, sessao,
-             origem, tipo, motivo, versao, detalhes,
-             hash_anterior, hash_atual)
-        )
-
         conn.commit()
     except Exception:
         conn.rollback()
         raise
     finally:
         conn.close()
+
+    return evento
+
+
+def registrar_na_conexao(
+    conn: sqlite3.Connection,
+    tipo: str,
+    origem: str,
+    empresa: str = '',
+    embarcacao: str = '',
+    camera: str = '',
+    usuario: str = '',
+    sessao: str = '',
+    motivo: str = '',
+    detalhes: str = '{}',
+    versao: str = '1.0',
+) -> dict[str, Any]:
+    """Igual a `registrar()`, mas escreve na conexão de QUEM CHAMA.
+
+    É o caminho usado quando a trilha é registrada de dentro de uma operação do
+    sistema (os hooks da Fase 5): o evento entra na MESMA transação da operação —
+    se a operação voltar atrás, o evento volta com ela — e não há segunda conexão
+    disputando o lock de escrita do SQLite (que, com WAL, faria a trilha esperar
+    o commit da operação, até 30 s).
+
+    NÃO abre transação e NÃO faz commit: quem chama manda.
+    Lê a cadeia por índice numérico, para funcionar com qualquer row_factory.
+    """
+    if origem not in ('bordo', 'terra'):
+        raise ValueError(f"origem deve ser 'bordo' ou 'terra', got {origem!r}")
+
+    row = conn.execute(
+        "SELECT hash FROM eventos_auditoria ORDER BY rowid DESC LIMIT 1"
+    ).fetchone()
+    hash_anterior = (row[0] if row else None) or 'GENESIS'
+
+    row_seq = conn.execute(
+        "SELECT COALESCE(MAX(seq), 0) + 1 FROM eventos_auditoria WHERE origem = ?",
+        (origem,)
+    ).fetchone()
+    seq = int(row_seq[0])
+
+    evento_id = str(uuid.uuid4())
+    criado_em, hora_local, desvio_utc = _agora_local()
+
+    hash_atual = _calcular_hash(
+        tipo, seq, criado_em, hora_local, desvio_utc,
+        empresa, embarcacao, camera, usuario, sessao,
+        origem, motivo, versao, detalhes, hash_anterior,
+    )
+
+    conn.execute(
+        """INSERT INTO eventos_auditoria
+        (id, seq, criado_em, hora_local, desvio_utc,
+         empresa, embarcacao, camera, usuario, sessao,
+         origem, tipo, motivo, versao, detalhes,
+         hash_anterior, hash)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+                ?, ?, ?, ?, ?, ?, ?)""",
+        (evento_id, seq, criado_em, hora_local, desvio_utc,
+         empresa, embarcacao, camera, usuario, sessao,
+         origem, tipo, motivo, versao, detalhes,
+         hash_anterior, hash_atual)
+    )
 
     return {
         'id': evento_id, 'seq': seq,

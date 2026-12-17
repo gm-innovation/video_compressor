@@ -226,3 +226,23 @@ Após a integração em `ground/api.py`:
 4. Verificar indicador de integridade no topo — verde "chain íntegra (N entradas)"
 5. Verificar que adulteração manual de uma linha no banco acende o alerta vermelho
 6. Sessão de 30 min com o dono para aprovação final
+
+## Integração no sistema real (medida em 17/12/2026 — T005)
+
+O que os hooks fazem NO SISTEMA (não no pacote):
+
+- `ground/api.py` importa a ponte (`_reversa_forward/067-*/ponte_api.py`) no boot. Sem o pacote, um
+  stub silencioso mantém a API de pé e NADA registra (`_TrilhaDesligada`).
+- A tabela `eventos_auditoria` nasce junto do esquema, dentro de `inicializar()` — o mesmo lugar em
+  que o banco do bordo é criado.
+- Os eventos são registrados na **mesma conexão/transação** da operação (`antes_de`/`depois_de` no
+  `api.py`): rollback da operação desfaz o evento, e falha da trilha nunca derruba a operação.
+- Rotas servidas pelo próprio `ground/api.py`: `GET /api/trilha`, `GET /api/trilha/alertas`,
+  `GET /api/trilha/integridade`, `POST /api/trilha/reparar` (200 reparou / 409 já estava íntegra).
+- A tela vive no /admin real: item de menu "Trilha de auditoria" (`admin/index.html`) + a tela em
+  `admin/admin.js` (`telaTrilha`, `carregarTrilha`, `pintarTrilha`, `atualizarBadgeDaTrilha`), com
+  selo de integridade, contadores, alertas em cor, SOM quando o conjunto de alertas MUDÁ, contador no
+  menu e o botão de reparo com recado.
+
+Evidência: `audit/T005-prova-da-fase-5-20261217.txt` (probes `audit/probe-hooks-api-real-fase5.py`,
+`audit/probe-rotas-trilha-api-real-fase5.py`, `audit/prova-admin-real-fase5-cdp.py`).

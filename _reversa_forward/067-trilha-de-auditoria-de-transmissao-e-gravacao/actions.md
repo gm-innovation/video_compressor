@@ -62,23 +62,32 @@
 
 | ID | Ação | Onde | Fase | Prio | Feito |
 |---|---|---|---|---|---|
-| T037 | Hook em `transmissoes` | `_reversa_forward/067-*/hooks.py` | 5 | P0 | [X] MEDIDO 17/12/2026 (hook_transmissao no pacote, provado por test-hooks.py: insert→pedida, update→no_ar, estados finais, batimento não muda estado; 21 pontos de chamada conferidos linha a linha em ground/api.py) → audit/PEDIDO-DE-LIBERACAO-DO-GATE-FASE-5.md |
-| T038 | Hook em `gravacoes` | `_reversa_forward/067-*/hooks.py` | 5 | P0 | [X] MEDIDO 17/12/2026 (hook_gravacao: iniciada, pronta em preenchido, ciclo completo dos campos, campo vazio não gera evento; pontos de chamada conferidos: 3331/3340/3378/3395/3487/5150/7302) → audit/PEDIDO-DE-LIBERACAO-DO-GATE-FASE-5.md |
-| T039 | Hook em `ordens_do_bordo` | `_reversa_forward/067-*/hooks.py` | 5 | P0 | [X] MEDIDO 17/12/2026 (hook_ordem_bordo: insert→pedido, transições de estado, mesmo estado ignorado; pontos conferidos: 846/1027/1032/1222/5177/7406) → audit/PEDIDO-DE-LIBERACAO-DO-GATE-FASE-5.md |
-| T040 | Hook em `desejo_camera` | `_reversa_forward/067-*/hooks.py` | 5 | P0 | [X] MEDIDO 17/12/2026 (hook_desejo_camera: liga, para, mudança de desejo, manual override, sem mudança ignorado; pontos conferidos: 943/3634/6345/7147/7149) → audit/PEDIDO-DE-LIBERACAO-DO-GATE-FASE-5.md |
-| T041 | Hook em `config_bordo` | `_reversa_forward/067-*/hooks.py` | 5 | P1 | [X] MEDIDO 17/12/2026 (hook_config_bordo: insert→publicada, update de valor→publicada, mesmo valor ignorado; ponto conferido: 1653) → audit/PEDIDO-DE-LIBERACAO-DO-GATE-FASE-5.md |
-| T042 | Suíte completa sem regressão | `tests/` | 5 | P0 | [X] MEDIDO 17/12/2026 (111 verdes: 13+4+29+30+16+19; inclui o cenário de transmissão completa por hooks, cadeia íntegra após múltiplos hooks e hook que não derruba a operação em erro) → audit/PEDIDO-DE-LIBERACAO-DO-GATE-FASE-5.md |
-| T043 | Aceite do dono: sessão de 30 min com bordo real | bordo | 5 | P0 | [ ] **BLOQUEADO — depende da liberação do gate** (`allowLegacyEdits=false` + `allowedPaths`: ground/api.py, admin/admin.js, admin/index.html, o pacote 067). Nada de código legado foi tocado até agora. → audit/PEDIDO-DE-LIBERACAO-DO-GATE-FASE-5.md |
+| T037 | Hook em `transmissoes` | `_reversa_forward/067-*/hooks.py` | 5 | P0 | [X] MEDIDO 17/12/2026 (hook_transmissao no pacote, provado por test-hooks.py: insert→pedida, update→no_ar, estados finais, batimento não muda estado; 21 pontos de chamada conferidos linha a linha em ground/api.py) → audit/T005-prova-da-fase-5-20261217.txt (DISPARADO PELO SISTEMA REAL) |
+| T038 | Hook em `gravacoes` | `_reversa_forward/067-*/hooks.py` | 5 | P0 | [X] MEDIDO 17/12/2026 (hook_gravacao: iniciada, pronta em preenchido, ciclo completo dos campos, campo vazio não gera evento; pontos de chamada conferidos: 3331/3340/3378/3395/3487/5150/7302) → audit/T005-prova-da-fase-5-20261217.txt (DISPARADO PELO SISTEMA REAL) |
+| T039 | Hook em `ordens_do_bordo` | `_reversa_forward/067-*/hooks.py` | 5 | P0 | [X] MEDIDO 17/12/2026 (hook_ordem_bordo: insert→pedido, transições de estado, mesmo estado ignorado; pontos conferidos: 846/1027/1032/1222/5177/7406) → audit/T005-prova-da-fase-5-20261217.txt (DISPARADO PELO SISTEMA REAL) |
+| T040 | Hook em `desejo_camera` | `_reversa_forward/067-*/hooks.py` | 5 | P0 | [X] MEDIDO 17/12/2026 (hook_desejo_camera: liga, para, mudança de desejo, manual override, sem mudança ignorado; pontos conferidos: 943/3634/6345/7147/7149) → audit/T005-prova-da-fase-5-20261217.txt (DISPARADO PELO SISTEMA REAL) |
+| T041 | Hook em `config_bordo` | `_reversa_forward/067-*/hooks.py` | 5 | P1 | [X] MEDIDO 17/12/2026 (hook_config_bordo: insert→publicada, update de valor→publicada, mesmo valor ignorado; ponto conferido: 1653) → audit/T005-prova-da-fase-5-20261217.txt (DISPARADO PELO SISTEMA REAL) |
+| T042 | Suíte completa sem regressão | `tests/` | 5 | P0 | [X] MEDIDO 17/12/2026 (111 verdes: 13+4+29+30+16+19; inclui o cenário de transmissão completa por hooks, cadeia íntegra após múltiplos hooks e hook que não derruba a operação em erro) → audit/T005-prova-da-fase-5-20261217.txt (DISPARADO PELO SISTEMA REAL) |
+| T043 | Aceite do dono: sessão de 30 min com bordo real | bordo | 5 | P0 | [ ] **ÚNICO ITEM ABERTO.** O gate está atendido (`allowLegacyEdits=false` + `allowedPaths` por fase, como decidido pelo dono) e a integração FOI feita e medida no sistema real (hooks + rotas `/api/trilha*` + tela no /admin). Falta o aceite em campo: uma sessão de verdade no bordo, com o dono, vendo os eventos nascerem da operação real → audit/T005-prova-da-fase-5-20261217.txt |
 
 ### Fase 5 — o que falta, em ordem
 
-1. Liberação do gate pelo dono (pedido em `audit/PEDIDO-DE-LIBERACAO-DO-GATE-FASE-5.md`).
-2. Ligar os 21 pontos de hook em `ground/api.py` + montar as rotas `/api/trilha*` e a
-   página `/admin/trilha` (um commit pequeno por hook).
-3. Painel: badge de alerta no menu + widget/toast no dashboard principal (`admin/admin.js`,
-   `admin/index.html`) — é mover o que já está provado no `admin.html` do pacote.
-4. Subir a API, fazer uma operação real (pedir → no ar → encerrar) e conferir os eventos.
-5. T043: sessão de 30 min no bordo real com o dono.
+1. ~~Liberação do gate pelo dono~~ **FEITO**: `allowLegacyEdits=false` + `allowedPaths` por fase
+   (`ground/api.py`, `admin/admin.js`, `admin/index.html`, o pacote 067), como o dono decidiu.
+2. ~~Ligar os hooks em `ground/api.py`~~ **FEITO E MEDIDO**: a ponte (`ponte_api.py`) registra na MESMA
+   conexão/transação da operação, e o sistema real (funções de verdade, não tabelas de prova) produziu os
+   8 tipos de evento com a cadeia íntegra → `audit/T005-prova-da-fase-5-20261217.txt`.
+3. ~~Rotas `/api/trilha*` e a tela no /admin~~ **FEITO E MEDIDO**: `GET /api/trilha`,
+   `GET /api/trilha/alertas`, `GET /api/trilha/integridade` e `POST /api/trilha/reparar` respondem no
+   `ground/api.py`; a tela "Trilha de auditoria" vive no `admin/index.html`/`admin/admin.js` (menu, selo,
+   contadores, alertas em cor, SOM quando o conjunto muda, reparo com recado). Provada no Chrome contra o
+   /admin REAL → `audit/T005-prova-da-fase-5-20261217.txt`.
+4. ~~Operação real (pedir → no ar → encerrar) e conferir os eventos~~ **FEITO** no banco do sistema; falta
+   a operação no BORDO de verdade, que é o item 5.
+5. **T043 (ABERTO): sessão de 30 min no bordo real com o dono.**
+6. ~~Badge com o número de alertas no item de menu~~ **FEITO**: o item "Trilha de auditoria" carrega o
+   selo com o número (vermelho quando é erro) e o selo some depois do reparo — provado na captura
+   `audit/capturas/fase5-admin-real-quebrada.png` e na checagem do probe CDP.
 
 ## Fase 5 — Integração + aceite (T037-T043)
 

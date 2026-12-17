@@ -143,6 +143,73 @@ import licenca as licenca_modulo  # noqa: E402
 import segredo_camera  # noqa: E402  (segredo da camera de rede: vive SO' no PC de captura)
 import vinculo as vinculo_modulo  # noqa: E402  (o vinculo do terra do cliente: T012/T013)
 import atualizacao as atualizacao_modulo  # noqa: E402  (o canal de atualizacao + a trilha: T014/T015)
+
+# --------------------------------------------------------------------------- trilha 067
+# A TRILHA DE AUDITORIA (feature 067): a ponte vive dentro do pacote da feature. Se ela
+# nao puder ser carregada, a API segue igual — nada registra e nada quebra (stub abaixo).
+class _TrilhaDesligada:
+    """Substituto silencioso da ponte: qualquer chamada nao faz nada."""
+
+    def __getattr__(self, _nome):
+        return lambda *a, **k: None
+
+
+ponte_trilha = _TrilhaDesligada()
+# Caminho montado a partir do proprio arquivo: este bloco roda antes de RAIZ existir.
+_RAIZ_TRILHA = Path(__file__).resolve().parent.parent
+for _cand in ("_reversa_forward/067-trilha-de-auditoria-de-transmissao-e-gravacao",):
+    _dir = _RAIZ_TRILHA / _cand
+    if (_dir / "ponte_api.py").exists():
+        if str(_dir) not in sys.path:
+            sys.path.insert(0, str(_dir))
+        try:
+            import ponte_api as ponte_trilha  # noqa: E402, F811
+        except Exception as _e:  # noqa: BLE001
+            print(f"[api] aviso: trilha de auditoria indisponivel ({type(_e).__name__}: {_e})", flush=True)
+        break
+
+# O MOTOR da trilha (o pacote da 067 ja' esta no sys.path quando a ponte carregou). Sem ele, as
+# rotas /api/trilha* respondem 503 — nunca 500 nem "dados inventados".
+try:
+    import trilha as trilha_modulo  # noqa: E402
+except Exception as _e:  # noqa: BLE001
+    trilha_modulo = None
+    print(f"[api] aviso: motor da trilha indisponivel ({type(_e).__name__}: {_e})", flush=True)
+
+
+def trilha_disponivel() -> bool:
+    """A trilha de auditoria (feature 067) esta' carregada nesta instalacao?"""
+    return trilha_modulo is not None
+
+
+# ------------------------------------------------------------------ trilha 067: leitura (Fase 9)
+def trilha_alertas(lacuna_segundos: int = 900) -> dict:
+    """Alertas ativos (chain quebrada, lacunas de tempo, eventos orfaos)."""
+    return trilha_modulo.verificar_alertas(db_path=str(BANCO), limite_segundos=int(lacuna_segundos))
+
+
+def trilha_integridade() -> dict:
+    """Estado da cadeia: {ok, total, ultimo_hash, quebras}. Cadeia vazia e' integra."""
+    ok, quebras = trilha_modulo.validar_integridade(db_path=str(BANCO))
+    return {"ok": ok, "total": trilha_modulo.contar(db_path=str(BANCO)),
+            "ultimo_hash": trilha_modulo.ultimo_hash(db_path=str(BANCO)), "quebras": quebras}
+
+
+def trilha_eventos(embarcacao: str = "", empresa: str = "", camera: str = "",
+                   tipo: str = "", limite: int = 300) -> dict:
+    """Os eventos da trilha, mais novo primeiro (o que a visao consolidada do /admin mostra)."""
+    eventos = trilha_modulo.obter(
+        db_path=str(BANCO), tipo=(tipo or None), empresa=(empresa or None),
+        embarcacao=(embarcacao or None), camera=(camera or None),
+        limite=int(limite), desc=True, tipo_like=bool(tipo and "%" in tipo))
+    return {"total": len(eventos), "eventos": eventos}
+
+
+def trilha_reparar(ate_hash: str | None = None) -> dict:
+    """Recalcula a cadeia local (auto-reparo, T026/T029). Registra 'trilha.reparada' na propria trilha."""
+    return trilha_modulo.reparar(db_path=str(BANCO), ate_hash=ate_hash)
+
+
 from urllib.parse import parse_qs, unquote, urlparse
 import sem_janela  # noqa: E402  (nenhuma janela de console no Windows; ver ground/sem_janela.py)
 
@@ -848,6 +915,7 @@ def enfileirar_ordem(embarcacao_id: str, camera_id: str, fluxo_id: str, acao: st
                      VALUES (?,?,?,?,?,?,?,?,?,'pedido')""",
                   (oid, seq, embarcacao_id, camera_id, fluxo_id, acao, transmissao_id,
                    motivo[:200], em_iso()))
+        ponte_trilha.depois_de(c, ponte_trilha.inserido(c, 'ordens_do_bordo', 'id=?', (oid,)))
     auditar(None, f"ordem_{acao}", f"{camera_id} ({embarcacao_id})", "")
     return {"id": oid, "seq": seq, "acao": acao, "camera_id": camera_id}
 
@@ -858,8 +926,10 @@ def fechar_transmissao(tid: str, estado: str, motivo: str) -> dict | None:
         linha = c.execute("SELECT * FROM transmissoes WHERE id=?", (tid,)).fetchone()
         if not linha or linha["estado"] not in ("pedida", "no_ar"):
             return None
+        _bTrFecha = ponte_trilha.antes_de(c, 'transmissoes', 'id=?', (tid,))
         c.execute("UPDATE transmissoes SET estado=?, motivo=?, encerrada_em=? WHERE id=?",
                   (estado, str(motivo)[:200], em_iso(), tid))
+        ponte_trilha.depois_de(c, _bTrFecha)
     return dict(linha)
 
 
@@ -940,6 +1010,7 @@ def _desejo_das_cameras(embarcacao_id: str) -> list[dict]:
                 versao = int(atual["versao"])
             else:
                 versao = (int(atual["versao"]) + 1) if atual else 1
+                _bDesejo = ponte_trilha.antes_de(c, 'desejo_camera', 'camera_id=?', (cid,))
                 c.execute("""INSERT INTO desejo_camera
                              (camera_id,embarcacao_id,desejo,versao,motivo,transmissao_id,atualizado_em)
                              VALUES (?,?,?,?,?,?,?) ON CONFLICT(camera_id) DO UPDATE SET
@@ -948,6 +1019,7 @@ def _desejo_das_cameras(embarcacao_id: str) -> list[dict]:
                                transmissao_id=excluded.transmissao_id,
                                atualizado_em=excluded.atualizado_em""",
                           (cid, embarcacao_id, desejo, versao, motivo, tid or "", carimbo))
+                ponte_trilha.depois_de(c, _bDesejo)
                 mudou = True
         if mudou:
             auditar(None, "desejo_camera_mudou", f"{cid} -> {desejo} (v{versao}): {motivo}")
@@ -1018,21 +1090,32 @@ def guardar_estado_real(embarcacao_id: str, cameras: list, de=None) -> dict:
                           (alvo_do_bordo, cid, alvo_do_bordo))
             mudou = (not antigo) or antigo["estado"] != est or (antigo["motivo"] or "") != motivo
             if est == "no_ar":
+                _bTrFlag = ponte_trilha.linhas(c, 'transmissoes',
+                                               "camera_id=? AND estado='pedida'", (cid,))
                 c.execute("""UPDATE transmissoes SET estado='no_ar',
                              fluxo_id=CASE WHEN ?<>'' THEN ? ELSE fluxo_id END
                              WHERE camera_id=? AND estado='pedida'""", (fluxo, fluxo, cid))
+                ponte_trilha.depois_de_todas(c, _bTrFlag)
                 # a ordem de iniciar que ficou na fila (lado terra que ainda escreve ordem) esta'
                 # ATENDIDA de fato: o bordo contou que a camera esta' no ar. Sem isto o vigia do
                 # "sem resposta" mataria a sessao do cliente depois de 30 s, com a camera funcionando.
+                _bOrNoAr = ponte_trilha.linhas(
+                    c, 'ordens_do_bordo',
+                    "camera_id=? AND acao='iniciar' AND estado IN ('pedido','entregue')", (cid,))
                 c.execute("""UPDATE ordens_do_bordo SET estado='atendida', atendida_em=?,
                              resultado=CASE WHEN resultado='' THEN 'feito: camera no ar (flag de estado)' ELSE resultado END
                              WHERE camera_id=? AND acao='iniciar' AND estado IN ('pedido','entregue')""",
                           (carimbo, cid))
+                ponte_trilha.depois_de_todas(c, _bOrNoAr)
             elif est == "parado":
+                _bOrParou = ponte_trilha.linhas(
+                    c, 'ordens_do_bordo',
+                    "camera_id=? AND acao='parar' AND estado IN ('pedido','entregue')", (cid,))
                 c.execute("""UPDATE ordens_do_bordo SET estado='atendida', atendida_em=?,
                              resultado=CASE WHEN resultado='' THEN 'feito: camera parada (flag de estado)' ELSE resultado END
                              WHERE camera_id=? AND acao='parar' AND estado IN ('pedido','entregue')""",
                           (carimbo, cid))
+                ponte_trilha.depois_de_todas(c, _bOrParou)
             elif est in ("erro", "sem_entrada"):
                 # NAO fecha a sessao do cliente aqui: uma falha passageira (a API local reiniciando, o
                 # cabo fora por um instante) nao pode derrubar quem esta' assistindo. A sessao segue
@@ -1219,8 +1302,11 @@ def marcar_ordens_entregues_pela_flag(embarcacao_id: str, carimbo: str = "") -> 
     """
     carimbo = carimbo or em_iso()
     with conexao() as c:
+        _bOrEntrega2 = ponte_trilha.linhas(c, 'ordens_do_bordo',
+                                           "embarcacao_id=? AND estado='pedido'", (embarcacao_id,))
         cur = c.execute("""UPDATE ordens_do_bordo SET estado='entregue', entregue_em=?
                            WHERE embarcacao_id=? AND estado='pedido'""", (carimbo, embarcacao_id))
+        ponte_trilha.depois_de_todas(c, _bOrEntrega2)
         return cur.rowcount or 0
 
 
@@ -1647,7 +1733,11 @@ def publicar_config(embarcacao_id: str, camera_id: str, chave: str, valor: str, 
             return {"erro": f"embarcacao inexistente: {emb}"}
         if cam and not c.execute("SELECT 1 FROM cameras WHERE id=?", (cam,)).fetchone():
             return {"erro": f"camera inexistente nesta embarcacao: {cam}"}
-        linha = c.execute("""SELECT versao FROM config_bordo
+        # O SELECT traz a linha inteira (nao so' a versao): o hook da trilha compara o VALOR
+        # para nao registrar "publicada" quando o valor nao mudou (feature 067, T041).
+        _bConfig = ponte_trilha.antes_de(
+            c, 'config_bordo', "embarcacao_id=? AND camera_id=? AND chave=?", (emb, cam, chave))
+        linha = c.execute("""SELECT * FROM config_bordo
                              WHERE embarcacao_id=? AND camera_id=? AND chave=?""", (emb, cam, chave)).fetchone()
         versao = int(linha["versao"]) + 1 if linha else 1
         c.execute("""INSERT INTO config_bordo (embarcacao_id,camera_id,chave,valor,versao,origem,atualizado_em)
@@ -1655,6 +1745,7 @@ def publicar_config(embarcacao_id: str, camera_id: str, chave: str, valor: str, 
                      ON CONFLICT(embarcacao_id,camera_id,chave) DO UPDATE SET valor=excluded.valor,
                        versao=excluded.versao, origem=excluded.origem, atualizado_em=excluded.atualizado_em""",
                   (emb, cam, chave, valor, versao, origem or "", em_iso()))
+        ponte_trilha.depois_de(c, _bConfig)
     return {"ok": True, "embarcacao_id": emb, "camera_id": cam, "chave": chave, "valor": valor,
             "versao": versao}
 
@@ -3328,17 +3419,21 @@ def _somar_minutos(carimbo, minutos: float) -> str:
 def registrar_gravacao_comecou(t) -> None:
     """A gravacao comecou: abre a ficha no banco (bytes/segundos entram quando ela fica pronta)."""
     with conexao() as c:
+        _bGrComecou = ponte_trilha.antes_de(c, 'gravacoes', 'transmissao_id=?', (t["id"],))
         c.execute("""INSERT INTO gravacoes (transmissao_id,embarcacao_id,usuario_email,camera_id,comecou_em)
                      VALUES (?,?,?,?,?) ON CONFLICT(transmissao_id) DO UPDATE SET
                        usuario_email=excluded.usuario_email, camera_id=excluded.camera_id""",
                   (t["id"], t["embarcacao_id"], t["usuario_email"], t["camera_id"], em_iso()))
+        ponte_trilha.depois_de(c, _bGrComecou)
 
 
 def registrar_gravacao_pronta(tid: str, r: dict) -> None:
     """A gravacao acabou: o arquivo esta' pronto e o cliente TEM de ser avisado."""
     with conexao() as c:
+        _bGrPronta = ponte_trilha.antes_de(c, 'gravacoes', 'transmissao_id=?', (tid,))
         c.execute("UPDATE gravacoes SET bytes=?, segundos=?, pronta_em=? WHERE transmissao_id=?",
                   (int(r.get("bytes") or 0), int(r.get("segundos") or 0), em_iso(), tid))
+        ponte_trilha.depois_de(c, _bGrPronta)
 
 
 def gravacoes_prontas_do_cliente(email: str, embarcacao_id: str = "") -> list:
@@ -3375,8 +3470,11 @@ def marcar_gravacoes_avisadas(email: str, ip: str = "") -> int:
         if g.get("avisada_em"):
             continue
         with conexao() as c:
+            _bGrAvisada = ponte_trilha.antes_de(c, 'gravacoes', 'transmissao_id=?',
+                                                (g["transmissao_id"],))
             c.execute("UPDATE gravacoes SET avisada_em=? WHERE transmissao_id=? AND avisada_em=''",
                       (em_iso(), g["transmissao_id"]))
+            ponte_trilha.depois_de(c, _bGrAvisada)
         auditar(None, "gravacao_avisada",
                 f"{g['camera_id']} de {email} ({g['bytes']} B) — baixe antes de sair da tela", ip)
         n += 1
@@ -3392,8 +3490,11 @@ def apagar_gravacoes_do_cliente(u, motivo: str, ip: str = "", embarcacao_id: str
             feito["adiadas"].append(g["transmissao_id"])      # tem download em andamento: tenta depois
             continue
         with conexao() as c:
+            _bGrApag = ponte_trilha.antes_de(c, 'gravacoes', 'transmissao_id=?',
+                                             (g["transmissao_id"],))
             c.execute("UPDATE gravacoes SET apagada_em=? WHERE transmissao_id=?",
                       (em_iso(), g["transmissao_id"]))
+            ponte_trilha.depois_de(c, _bGrApag)
         feito["bytes"] += int(r.get("bytes") or 0)
         feito["apagadas"].append(g["transmissao_id"])
         auditar(u, "gravacoes_apagadas",
@@ -3484,8 +3585,11 @@ def apagar_gravacoes_vencidas() -> dict:
             feito["adiadas"].append(g["transmissao_id"])
             continue
         with conexao() as c:
+            _bGrVencida = ponte_trilha.antes_de(c, 'gravacoes', 'transmissao_id=?',
+                                                (g["transmissao_id"],))
             c.execute("UPDATE gravacoes SET apagada_em=? WHERE transmissao_id=?",
                       (em_iso(), g["transmissao_id"]))
+            ponte_trilha.depois_de(c, _bGrVencida)
         feito["apagadas"].append(g["transmissao_id"])
         auditar(None, "gravacoes_apagadas",
                 f"{g['camera_id']} de {g['usuario_email']} ({r.get('bytes', 0)} B) — "
@@ -3557,6 +3661,13 @@ def inicializar(semear_demo: bool = False) -> None:
             p for p in (RAIZ / "db").glob("schema*.sql") if p.name != "schema.sql")
         for esquema in esquemas:
             c.executescript(esquema.read_text(encoding="utf-8"))
+        # 067: a tabela da TRILHA DE AUDITORIA nasce junto com o resto do esquema. Fica aqui,
+        # no mesmo lugar em que o banco e' criado, para o banco de um bordo novo ja' sair com ela.
+        try:
+            ponte_trilha.instalar(BANCO)
+        except Exception as _e:  # noqa: BLE001
+            print(f"[api] aviso: nao consegui criar a tabela da trilha de auditoria "
+                  f"({type(_e).__name__}: {_e})", flush=True)
         # Instalacao limpa/antiga fica com `cameras` SEM as colunas de endereco (o schema criava so'
         # id/embarcacao/rotulo/fluxo/local/ativo) e o CADASTRO DE CAMERA quebrava com "table cameras
         # has no column named ip" — exatamente na maquina das cameras, que e' onde o operador cadastra.
@@ -4917,6 +5028,31 @@ class Handler(SimpleHTTPRequestHandler):
             if (q.get("descompressao") or ["0"])[0] in ("1", "sim", "true"):
                 rel["descompressao"] = etapas_pipeline.descompressao(fluxo)
             return self._json(200, rel, {"Cache-Control": "no-store"})
+        if rota in ("/api/trilha", "/api/trilha/alertas", "/api/trilha/integridade"):
+            # TRILHA DE AUDITORIA (feature 067, Fase 9): a visao e os alertas que o /admin mostra.
+            # Leitura para quem entrou (ou para a propria maquina); a "Cache-Control: no-store" e'
+            # de proposito — o painel de alertas nao pode servir numero velho.
+            if not (u or self._local()):
+                return self._json(401, {"erro": "entre no sistema"})
+            if not trilha_disponivel():
+                return self._json(503, {"erro": "trilha de auditoria indisponivel nesta instalacao"})
+            q = parse_qs(urlparse(self.path).query)
+            if rota == "/api/trilha/alertas":
+                try:
+                    segundos = int((q.get("lacuna_segundos") or [str(trilha_modulo.LACUNA_PADRAO_SEGUNDOS)])[0])
+                except ValueError:
+                    segundos = trilha_modulo.LACUNA_PADRAO_SEGUNDOS
+                return self._json(200, trilha_alertas(segundos), {"Cache-Control": "no-store"})
+            if rota == "/api/trilha/integridade":
+                return self._json(200, trilha_integridade(), {"Cache-Control": "no-store"})
+            try:
+                limite = int((q.get("limite") or ["300"])[0])
+            except ValueError:
+                limite = 300
+            return self._json(200, trilha_eventos(
+                embarcacao=(q.get("embarcacao") or [""])[0], empresa=(q.get("empresa") or [""])[0],
+                camera=(q.get("camera") or [""])[0], tipo=(q.get("tipo") or [""])[0],
+                limite=limite), {"Cache-Control": "no-store"})
         if rota == "/api/resumo":
             if not (u or self._local()):
                 return self._json(401, {"erro": "entre no sistema"})
@@ -5147,8 +5283,10 @@ class Handler(SimpleHTTPRequestHandler):
             gravacao_modulo.abrir_para_baixar(tid)
             try:
                 with conexao() as c:
+                    _bGrBaixada = ponte_trilha.antes_de(c, 'gravacoes', 'transmissao_id=?', (tid,))
                     c.execute("""UPDATE gravacoes SET baixada_em=? WHERE transmissao_id=?
                                  AND baixada_em=''""", (em_iso(), tid))
+                    ponte_trilha.depois_de(c, _bGrBaixada)
                 return self._enviar_arquivo(caminho, baixar=True)
             finally:
                 gravacao_modulo.fechar_para_baixar(tid)
@@ -5174,8 +5312,12 @@ class Handler(SimpleHTTPRequestHandler):
                         """SELECT * FROM ordens_do_bordo WHERE embarcacao_id=? AND estado='pedido'
                            ORDER BY seq""", (emb,)).fetchall()]
                     if linhas:
+                        _bOrAgente = ponte_trilha.linhas(
+                            c, 'ordens_do_bordo',
+                            "embarcacao_id=? AND estado='pedido'", (emb,))
                         c.executemany("UPDATE ordens_do_bordo SET estado='entregue', entregue_em=? WHERE id=?",
                                       [(em_iso(), l["id"]) for l in linhas])
+                        ponte_trilha.depois_de_todas(c, _bOrAgente)
                 if linhas or time.time() >= fim:
                     break
                 time.sleep(0.4)
@@ -5889,6 +6031,27 @@ class Handler(SimpleHTTPRequestHandler):
         if self._base_do_lado_terra() and not eh_rota_de_captura(rota):
             return self._encaminhar("POST")
         u = self._sessao()
+        if rota == "/api/trilha/reparar":
+            # T026/T029 (feature 067): o auto-reparo da cadeia. So' operacao/admin, e o reparo NAO e'
+            # silencioso: recalcula os elos e registra um evento 'trilha.reparada' na propria trilha.
+            # A maquina local (bancada / o proprio PC de captura) tambem repara: e' a mesma regra
+            # das outras rotas de operacao do arquivo — `self._local()` e' o loopback, nunca a rede.
+            if not ((u and (u["papel"] in PAPEL_ADMIN or self._pode_operar(u))) or self._local()):
+                return self._json(403, {"erro": "so operacao e administrador reparam a trilha"})
+            if not trilha_disponivel():
+                return self._json(503, {"erro": "trilha de auditoria indisponivel nesta instalacao"})
+            try:
+                corpo = self._corpo() or {}
+            except Exception:  # noqa: BLE001
+                corpo = {}
+            try:
+                resultado = trilha_reparar(corpo.get("ate_hash") if isinstance(corpo, dict) else None)
+            except ValueError as e:
+                return self._json(400, {"erro": str(e)})
+            except Exception as e:  # noqa: BLE001
+                return self._json(500, {"erro": f"{type(e).__name__}: {e}"})
+            # 200 quando reparou; 409 quando nao havia o que reparar (a cadeia ja' estava integra).
+            return self._json(200 if resultado.get("reparado") else 409, resultado)
         if rota == "/api/vinculo/terra":
             # T012/T013 (rodada 030): o TERRA DO CLIENTE publica aqui o vinculo dele. Sem sessao de
             # proposito — a credencial e' o TOKEN do vinculo. O cliente NUNCA abre porta: so' empurra.
@@ -7136,6 +7299,7 @@ class Handler(SimpleHTTPRequestHandler):
                              VALUES (?,?,?,?,?,?,?,?,?,?,'pedida','')""",
                           (tid, seq, cam["embarcacao_id"], cam_id, cam["fluxo_id"], u["email"],
                            seg, carimbo, carimbo, termina))
+                ponte_trilha.depois_de(c, ponte_trilha.inserido(c, 'transmissoes', 'id=?', (tid,)))
                 linha = c.execute("SELECT * FROM transmissoes WHERE id=?", (tid,)).fetchone()
                 # D3 (dono, 24/11/2026): o override manual de LIGAR deixou de existir; se sobrou um
                 # 'ligar' de versao antiga, ele sai de cena (a sessao passa a sustentar o "ligar"). O
@@ -7143,10 +7307,12 @@ class Handler(SimpleHTTPRequestHandler):
                 # O ADMIN desfaz o stand-by da operacao ao ligar por aqui (dono, 26/11/2026: "eu devo poder
                 # ligar e parar a camera tambem"): sem isso o `manual='parar'` deixado antes manteria a
                 # camera parada mesmo com a sessao dele aberta. Para os outros, so' o 'ligar' velho sai.
+                _bDesManual = ponte_trilha.antes_de(c, 'desejo_camera', 'camera_id=?', (cam_id,))
                 if u["papel"] == "admin":
                     c.execute("UPDATE desejo_camera SET manual='' WHERE camera_id=?", (cam_id,))
                 else:
                     c.execute("UPDATE desejo_camera SET manual='' WHERE camera_id=? AND manual='ligar'", (cam_id,))
+                ponte_trilha.depois_de(c, _bDesManual)
             ordem = enfileirar_ordem(cam["embarcacao_id"], cam_id, cam["fluxo_id"], "iniciar",
                                      f"pedido da {quem} {u['email']}", tid)
             auditar(u, "transmissao_pedida", f"{cam_id} ({texto_do_tempo(seg)}) — {quem}",
@@ -7299,8 +7465,10 @@ class Handler(SimpleHTTPRequestHandler):
                                                 "tente de novo em instantes", "adiado": True},
                                   {"Cache-Control": "no-store"})
             with conexao() as c:
+                _bGrApagCli = ponte_trilha.antes_de(c, 'gravacoes', 'transmissao_id=?', (tid,))
                 c.execute("""UPDATE gravacoes SET apagada_em=? WHERE transmissao_id=?""",
                           (em_iso(), tid))
+                ponte_trilha.depois_de(c, _bGrApagCli)
             auditar(u, "gravacoes_apagadas", f"{t['camera_id']} ({r.get('bytes', 0)} B) "
                                              "— o cliente confirmou o download", self.client_address[0])
             return self._json(200, {"ok": True, "apagada": True, "bytes": r.get("bytes", 0)},
@@ -7403,17 +7571,22 @@ class Handler(SimpleHTTPRequestHandler):
                 o = c.execute("SELECT * FROM ordens_do_bordo WHERE id=?", (oid,)).fetchone()
                 if not o:
                     return self._json(404, {"erro": "ordem nao encontrada"})
+                _bOrResult = ponte_trilha.antes_de(c, 'ordens_do_bordo', 'id=?', (oid,))
                 c.execute("""UPDATE ordens_do_bordo SET estado=?, atendida_em=?, resultado=?
                              WHERE id=?""", (estado, em_iso(), resultado, oid))
+                ponte_trilha.depois_de(c, _bOrResult)
             # a sessao do cliente acompanha: no ar quando abriu, erro quando nao deu.
             if o["transmissao_id"]:
                 if estado == "atendida" and o["acao"] == "iniciar":
                     with conexao() as c:
+                        _bTrOrdem = ponte_trilha.antes_de(c, 'transmissoes', 'id=?',
+                                                          (o["transmissao_id"],))
                         c.execute("""UPDATE transmissoes SET estado='no_ar',
                                      fluxo_id=CASE WHEN ?<>'' THEN ? ELSE fluxo_id END
                                      WHERE id=? AND estado IN ('pedida','no_ar')""",
                                   (str(d.get("fluxo_id") or ""), str(d.get("fluxo_id") or ""),
                                    o["transmissao_id"]))
+                        ponte_trilha.depois_de(c, _bTrOrdem)
                 elif estado == "erro" and o["acao"] == "iniciar":
                     fechar_transmissao(o["transmissao_id"], "erro",
                                        resultado or "a maquina de captura nao conseguiu abrir a camera")
