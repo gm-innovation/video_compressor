@@ -25,6 +25,7 @@ O que se prova, num Chromium de verdade contra a API de verdade:
 """
 from __future__ import annotations
 
+import datetime
 import hashlib
 import os
 import pathlib
@@ -84,6 +85,28 @@ def semear(banco: pathlib.Path) -> None:
                 (EMB, EMPRESA, "PSV LECSOR I"))
     con.execute("""INSERT OR REPLACE INTO cameras (id,embarcacao_id,rotulo,fluxo_id,local,ativo,alvo)
                    VALUES (?,?,'Proa',?,'bordo',1,'800k')""", (CAM, EMB, CAM))
+    con.commit(); con.close()
+
+
+def publicar_teto(banco: pathlib.Path, segundos: int) -> None:
+    """Publica o TETO DE TRANSMISSAO desta camera (`config_bordo.chave='teto_s'` — a fonte unica do tempo,
+    `ground/api.py:787`).
+
+    Por que a prova precisa disso: o contador do destaque SO' existe quando a camera tem teto. O
+    `app/app.js:2914` faz `temTeto = !!(minha && minha.termina_em)` e, sem teto, escreve "· sem limite"
+    de proposito (regra do dono, 09/12/2026: *"se deixar o teto de transmissao vazio, a camera continua
+    transmitindo enquanto a tela estiver aberta"*). Ate 17/12/2026 esta prova subia a transmissao numa
+    camera SEM teto e cobrava um cronometro — cobrava o que o produto, por regra, nao mostra; a sonda
+    `audit/probe-a005-contador-do-destaque.py` mediu os dois lados: com teto de 120 s o destaque mostrou
+    "· 01:59" -> "· 01:55" em 4 s; sem teto, "· sem limite".
+    """
+    con = sqlite3.connect(str(banco))
+    agora = datetime.datetime.now(datetime.timezone.utc).isoformat()
+    con.execute("""INSERT INTO config_bordo (embarcacao_id,camera_id,chave,valor,versao,origem,atualizado_em)
+                   VALUES (?,?,?,?,?,?,?)
+                   ON CONFLICT(embarcacao_id,camera_id,chave) DO UPDATE SET valor=excluded.valor,
+                     versao=excluded.versao, origem=excluded.origem, atualizado_em=excluded.atualizado_em""",
+                (EMB, CAM, "teto_s", str(segundos), 1, "prova-tela-cheia", agora))
     con.commit(); con.close()
 
 
@@ -152,6 +175,10 @@ def principal() -> int:
                    ".janela:fullscreen.card-cam{" in sem_espaco)
 
             print("\n== 2. a transmissao no ar e o DESTAQUE com o MESMO controle da grade")
+            # O TETO desta camera: e' ele que faz existir o cronometro (sem teto o app escreve
+            # "· sem limite", por regra — ver o docstring do `publicar_teto`). 120 s: folga de sobra
+            # para as duas leituras da contagem.
+            publicar_teto(banco, 120)
             pag.locator('.controle-transmissao [data-papel="iniciar"]').click()
             pag.wait_for_function(JS_PARAR_VISIVEL, timeout=ESPERA)
             checar("a transmissao subiu (1 sessao aberta)", sessoes_abertas(banco) == 1,
@@ -177,6 +204,17 @@ def principal() -> int:
             primeira = pag.evaluate("""() => { const c = document.querySelector('#destaque [data-papel=contagem]');
                 return c ? c.textContent.trim() : ''; }""")
             checar("a CONTAGEM aparece no destaque", bool(primeira) and ":" in primeira, primeira)
+            # O teto de 120 s chegou na sessao: o numero lido tem de ser <= 120 (se o teto nao
+            # chegasse, o app nao teria cronometro nenhum e a checagem acima ja' teria falhado).
+            _seg = None
+            if ":" in primeira:
+                try:
+                    _m, _s = [int(x) for x in primeira.replace("·", "").strip().split(":")[-2:]]
+                    _seg = _m * 60 + _s
+                except ValueError:
+                    _seg = None
+            checar("e o numero e' o do TETO desta camera (menor ou igual a 120 s)",
+                   _seg is not None and _seg <= 120, f"{_seg} s")
             pag.wait_for_timeout(2600)
             segunda = pag.evaluate("""() => { const c = document.querySelector('#destaque [data-papel=contagem]');
                 return c ? c.textContent.trim() : ''; }""")

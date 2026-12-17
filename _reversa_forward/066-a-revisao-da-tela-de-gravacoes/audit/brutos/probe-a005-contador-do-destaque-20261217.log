@@ -1,0 +1,22 @@
+
+== 0. o teto desta camera (o que o app chama de 'teto de transmissao')
+  teto publicado na camera: teto_s=120
+
+== 1. a transmissao sobe COM o teto de 120 s
+  /api/transmissao -> {'erro': 'informe a embarcacao'}
+
+== 2. o DESTAQUE (o mesmo controle, dentro da janela)
+  leitura 1: estado='conectando…' contagem='· 01:59'
+  leitura 2: estado='conectando…' contagem='· 01:55'  (4 s depois)
+  OK    o destaque pinta o estado da transmissao — conectando…
+  OK    COM teto, a contagem aparece no destaque (com ':') — · 01:59
+  OK    e o numero e' MENOR que o teto de 120 s (o teto chegou na sessao) — 119 s
+  OK    e ela ANDA: a leitura 2 e' menor que a leitura 1 — '· 01:59' -> '· 01:55'  (119 s -> 115 s)
+  OK    sem erro de JS na tela — []
+
+== 3. o CONTRASTE: a MESMA tela com o teto VAZIO (o cenario da prova atual)
+  teto publicado na camera: teto_s=0
+  SEM teto: contagem='· sem limite'
+  OK    SEM teto o app diz 'sem limite' (a regra do dono, 09/12) e nao inventa um cronometro — · sem limite
+
+TODAS VERDES — sonda do contador do destaque (A005)

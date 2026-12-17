@@ -1,0 +1,37 @@
+T014 / A007 — TROCAR DE CAMERA E DE DIA FECHAM O TRECHO (o achado cai: a regra e' essa, e e' do dono)
+======================================================================================================
+Data: 17/12/2026   Prova: tests/e2e-gravacoes-por-embarcacao.py (bloco T009b)   Fontes: o vault + o codigo
+
+A PERGUNTA
+A T009b cobrava: "trocar a CAMERA / o DIA nao perde a selecao marcada". O codigo APAGA a selecao nas duas
+trocas (`app/app.js:3568` para a camera; `:1310`/`:3544`/`:3560` para o dia). Defeito de produto ou cobranca
+contra a regra?
+
+O QUE O DONO DECIDIU (procurado no artefato, nao suposto)
+1. CAMERA — `20-runbooks/2026-12-09-a-troca-de-camera-avisa-036.md` (rodada 036, 09/12/2026, versao 0.65.0):
+   pedido verbatim do dono, com prints da tela de Gravacoes: *"quando eu seleciono uma camera ... e depois
+   seleciono outra, fica aparecendo ainda a primeira na tela sem nenhum aviso, entao parece que nao
+   funcionou"*. A **decisao do dono (09/12/2026 — "1. sim / 2. sim / 3. sim")**: **"1. A troca de camera
+   FECHA o trecho aberto."** O codigo cita a mesma regra no lugar (`app/app.js:3563-3566`, "O TRECHO PERTENCE A
+   FITA, E A FITA E' DA CAMERA DA VEZ (036 — dono, 09/12/2026)").
+2. DIA — `20-runbooks/2026-12-09-o-trecho-do-dia-escolhido-nao-abre-039.md` (rodada 039): a causa medida foi
+   justamente *"Trocar o dia nao fechava o trecho ... ao contrario do seletor de camera (036) e das abas"* e o
+   conserto foi **"`fecharOTrechoDoDia()` no `change` do dia, no `<`/`>` e no hoje — o trecho pertence ao
+   dia."** Ou seja: fechar o trecho na troca de dia nao e' efeito colateral, e' o CONSERTO de uma rodada.
+
+VEREDITO: **NAO E' DEFEITO DE PRODUTO — e' LACUNA DE PROVA (o mesmo caso do A005).** A prova cobrava o
+CONTRARIO da regra que o dono decidiu e que o produto implementa (com prova propria em 036 e 039). O produto
+esta' certo; quem estava errada era a cobranca.
+
+O CONSERTO (no `tests/`, onde ele pertence)
+`tests/e2e-gravacoes-por-embarcacao.py`, bloco T009b: as duas checagens passaram a cobrar a REGRA DO DONO —
+"trocar a CAMERA FECHA o trecho aberto (regra do dono, 036)" e "trocar o DIA FECHA o trecho aberto (regra do
+dono, 039 — o trecho pertence ao dia)": a selecao tem de sumir E o player nao pode estar tocando o bloco
+antigo (`S.selecao` None e `S.tocando` None). O comentario do bloco passa a citar as duas notas do vault e as
+linhas do codigo, para a proxima pessoa nao "consertar" o certo. O que PRESERVA (zoom e embarcacao) segue
+cobrado como antes — medido, e sem regra fechando.
+
+O QUE SEGUE REGISTRADO SEM VIRAR VERDE MENTIROSO
+A invariante do PLAYER ("o trecho que esta' tocando nao sobrevive") nao e' medivel neste bloco: os blocos do
+catalogo da prova nao tem bytes em terra, entao o "assistir dali" nao abre bloco nenhum (`S.tocando` = None)
+— a medicao COM bytes existe nas provas T005/T006/T007 da mesma rodada.

@@ -364,8 +364,18 @@ def main() -> int:
                voltou == ["AHTS Terceiro", "PSV Exemplo I", "PSV Exemplo II"], str(voltou))
 
             # -------------------------------------- T009b — TROCAR SEM PERDER A SELECAO E O PLAYER (revisao do Muse)
-            # O que se mede: com um TRECHO MARCADO e o PLAYER ABERTO, trocar camera / dia / zoom / embarcacao.
-            # O que o dono exige: o que ele marcou e o trecho que toca NAO somem na troca.
+            # O que se mede: com um TRECHO MARCADO, trocar camera / dia / zoom / embarcacao.
+            #
+            # O QUE O DONO DECIDIU (a regra e' dele, e vai citada — antes esta prova cobrava o CONTRARIO,
+            # "trocar a camera nao perde a selecao", que e' uma regra que o produto nunca teve):
+            #   - trocar a CAMERA FECHA o trecho aberto: 036, dono 09/12/2026, verbatim no Print 2 da tela de
+            #     Gravacoes ("fica aparecendo ainda a primeira na tela sem nenhum aviso") e decisao
+            #     "1. sim" ("a troca de camara fecha o trecho aberto") — note
+            #     `20-runbooks/2026-12-09-a-troca-de-camera-avisa-036.md`; codigo `app/app.js:3568`.
+            #   - trocar o DIA FECHA o trecho: 039 — "o trecho pertence ao dia" (o `fecharOTrechoDoDia()` no
+            #     `change` do dia, no `<`/`>` e no hoje) — note `20-runbooks/2026-12-09-o-trecho-do-dia-
+            #     escolhido-nao-abre-039.md`; codigo `app/app.js:1310`/`:3544`/`:3560`.
+            #   - trocar o ZOOM e trocar a EMBARCACAO PRESERVAM a marcacao (medido, e nao ha' regra fechando).
             def est(pagina) -> dict:
                 return pagina.evaluate("""() => ({
                     selecao: S.selecao || null, cursor: S.cursor, camera: S.cameraDoHd || '',
@@ -411,8 +421,9 @@ def main() -> int:
                 pag.wait_for_timeout(1500)
                 cam = est(pag)
                 print("T009b CAMERA: %s" % (cam,))
-                ok("T009b. trocar a CAMERA nao perde a selecao marcada",
-                   bool(cam["selecao"]), "antes=%s depois=%s" % (sel_inicial, cam["selecao"]))
+                ok("T009b. trocar a CAMERA FECHA o trecho aberto (regra do dono, 036) — a selecao some",
+                   (not cam["selecao"]) and (not cam["tocando"]),
+                   "antes=%s depois=%s tocando=%s" % (sel_inicial, cam["selecao"], cam["tocando"]))
 
                 # (b) ZOOM: 24 h -> 1 h (a selecao marcada de novo antes da troca)
                 try:
@@ -467,7 +478,9 @@ def main() -> int:
                 pag.wait_for_timeout(2000)
                 dia = est(pag)
                 print("T009b DIA: %s" % (dia,))
-                ok("T009b. trocar o DIA nao perde a selecao marcada", bool(dia["selecao"]), str(dia["selecao"]))
+                ok("T009b. trocar o DIA FECHA o trecho aberto (regra do dono, 039 — o trecho pertence ao dia) — a selecao some",
+                   (not dia["selecao"]) and (not dia["tocando"]),
+                   "marcada antes=%s depois=%s tocando=%s" % (sel_inicial, dia["selecao"], dia["tocando"]))
                 try:                                            # devolve a tela ao estado do resto da prova
                     pag.click(".lateral .arvore-todas")
                     pag.fill("#hd-de-data", "")

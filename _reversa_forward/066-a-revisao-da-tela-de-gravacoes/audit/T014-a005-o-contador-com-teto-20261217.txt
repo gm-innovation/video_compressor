@@ -1,0 +1,44 @@
+T014 / A005 — O CONTADOR DO DESTAQUE, MEDIDO COM O TETO LIGADO (o achado cai: NAO e' defeito de produto)
+=========================================================================================================
+Data: 17/12/2026   Papel: cliente (web)   Sonda: audit/probe-a005-contador-do-destaque.py (Chromium + API local)
+
+A PERGUNTA
+O A005 dizia: "o contador do destaque nao aparece e nao anda com o tique" (regra do dono, 25/11). A prova
+`tests/e2e-tela-cheia-e-pausa.py` media um destaque com `· sem limite` e cobrava um cronometro. Defeito de
+produto ou cobranca impossivel?
+
+O QUE O PRODUTO PROMETE (codigo, medido)
+`app/app.js:2914` — `const temTeto = !!(minha && minha.termina_em);` e `:2951` —
+`cont.textContent = vivo ? (temTeto ? '· ' + mmss(...) : '· sem limite') : '';`
+com a regra do dono escrita no proprio codigo (`:2910`, 09/12/2026): *"se deixar o teto de transmissao vazio,
+a camera continua transmitindo enquanto a tela estiver aberta"*. O teto e' POR CAMERA e mora em
+`config_bordo.chave='teto_s'` (fonte unica: `ground/api.py:787` `teto_da_camera`).
+
+A MEDICAO (as duas metades, na mesma tela e no mesmo minuto)
+  teto_s = 120 publicado na camera:
+      estado='conectando…'  contagem='· 01:59'        -> o cronometro APARECE
+      4 s depois:                contagem='· 01:55'        -> e ANDA (119 s -> 115 s, <= 120 s do teto)
+      sem erro de JS na tela: []
+  teto_s = 0 (vazio, o cenario da prova antiga):
+      contagem='· sem limite'                              -> o app diz o que a regra manda dizer
+
+VEREDITO: **NAO E' DEFEITO DE PRODUTO — e' LACUNA DE PROVA (o mesmo caso do A001/A002/A003/A004).**
+O produto entrega exatamente o que o dono pediu: com teto, o cronometro aparece e corre no destaque (inclusive
+em tela cheia, que e' o pedido verbatim do dono em 25/11); sem teto, ele nao inventa um tempo que nao existe.
+Quem estava errada era a PROVA: subia a transmissao de uma camera SEM teto e cobrava um cronometro.
+
+O CONSERTO (no `tests/`, onde ele pertence — o produto nao muda uma linha por causa disto)
+`tests/e2e-tela-cheia-e-pausa.py`: entrou o helper `publicar_teto(banco, segundos)` (grava `teto_s` na
+`config_bordo` da camera, o MESMO caminho do produto) chamado antes de subir a transmissao (120 s), e uma
+checagem a mais: "e o numero e' o do TETO desta camera (menor ou igual a 120 s)". O docstring do helper cita a
+regra do dono e a sonda — quem mexer nisso depois sabe por que o teto esta' ali.
+
+A PROVA DEPOIS DO CONSERTO (o MESMO comando, `rc=0`, tudo verde)
+  a CONTAGEM aparece no destaque — · 01:58
+  e o numero e' o do TETO desta camera (menor ou igual a 120 s) — 118 s
+  e ela ANDA (o destaque e' alcancado pelo tick, nao fica congelado) — · 01:58 -> · 01:55
+  OK: a tela cheia leva a contagem junto e a pausa nao encolhe a grade.
+
+SAIDAS CRUAS: audit/brutos/probe-a005-contador-do-destaque-20261217.log (sonda, 22 linhas)
+              audit/brutos/T014-depois-tela-cheia-e-pausa-20261217.log (a prova verde, 37 linhas)
+              audit/brutos/T013-antes-tela-cheia-e-pausa-20261217.log (o MESMO comando, vermelho, antes)

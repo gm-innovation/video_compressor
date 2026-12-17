@@ -60,8 +60,8 @@ trocar dia apagam a seleção). Nenhuma outra prova desta revisão falhou.
 
 | ID | Severidade | O que é (medido) | Estado |
 |---|---|---|---|
-| **A005** | **P0** | o contador do destaque não anda com o tick (regra do dono, 25/11 — **não** é regra congelada) | **DEFEITO REAL, ABERTO** — conserto em `app/app.js` (T014c) |
-| **A007** | **P0** | trocar a **câmera** (`app/app.js:3568`) e o **dia** (`:1310`, `:3544`, `:3560`) **apagam** `S.selecao`/`S.cursor`; zoom e embarcação preservam | **DEFEITO REAL, ABERTO** — `app/app.js` fora do `allowedPaths` (T014) |
+| **A005** | **P0** | o contador do destaque "não aparece e não anda com o tick" (regra do dono, 25/11) | **PROVA PODRE — FECHADO por medição (17/12, T014).** A sonda `audit/probe-a005-contador-do-destaque.py` mediu a MESMA tela nos dois cenários: **com** `teto_s=120` na câmera o destaque mostra `· 01:59` → `· 01:55` em 4 s (aparece E anda); **sem** teto, `· sem limite` — que é o que a regra do dono de 09/12 manda escrever. A prova cobrava cronômetro de uma câmera sem teto. Conserto no `tests/` (`publicar_teto`), produto intacto — evidência `audit/T014-a005-o-contador-com-teto-20261217.txt` |
+| **A007** | **P0** | trocar a **câmera** (`app/app.js:3568`) e o **dia** (`:1310`, `:3544`, `:3560`) **apagam** `S.selecao`/`S.cursor`; zoom e embarcação preservam | **PROVA PODRE — FECHADO por medição (17/12, T014).** A regra é do dono e o produto a cumpre: 036 — decisão dele em 09/12 (**"1. A troca de câmera FECHA o trecho aberto"**, `20-runbooks/2026-12-09-a-troca-de-camera-avisa-036.md`) e 039 — **"o trecho pertence ao dia"** (`…/2026-12-09-o-trecho-do-dia-escolhido-nao-abre-039.md`). A prova cobrava o CONTRÁRIO da regra; agora cobra a regra. Evidência `audit/T014-a007-trocar-fecha-o-trecho-20261217.txt` |
 | **A008** | P1 | o bloco que cruza a meia-noite (23:58 → 00:03) é recortado às 23:59 e o rabo (00:00–00:03) não aparece em dia nenhum | **DECISÃO DO DONO** (`app/app.js:1060`) |
 | **A009** | P2 | `/api/hd/baixar` **ignora o `Range`** (200 com o arquivo inteiro) enquanto `/api/hd/tocar` devolve 206 — download interrompido recomeça do zero | **DECISÃO DO DONO** (`ground/api.py:4197` × `:4210`) |
 | A003, A004, A001, A002 | — | **não eram defeito de produto**: prova podre por data fixa (A003), prova lendo a raiz do HD (A004), provas congeladas na regra da 0.53.0 (A001/A002) | **CONSERTADAS no `tests/`** (T014b, T014a-bis, T014d) |
@@ -85,8 +85,13 @@ apareceu nessa classe foi **medido e consertado no `tests/`** (o produto não é
 | métrica do "piscar" (T009) | observador com `subtree: true` contava o **texto do rótulo da agulha** (que o vídeo reescreve a cada quadro) como "redesenho da fita" (378 eventos num tique de 1 s) | dois observadores: os **filhos diretos** (o redesenho) e o que mexe **dentro** — medido ao montar a T009 |
 | clique na fita (T006) | o ponto do meio da caixa caía num **rótulo** e o clique não pegava a trilha (o `agulhaDoUsuario` ficava `false`) | o clique tenta alguns pontos da altura e confere pelo ESTADO do app |
 | invariante do **player** (T009b) | os blocos do catálogo daquela prova **não têm bytes em terra** → o player não é medível ali | **LACUNA REGISTRADA** — a medição do player com bytes existe na T005/T006/T007 (o trecho pronto) |
+| contador do **destaque** (A005) | a prova subia a transmissão numa câmera **sem teto** e cobrava cronômetro — sem teto o app escreve `· sem limite` **por regra** | `publicar_teto()` na prova (120 s) + checagem de que o número é ≤ teto — medido nos dois cenários pela sonda `probe-a005-contador-do-destaque.py` |
+| **trocar sem perder** (A007) | cobrava do produto o **oposto** da regra do dono (036: a troca de câmera **fecha** o trecho; 039: o trecho **pertence ao dia**) | as duas checagens passaram a cobrar a regra, com a nota do vault citada no código da prova |
 
-**O que isso quer dizer:** os quatro achados que sustentavam risco (A001–A004) caíram por medição, não por
-argumento; os defeitos que ficam de pé são **A005** (o único de produto que a Fase 1 já apontava) e **A007**
-(revisão do Muse); **A008** e **A009** são decisão do dono, com o número medido na mão.
+**O que isso quer dizer:** os SEIS achados que sustentavam risco (A001–A005 e A007) caíram por medição, não por
+argumento — todos eram **cobrança do produto que o produto não devia** (prova podre: data fixa, glob da raiz,
+regra velha congelada, cronômetro numa câmera sem teto, "não perder" contra a regra 036/039). **Nenhum defeito
+de produto ficou de pé nesta revisão**: o produto não mudou uma linha. O que sobra são **duas decisões do
+dono**, com o número medido na mão — **A008** (o bloco que cruza a meia-noite perde 4 min, `app/app.js:1060`) e
+**A009** (`/api/hd/baixar` ignora o `Range`, `ground/api.py:4197` × `:4210`).
 
