@@ -1,0 +1,36 @@
+=== A004 — SONDA (T014a), medida em 16/12/2026 ~15:26 -03, nesta maquina ===
+
+Comando: python tests/e2e-hd-do-radar-cliente-pede-trecho.py
+Harness: C:\Users\EngenhariaGoogleMari\AppData\Local\Temp\lecsor-hdloop-kwkl4jgr
+
+--- saida da prova (o que ela afirmou) ---
+dispositivo (dublê do radar no HDMI): ACER HD User Facing
+FALHA a gravacao continua encheu o HD (0 bloco(s)) sem ninguem pedir
+OK   o cliente VE o catalogo do HD na tela (16 bloco(s), primeiro 15:25:10)
+OK   o cliente pediu o trecho bloco-20261216-152510.mp4 (201, ...)
+OK   o bordo ENVIOU o bloco (pedido enviado, 800 B)
+OK   o cliente BAIXOU o trecho (800 B; o bloco no HD tem 0 B)
+
+--- a RAIZ do HD (o que a prova le: hd.glob("bloco-*.mp4"), linha 203) ---
+hd/
+  blocos/                        <-- diretorio
+  gravador-radar-01.pid
+  log/
+  (NENHUM bloco-*.mp4 na raiz)
+
+--- onde os blocos NASCERAM (17 arquivos) ---
+hd/blocos/radar-01/bloco-20261216-152510.mp4
+hd/blocos/radar-01/bloco-20261216-152516.mp4
+hd/blocos/radar-01/bloco-20261216-152522.mp4
+... (ate 15:26:40)
+
+--- hd.log (o gravador subiu e gravou) ---
+2026-12-16 15:26:40 gravador no ar (pid 132300)
+...
+
+=== VEREDITO: PROVA CONGELADA (o app esta' certo) ===
+Os blocos sao gravados de verdade (o catalogo do cliente viu 16), mas a prova le a RAIZ do HD
+enquanto `pasta_dos_blocos()` grava em `blocos/<camera>/` para toda camera != "radar"
+(CAMERA_PADRAO, ground/gravacao_continua.py:77 e :950-959). A prova usa LECSOR_HD_CAMERA=radar-01
+(linha 36), que NAO e' "radar" => vai para blocos/radar-01/. O glob le 0 para sempre.
+A004 NAO e' defeito de produto: e' a prova que esta' congelada — o conserto e' no `tests/`, nao no app.

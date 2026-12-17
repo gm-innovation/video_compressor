@@ -1,0 +1,38 @@
+VERDE   50s e2e-a-agulha-e-a-selecao-da-fita.py
+VERDE   20s e2e-a-agulha-no-inicio-do-trecho-ao-ciclar.py
+VERDE   23s e2e-a-agulha-no-trecho-e-o-marcador-do-agora.py
+VERMELHO rc=1 16s e2e-a-agulha-onde-eu-clico.py ::   - a agulha NAO voltou para o bloco do video (cursor 1052.000, bloco do video 1052.000)
+VERMELHO rc=1 15s e2e-a-faixa-nao-fecha-o-player-e-o-baixar-do-trecho.py :: FALHARAM (2): o clique na fita NAO troca o trecho que esta' tocando por um bloco sem bytes | o titulo do player continua o mesmo t
+VERDE   24s e2e-a-fita-o-cabecalho-e-as-abas-como-o-print.py
+VERDE   10s e2e-agulha-de-segundo-e-fita-abaixo-do-player.py
+VERDE   16s e2e-a-tela-de-gravacoes-como-o-dono-pediu.py
+VERDE   10s e2e-a-tela-de-gravacoes-igual-ao-mockup.py
+VERDE   58s e2e-a-varredura-da-tela-de-gravacoes.py
+VERDE   58s e2e-gravacao-baixar-e-sair.py
+VERDE   7s e2e-gravacoes-cabe-na-tela.py
+VERMELHO rc=1 58s e2e-gravacoes-por-embarcacao.py ::   - D. a faixa diz o nome da embarcacao escolhida  [[]]
+VERMELHO rc=1 93s e2e-hd-do-radar-cliente-pede-trecho.py :: FALHOU — 1 prova(s): a gravacao continua encheu o HD (0 bloco(s)) sem ninguem pedir
+VERDE   6s e2e-o-baixar-do-trecho-e-o-hd-que-nao-para.py
+VERDE   15s e2e-o-fim-do-trecho-no-ate.py
+VERDE   14s e2e-o-player-nao-vaza-de-tela.py
+VERDE   23s e2e-o-player-no-palco-da-tela-de-gravacoes.py
+VERDE   8s e2e-os-seis-ajustes-da-tela-de-gravacoes.py
+VERDE   27s e2e-pagina-unica-de-gravacoes.py
+VERDE   15s e2e-play-do-trecho-e-seletor-sem-digitar.py
+VERDE   4s e2e-player-se-recupera-do-erro.py
+VERDE   5s e2e-reproducao-continua-sem-travar.py
+VERMELHO rc=1 12s e2e-tela-cheia-e-pausa.py :: FALHOU: 2 prova(s): a CONTAGEM aparece no destaque; e ela ANDA (o destaque e' alcancado pelo tick, nao fica congelado)
+VERDE   8s e2e-tela-do-radar-hd-do-cliente.py
+VERDE   9s e2e-trecho-que-chega-depois.py
+VERDE   1s test-camera-na-fita.py
+VERDE   0s test-fita-continua.py
+VERDE   1s test-intervalo-continuo.py
+VERDE   15s test-o-dez-segundos-atravessa-o-bloco.py
+VERDE   1s test-o-fuso-do-bloco-e-do-dono.py
+VERMELHO rc=1 32s test-o-nome-da-camera-e-a-agulha.py ::   - navigating to "http://127.0.0.1:49975/app/", waiting until "load"
+VERDE   43s test-o-trecho-do-dia-escolhido-nao-abre.py
+VERDE   1s test-o-trecho-vem-da-camera-certa.py
+VERDE   0s test-qualidade-na-fita.py
+VERDE   9s test-selecao-de-qualidade.py
+VERDE   44s test-trecho-1-minuto.py
+VERDE   0s test-trecho-cortado-nao-vira-historico.py

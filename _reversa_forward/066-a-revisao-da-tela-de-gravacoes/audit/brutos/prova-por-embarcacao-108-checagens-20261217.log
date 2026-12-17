@@ -1,0 +1,173 @@
+  ok  F. no Radar ao vivo o seletor do cabecalho esta' a' vista
+  ok  A. e no Radar ao vivo NAO ha' arvore de Gravacoes
+A ARVORE DO OBSERVADOR (FECHADA): {"visivel": true, "empresas": ["▸Armador Exemplo4", "▸LECSOR (interno)1", "▸Outra Empresa1"], "embarcacoes": [], "vazias": [], "abertas": [], "todas": true}
+  ok  A. clicado 'Gravacoes', a arvore esta' a' vista no menu
+  ok  A. as EMPRESAS sao sublinks da arvore  [['▸Armador Exemplo4', '▸LECSOR (interno)1', '▸Outra Empresa1']]
+  ok  A. e a arvore abre FECHADA: nenhuma embarcacao a' vista antes do clique  [[]]
+  ok  A. 'todas as embarcacoes' continua sendo o primeiro link
+CLICADA A EMPRESA 'Outra Empresa': {"visivel": true, "empresas": ["▸Armador Exemplo4", "▸LECSOR (interno)1", "▾Outra Empresa1"], "embarcacoes": ["AHTS Terceiro"], "vazias": [], "abertas": ["Outra Empresa"], "todas": true}
+  ok  A. clicar na empresa abre as embarcacoes DELA  [['AHTS Terceiro']]
+  ok  A. e so' as dela (as outras empresas seguem fechadas)  [['Outra Empresa']]
+  ok  A. clicar de novo FECHA a empresa  [[] / []]
+CLICADA A EMPRESA 'Armador Exemplo': {"visivel": true, "empresas": ["▾Armador Exemplo4", "▸LECSOR (interno)1", "▸Outra Empresa1"], "embarcacoes": ["PSV Exemplo (demo)sem HD publicado", "PSV Exemplo I", "PSV Exemplo II", "PSV Sem HDsem HD publicado"], "vazias": ["PSV Exemplo (demo)sem HD publicado", "PSV Sem HDsem HD publicado"], "abertas": ["Armador Exemplo"], "todas": true}
+  ok  B. a embarcacao SEM HD publicado esta' marcada como tal  [['PSV Exemplo (demo)sem HD publicado', 'PSV Sem HDsem HD publicado']]
+  ok  B. as embarcacoes do armador estao sob a empresa dele  [['PSV Exemplo (demo)sem HD publicado', 'PSV Exemplo I', 'PSV Exemplo II', 'PSV Sem HDsem HD publicado']]
+EM 'TODAS AS EMBARCACOES': {"faixas": 1, "titulos": ["16:05 → 16:11 · 9 bloco(s) de 1 min · 667 kbps · 3 embarcações (PSV Exemplo I, PSV Exemplo II, AHTS Terceiro) · trechos de embarcações diferentes"], "conta": "9 minuto(s) gravado(s) neste dia · 3 embarcações: PSV Exemplo I, PSV Exemplo II, AHTS Terceiro · o HD do barco tem 9 bloco(s)", "camera_escolhida": "radar", "opcoes": ["Câmera FLIR", "Radar de óleo"], "catalogo": ["cam-a-flir:flir:3", "cam-a-radar:radar:3", "cam-b-radar:radar:3", "cam-c-radar:radar:3"]}
+  ok  C. em 'todas' a faixa diz que sao embarcacoes diferentes  [['16:05 → 16:11 · 9 bloco(s) de 1 min · 667 kbps · 3 embarcações (PSV Exemplo I, PSV Exemplo II, AHTS Terceiro) · trechos de embarcações diferentes']]
+  ok  C. em 'todas' a faixa NAO afirma 'costurados sem emenda'  [['16:05 → 16:11 · 9 bloco(s) de 1 min · 667 kbps · 3 embarcações (PSV Exemplo I, PSV Exemplo II, AHTS Terceiro) · trechos de embarcações diferentes']]
+  ok  C. a nota do dia lista as embarcacoes somadas  [9 minuto(s) gravado(s) neste dia · 3 embarcações: PSV Exemplo I, PSV Exemplo II, AHTS Terceiro · o HD do barco tem 9 bloco(s)]
+ESCOLHIDO O 'AHTS Terceiro': {"embarcacoes_no_catalogo": ["AHTS Terceiro"], "titulos": ["16:08 → 16:11 · 3 bloco(s) de 1 min · 667 kbps · AHTS Terceiro · costurados sem emenda"], "opcoes_de_camera": ["Radar de óleo"], "subtitulo": "O radar de óleo e a FLIR no computador de captura — escolha o dia e o minuto. · AHTS Terceiro", "seletor_cabecalho": false, "on": ["AHTS Terceiro"]}
+  ok  D. a linha do tempo e' SO' da embarcacao escolhida  [['AHTS Terceiro']]
+  ok  D. a faixa diz o nome da embarcacao escolhida  [['16:08 → 16:11 · 3 bloco(s) de 1 min · 667 kbps · AHTS Terceiro · costurados sem emenda']]
+  ok  D. a tela diz de qual embarcacao sao as gravacoes  [O radar de óleo e a FLIR no computador de captura — escolha o dia e o minuto. · AHTS Terceiro]
+  ok  D. a arvore marca a embarcacao escolhida  [['AHTS Terceiro']]
+  ok  E. o seletor de camera segue radar/FLIR (o limite do observador)  [['Radar de óleo']]
+  ok  F. o observador NAO tem o seletor do cabecalho em Gravacoes
+  ok  G. 'todas as embarcacoes' volta a somar as 3 que publicaram  [['AHTS Terceiro', 'PSV Exemplo I', 'PSV Exemplo II']]
+  ok  T009b. a fita esta' na tela para marcar o trecho  [{'l': 249, 't': 801.15625, 'w': 1638, 'h': 54}]
+T009b ANTES:  {'selecao': {'de': 504, 'ate': 792}, 'cursor': 504, 'camera': 'radar', 'dia': '2026-12-17', 'tocando': None, 'titulo': 'Reprodução do trecho', 'janela': 1440}
+T009b (o player fica sem medicao aqui: os blocos do catalogo nao tem bytes em terra)
+  ok  T009b. a fita ACEITA a marcacao do trecho (o ponto de partida das trocas)  [{'de': 504, 'ate': 792}]
+T009b CAMERA: {'selecao': None, 'cursor': 538.3, 'camera': 'flir', 'dia': '2026-12-17', 'tocando': None, 'titulo': 'Reprodução do trecho', 'janela': 1440}
+  FALHA  T009b. trocar a CAMERA nao perde a selecao marcada  [antes={'de': 504, 'ate': 792} depois=None]
+T009b ZOOM: {'selecao': {'de': 504, 'ate': 792}, 'cursor': 504, 'camera': 'radar', 'dia': '2026-12-17', 'tocando': None, 'titulo': 'Reprodução do trecho', 'janela': 60}
+  ok  T009b. trocar o ZOOM nao perde a selecao marcada  [{'de': 504, 'ate': 792}]
+T009b EMBARCACAO: {'selecao': {'de': 504, 'ate': 792}, 'cursor': 504, 'camera': 'radar', 'dia': '2026-12-17', 'tocando': None, 'titulo': 'Reprodução do trecho', 'janela': 1440}
+  ok  T009b. trocar a EMBARCACAO nao perde a selecao marcada  [{'de': 504, 'ate': 792}]
+T009b DIA: {'selecao': None, 'cursor': 720, 'camera': 'radar', 'dia': '2026-12-15', 'tocando': None, 'titulo': 'Reprodução do trecho', 'janela': 1440}
+  FALHA  T009b. trocar o DIA nao perde a selecao marcada  [None]
+T009c NO DIA DE ONTEM: {"dia": "2026-12-16", "titulos": ["23:58 → 23:59 · 1 bloco(s) de 1 min · 1200 kbps · AHTS Terceiro · costurados sem emenda"], "arquivos_no_catalogo": ["bloco-20261217-160600.mp4", "bloco-20261217-160700.mp4", "bloco-20261217-160800.mp4", "bloco-20261217-160500.mp4", "bloco-20261217-160600.mp4", "bloco-20261217-160700.mp4", "bloco-20261217-160700.mp4", "bloco-20261217-160800.mp4", "bloco-20261217-160900.mp4", "bloco-20261217-160800.mp4", "bloco-20261217-160900.mp4", "bloco-20261217-161000.mp4", "bloco-20261216-235800.mp4", "bloco-20261217-000100.mp4"], "conta": ""}
+  ok  T009c. no dia de ONTEM aparece o bloco que comecou 23:58 (o dia do `inicio` e' o dono do bloco)  [['23:58 → 23:59 · 1 bloco(s) de 1 min · 1200 kbps · AHTS Terceiro · costurados sem emenda']]
+  ok  T009c. no dia de ONTEM o bloco das 00:01 de HOJE nao invade a fita  [['23:58 → 23:59 · 1 bloco(s) de 1 min · 1200 kbps · AHTS Terceiro · costurados sem emenda']]
+T009c NO DIA DE HOJE: {"dia": "2026-12-17", "titulos": ["00:01 → 00:02 · 1 bloco(s) de 1 min · 1200 kbps · AHTS Terceiro · costurados sem emenda", "16:08 → 16:11 · 3 bloco(s) de 1 min · 667 kbps · AHTS Terceiro · costurados sem emenda"], "arquivos_no_catalogo": ["bloco-20261217-160800.mp4", "bloco-20261217-160900.mp4", "bloco-20261217-161000.mp4", "bloco-20261216-235800.mp4", "bloco-20261217-000100.mp4"], "conta": ""}
+  ok  T009c. no dia de HOJE aparece o bloco das 00:01  [['00:01 → 00:02 · 1 bloco(s) de 1 min · 1200 kbps · AHTS Terceiro · costurados sem emenda', '16:08 → 16:11 · 3 bloco(s) de 1 min · 667 kbps · AHTS Terceiro · costurados sem emenda']]
+  ok  T009c. no dia de HOJE o bloco de ONTEM 23:58 nao invade a fita  [['00:01 → 00:02 · 1 bloco(s) de 1 min · 1200 kbps · AHTS Terceiro · costurados sem emenda', '16:08 → 16:11 · 3 bloco(s) de 1 min · 667 kbps · AHTS Terceiro · costurados sem emenda']]
+T009c (a virada: o bloco que comeca ontem 23:58 e termina hoje 00:03 e' do dia de ONTEM; no dia de HOJE a fita comeca em 00:01 — o vao de 00:00 a 00:01 e' o pedaco do bloco que ficou no dia anterior)
+  ok  T004. a fita esta' na tela com a janela de 24 h para marcar  [{'l': 249, 't': 825.15625, 'w': 1638, 'h': 30, 'janela': 1440}]
+T004 A MARCAÇÃO: {"selecao": {"de": 504.51666666666665, "ate": 505.78333333333336}, "rotulo": "Trecho marcado: 08:24:31 → 08:25:47 (2 min) — sem gravação neste trecho", "cursor": 504.51666666666665, "tem_assistir": true, "assistir_desabilitado": true}
+  ok  T004. o arrasto marcou um trecho na fita  [{'de': 504.51666666666665, 'ate': 505.78333333333336}]
+  ok  T004. a marcação sai no SEGUNDO (nao no minuto cheio): 16:24:31 -> 16:25:47  [de=504.5167 min (30271.0 s) ate=505.7833 min (30347.0 s)]
+  ok  T004. a agulha/clique ficou no SEGUNDO pedido (o de=504 min 31 s)  [504.51666666666665]
+  ok  T004. e a tela diz o TAMANHO certo do trecho (o nº de blocos que cobrem a marcação)  [esperado=2 rotulo=Trecho marcado: 08:24:31 → 08:25:47 (2 min) — sem gravação neste trecho]
+  ok  T004. o rótulo mostra a marcação com os SEGUNDOS (hh:mm:ss), não o minuto cheio  [Trecho marcado: 08:24:31 → 08:25:47 (2 min) — sem gravação neste trecho]
+A EMBARCACAO COM CAMERA COMUM (PSV Exemplo I): {"opcoes_de_camera": ["Câmera FLIR", "Radar de óleo"], "cameras": ["cam-a-flir", "cam-a-radar"]}
+  ok  J. a camera comum NAO chega ao observador (o servidor nao manda)  [['cam-a-flir', 'cam-a-radar']]
+  ok  J. e o seletor de camera NAO oferece a camera comum  [['Câmera FLIR', 'Radar de óleo']]
+  ok  J. mas o radar de oleo e a FLIR da embarcacao continuam la'  [['Câmera FLIR', 'Radar de óleo']]
+  ok  I. de volta ao Radar ao vivo as abas de Gravacoes NAO aparecem
+  ok  I. e o Radar ao vivo continua mostrando a grade (a tela nao ficou vazia)
+O CLIENTE COM 2+ EMBARCACOES, EM GRAVACOES: {"seletor": true, "texto": "3 embarcações ▾", "embarcacoes_no_catalogo": ["PSV Exemplo I", "PSV Exemplo II"], "cameras": ["cam-a-cam1", "cam-a-flir", "cam-a-radar", "cam-b-radar"]}
+  ok  H. o cliente com 2+ embarcacoes TEM o seletor na tela de Gravacoes  [3 embarcações ▾]
+  ok  H. o HD do cliente e' so' o da empresa dele (nao vaza a outra)  [['PSV Exemplo I', 'PSV Exemplo II']]
+  ok  H. o cliente VE a gravacao da CAMERA COMUM (ela e' dele, nao do observador)  [['cam-a-cam1', 'cam-a-flir', 'cam-a-radar', 'cam-b-radar']]
+  ok  H. desmarcar a embarcacao tira os trechos dela da linha do tempo  [['PSV Exemplo I']]
+PEDIDO DO CLIENTE: minha={'status': 201, 'corpo': '{"ok": true, "id": "2ce4bddcf91a9dd8", "recado": "pedido enviado ao PC de captura: o trecho chega em instantes"}'} alheia={'status': 403, 'corpo': '{"erro": "esta camera nao e\' da sua empresa"}'}
+  ok  T009f. o cliente PEDE o trecho do radar da empresa dele (o caminho bom continua bom)  [{'status': 201, 'corpo': '{"ok": true, "id": "2ce4bddcf91a9dd8", "recado": "pedido enviado ao PC de captura: o trecho chega em instantes"}'}]
+  ok  T009f. o cliente NAO PEDE o trecho do radar de OUTRA empresa (403 no PEDIDO, nao so' na lista)  [{'status': 403, 'corpo': '{"erro": "esta camera nao e\' da sua empresa"}'}]
+  ok  T009f. o observador pede o radar de outra empresa (e' o escopo dele)  [{'status': 201, 'corpo': '{"ok": true, "id": "7e3699e5cbb55c3e", "recado": "pedido enviado ao PC de captura: o trecho chega em instantes"}'}]
+O CLIENTE TENTANDO ABRIR O TRECHO DO OUTRO: {'status': 403, 'corpo': '{"erro": "este trecho nao e\' seu"}'}
+  ok  T009f. o cliente NAO abre o trecho pedido por outra pessoa (o id sozinho nao basta)  [{'status': 403, 'corpo': '{"erro": "este trecho nao e\' seu"}'}]
+PEDIDO REPETIDO: 1o=201 2o={'ok': True, 'ja_tinha': True, 'id': 'aa1d8bbb12d622c5', 'recado': "este trecho ja' foi pedido: o PC de captura esta' enviando"}
+  ok  T009d. pedir o MESMO trecho duas vezes NAO cria dois pedidos (o 2o devolve o mesmo id)  [1o={'status': 201, 'corpo': '{"ok": true, "id": "aa1d8bbb12d622c5", "recado": "pedi 2o={'ok': True, 'ja_tinha': True, 'id': 'aa1d8bbb12d622c5', 'recado': "este trecho ja' foi pedido: o PC de captura esta' en]
+PEDIDO EM ERRO: [{'id': 'aa1d8bbb12d622c5', 'estado': 'erro', 'motivo': 'o_bloco_saiu_do_HD_do_bordo', 'arquivo': 'bloco-20261216-090900.mp4', 'ha_segundos': 0}]
+  ok  T009d. o pedido vira 'erro' com o MOTIVO quando o bordo responde com motivo  [[{'id': 'aa1d8bbb12d622c5', 'estado': 'erro', 'motivo': 'o_bloco_saiu_do_HD_do_bordo', 'arquivo': 'bloco-20261216-090900.mp4', 'ha_segundos': 0}]]
+PEDIDO EXPIRADO: limite=600s [{'id': '07e1470395f59e8b', 'estado': 'sem_resposta', 'motivo': "o computador de captura nao respondeu em 10 min — a embarcacao pode estar sem bordo no ar ou o trecho ja' saiu do HD dela", 'arquivo': 'bloco-20261216-091000.mp4', 'ha_segundos': 660}]
+  ok  T009d. o pedido que o bordo nao respondeu vira 'sem_resposta' (nao fica 'chegando...' para sempre)  [[{'id': '07e1470395f59e8b', 'estado': 'sem_resposta', 'motivo': "o computador de captura nao respondeu em 10 min — a embarcacao pode estar sem bordo no ar ou o trecho ja' saiu do HD dela", 'arquivo': 'bloco-20261216-091000.mp4', 'ha_segundos': 660}]]
+  ok  T009d. e a tela sabe dizer POR QUE (o motivo vem escrito)  [[{'id': '07e1470395f59e8b', 'estado': 'sem_resposta', 'motivo': "o computador de captura nao respondeu em 10 min — a embarcacao pode estar sem bordo no ar ou o ]
+  ok  T009d. o pedido expirado NAO e' apagado (historico e auditoria ficam)  [[{'id': '07e1470395f59e8b', 'estado': 'sem_resposta', 'motivo': "o computador de captura nao respondeu em 10 min — a embarcacao pode estar sem bordo no ar ou o ]
+BLOCO ILEGIVEL (mp4 cortado): 200 {'ok': True, 'id': '2595745aaade4675', 'estado': 'erro', 'bytes': 72, 'motivo': 'o trecho chegou cortado (o bloco ainda estava sendo gravado)'}
+  ok  T009e. o trecho CORTADO nao vira trecho pronto (a terra recusa e diz por que)  [{'ok': True, 'id': '2595745aaade4675', 'estado': 'erro', 'bytes': 72, 'motivo': 'o trecho chegou cortado (o bloco ainda estava sendo gravado)'}]
+  ok  T009e. e o pedido do bloco ilegivel fica em 'erro' (nunca em 'enviado')  [[{'id': '2595745aaade4675', 'estado': 'erro', 'motivo': 'o trecho chegou cortado (o bloco ainda estava sendo gravado)', 'arquivo': 'bloco-20261216-120000.mp4', 'ha_segundos': 0}]]
+O BLOCO ILEGIVEL NA MAO DO CLIENTE: {'baixar': 404, 'tocar': 409, 'recado': '{"erro": "o trecho chegou cortado (o bloco ainda estava sendo gravado)"}'}
+  ok  T009e. o bloco ilegivel NAO e' baixavel (nao vira um arquivo ruim na mao do cliente)  [{'baixar': 404, 'tocar': 409, 'recado': '{"erro": "o trecho chegou cortado (o bloco ainda estava sendo gravado)"}'}]
+  ok  T009e. e o player tambem recusa o bloco ilegivel, com o motivo escrito  [{'baixar': 404, 'tocar': 409, 'recado': '{"erro": "o trecho chegou cortado (o bloco ainda estava sendo gravado)"}'}]
+O TRECHO QUE AINDA ESTA' CHEGANDO: {'status': 404, 'recado': '{"erro": "trecho nao esta\' pronto em terra"}'}
+  ok  T009e. o trecho que ainda esta' chegando NAO e' baixavel (nada de arquivo pela metade)  [{'status': 404, 'recado': '{"erro": "trecho nao esta\' pronto em terra"}'}]
+O TRECHO INTEIRO (36 B): 200 {'ok': True, 'id': '0ace78c10f3038a5', 'estado': 'enviado', 'bytes': 36}
+  ok  T009e. o trecho INTEIRO e' aceito e o pedido fica 'enviado' (o caminho bom continua bom)  [{'ok': True, 'id': '0ace78c10f3038a5', 'estado': 'enviado', 'bytes': 36}]
+DOWNLOAD PARCIAL: {'baixar_tudo': 200, 'bytes_tudo': 36, 'baixar_parcial': 200, 'bytes_baixar_parcial': 36, 'faixa': '', 'tocar': 206, 'bytes_tocar': 16}
+  ok  T009e. o cliente BAIXA o trecho pronto inteiro  [{'baixar_tudo': 200, 'bytes_tudo': 36, 'baixar_parcial': 200, 'bytes_baixar_parcial': 36, 'faixa': '', 'tocar': 206, 'bytes_tocar': 16}]
+  ok  T009e. o PLAYER entrega o PEDACO pedido (Range/206: a barra do tempo avanca sem baixar tudo)  [{'baixar_tudo': 200, 'bytes_tudo': 36, 'baixar_parcial': 200, 'bytes_baixar_parcial': 36, 'faixa': '', 'tocar': 206, 'bytes_tocar': 16}]
+  ok  T009e. e o BAIXAR entrega o trecho inteiro mesmo com um Range pedido (sem download parcial)  [status=200 bytes=36 faixa=]
+T009g ANTES DO REFRESH: {'terra': {'estado': 'enviado', 'motivo': '', 'bytes': 36}, 'tela': None, 'em_voo': 0, 'em_voo_terra': 2}
+  ok  T009g. partimos com o trecho PRONTO na terra (o pedido existe e o arquivo esta' la')  [{'terra': {'estado': 'enviado', 'motivo': '', 'bytes': 36}, 'tela': None, 'em_voo': 0, 'em_voo_terra': 2}]
+T009g DEPOIS DO REFRESH: {'terra': {'estado': 'enviado', 'motivo': '', 'bytes': 36}, 'tela': {'estado': 'enviado', 'motivo': ''}, 'em_voo': 2, 'em_voo_terra': 2}
+  ok  T009g. o PEDIDO sobrevive ao refresh no meio do download (o estado mora no servidor)  [antes={'estado': 'enviado', 'motivo': '', 'bytes': 36} depois={'estado': 'enviado', 'motivo': '', 'bytes': 36}]
+  ok  T009g. e a TELA volta a enxergar o pedido depois do refresh (nao some do historico)  [{'estado': 'enviado', 'motivo': ''}]
+  ok  T009g. depois do refresh a TELA e a TERRA contam os MESMOS pedidos em voo (a tela sincroniza)  [tela=2 terra=2 (antes do refresh a tela tinha 0)]
+T009g O DOWNLOAD REFEITO: {'status': 200, 'bytes': 36}
+  ok  T009g. o download refeito depois do refresh vem INTEIRO (o abort nao deixou arquivo pela metade)  [{'status': 200, 'bytes': 36}]
+O CUSTO REAL DO PEDIDO: {"bytes_da_consulta": 3146, "pedidos": 6, "por_estado": {"enviado": 1, "erro": 2, "pedido": 2, "sem_resposta": 1}, "bytes_enviados": 36, "bytes_dos_que_nao_chegaram": 0, "blocos_no_catalogo": 3}
+  ok  T009h. a prova fez pedidos e TODOS os estados sao os previstos (nenhum estado inventado)  [{'enviado': 1, 'erro': 2, 'pedido': 2, 'sem_resposta': 1}]
+  ok  T009h. o pedido que NAO chegou custa ZERO byte (nenhum trafego desperdicado)  [os que nao chegaram somam 0 B (de 6 pedido(s))]
+  ok  T009h. o pedido que chegou custa O BLOCO, nao o acervo (36 B de 1 bloco, nao os 14 do catalogo)  [enviados=36 B x blocos=3]
+  ok  T009h. e o ACOMPANHAMENTO (o que a tela polla) custa menos que UM trecho por consulta  [3146 B por consulta]
+T009h (leitura do custo: 6 pedido(s) — {"enviado": 1, "erro": 2, "pedido": 2, "sem_resposta": 1}; trafego dos trechos que chegaram: 36 B; cada consulta de acompanhamento: 3146 B) — um pedido que morre nao custa trafego, e um pedido que chega custa o BLOCO e nao o acervo.
+T005 O BLOCO DO CATALOGO DO CLIENTE: {'camera_id': 'cam-a-radar', 'arquivo': 'bloco-20261217-160500.mp4', 'inicio': '2026-12-17T16:05:00Z', 'bytes': 5000000}
+  ok  T005. a tela do cliente tem um bloco de verdade no catalogo para pedir  [{'camera_id': 'cam-a-radar', 'arquivo': 'bloco-20261217-160500.mp4', 'inicio': '2026-12-17T16:05:00Z', 'bytes': 5000000}]
+T005 O PEDIDO DO TRECHO: {'status': 201, 'corpo': '{"ok": true, "id": "5f7bbbacf0f03baa", "recado": "pedido enviado ao PC de captura: o trecho chega em instantes"}'}
+T005 SEM O ARQUIVO: {'tem_link': True, 'href': '', 'aria_disabled': 'true', 'texto': 'baixar o trecho (1 min) — aguardando o barco', 'tocando': 'bloco-20261217-160500.mp4'}
+  ok  T005. sem o arquivo em terra o link do player NAO tem href (nao da' para baixar o que nao existe)  [{'tem_link': True, 'href': '', 'aria_disabled': 'true', 'texto': 'baixar o trecho (1 min) — aguardando o barco', 'tocando': 'bloco-20261217-160500.mp4'}]
+  ok  T005. e o link AVISA que esta' esperando o barco (nao fica mudo)  [baixar o trecho (1 min) — aguardando o barco]
+T005 O BAIXAR SEM O ARQUIVO: {'status': 404, 'corpo': '{"erro": "trecho nao esta\' pronto em terra"}'}
+  ok  T005. e a rota responde 404 'trecho nao esta' pronto em terra' (o servidor tambem nao entrega)  [{'status': 404, 'corpo': '{"erro": "trecho nao esta\' pronto em terra"}'}]
+T005 O BORDO MANDOU O BLOCO: 200 {'ok': True, 'id': '5f7bbbacf0f03baa', 'estado': 'enviado', 'bytes': 36}
+T005 COM O ARQUIVO: {'tem_link': True, 'href': '/api/hd/baixar?id=5f7bbbacf0f03baa', 'aria_disabled': '', 'texto': 'baixar o trecho (1 min)', 'tocando': 'bloco-20261217-160500.mp4'}
+  ok  T005. com o arquivo em terra o link SAI com o href do baixar  [{'tem_link': True, 'href': '/api/hd/baixar?id=5f7bbbacf0f03baa', 'aria_disabled': '', 'texto': 'baixar o trecho (1 min)', 'tocando': 'bloco-20261217-160500.mp4'}]
+  ok  T005. e o href aponta para O PEDIDO daquele trecho (nao para outro)  [href=/api/hd/baixar?id=5f7bbbacf0f03baa id=5f7bbbacf0f03baa]
+T005 O DOWNLOAD PELO LINK DA TELA: {'status': 200, 'bytes': 36}
+  ok  T005. e o link da propria tela entrega o arquivo (200, o bloco inteiro)  [{'status': 200, 'bytes': 36}]
+T006 COM O TRECHO ABERTO (a agulha e' do FILME): {'cursor': 539.9833333333333, 'agulha_do_usuario': False, 'esquerda': '84.9167%', 'rotulo': '08:59:59', 'janela': 20, 'ini': 523, 'tocando': 'bloco-20261217-160500.mp4', 'tela': 'gravacoes'}
+  ok  T006. aberto o trecho, a agulha e' do FILME (o bloco trocou: `agulhaDoUsuario` cai)  [{'cursor': 539.9833333333333, 'agulha_do_usuario': False, 'esquerda': '84.9167%', 'rotulo': '08:59:59', 'janela': 20, 'ini': 523, 'tocando': 'bloco-20261217-160500.mp4', 'tela': 'gravacoes'}]
+T006 o clique pegou a trilha a 50% da altura
+T006 DEPOIS DO CLIQUE (a agulha e' do USUARIO): {'cursor': 535.4, 'agulha_do_usuario': True, 'esquerda': '62%', 'rotulo': '08:55:24', 'janela': 20, 'ini': 523, 'tocando': 'bloco-20261217-160500.mp4', 'tela': 'gravacoes'}
+  ok  T006. o clique leva a agulha ONDE se clicou (no SEGUNDO, nao no minuto do lado)  [clicou em 32124.0 s da fita (535.4000 min), a agulha foi para 535.4000 min]
+  ok  T006. e a agulha passa a ser do USUARIO (`agulhaDoUsuario` = true)  [True]
+  ok  T006. o DESENHO da agulha (`#ldd-cursor`) esta' na posicao do cursor  [left=62% esperado=62.00%]
+  ok  T006. e o balao da agulha conta o SEGUNDO clicado  [balao=08:55:24 cursor=08:55:24]
+T006 O QUADRO DO VIDEO: {'antes': 535.4, 'depois': 535.4, 'agulha_do_usuario': True}
+  ok  T006. o desenho do VIDEO nao sobrescreve `S.cursor` (o quadro passa e a agulha fica)  [{'antes': 535.4, 'depois': 535.4, 'agulha_do_usuario': True}]
+T007 SEM O BORDO MANDAR NADA: {'status': 409, 'bytes': 77, 'cr': '', 'corpo': '{"erro": "o trecho ainda nao comecou a chegar do bordo", "estado": "pedindo"}'}
+  ok  T007. com o arquivo em 0 byte a rota do play responde 409 (nao um corpo vazio que gruda erro)  [{'status': 409, 'bytes': 77, 'cr': '', 'corpo': '{"erro": "o trecho ainda nao comecou a chegar do bordo", "estado": "pedindo"}'}]
+T007 O CLIENTE COM O TRECHO DE 0 BYTE: {'tem_bytes': False, 'arquivos': ['bloco-20261217-160500.mp4', ''], 'tocando': 'bloco-20261216-163000.mp4'}
+  ok  T007. e a tela NAO monta <video> para um trecho de 0 byte (o erro pegajoso nao nasce)  [{'tem_bytes': False, 'arquivos': ['bloco-20261217-160500.mp4', ''], 'tocando': 'bloco-20261216-163000.mp4'}]
+T007 O BLOCO ENQUANTO CHEGA (tamanho servido por leitura): [{'status': 206, 'tamanho': 1048576, 'em': 0.02}, {'status': 206, 'tamanho': 1048576, 'em': 0.23}, {'status': 206, 'tamanho': 2097152, 'em': 0.45}, {'status': 206, 'tamanho': 2097152, 'em': 0.67}, {'status': 206, 'tamanho': 3000044, 'em': 0.89}]
+T007 ... e o fim do envio: 200 b'{"ok": true, "id": "ee066d0e748e7442", "estado": "enviado", "bytes": 3000044}'
+  ok  T007. o trecho QUE AINDA CHEGA ja' da' play (206 no meio do envio, com o prefixo em terra)  [[{'status': 206, 'tamanho': 1048576, 'em': 0.02}, {'status': 206, 'tamanho': 1048576, 'em': 0.23}, {'status': 206, 'tamanho': 2097152, 'em': 0.45}, {'status': 206, 'tamanho': 2097152, 'em': 0.67}, {'status': 206, 'tamanho': 3000044, 'em': 0.89}]]
+  ok  T007. e o arquivo CRESCE enquanto o bordo manda (a tela le' tamanhos diferentes)  [leituras: [1048576, 1048576, 2097152, 2097152, 3000044]]
+T007 DEPOIS DO ENVIO INTEIRO: {'status': 206, 'bytes': 16, 'cr': 'bytes 0-15/3000044', 'corpo': ''}
+  ok  T007. terminado o envio, o play entrega o bloco inteiro (206 do comeco, 3 MB)  [{'status': 206, 'bytes': 16, 'cr': 'bytes 0-15/3000044', 'corpo': ''}]
+T007 A URL DO TRECHO: {'u': '/api/hd/tocar?id=ee066d0e748e7442&q=3000044', 'u2': '/api/hd/tocar?id=ee066d0e748e7442&q=3000044&t=1', 'contadas': 2}
+  ok  T007. a URL do play leva o pedido e o quanto ja' chegou (`q=<bytes>`)  [/api/hd/tocar?id=ee066d0e748e7442&q=3000044]
+  ok  T007. e a RE-MONTAGEM muda a URL (o cache-buster `t`), que e' como o player sai do erro  [{'u': '/api/hd/tocar?id=ee066d0e748e7442&q=3000044', 'u2': '/api/hd/tocar?id=ee066d0e748e7442&q=3000044&t=1', 'contadas': 2}]
+  ok  T007. o proprio app JA' contou a re-montagem do bloco que nao abre (`TENTATIVAS` >= 1)  [TENTATIVAS=2]
+T008 A CAMERA EM FOCO NA TELA: {"tipo": "camera", "camera_id": "cam-a-cam1", "emb": "emb-a", "resumo": {"camera": "camera", "camera_rotulo": "Câmera 1", "blocos": 3}}
+T008 O CATALOGO DO TESTE (5 blocos, 2026-12-17T08:44:00Z..2026-12-17T08:46:00Z cobrindo e ['2026-12-17T08:49:00Z', '2026-12-17T08:50:00Z'] DEPOIS do `ate`): 200 {'ok': True, 'camera_id': 'cam-a-cam1', 'blocos': 5, 'dias': 0}
+  ok  T008. o catalogo de teste ficou com blocos ANTES e DEPOIS do `ate` (a prova tem como ver a invasao)  [{'ok': True, 'camera_id': 'cam-a-cam1', 'blocos': 5, 'dias': 0}]
+T008 O QUE A TELA TEM CARREGADO: {"dia": "2026-12-17", "campo_data": "2026-12-17", "camera": "camera", "janela": 20, "fita_ini": 523, "fita_janela": 20, "no_hd": [{"cam": "cam-a-cam1", "blocos": ["2026-12-17T08:44:00Z", "2026-12-17T08:45:00Z", "2026-12-17T08:46:00Z", "2026-12-17T08:49:00Z", "2026-12-17T08:50:00Z"]}, {"cam": "cam-a-flir", "blocos": ["2026-12-17T16:06:00Z", "2026-12-17T16:07:00Z", "2026-12-17T16:08:00Z"]}, {"cam": "cam-a-radar", "blocos": ["2026-12-17T16:05:00Z", "2026-12-17T16:06:00Z", "2026-12-17T16:07:00Z"]}, {"cam": "cam-b-radar", "blocos": ["2026-12-17T16:07:00Z", "2026-12-17T16:08:00Z", "2026-12-17T16:09:00Z"]}], "do_dia": ["2026-12-17T08:44:00Z", "2026-12-17T08:45:00Z", "2026-12-17T08:46:00Z", "2026-12-17T08:49:00Z", "2026-12-17T08:50:00Z"]}
+T008 A MARCACAO: {"selecao": {"de": 524.5, "ate": 526.5}, "rotulo": "Trecho marcado: 08:44:30 → 08:46:30 (3 min)", "botoes": ["assistir dali", "baixar o trecho (3 min)", "limpar"], "minutos_do_app": 3}
+  ok  T008. o arrasto marcou o trecho de teste na fita  [{'de': 524.5, 'ate': 526.5}]
+  ok  T008. o rotulo e o botao contam o trecho MARCADO (3 min), nao a distancia ate' o agora  [rotulo=Trecho marcado: 08:44:30 → 08:46:30 (3 min) botoes=['assistir dali', 'baixar o trecho (3 min)', 'limpar']]
+T008 O INTERVALO PEDIDO PELA TELA: {"de": "2026-12-17T08:44:00Z", "camera_id": "cam-a-cam1", "minutos": 3, "dia": "2026-12-17", "ok": true, "chave": "d76b0276a90751ad", "total": 3, "prontos": 0, "faltando": 3, "erros": [], "pronto": false}
+  ok  T008. o pedido fecha no `ate` marcado (os minutos sao os do trecho, nao os 16 ate' o agora)  [minutos pedidos=3 (marcados=3, ate' o agora=16)]
+T008 O CATALOGO (5 blocos) E OS QUE CAEM NO INTERVALO (3): ['2026-12-17T08:44:00Z', '2026-12-17T08:45:00Z', '2026-12-17T08:46:00Z', '2026-12-17T08:49:00Z', '2026-12-17T08:50:00Z']
+  ok  T008. o pedido leva SO' os blocos que cobrem o trecho marcado  [{'de': '2026-12-17T08:44:00Z', 'camera_id': 'cam-a-cam1', 'minutos': 3, 'dia': '2026-12-17', 'ok': True, 'chave': 'd76b0276a90751ad', 'total': 3, 'prontos': 0, 'faltando': 3, 'erro]
+  ok  T008. os blocos DEPOIS do `ate` ficaram FORA (o agora nao invadiu o pedido)  [fora=['2026-12-17T08:49:00Z', '2026-12-17T08:50:00Z'] dentro=['2026-12-17T08:44:00Z', '2026-12-17T08:45:00Z', '2026-12-17T08:46:00Z']]
+T008 CONTROLE (o mesmo `de` com minutos maiores): {'status': 200, 'total': 5, 'minutos': 7, 'erro': ''}
+  ok  T008. CONTROLE: com minutos maiores os blocos de fora ENTRAM (eles existem; so' nao invadem)  [{'status': 200, 'total': 5, 'minutos': 7, 'erro': ''}]
+T009 O CLIENTE EM 1920x940: {'largo': 1600, 'alto': 900, 'estoura': 0, 'doc': 1600, 'visivel': 1600, 'campo': {'l': 249, 't': 785, 'w': 1318, 'h': 30}}
+  ok  T009. a tela NAO estoura a largura (o corpo nao rola para o lado)  [scrollWidth=1600 clientWidth=1600]
+  ok  T009. e a fita CABE na tela (dentro da janela, com altura de verdade)  [{'l': 249, 't': 785, 'w': 1318, 'h': 30}]
+T009 O CLIENTE EM 1024x768: {'largo': 1024, 'alto': 768, 'estoura': 0, 'doc': 1024, 'visivel': 1024, 'campo': {'l': 249, 't': 653, 'w': 742, 'h': 30}}
+  ok  T009. em 1024x768 a tela tambem nao estoura e a fita continua dentro da janela  [{'largo': 1024, 'alto': 768, 'estoura': 0, 'doc': 1024, 'visivel': 1024, 'campo': {'l': 249, 't': 653, 'w': 742, 'h': 30}}]
+T009 9 s DE TIQUES (o 'agora' anda de 1 em 1 s): {'filhos': 0, 'internos': 378, 'marcador': 8}
+  ok  T009. o tique do 'agora' move o marcador (o 1 s dele roda)  [{'filhos': 0, 'internos': 378, 'marcador': 8}]
+  ok  T009. e NAO redesenha a fita (o piscar nao vem do tique)  [{'filhos': 0, 'internos': 378, 'marcador': 8}]
+T009 A TELA CHEIA DO PLAYER: {'tem_botao': True, 'cheio': True, 'alvo': 'hd-janela-player', 'tem_fita': True}
+  ok  T009. o player tem o botao de TELA CHEIA e ele entra mesmo (o navegador confirma)  [{'tem_botao': True, 'cheio': True, 'alvo': 'hd-janela-player', 'tem_fita': True}]
+T009 7 s COM O PLAYER ABERTO E PEDIDO VIVO (relogio de 3 s): {'filhos': 0, 'internos': 189, 'marcador': 7}
+  ok  T009. com o player aberto e pedido vivo a FITA tambem nao e' redesenhada (o piscar nao e' a fita)  [filhos=0 internos=189 (o que mexe dentro da fita e' o rotulo da agulha, que o video reescreve a cada quadro)]
+
+2 FALHA(S) de 108 checagens:
+  - T009b. trocar a CAMERA nao perde a selecao marcada  [antes={'de': 504, 'ate': 792} depois=None]
+  - T009b. trocar o DIA nao perde a selecao marcada  [None]

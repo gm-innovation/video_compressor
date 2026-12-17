@@ -5,7 +5,10 @@
 
 ## Fase 1 — o mapa da suíte da tela (38 provas: 32 verdes, 6 vermelhos)
 
-Artefatos brutos: `scratch/066/fase1-resumo.txt` (o mapa), `scratch/066/fase1-resultado.txt` (prova por prova, com o tempo de cada uma).
+Artefatos brutos (cópias versionadas desde a T012, 17/12): `audit/brutos/fase1-resumo.txt` (o mapa),
+`audit/brutos/fase1-resultado.txt` (prova por prova, com o tempo de cada uma), `audit/brutos/fase1-vermelhos.txt`
+e o script que os gera, `audit/brutos/rodar-fase1.sh` — ver `audit/LEIA-OS-ARTEFATOS.md`. As capturas do round
+estão em `audit/brutos/capturas/`.
 
 **A classificação é MEDIDA, não suposta:** `app/app.js`, `app/index.html` e `ground/api.py` — os três arquivos que as 6 provas vermelhas exercitam — têm **0 linhas de diff** entre `d3a1de5` (o pacote instalado nos dois lados) e o `HEAD` (`git diff d3a1de5..HEAD -- <arquivo> | wc -l` = 0 nos três). A única mudança da rodada anterior é `ground/ingestao.py` (o BUG-EXPA) + o `VERSION`/`package.json` do bump. **Logo: os 6 vermelhos são PRÉ-EXISTENTES** — nenhum deles foi introduzido pela 066 (que ainda não mexeu em código nenhum).
 

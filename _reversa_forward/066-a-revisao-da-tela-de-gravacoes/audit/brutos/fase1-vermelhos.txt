@@ -1,0 +1,6 @@
+VERMELHO rc=1 16s e2e-a-agulha-onde-eu-clico.py ::   - o player NAO trocou de bloco no clique (o bloco B nao tinha bytes) — tocando=bloco-20261215-174400.mp4   - a agulha NAO voltou para o bloco do video (cur
+VERMELHO rc=1 15s e2e-a-faixa-nao-fecha-o-player-e-o-baixar-do-trecho.py ::  FALHARAM (2): o clique na fita NAO troca o trecho que esta' tocando por um bloco sem bytes | o titulo do player continua o mesmo trecho
+VERMELHO rc=1 59s e2e-gravacoes-por-embarcacao.py ::   - C. a nota do dia lista as embarcacoes somadas  [nenhum minuto gravado neste dia · o HD do barco tem 9 bloco(s)]   - D. a faixa diz o nome da embarcacao es
+VERMELHO rc=1 95s e2e-hd-do-radar-cliente-pede-trecho.py ::  FALHOU — 1 prova(s): a gravacao continua encheu o HD (0 bloco(s)) sem ninguem pedir
+VERMELHO rc=1 11s e2e-tela-cheia-e-pausa.py ::  FALHOU: 2 prova(s): a CONTAGEM aparece no destaque; e ela ANDA (o destaque e' alcancado pelo tick, nao fica congelado)
+VERDE   23s test-o-nome-da-camera-e-a-agulha.py
