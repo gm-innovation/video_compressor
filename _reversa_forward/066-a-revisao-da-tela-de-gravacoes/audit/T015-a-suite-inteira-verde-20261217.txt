@@ -1,0 +1,31 @@
+T015 / T016 / T018 — A PROVA VERDE DEPOIS E A SUÍTE INTEIRA COMPARADA (antes × depois, prova por prova)
+==========================================================================================================
+Data: 17/12/2026 (a rodada da suíte fechou 09:31:06)   Comando: bash audit/brutos/rodar-fase1.sh (as MESMAS 38 provas da Fase 1)
+
+O PLACAR (lido da saída da suíte, não contado à mão)
+  ANTES  (Fase 1, 15/12): TOTAL=38  VERDES=32  VERMELHOS=6
+  DEPOIS (17/12)        : TOTAL=38  VERDES=38  VERMELHOS=0      <- `scratch/066/fase1-resumo.txt`
+  VERDE QUE VIROU VERMELHO: **NENHUM** (a comparação é feita por nome de prova, não por olho)
+
+AS 6 PROVAS QUE VIRARAM (as 6 vermelhas da Fase 1 — nenhuma outra mudou de estado)
+  e2e-a-agulha-onde-eu-clico.py                        (16 s)  → a prova congelada na regra 0.49.0 (A001/A002)
+  e2e-a-faixa-nao-fecha-o-player-e-o-baixar-do-trecho.py (16 s) → idem (a mesma regra velha)
+  e2e-gravacoes-por-embarcacao.py                     (166 s)  → a prova do Muse: data fixa (A003), glob da raiz (A004) e a cobrança contra a regra 036/039 (A007)
+  e2e-hd-do-radar-cliente-pede-trecho.py               (14 s)  → o glob da RAIZ do HD em vez de `blocos/<camera>/` (A004)
+  e2e-tela-cheia-e-pausa.py                            (12 s)  → o cronômetro cobrado de uma câmera SEM teto (A005)
+  test-o-nome-da-camera-e-a-agulha.py                  (23 s)  → idem (A001/A002, a regra velha da agulha)
+
+A PROVA DA TELA DE GRAVAÇÕES, ELA MESMA (o objeto desta revisão)
+  e2e-gravacoes-por-embarcacao.py: **166 s, VERDE** — com o bloco T009b corrigido, as 108 checagens passam e as
+  2 falhas que sobravam (as do A007) não existem mais: elas cobravam do produto o CONTRÁRIO da regra do dono.
+  Antes desta revisão essa prova não tinha nem o bloco T005–T009 (nasceu com 80 checagens; hoje tem 108).
+
+O QUE A COMPARAÇÃO PROVA (e o que ela não prova)
+  Prova: nenhuma prova que era verde virou vermelha em nenhum momento da revisão — o trabalho foi todo em
+  `tests/` e nenhuma linha de produto (`app/app.js`, `ground/api.py`) foi tocada (ver `git log` da rodada).
+  NÃO prova: a rede real do bordo e o HD de 3,7 MB da VPS — as 38 provas são de harness local (Chromium +
+  API + SQLite próprios). A rede real já foi medida nas rodadas 036/039 e nas sondas desta revisão.
+
+ARTEFATOS CRUS: audit/brutos/T015-suíte-inteira-resumo-20261217.txt (o placar)
+                audit/brutos/T015-suíte-inteira-resultado-20261217.txt (prova por prova, com o tempo)
+                audit/brutos/T015-suíte-inteira-log-20261217.log (a saída completa)

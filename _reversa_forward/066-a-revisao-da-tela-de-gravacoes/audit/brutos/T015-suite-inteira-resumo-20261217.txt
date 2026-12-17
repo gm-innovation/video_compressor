@@ -1,0 +1,41 @@
+=== 066 Fase 1 — a suite da tela de Gravacoes ===
+TOTAL=38 VERDES=38 VERMELHOS=0  (17/12/2026 09:31:06)
+--- prova por prova ---
+VERDE   53s e2e-a-agulha-e-a-selecao-da-fita.py
+VERDE   20s e2e-a-agulha-no-inicio-do-trecho-ao-ciclar.py
+VERDE   23s e2e-a-agulha-no-trecho-e-o-marcador-do-agora.py
+VERDE   16s e2e-a-agulha-onde-eu-clico.py
+VERDE   16s e2e-a-faixa-nao-fecha-o-player-e-o-baixar-do-trecho.py
+VERDE   24s e2e-a-fita-o-cabecalho-e-as-abas-como-o-print.py
+VERDE   10s e2e-agulha-de-segundo-e-fita-abaixo-do-player.py
+VERDE   17s e2e-a-tela-de-gravacoes-como-o-dono-pediu.py
+VERDE   10s e2e-a-tela-de-gravacoes-igual-ao-mockup.py
+VERDE   58s e2e-a-varredura-da-tela-de-gravacoes.py
+VERDE   58s e2e-gravacao-baixar-e-sair.py
+VERDE   8s e2e-gravacoes-cabe-na-tela.py
+VERDE   166s e2e-gravacoes-por-embarcacao.py
+VERDE   14s e2e-hd-do-radar-cliente-pede-trecho.py
+VERDE   6s e2e-o-baixar-do-trecho-e-o-hd-que-nao-para.py
+VERDE   15s e2e-o-fim-do-trecho-no-ate.py
+VERDE   14s e2e-o-player-nao-vaza-de-tela.py
+VERDE   23s e2e-o-player-no-palco-da-tela-de-gravacoes.py
+VERDE   8s e2e-os-seis-ajustes-da-tela-de-gravacoes.py
+VERDE   28s e2e-pagina-unica-de-gravacoes.py
+VERDE   16s e2e-play-do-trecho-e-seletor-sem-digitar.py
+VERDE   4s e2e-player-se-recupera-do-erro.py
+VERDE   5s e2e-reproducao-continua-sem-travar.py
+VERDE   12s e2e-tela-cheia-e-pausa.py
+VERDE   9s e2e-tela-do-radar-hd-do-cliente.py
+VERDE   9s e2e-trecho-que-chega-depois.py
+VERDE   1s test-camera-na-fita.py
+VERDE   0s test-fita-continua.py
+VERDE   1s test-intervalo-continuo.py
+VERDE   15s test-o-dez-segundos-atravessa-o-bloco.py
+VERDE   1s test-o-fuso-do-bloco-e-do-dono.py
+VERDE   23s test-o-nome-da-camera-e-a-agulha.py
+VERDE   14s test-o-trecho-do-dia-escolhido-nao-abre.py
+VERDE   1s test-o-trecho-vem-da-camera-certa.py
+VERDE   0s test-qualidade-na-fita.py
+VERDE   10s test-selecao-de-qualidade.py
+VERDE   44s test-trecho-1-minuto.py
+VERDE   1s test-trecho-cortado-nao-vira-historico.py
