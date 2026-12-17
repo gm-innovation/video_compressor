@@ -1,6 +1,6 @@
-# 067 — Ações (Fases 1 a 4: T001-T036)
+# 067 — Ações (Fases 1 a 4 fechadas · Fase 5 pedida: T001-T043)
 
-**Resumo:** 43 ações no total · 5 fases · Fase 1: schema + motor + prova (T001-T003) · Fase 2: visão /admin provada em navegador real (T004-T015) · Fase 3: alertas no dashboard provados em navegador real (T016-T025) · Fase 4: auto-reparo e sincronização bordo↔terra provados no fio (T026-T036)
+**Resumo:** 43 ações no total · 5 fases · Fase 1: schema + motor + prova (T001-T003) · Fase 2: visão /admin provada em navegador real (T004-T015) · Fase 3: alertas no dashboard provados em navegador real (T016-T025) · Fase 4: auto-reparo e sincronização bordo↔terra provados no fio (T026-T036) · Fase 5: hooks provados no pacote (T037-T042); T043 = aceite no bordo real, depende da liberação do gate
 **Dependências:** T001 → T002 (o motor precisa do schema) · T003 depende de T001+T002
 **Gate Reversa:** `allowLegacyEdits=false` — tudo em `_reversa_forward/067-*/`
 (no repositório o gate ainda está `allowLegacyEdits: true`; a correção e a liberação de `allowedPaths` por fase são ato do dono — Alexandre)
@@ -60,8 +60,25 @@
 
 ## Fase 5 — Integração + aceite (T037-T043)
 
-Ver `roadmap.md` para a lista completa. (Depende da liberação do gate pelo dono:
-`allowLegacyEdits=false` + `allowedPaths` exatos por fase — ainda não liberado.)
+| ID | Ação | Onde | Fase | Prio | Feito |
+|---|---|---|---|---|---|
+| T037 | Hook em `transmissoes` | `_reversa_forward/067-*/hooks.py` | 5 | P0 | [X] MEDIDO 17/12/2026 (hook_transmissao no pacote, provado por test-hooks.py: insert→pedida, update→no_ar, estados finais, batimento não muda estado; 21 pontos de chamada conferidos linha a linha em ground/api.py) → audit/PEDIDO-DE-LIBERACAO-DO-GATE-FASE-5.md |
+| T038 | Hook em `gravacoes` | `_reversa_forward/067-*/hooks.py` | 5 | P0 | [X] MEDIDO 17/12/2026 (hook_gravacao: iniciada, pronta em preenchido, ciclo completo dos campos, campo vazio não gera evento; pontos de chamada conferidos: 3331/3340/3378/3395/3487/5150/7302) → audit/PEDIDO-DE-LIBERACAO-DO-GATE-FASE-5.md |
+| T039 | Hook em `ordens_do_bordo` | `_reversa_forward/067-*/hooks.py` | 5 | P0 | [X] MEDIDO 17/12/2026 (hook_ordem_bordo: insert→pedido, transições de estado, mesmo estado ignorado; pontos conferidos: 846/1027/1032/1222/5177/7406) → audit/PEDIDO-DE-LIBERACAO-DO-GATE-FASE-5.md |
+| T040 | Hook em `desejo_camera` | `_reversa_forward/067-*/hooks.py` | 5 | P0 | [X] MEDIDO 17/12/2026 (hook_desejo_camera: liga, para, mudança de desejo, manual override, sem mudança ignorado; pontos conferidos: 943/3634/6345/7147/7149) → audit/PEDIDO-DE-LIBERACAO-DO-GATE-FASE-5.md |
+| T041 | Hook em `config_bordo` | `_reversa_forward/067-*/hooks.py` | 5 | P1 | [X] MEDIDO 17/12/2026 (hook_config_bordo: insert→publicada, update de valor→publicada, mesmo valor ignorado; ponto conferido: 1653) → audit/PEDIDO-DE-LIBERACAO-DO-GATE-FASE-5.md |
+| T042 | Suíte completa sem regressão | `tests/` | 5 | P0 | [X] MEDIDO 17/12/2026 (111 verdes: 13+4+29+30+16+19; inclui o cenário de transmissão completa por hooks, cadeia íntegra após múltiplos hooks e hook que não derruba a operação em erro) → audit/PEDIDO-DE-LIBERACAO-DO-GATE-FASE-5.md |
+| T043 | Aceite do dono: sessão de 30 min com bordo real | bordo | 5 | P0 | [ ] **BLOQUEADO — depende da liberação do gate** (`allowLegacyEdits=false` + `allowedPaths`: ground/api.py, admin/admin.js, admin/index.html, o pacote 067). Nada de código legado foi tocado até agora. → audit/PEDIDO-DE-LIBERACAO-DO-GATE-FASE-5.md |
+
+### Fase 5 — o que falta, em ordem
+
+1. Liberação do gate pelo dono (pedido em `audit/PEDIDO-DE-LIBERACAO-DO-GATE-FASE-5.md`).
+2. Ligar os 21 pontos de hook em `ground/api.py` + montar as rotas `/api/trilha*` e a
+   página `/admin/trilha` (um commit pequeno por hook).
+3. Painel: badge de alerta no menu + widget/toast no dashboard principal (`admin/admin.js`,
+   `admin/index.html`) — é mover o que já está provado no `admin.html` do pacote.
+4. Subir a API, fazer uma operação real (pedir → no ar → encerrar) e conferir os eventos.
+5. T043: sessão de 30 min no bordo real com o dono.
 
 ## Fase 5 — Integração + aceite (T037-T043)
 
