@@ -75,7 +75,30 @@
   .hd-cam .hd-estado.off { color: var(--texto2); }
   .hd-acoes { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
   .hd-acoes .hd-pub { font-size: 12px; color: var(--texto2); }
+/* -------- TRILHA DE AUDITORIA (feature 067): alertas em cor + SOM no painel do /admin, a visão
+     consolidada empresa → embarcação e o reparo da cadeia. O alerta de ERRO pisca de leve para
+     puxar o olho de quem passa pelo monitor; cores saem dos tokens do próprio tema. */
+  .tr-barra { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 12px; }
+  .tr-caixa { border: 1px solid var(--border, #2a3550); border-radius: 10px; padding: 10px 12px; background: var(--card, rgba(255,255,255,0.03)); }
+  .tr-selo { font-weight: 700; font-size: 14px; margin-bottom: 6px; }
+  .tr-selo.ok { color: #4ade80; } .tr-selo.ruim { color: #f87171; }
+  .tr-contadores { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+  .tr-conta { font-size: 12px; border: 1px solid currentColor; border-radius: 999px; padding: 1px 9px; }
+  .tr-conta.erro { color: #f87171; } .tr-conta.aviso { color: #eab308; } .tr-conta.info { color: #60a5fa; }
+  .tr-vazio { color: var(--muted-foreground, #9aa7bd); font-size: 13px; margin: 4px 0 0; }
+  .tr-lista { list-style: none; margin: 0; padding: 0; }
+  .tr-alerta { border-left: 4px solid #475569; padding: 6px 10px; margin-bottom: 6px; border-radius: 6px; background: rgba(255,255,255,0.03); }
+  .tr-alerta.erro { border-left-color: #ef4444; animation: tr-pisca 1.4s ease-in-out 3; }
+  .tr-alerta.aviso { border-left-color: #eab308; }
+  .tr-alerta.info { border-left-color: #60a5fa; }
+  .tr-alerta strong { display: block; font-size: 13px; }
+  .tr-detalhe { display: block; font-size: 12px; color: var(--muted-foreground, #9aa7bd); margin-top: 2px; }
+  @keyframes tr-pisca { 50% { background: rgba(239,68,68,0.18); } }
+  /* O CONTADOR no item de menu: o admin ve' o alerta mesmo estando em outra tela. */
+  .tr-badge { margin-left: auto; font-size: 11px; font-weight: 700; border-radius: 999px; padding: 0 7px; border: 1px solid currentColor; }
+  .tr-badge.ruim { color: #f87171; } .tr-badge.aviso { color: #eab308; }
 </style>
+
 </head><body>
 
 <section id="entrada" class="entrada">
@@ -131,6 +154,7 @@
     <button class="item" data-tela="licencas"><span class="ic">🔑</span>Licenças</button>
     <button class="item" data-tela="usuarios"><span class="ic">👥</span>Usuários</button>
     <button class="item" data-tela="auditoria"><span class="ic">🛡</span>Auditoria</button>
+    <button class="item" data-tela="trilha"><span class="ic">🔗</span>Trilha de auditoria</button>
     <button class="item" data-tela="saude_bordo"><span class="ic">🩺</span>Saúde do bordo</button>
     <button class="item" data-tela="saude"><span class="ic">⚙</span>Saúde do sistema</button>
     <button class="item" data-tela="envios"><span class="ic">📥</span>Enviar vídeo</button>

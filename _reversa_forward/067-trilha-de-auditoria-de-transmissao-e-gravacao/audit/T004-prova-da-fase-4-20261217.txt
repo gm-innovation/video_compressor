@@ -1,0 +1,109 @@
+067 — FASE 4 (Auto-reparo entre bordo e terra) — PROVA MEDIDA
+================================================================================
+Data .............. 17/12/2026 (Hora oficial do Brasil, UTC-03:00)
+Base .............. commit local 70bcd49 (Fase 3) — origin/main segue 611bc53
+Escopo ............ T026 a T036 — nada fora de _reversa_forward/067-*/
+Máquina ........... Windows 11 · Python 3.14.7 · pytest via uv · servidor real (rotas.py)
+
+1. O QUE A FASE 4 USA (já existia no pacote; esta rodada MEDIU)
+--------------------------------------------------------------------------------
+trilha.py:
+  reparar(db_path, ate_hash=None)      recalcula os hashes a partir do último íntegro
+  sincronizar(ultimo_hash, fragmentos) mescla a trilha local com a de terra (PK → REPLACE)
+  fragmento_apos(hash_ref, limite)     entradas depois de um hash ('GENESIS' = do começo)
+  verificar_atraso(bordo, terra)       compara o último hash dos dois lados
+  AgendadorSincronizacao(intervalo=300) 5 min por padrão (T031) — thread própria
+  agendar_sincronizacao(...)           atalho que já inicia o agendador
+  EVENTO_REPARO = 'trilha.reparada'  ·  EVENTO_SINCRONIZACAO = 'trilha.sincronizada'
+rotas.py:
+  POST /api/trilha/reparar (T026) · GET /api/trilha/sincronizar (T027) ·
+  GET /api/trilha/fragmento (T028)
+
+2. PROVA NO FIO — NÃO É TESTE UNITÁRIO
+--------------------------------------------------------------------------------
+Ferramenta: audit/probe-ciclo-bordo-terra-fase4.py
+  sobe `python rotas.py audit/ciclo-terra.db 8100` (servidor REAL) e faz um bordo
+  de verdade sincronizar/reparar/agendar contra ele pelas rotas HTTP.
+Log: audit/brutos/067-fase4-probe-ciclo-bordo-terra-20261217.log
+Saída real (0 falhas — 24 checagens):
+
+  OK servidor de terra no ar :: http://127.0.0.1:8100
+  1. terra semeado: 12 eventos · ultimo hash e6b3add1a20d7bbc...
+     OK bordo vazio aparece atrasado :: bordo=GENESIS terra=e6b3add1a20d...
+     OK sincronizou lote 1 :: 5 fragmentos · inserido=5
+     OK sincronizou lote 2 :: 5 fragmentos · inserido=5
+     OK sincronizou lote 3 :: 2 fragmentos · inserido=2
+     OK baixou tudo em mais de um lote :: 3 lotes
+     OK todos os eventos de terra entraram no bordo :: inserido=12 terra=12
+     OK cadeia do bordo ficou INTEGRA depois da mesclagem
+     OK ultimo hash do bordo == ultimo hash de terra :: e6b3add1a20d7bbc... vs e6b3add1a20d7bbc...
+     OK bordo deixou de estar atrasado :: bordo=15 terra=12
+     OK cada sincronizacao virou evento na trilha (T032) :: 3 marcos para 3 lotes
+     OK contagem do bordo = terra + marcos :: 15 = 12 + 3
+     OK quebra introduzida no bordo e detectada :: 1 quebra(s) · removido c278ad8d
+     OK reparar() reconstruiu a cadeia :: recalculadas=13 quebras_originais=1
+     OK cadeia INTEGRA depois do reparo (T033)
+     OK reparo registrado na trilha (T032)
+     OK linha do bordo ficou com conteudo adulterado
+     OK mesclagem contou o conflito (T035) :: conflito=11
+     OK terra venceu: a linha do bordo agora e a de terra
+     OK agendador iniciou
+     OK agendador sincronizou o bordo sozinho (T031/T036) :: ultimo hash do bordo2 e6b3add1a20d7bbc...
+     OK cadeia do bordo2 integra
+     OK agendador parou
+  RESULTADO: 0 falha(s)
+
+Como ler cada checagem:
+  * a sincronização foi PAGINADA (3 lotes de 5/5/2) — prova que T027/T028 funcionam
+    com ha_mais e que o bordo continua de onde parou;
+  * ao final o bordo tem 15 linhas = 12 eventos de terra + 3 marcos 'trilha.sincronizada'
+    (T032: cada sincronização deixa registro na própria trilha) e o último hash do
+    bordo é IGUAL ao de terra (T034);
+  * o bordo ficou com 15 linhas e ainda assim a contagem oficial continua 12 eventos
+    auditáveis — os marcos são eventos de sistema e por isso NÃO viram alerta (Fase 3);
+  * quebra real (evento do meio apagado) → detectada → reparar() recalculou 13 linhas,
+    com 1 quebra de origem registrada no payload do evento 'trilha.reparada';
+  * conflito de PK (linha do bordo com o id da linha de terra, conteúdo adulterado) →
+    a mesclagem contou 11 conflitos e a linha do bordo passou a ser a de TERRA (T035);
+  * o agendador, sozinho, sincronizou um bordo vazio até o hash de terra (T031/T036)
+    e parou quando pedido.
+
+3. CADEIA DE EVIDÊNCIA DO REPARO NA TELA (liga com a Fase 3)
+--------------------------------------------------------------------------------
+O mesmo caminho de reparo, visto pelo operador no /admin/trilha (Fase 3):
+  captura audit/capturas/fase3-alertas-erro.png — toast "Chain reparada · 5 entrada(s)
+  recalculada(s) · 1 quebra(s) de origem" + "✅ Resolvido" e o evento trilha.reparada
+  no topo da tabela, com o payload {'total_reparado': 5, 'quebras_originais': [...]}.
+
+4. TESTES (T033-T036 pedidos em tests/)
+--------------------------------------------------------------------------------
+Comando:
+  uv run --with pytest --python 3.14 python -m pytest test-trilha.py test-regressao-fase1.py \
+      test-hooks.py test-rotas.py test_autoreparo.py test-alertas.py -q
+Saída: 111 passed in 20.51s        (log: audit/brutos/067-fase4-suite-20261217.log)
+  Dos quais, de auto-reparo/sincronização/agendador:
+    test_autoreparo.py (16): reparo íntegra/quebrada/hash_anterior/vazia ·
+      sincronização em dia/atrasado/sem fragmentos/continuidade quebrada/hash inválido ·
+      conflito terra vence · agendador inicia-e-para/sincroniza sozinho/reparo automático ·
+      fragmento_apos (básico/inexistente/limite) · verificar_atraso
+    test-alertas.py (19): inclui as rotas T026 (200/409) · T027 (400/200 + lotes) ·
+      T028 (400/200)
+
+5. DEFEITO QUE ESTA FASE HERDOU CORRIGIDO (registro)
+--------------------------------------------------------------------------------
+T027/T028 dependiam de `fragmento_apos('GENESIS')` — e ele devolvia [] porque
+'GENESIS' não é hash de nenhuma linha. Sem isso o bordo nunca faria a PRIMEIRA
+sincronização (trilha local vazia). Corrigido nesta rodada ('GENESIS' → do começo);
+o comportamento para hash inexistente continua o mesmo (test_fragmento_apos_hash_inexistente).
+
+6. O QUE ESTA PROVA **NÃO** DIZ
+--------------------------------------------------------------------------------
+- Não é bordo real: um processo Python do próprio pacote ocupou o papel de bordo.
+  O aceite no bordo de verdade é a Fase 5 (T043), que depende da liberação do gate.
+- Não houve push/merge: tudo segue só no commit local da Fase 4.
+
+7. COMANDOS REPRODUZÍVEIS
+--------------------------------------------------------------------------------
+  cd _reversa_forward/067-trilha-de-auditoria-de-transmissao-e-gravacao
+  python audit/probe-ciclo-bordo-terra-fase4.py
+  uv run --with pytest --python 3.14 python -m pytest test_autoreparo.py -q

@@ -1,0 +1,5 @@
+1. pagina carregada com dados: True
+T014 trilha vazia: {"badge": "chain vazia", "badge_classe": "off", "status": "🔗 Trilha vazia", "detalhes": "Nenhum evento registrado ainda.", "total_label": "0 evento(s)", "linhas": 0, "vazio_visivel": true}
+captura salva: audit/capturas/fase2-admin-trilha-vazia.png
+
+RESULTADO (vazia): 0 falha(s) — TODAS VERDES

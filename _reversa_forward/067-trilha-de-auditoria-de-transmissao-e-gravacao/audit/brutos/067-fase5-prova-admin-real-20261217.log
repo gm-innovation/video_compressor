@@ -1,0 +1,39 @@
+[api] migracao aplicada: batimento_em em hd_pedidos
+banco de prova: C:\Users\ENGENH~1\AppData\Local\Temp\tmpgt12cazm.db
+cadeia quebrada de proposito: ok=False quebras=1
+API/site REAL em http://127.0.0.1:63296/admin
+
+   OK a tela do /admin carrega com a sessao e o admin.js pronto
+   OK o clique no menu leva para a tela da trilha
+   OK a tela "Trilha de auditoria" monta
+   OK o painel de alertas e a tabela consolidada desenham
+
+1. o que o admin ve (cadeia quebrada):
+   selo: ❌ Cadeia QUEBRADA · 1 quebra(s)
+   contadores: ['Erro: 1', 'Aviso: 0', 'Info: 0']
+   alertas: 1
+   linhas na tabela: 7
+     - Erro · Chain quebrada — 1 quebra(s)hash_alterado em de9f7967
+   OK o selo acusa cadeia QUEBRADA :: ❌ Cadeia QUEBRADA · 1 quebra(s)
+   OK o alerta de erro esta listado na tela :: ['Erro · Chain quebrada — 1 quebra(s)hash_alterado em de9f7967']
+   OK a tela mostra EXATAMENTE os alertas que a API reporta (paridade) :: {'api': 1, 'tela': 1, 'severidade': {'erro': 1, 'aviso': 0, 'info': 0}}
+   OK os contadores por severidade aparecem :: ['Erro: 1', 'Aviso: 0', 'Info: 0']
+   OK a tabela consolidada traz os eventos do sistema :: 7 linhas
+   OK os botoes (reparar / som / atualizar) estao na tela :: ['Reparar cadeia', '🔔 Som ligado', 'Atualizar agora']
+   OK o MENU carrega o contador de alertas (selo vermelho com o numero) :: {'texto': '1', 'classe': 'tr-badge ruim'}
+   OK uma MUDANCA de alertas dispara o alarme (AudioContext criado) :: {'contexto': True, 'ligado': True}
+   captura: C:\Users\EngenhariaGoogleMari\lecsor-pipeline-video\_reversa_forward\067-trilha-de-auditoria-de-transmissao-e-gravacao\audit\capturas\fase5-admin-real-quebrada.png
+   OK o botao de som desliga e volta a ligar :: {'depois': '🔕 Som desligado', 'ligado': True}
+
+2. clicando "Reparar cadeia" na tela:
+   OK a cadeia volta a INTEGRA na tela
+   OK os alertas somem da tela
+   selo: ✅ Cadeia íntegra · 7 evento(s)
+   recado: True
+   OK a tela mostra o recado do reparo (nao e silencioso) :: -1Gravação iniciadaterra2026-12-17T15:32:50.017ZBARCO-01cam-1Config publicadaterra2026-12-17T15:32:50.008ZBARCO-01cam-1Ordem pedidaterra2026-12-17T15:32:49.990Z
+   OK o contador do menu some depois do reparo
+   captura: C:\Users\EngenhariaGoogleMari\lecsor-pipeline-video\_reversa_forward\067-trilha-de-auditoria-de-transmissao-e-gravacao\audit\capturas\fase5-admin-real-reparada.png
+   OK no BANCO a cadeia ficou integra de verdade
+   OK o reparo ficou registrado na trilha (trilha.reparada) :: 1
+
+RESULTADO: 0 falha(s)

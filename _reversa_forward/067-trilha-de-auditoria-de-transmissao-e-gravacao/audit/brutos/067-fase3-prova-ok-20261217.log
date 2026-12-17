@@ -1,0 +1,10 @@
+1. widget de alertas respondeu: True
+2. estado lido: classe='ok' titulo='Nenhum alerta ativo' linhas=0 sev=(0 erro/0 aviso)
+   chain='✅ Chain íntegra' reparar_visivel=False
+   OK widget verde :: ok
+   OK sem alerta ativo :: Nenhum alerta ativo
+   OK lista vazia
+   OK botao de reparo escondido
+   OK sem contador aceso
+4. captura: audit/capturas/fase3-alertas-ok.png
+RESULTADO (ok): 0 falha(s)

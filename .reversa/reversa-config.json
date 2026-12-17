@@ -1,11 +1,15 @@
 {
   "version": 1,
-  "allowLegacyEdits": true,
+  "allowLegacyEdits": false,
   "allowedPaths": [
     "ground/agente_de_ordens.py",
     "ground/ingestao.py",
     "tests/test-bug-pcap-a-placa-de-captura-dorme.py",
     "tests/test-bug-reen-ligar-camera-apos-reenumeracao.py",
-    "tests/test-bug-idlo-divergencia-de-id-sem-laco.py"
+    "tests/test-bug-idlo-divergencia-de-id-sem-laco.py",
+    "ground/api.py",
+    "admin/admin.js",
+    "admin/index.html",
+    "_reversa_forward/067-trilha-de-auditoria-de-transmissao-e-gravacao/**"
   ]
 }

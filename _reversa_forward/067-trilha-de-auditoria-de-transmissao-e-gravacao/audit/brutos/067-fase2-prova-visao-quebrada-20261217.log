@@ -1,0 +1,6 @@
+1. pagina carregada com dados: True
+T008 alerta de quebra: {"badge": "⚠ 1 quebra(s)", "badge_classe": "on", "status": "❌ Chain QUEBRADA", "detalhes": "1 quebra(s) encontrada(s) em 11 entrada(s)", "quebras_visiveis": true, "quebras_aberto": true, "quebras_linhas": 1}
+T009 detalhe expansivel: {"abriu": true, "texto": "{\n  \"origem_teste\": \"amostra-fase2\"\n}"}
+captura salva: audit/capturas/fase2-admin-cadeia-quebrada.png
+
+RESULTADO (quebrada): 0 falha(s) — TODAS VERDES

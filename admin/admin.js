@@ -334,6 +334,7 @@ const SUBS = {
   usuarios: ['Usuários', 'Só o administrador cadastra, escolhendo o PAPEL (ele define onde a pessoa enxerga) e, no papel cliente, a EMPRESA. A coluna "Onde enxerga" diz se o acesso é TOTAL (todas as empresas), por EMPRESA (todas as embarcações dela) ou por EMBARCAÇÃO (só as marcadas) — clicar na linha abre o escopo e as embarcações da empresa.'],
   analises: ['Análises de vídeo', 'Contagem e eventos sobem de bordo (Fase 5) — sem agente a bordo a tela fica vazia.'],
   auditoria: ['Auditoria', 'Quem viu qual câmera, quando — e o que foi negado.'],
+  trilha: ['Trilha de auditoria', 'Os eventos de transmissão e gravação, empresa → embarcação, com os alertas ativos (chain quebrada, lacuna de tempo, evento órfão) em cor e som, e o reparo da cadeia — lido do próprio banco, atualizando a cada 5 s.'],
   marcas: ['Marcas e zonas', 'A linha de contagem e as zonas de risco que o agente de bordo usa, desenhadas aqui.'],
   envios: ['Enviar vídeo', 'Escolhe a fonte (arquivo, link ou câmera desta máquina) e a qualidade por câmera: o sistema codifica, publica em SRT e mede o corte de banda.'],
   saude: ['Saúde do sistema', 'Estado da API, do lado terra e das contagens do banco.'],
@@ -423,7 +424,8 @@ function desenhar(forcado) {
   const despacho = { empresas: telaEmpresas, frota: telaFrota,
     painel: telaPainel, fases: telaFases, medicoes: telaMedicoes, decisoes: telaDecisoes,
     evidencias: telaEvidencias, documentos: telaDocumentos,
-    licencas: telaLicencas, usuarios: telaUsuarios, auditoria: telaAuditoria, envios: telaEnvios,
+    licencas: telaLicencas, usuarios: telaUsuarios, auditoria: telaAuditoria, trilha: telaTrilha,
+    envios: telaEnvios,
     saude_bordo: telaSaudeDoBordo, saude: telaSaude };
   const construida = (despacho[A.tela] || telaPainel)(tela);
   // Telas que buscam dados são assíncronas: a olhada só volta depois que os cartões existem na tela.
@@ -4941,6 +4943,173 @@ $('form-entrar').addEventListener('submit', entrar);
 $('form-primeiro').addEventListener('submit', primeiroAcesso);
 $('btn-sair').addEventListener('click', async () => { await api('/api/sair', { method: 'POST' }); location.reload(); });
 $('btn-atualizar').addEventListener('click', atualizar);
+/* --------------------------------------------------- TRILHA DE AUDITORIA (feature 067, fases 9/10)
+   A visão consolidada (empresa → embarcação) dos eventos de transmissão e gravação, os ALERTAS
+   ativos com cor e SOM, e o REPARO da cadeia — tudo lido das rotas `/api/trilha*` do próprio
+   sistema. O som só toca quando o CONJUNTO de alertas muda (não a cada atualização): o admin deixa
+   o monitor dedicado ligado e é avisado quando algo muda, sem apitar sem motivo. */
+const TRILHA = { alertas: null, integridade: null, eventos: [], ultimaChave: null, somLigado: true, contexto: null };
+
+const ROTULO_ALERTA = { chain_quebrada: 'Cadeia quebrada', lacuna: 'Lacuna de tempo', evento_orfao: 'Evento órfão' };
+const ROTULO_SEVERIDADE = { erro: 'Erro', aviso: 'Aviso', info: 'Info' };
+const TRILHA_TIPO_ROTULO = {
+  'transmissao.no_ar': 'Transmissão no ar', 'transmissao.encerrada': 'Transmissão encerrada',
+  'transmissao.pedida': 'Transmissão pedida', 'gravacao.iniciada': 'Gravação iniciada',
+  'gravacao.pronta': 'Gravação pronta', 'ordem.pedido': 'Ordem pedida', 'ordem.atendida': 'Ordem atendida',
+  'desejo.ligar': 'Desejo: ligar', 'desejo.desligar': 'Desejo: desligar',
+  'config.publicada': 'Config publicada', 'trilha.reparada': 'Trilha reparada',
+  'trilha.sincronizada': 'Trilha sincronizada', 'trilha.alertas': 'Alertas revisados',
+};
+
+function tocarAlertaDaTrilha(severidade) {
+  /* Som é enfeite: qualquer falha de áudio (autoplay bloqueado, sem placa) é engolida. */
+  try {
+    if (!TRILHA.somLigado) return;
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return;
+    TRILHA.contexto = TRILHA.contexto || new Ctx();
+    const ctx = TRILHA.contexto;
+    const bip = (freq, atraso, dur, tipo) => {
+      const osc = ctx.createOscillator(); const g = ctx.createGain();
+      osc.type = tipo || 'sine'; osc.frequency.value = freq; g.gain.value = 0.07;
+      osc.connect(g); g.connect(ctx.destination);
+      osc.start(ctx.currentTime + atraso); osc.stop(ctx.currentTime + atraso + dur);
+    };
+    if (severidade === 'erro') { bip(880, 0, 0.18, 'square'); bip(660, 0.22, 0.30, 'square'); }
+    else { bip(560, 0, 0.16); }
+  } catch (e) { /* nada */ }
+}
+
+async function carregarTrilha() {
+  if (!$('trilha-alertas')) return;
+  const [ra, ri, re] = await Promise.all([
+    api('/api/trilha/alertas'), api('/api/trilha/integridade'), api('/api/trilha?limite=300')]);
+  if (ra.ok) TRILHA.alertas = ra.corpo;
+  if (ri.ok) TRILHA.integridade = ri.corpo;
+  if (re.ok) TRILHA.eventos = (re.corpo && re.corpo.eventos) || [];
+  const lista = (TRILHA.alertas && TRILHA.alertas.alertas) || [];
+  const chave = lista.map((a) => a.id + ':' + a.severidade).sort().join('|');
+  // Toca SÓ quando o conjunto muda E já havia uma leitura anterior (o primeiro desenho não apita).
+  if (TRILHA.ultimaChave !== null && chave !== TRILHA.ultimaChave && chave !== '') {
+    tocarAlertaDaTrilha(lista.some((a) => a.severidade === 'erro') ? 'erro' : 'aviso');
+  }
+  TRILHA.ultimaChave = chave;
+  pintarTrilha();
+}
+
+function pintarTrilha() {
+  const caixa = $('trilha-alertas');
+  if (!caixa) return;
+  limpar(caixa);
+  const alertas = (TRILHA.alertas && TRILHA.alertas.alertas) || [];
+  const sev = (TRILHA.alertas && TRILHA.alertas.por_severidade) || {};
+  const integra = TRILHA.integridade && TRILHA.integridade.ok;
+
+  const selo = document.createElement('div');
+  selo.className = 'tr-selo ' + (integra ? 'ok' : 'ruim');
+  selo.textContent = integra
+    ? `✅ Cadeia íntegra · ${(TRILHA.integridade || {}).total || 0} evento(s)`
+    : `❌ Cadeia QUEBRADA · ${(((TRILHA.integridade || {}).quebras) || []).length} quebra(s)`;
+  caixa.appendChild(selo);
+
+  const contadores = document.createElement('div');
+  contadores.className = 'tr-contadores';
+  [['erro', 'Erro'], ['aviso', 'Aviso'], ['info', 'Info']].forEach(([k, rot]) => {
+    const c = document.createElement('span');
+    c.className = 'tr-conta ' + k;
+    c.textContent = `${rot}: ${sev[k] || 0}`;
+    contadores.appendChild(c);
+  });
+  caixa.appendChild(contadores);
+
+  if (!alertas.length) {
+    const vazio = document.createElement('p');
+    vazio.className = 'tr-vazio';
+    vazio.textContent = 'Nenhum alerta ativo. A trilha está íntegra e sem lacunas.';
+    caixa.appendChild(vazio);
+  } else {
+    const ul = document.createElement('ul');
+    ul.className = 'tr-lista';
+    alertas.forEach((a) => {
+      const li = document.createElement('li');
+      li.className = 'tr-alerta ' + a.severidade;
+      const titulo = document.createElement('strong');
+      titulo.textContent = `${ROTULO_SEVERIDADE[a.severidade] || a.severidade} · ${a.titulo || ROTULO_ALERTA[a.tipo] || a.id}`;
+      const det = document.createElement('span');
+      det.className = 'tr-detalhe';
+      det.textContent = a.detalhe || '';
+      li.appendChild(titulo); li.appendChild(det);
+      ul.appendChild(li);
+    });
+    caixa.appendChild(ul);
+  }
+
+  const t = $('trilha-tabela');
+  if (!t) return;
+  limpar(t);
+  t.appendChild(tabela(
+    [{ rotulo: 'Empresa', campo: 'empresa' }, { rotulo: 'Embarcação', campo: 'embarcacao' },
+      { rotulo: 'Câmera', campo: 'camera' }, { rotulo: 'Evento', campo: '_rotulo_tipo' },
+      { rotulo: 'Origem', campo: 'origem' }, { rotulo: 'Quando (UTC)', campo: 'criado_em' }],
+    TRILHA.eventos.map((e) => Object.assign({}, e, { _rotulo_tipo: TRILHA_TIPO_ROTULO[e.tipo] || e.tipo })),
+    'nenhum evento na trilha ainda'));
+}
+
+/* O CONTADOR NO MENU: o alerta precisa estar visível de QUALQUER tela (o admin pode estar no
+   monitoramento quando algo quebra). Busca só o endpoint de alertas, leve, a cada 5 s — e NÃO toca
+   som nenhum aqui: o som é da tela da trilha, senão o painel apitava de qualquer lugar. */
+async function atualizarBadgeDaTrilha() {
+  const item = document.querySelector('.item[data-tela="trilha"]');
+  if (!item) return;
+  let r;
+  try { r = await api('/api/trilha/alertas'); } catch (e) { return; }
+  if (!r.ok) return;                                   // sem sessao: nada de selo
+  const lista = (r.corpo && r.corpo.alertas) || [];
+  let selo = item.querySelector('.tr-badge');
+  if (!lista.length) { if (selo) selo.remove(); item.removeAttribute('title'); return; }
+  if (!selo) { selo = document.createElement('span'); selo.className = 'tr-badge'; item.appendChild(selo); }
+  selo.textContent = String(lista.length);
+  selo.className = 'tr-badge ' + (lista.some((a) => a.severidade === 'erro') ? 'ruim' : 'aviso');
+  item.title = `${lista.length} alerta(s) na trilha de auditoria`;
+}
+
+function telaTrilha(t) {
+  const barra = document.createElement('div');
+  barra.className = 'tr-barra';
+
+  const bReparar = botao('Reparar cadeia', 'marca', async () => {
+    if (!window.confirm('Recalcular a cadeia de hashes deste banco? O reparo fica registrado na própria trilha.')) return;
+    const r = await api('/api/trilha/reparar', { method: 'POST', body: '{}' });
+    const c = r.corpo || {};
+    mostrarRecado(r.ok ? `Cadeia reparada: ${c.total_reparado} entrada(s) recalculada(s)` :
+      (r.status === 409 ? 'A cadeia já estava íntegra — nada a reparar' : `Reparo recusado: ${JSON.stringify(c)}`),
+      !r.ok && r.status !== 409);
+    await carregarTrilha();
+  });
+  barra.appendChild(bReparar);
+
+  const bSom = botao(TRILHA.somLigado ? '🔔 Som ligado' : '🔕 Som desligado', '', () => {
+    TRILHA.somLigado = !TRILHA.somLigado;
+    bSom.textContent = TRILHA.somLigado ? '🔔 Som ligado' : '🔕 Som desligado';
+  });
+  barra.appendChild(bSom);
+
+  const bAtualizar = botao('Atualizar agora', '', () => carregarTrilha());
+  barra.appendChild(bAtualizar);
+  t.appendChild(barra);
+
+  const caixa = document.createElement('div');
+  caixa.id = 'trilha-alertas';
+  caixa.className = 'tr-caixa';
+  t.appendChild(caixa);
+
+  const tabela1 = document.createElement('div');
+  tabela1.id = 'trilha-tabela';
+  t.appendChild(tabela1);
+
+  return carregarTrilha();
+}
+
 /* RECOLHER O MENU e TELA CHEIA (dono, 11/12/2026): "preciso poder colapsar o side bar e deixar o
    dashboard em tela inteira, para eu deixar um monitor dedicado a ele". O estado do menu fica lembrado. */
 $('btn-recolher').addEventListener('click', () => {
@@ -4952,6 +5121,12 @@ $('btn-tela-cheia').addEventListener('click', () => document.body.classList.togg
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') document.body.classList.remove('tela-cheia'); });
 /* O TEMPO REAL DO MONITORAMENTO (055): a cada 5 s atualiza SÓ o que mudou (não remonta a tela). */
 setInterval(() => { if (A.tela === 'frota' && A.frota && !document.hidden) atualizarFrota().catch(() => {}); }, 5000);
+/* A TRILHA se atualiza sozinha a cada 5 s (o painel de alertas fica num monitor dedicado):
+   `carregarTrilha` sai na hora quando a tela nao esta' montada e so' apita quando o conjunto muda. */
+setInterval(() => { if (A.tela === 'trilha' && !document.hidden) carregarTrilha().catch(() => {}); }, 5000);
+/* O selo de alertas no MENU, valendo para qualquer tela (nao so' a da trilha). */
+setInterval(() => { if (!document.hidden) atualizarBadgeDaTrilha().catch(() => {}); }, 5000);
+atualizarBadgeDaTrilha().catch(() => {});
 document.querySelectorAll('.item[data-tela]').forEach((b) => b.addEventListener('click', () => {
   A.tela = b.dataset.tela;
   A.empresaId = null;   // clicar no menu volta para a LISTA de empresas (sai de dentro do cliente)

@@ -1,0 +1,130 @@
+067 — Prova da FASE 2 (visão /admin) — T004 a T015
+==================================================
+Data      : 17/12/2026 12:01 (-03:00)
+Commit base: 611bc53 (origin/main, inalterado — nada de 067 saiu do clone local)
+HEAD local : 576b5dc (Fase 1) + as mudanças desta fase ainda em árvore de trabalho
+Pacote     : _reversa_forward/067-trilha-de-auditoria-de-transmissao-e-gravacao/
+Ambiente   : Windows 11 · Python 3.14.7 · pytest via `uv run --with pytest --python 3.14`
+Regra      : medido contra o papel CLIENTE (página + API), em servidor local.
+             Nada foi tocado em legado (desktop/entrada/portal), nem em produção.
+             O gate `.reversa/reversa-config.json` (allowLegacyEdits) continua ato do dono.
+
+1) SUÍTE COMPLETA DO PACOTE — 5 arquivos
+   Comando:
+     cd _reversa_forward/067-trilha-de-auditoria-de-transmissao-e-gravacao
+     uv run --with pytest --python 3.14 python -m pytest \
+        test-trilha.py test-regressao-fase1.py test-hooks.py test-rotas.py test_autoreparo.py -q
+   Saída real (íntegra no log audit/brutos/067-fase2-suite-20261217.log):
+     92 passed in 14.18s
+   Detalhe: 13 (test-trilha) + 4 (regressão Fase 1) + 29 (hooks) + 30 (rotas) + 16 (auto-reparo).
+   Antes desta fase: 46 (Fase 1) — o test_autoreparo.py nunca havia rodado.
+   → test_rotas.py cobre T012 (helpers da página), T013 (cada rota com dados ok/vazio/erro),
+     T014 (chain íntegra/vazia/adulterada) e T015 (CSV confere com a consulta), inclusive
+     test_chain_meio_terminal e os 3 testes contra servidor HTTP real.
+
+2) PROVA NA PÁGINA, EM NAVEGADOR REAL (CDP/Chrome headless) — T012/T007/T008/T009/T010
+   Ferramenta: audit/prova-visao-fase2-cdp.py (websocket-client + DevTools Protocol)
+   a) Base íntegra (12 eventos) — servidor: python rotas.py audit/amostra-fase2.db 8095
+     Comando: python audit/prova-visao-fase2-cdp.py http://127.0.0.1:8095/admin/trilha \
+                audit/capturas/fase2-admin-final.png <dir> normal
+     Saída:
+       T004/T005/T006 visão: linhas 12 · total "12 evento(s)" · status "✅ Chain íntegra" ·
+         detalhes "12 entrada(s) · último hash: b08ca7d5f393152b…" · badge "chain ok" (off) ·
+         6 cores por categoria distintas · 13 opções no select de tipo
+       T007 filtro tipo=transmissao.pedida + botão Filtrar: total "1 evento(s)", 1 linha,
+         tag "transmissao.pedida"                                  → filtro funciona
+       T009 detalhe expansível: abriu=true, texto '{\n  "origem_teste": "amostra-fase2"\n}'
+       T010 CSV (fetch): status 200 · primeiros bytes EF BB BF (BOM) · cabeçalho de 18 colunas
+         "id,tipo,categoria,seq,criado_em,hora_local,desvio_utc,empresa,embarcacao,camera,
+          usuario,sessao,origem,motivo,versao,detalhes,hash_anterior,hash" · 13 linhas
+       T010 botão Exportar CSV: download real "trilha-auditoria-todas.csv" · 4249 bytes ·
+         BOM=efbbbf · 13 linhas
+       RESULTADO (normal): 0 falha(s) — TODAS VERDES
+     Log: audit/brutos/067-fase2-prova-visao-normal-20261217.log
+     Captura: audit/capturas/fase2-admin-final.png
+
+   b) Chain QUEBRADA (evento do meio apagado) — servidor: rotas.py audit/amostra-fase2-quebrada.db 8096
+     Comando: python audit/prova-visao-fase2-cdp.py http://127.0.0.1:8096/admin/trilha \
+                audit/capturas/fase2-admin-cadeia-quebrada.png <dir> quebrada
+     Saída:
+       T008 alerta de quebra: badge "⚠ 1 quebra(s)" (classe on, pulsante) ·
+         status "❌ Chain QUEBRADA" · detalhes "1 quebra(s) encontrada(s) em 11 entrada(s)" ·
+         lista de quebras ABERTA (quebras_aberto=true) com 1 linha e as colunas
+         Linha | Motivo | Hash esperado | Hash encontrado | Data, mostrando
+         "elo_quebrado" — o elo perdido pelo evento apagado
+       RESULTADO (quebrada): 0 falha(s) — TODAS VERDES
+     Log: audit/brutos/067-fase2-prova-visao-quebrada-20261217.log
+     Captura: audit/capturas/fase2-admin-cadeia-quebrada.png
+
+   c) Trilha VAZIA — servidor: rotas.py audit/amostra-vazia.db 8097
+     Comando: python audit/prova-visao-fase2-cdp.py http://127.0.0.1:8097/admin/trilha \
+                audit/capturas/fase2-admin-trilha-vazia.png <dir> vazia
+     Saída:
+       T014 trilha vazia: badge "chain vazia" (off) · status "🔗 Trilha vazia" ·
+         detalhes "Nenhum evento registrado ainda." · total "0 evento(s)" · 0 linhas ·
+         aviso de vazio visível
+       RESULTADO (vazia): 0 falha(s) — TODAS VERDES
+     Log: audit/brutos/067-fase2-prova-visao-vazia-20261217.log
+     Captura: audit/capturas/fase2-admin-trilha-vazia.png
+
+3) DEFEITO ENCONTRADO E CORRIGIDO NESTA FASE (a causa, não o sintoma)
+   Defeito: `validar_integridade()` recalculava o hash de cada linha a partir dos seus
+   próprios campos — inclusive o `hash_anterior` GRAVADO — e nunca comparava o
+   `hash_anterior` com o hash da linha PRECEDENTE. A "corrente" não era verificada como
+   corrente: apagar (ou inserir/trocar) um evento do MEIO da trilha passava batido, e o
+   indicador continuava dizendo "✅ Chain íntegra" — inclusive no painel.
+   Como apareceu: a base com um evento do meio apagado (audit/quebrar-cadeia-fase2.py)
+   foi servida na página e o indicador ficou verde.
+   Conserto (em trilha.py, dentro do pacote):
+     - o elo passa a ser verificado: hash_anterior tem de ser o hash da linha anterior
+       (e 'GENESIS' na primeira); quebra vira {'motivo': 'elo_quebrado'} na lista de falhas;
+     - a única emenda aceita é a costura de sincronização, e ela é VERIFICÁVEL:
+       `_costura_de_sincronizacao()` só a aceita quando a linha anterior é um marcador
+       'trilha.sincronizada' e o hash_anterior da linha é exatamente o hash que o marcador
+       declarou conhecer;
+     - `sincronizar()` passou a gravar o marcador ANTES dos fragmentos: o marcador se
+       encadeia ao fim local e o primeiro fragmento importado se encadeia ao hash declarado.
+       Assim cada importação custa UMA emenda conhecida, o último hash local volta a ser
+       igual ao da outra ponta e a sincronização seguinte continua válida (antes, o marcador
+       no fim quebrava a importação seguinte);
+     - `admin.html`: a lista de quebras ganhou a coluna "Motivo", abre sozinha quando há
+       quebra (o operador vê o estrago sem clicar) e fecha quando a cadeia está ok ou vazia;
+       os campos de embarcação/câmera deixaram de dizer "Buscar no payload..." (o filtro é
+       por coluna).
+   Prova do antes/depois: audit/probe-integridade-elo-fase2.py
+     Comando: python audit/probe-integridade-elo-fase2.py
+     Saída real (audit/brutos/067-fase2-probe-integridade-elo-20261217.log):
+       base íntegra:
+         leitura antiga (só recalcula o hash): ok=True · 0 hash(es) divergente(s)
+         leitura nova   (verifica o elo)     : ok=True · 0 quebra(s)
+       base com evento do meio apagado:
+         leitura antiga (só recalcula o hash): ok=True · 0 hash(es) divergente(s)
+         leitura nova   (verifica o elo)     : ok=False · 1 quebra(s)
+           → {"linha":"bc45cdd7-…","motivo":"elo_quebrado", …}
+         → o furo existia (leitura antiga dizia ok) e o conserto fecha
+       duas sincronizações seguidas (emenda):
+         sincronizado: True/True · inseridos: 2+2 · cadeia ok=True (0 falha(s)) ·
+         últimos hashes iguais: True
+       RESULTADO: 0 falha(s) — TODAS VERDES
+
+4) ARQUIVOS TOCADOS NESTA FASE (todos dentro do pacote 067)
+   trilha.py            — elo da cadeia + costura de sincronização + marcador antes dos fragmentos
+   rotas.py             — as rotas e a página /admin/trilha (Fase 2)
+   admin.html           — tabela com cores, filtros, indicador, detalhe, CSV, badge, coluna Motivo
+   test-rotas.py        — 30 provas (T012-T015)
+   test_autoreparo.py   — 1 asserção adaptada ao novo contrato do marcador
+                          (payload['fragmentos_recebidos'] em vez de ['total_inserido'])
+   audit/quebrar-cadeia-fase2.py        — gera a base com evento do meio apagado
+   audit/prova-visao-fase2-cdp.py       — bateria na página em navegador real (3 modos)
+   audit/probe-integridade-elo-fase2.py — prova do furo e do conserto
+   audit/capturas/fase2-admin-final.png · fase2-admin-cadeia-quebrada.png ·
+   fase2-admin-trilha-vazia.png · audit/brutos/*-20261217.log
+   Nada fora do pacote. Legado intocado. Nada publicado (sem push/merge/release).
+
+5) O QUE NÃO ESTÁ PROVADO AINDA
+   - Fase 3 (alertas no dashboard principal, T016-T025) e Fase 4 (auto-reparo com aviso,
+     log e relatório, T026-T036): o motor de reparo tem 16 testes verdes
+     (test_autoreparo.py), mas as linhas dessas fases NÃO foram tickadas — falta a
+     página/rota correspondente e a prova de ponta a ponta.
+   - Fase 5 (integração em ground/api.py + aceite no bordo/painel real): depende da
+     liberação do gate pelo dono (allowLegacyEdits=false + allowedPaths da fase).
