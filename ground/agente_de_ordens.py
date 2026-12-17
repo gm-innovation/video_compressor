@@ -984,11 +984,18 @@ RODADAS = 0
 
 
 def intervalo_da_saude() -> float:
-    """De quanto em quanto tempo o bordo reporta a saude (env `LECSOR_ESPERA_DA_SAUDE`, padrao 60 s)."""
+    """De quanto em quanto tempo o bordo reporta a saude (env `LECSOR_ESPERA_DA_SAUDE`, padrao 10 s).
+
+    17/12/2026 (068): era 60 s e o painel andava um minuto atras da maquina ("monitoramento não está em
+    tempo real" — o dono conferindo com o bordo ao vivo). O padrao do produto passa a ser 10 s (o piso do
+    min/max abaixo) e a env continua mandando para quem precisar afrouxar num link ruim. A regua de
+    silencio do lado terra (`LIMIARES_DE_SAUDE['mudo_s']`, em `api.py`) foi ajustada JUNTO: cadencia
+    curta com limiar velho esconderia um bordo calado por minutos — verde falso.
+    """
     try:
-        v = float(os.environ.get("LECSOR_ESPERA_DA_SAUDE") or 60.0)
+        v = float(os.environ.get("LECSOR_ESPERA_DA_SAUDE") or 10.0)
     except Exception:  # noqa: BLE001
-        v = 60.0
+        v = 10.0
     return min(3600.0, max(10.0, v))
 
 
