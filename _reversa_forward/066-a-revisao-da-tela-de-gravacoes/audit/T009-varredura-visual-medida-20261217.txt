@@ -1,0 +1,39 @@
+T009 — A VARREDURA VISUAL COMO SINTOMA MEDIDO (TELA CHEIA, CABER, O PISCAR)
+Medido em 17/12/2026, na prova `tests/e2e-gravacoes-por-embarcacao.py`, papel CLIENTE (web, VPS:8085).
+O Muse pediu: a varredura visual NÃO é prova por si — aqui ela entra como NÚMERO medido pelo navegador.
+
+MEDIDO — A TELA NÃO ESTOURA E A FITA CABE (duas resoluções)
+  1920×940: `scrollWidth = clientWidth = 1600` → **estoura 0**; fita `#ldd-campo` em `l=249, w=1318, h=30`,
+             dentro da janela
+  1024×768: `estoura 0`; fita em `l=249, w=742, h=30`, dentro da janela
+
+MEDIDO — O PISCAR (9 s de tiques do "agora", observador de MUTAÇÃO no DOM)
+  `#hd-linha-do-dia` — filhos DIRETOS (é o que um redesenho troca): **0**
+  dentro da fita: 378 mutações (é o **rótulo da agulha**, que o vídeo reescreve a cada quadro — não a fita)
+  `#ldd-agora` (o marcador do "agora") — mudanças de `style`: **8** (o tique de 1 s roda)
+  → **o tique move SÓ o marcador; a fita não é redesenhada**
+
+MEDIDO — COM O PLAYER ABERTO E PEDIDO VIVO (7 s, o relógio de 3 s da tela)
+  filhos diretos da fita: **0** (também não redesenha) · dentro: 189 (o rótulo da agulha) · marcador: 7
+
+MEDIDO — A TELA CHEIA DO PLAYER (o navegador confirma)
+  botão encontrado na janela do player → `document.fullscreenElement = 'hd-janela-player'`, e ele CONTÉM a
+  fita (`querySelector('#ldd-campo')` = true) — a tela cheia entra de verdade, com a fita dentro.
+
+RESULTADO: **7 checagens novas, TODAS VERDES**. Prova inteira: **108 checagens, 2 falhas** (as 2 da
+T009b/A007, já registradas).
+
+LEITURA
+1. **Não há "piscar" da fita**: nenhum redesenho dos filhos da linha do dia em 9 s nem em 7 s — o que o
+   olho vê mexer dentro dela é o rótulo da agulha (o vídeo reescreve a cada quadro, `app/app.js:2123-2150`).
+2. **O tique é econômico** (dono, 03/12/2026): `tiqueDoAgora` (`app/app.js:1221-1236`) move SÓ o `#ldd-agora`
+   — medido: 8 em 9 tiques de 1 s, com 0 redesenho da fita.
+3. **A tela cheia é do PLAYER** (`app/app.js:1832-1834`, "⛶ tela cheia"): entra no
+   `hd-janela-player` (vídeo + fita + controles) e o navegador confirma.
+
+NOTA DE BANCADA (medida ao montar esta prova — não é do produto)
+- O observador de mutação com `subtree: true` no container contava o TEXTO do rótulo da agulha como
+  "redesenho da fita" (378 eventos num tique de 1 s) e o número parecia acusar piscar onde não havia. A
+  medição passou a ter DOIS observadores: os filhos diretos (o redesenho) e o que mexe dentro.
+
+SEM DEFEITO NOVO nesta ação (não há A0xx para T009).

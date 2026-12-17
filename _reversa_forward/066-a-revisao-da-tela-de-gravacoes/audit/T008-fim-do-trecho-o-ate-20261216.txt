@@ -29,6 +29,11 @@ MEDIDO — CONTROLE (os blocos de fora existem; só não invadem)
 RESULTADO: **7 checagens novas, TODAS VERDES**. Prova inteira: **101 checagens, 2 falhas** (as 2 da
 T009b/A007, já registradas).
 
+NOTA: os HORÁRIOS acima são os da rodada em que a prova foi medida (a fita abre na janela do "agora",
+então cada rodada marca em minutos diferentes — na rodada seguinte, já depois da meia-noite, o mesmo
+caminho mediu 08:35:30 → 08:37:30 com os blocos de fora às 08:40/08:41). O que a prova mede é a RELAÇÃO:
+3 min marcados, 3 blocos cobertos, os de depois do `até` excluídos e o controle de 7 min trazendo os 5.
+
 LEITURA
 1. **O tamanho do trecho sai da marcação** (`app/app.js:1201-1206`): `ceil(ate) - floor(de)` — o pedido de
    11:47:07 a 11:49:32 pede 3 blocos (11:47, 11:48, 11:49) e nada além.

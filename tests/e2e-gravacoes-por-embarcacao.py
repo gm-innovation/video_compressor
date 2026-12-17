@@ -1075,9 +1075,17 @@ def main() -> int:
             alvo6 = box6["ini"] + box6["janela"] * 0.6 + 24 / 60.0
             x6 = box6["l"] + box6["w"] * ((alvo6 - box6["ini"]) / box6["janela"])
             esperado6 = box6["ini"] + ((x6 - box6["l"]) / box6["w"]) * box6["janela"]
-            pagc.mouse.click(x6, box6["t"] + box6["h"] / 2)
-            pagc.wait_for_timeout(1200)
-            do_usuario = ler_agulha(pagc)
+            # O CLIQUE TEM DE PEGAR A TRILHA (a caixa da fita tem rotulos e marcadores por cima): tenta
+            # alguns pontos da ALTURA e confere pelo ESTADO do app (`agulhaDoUsuario`) se o clique pegou.
+            # Medido: numa rodada o ponto do meio caiu em cima de um rotulo e o clique nao fez nada.
+            do_usuario = {"agulha_do_usuario": False}
+            for frac in (0.5, 0.28, 0.72, 0.88):
+                pagc.mouse.click(x6, box6["t"] + box6["h"] * frac)
+                pagc.wait_for_timeout(800)
+                do_usuario = ler_agulha(pagc)
+                if do_usuario["agulha_do_usuario"]:
+                    print("T006 o clique pegou a trilha a %.0f%% da altura" % (frac * 100))
+                    break
             print("T006 DEPOIS DO CLIQUE (a agulha e' do USUARIO): %s" % (do_usuario,))
 
             def hhmmss(minuto: float) -> str:
@@ -1221,6 +1229,239 @@ def main() -> int:
             ok("T007. o proprio app JA' contou a re-montagem do bloco que nao abre (`TENTATIVAS` >= 1)",
                (url_g["contadas"] or 0) >= 1, "TENTATIVAS=%s" % (url_g["contadas"],))
             pagc.evaluate("() => { S.tocando = null; if (PLAYER) { PLAYER.vids.forEach((v) => { v.pause(); v.removeAttribute('src'); v.load(); }); } }")
+            pagc.wait_for_timeout(400)
+
+            # ------------------------------- O FIM DO TRECHO (o `ate`) SEM O "AGORA" INVADIR (T008)
+            # O intervalo pedido tem de FECHAR no `ate` marcado: `_blocos_do_intervalo` corta em
+            # `[de, de+minutos)` (`ground/api.py:3048-3064`). Se o "agora" invadisse, o pedido arrastaria os
+            # blocos que existem DEPOIS do `ate` (ate' o agora). Esta prova poe blocos DEPOIS do `ate` no
+            # catalogo de proposito: se o pedido fechar no `ate`, eles ficam de fora.
+            def janela8() -> dict:
+                return pagc.evaluate("""() => { const e = document.getElementById('ldd-campo');
+                    if (!e) return null; const r = e.getBoundingClientRect();
+                    return {l: r.left, t: r.top, w: r.width, h: r.height,
+                            ini: (S.fitaIni === null || S.fitaIni === undefined) ? 0 : Number(S.fitaIni),
+                            janela: Number(S.fitaJanela) || Number(S.janela) || 1440}; }""")
+
+            def nome8(minuto: int) -> str:
+                return "bloco-%s-%02d%02d00.mp4" % (hoje.replace("-", ""), minuto // 60, minuto % 60)
+
+            def iso8(minuto: int) -> str:
+                return "%sT%02d:%02d:00Z" % (hoje, minuto // 60, minuto % 60)
+
+            def _minuto_iso(iso: str):
+                """O minuto do dia da parte do RELOGIO do `inicio` (e' o que a fita desenha) — None se nao der."""
+                try:
+                    hh, mm = str(iso)[11:16].split(":")
+                    return int(hh) * 60 + int(mm)
+                except (ValueError, IndexError):
+                    return None
+
+            # A TELA DO CLIENTE TEM UMA CAMERA ESCOLHIDA (o seletor e' por TIPO): o catalogo do teste tem de
+            # ser publicado NESSA camera — senao a fita (que so' desenha a camera em foco) fica sem os blocos
+            # e o "sem gravacao neste trecho" nao diz nada do produto. Medido ao montar esta prova.
+            alvo8 = pagc.evaluate("""() => {
+                const tipo = S.cameraDoHd || '';
+                const cats = ((S.hd || {}).catalogos) || [];
+                const c = cats.find((x) => ((x.resumo || {}).camera || '') === tipo)
+                    || cats.find((x) => x.camera_id === 'cam-a-radar') || cats[0] || {};
+                return {tipo: (c.resumo || {}).camera || tipo, camera_id: c.camera_id || '',
+                        emb: c.embarcacao_id || '', resumo: c.resumo || {}};
+            }""")
+            j8 = janela8()
+            base8 = int(math.ceil(j8["ini"] + 1))          # um minuto inteiro, com folga dentro da janela
+            cobertos8, fora8 = [base8, base8 + 1, base8 + 2], [base8 + 5, base8 + 6]
+            todos8 = cobertos8 + fora8
+            resumo8 = dict(alvo8.get("resumo") or {})
+            resumo8["blocos"] = len(todos8)
+            st8, r8 = pedir("POST", base + "/api/hd/catalogo",
+                            {"embarcacao_id": alvo8.get("emb"), "camera_id": alvo8.get("camera_id"),
+                             "resumo": resumo8,
+                             "blocos": [{"arquivo": nome8(m), "inicio": iso8(m), "segundos": 60,
+                                         "bytes": 5_000_000 + i} for i, m in enumerate(todos8)],
+                             "indice": []}, token=TOKEN)
+            print("T008 A CAMERA EM FOCO NA TELA: %s" % (json.dumps(alvo8, ensure_ascii=False),))
+            print("T008 O CATALOGO DO TESTE (%d blocos, %s..%s cobrindo e %s DEPOIS do `ate`): %s %s"
+                  % (len(todos8), iso8(cobertos8[0]), iso8(cobertos8[-1]), [iso8(m) for m in fora8], st8, r8))
+            ok("T008. o catalogo de teste ficou com blocos ANTES e DEPOIS do `ate` (a prova tem como ver a invasao)",
+               st8 == 200 and bool(r8.get("ok", True)), str(r8)[:160])
+
+            pagc.evaluate("() => { carregarHd().then(() => desenharTela()); }")
+            pagc.wait_for_timeout(1500)
+            estado8 = pagc.evaluate("""() => ({
+                dia: S.diaEscolhido, campo_data: ((document.getElementById('hd-de-data') || {}).value || ''),
+                camera: S.cameraDoHd || '', janela: Number(S.janela) || 0,
+                fita_ini: S.fitaIni, fita_janela: S.fitaJanela,
+                no_hd: (((S.hd || {}).catalogos) || []).map((c) => ({cam: c.camera_id,
+                    blocos: (c.blocos || []).map((b) => b.inicio)})),
+                do_dia: (S.blocosDoDia || []).map((b) => b.inicio || b.arquivo),
+            })""")
+            print("T008 O QUE A TELA TEM CARREGADO: %s" % (json.dumps(estado8, ensure_ascii=False),))
+            j8b = janela8()
+            alvo_de8, alvo_ate8 = base8 + 0.5, base8 + 2.5     # dentro do 1o e do 3o bloco do trecho
+            x_de8 = j8b["l"] + j8b["w"] * ((alvo_de8 - j8b["ini"]) / j8b["janela"])
+            x_ate8 = j8b["l"] + j8b["w"] * ((alvo_ate8 - j8b["ini"]) / j8b["janela"])
+            yy8 = j8b["t"] + j8b["h"] / 2
+            pagc.mouse.move(x_de8, yy8)
+            pagc.mouse.down()
+            pagc.mouse.move(x_ate8, yy8, steps=14)
+            pagc.mouse.up()
+            pagc.wait_for_timeout(1200)
+            marc8 = pagc.evaluate("""() => {
+                const sel = S.selecao || null;
+                const rot = document.querySelector('.ldd-int-rotulo');
+                const bts = Array.from(document.querySelectorAll('#ldd-intervalo button')).map((b) => b.textContent);
+                return {selecao: sel, rotulo: rot ? rot.textContent : '', botoes: bts,
+                        minutos_do_app: sel ? minutosDaSelecao(sel) : 0};
+            }""")
+            print("T008 A MARCACAO: %s" % (json.dumps(marc8, ensure_ascii=False),))
+            sel8 = marc8.get("selecao") or {}
+            ok("T008. o arrasto marcou o trecho de teste na fita", bool(sel8), str(sel8)[:120])
+            if sel8:
+                minutos8 = max(1, min(120, (math.ceil(sel8["ate"]) - math.floor(sel8["de"])) or 1))
+                ok("T008. o rotulo e o botao contam o trecho MARCADO (3 min), nao a distancia ate' o agora",
+                   ("(%d min)" % minutos8) in marc8["rotulo"]
+                   and any(("baixar o trecho (%d min)" % minutos8) in b for b in marc8["botoes"]),
+                   "rotulo=%s botoes=%s" % (marc8["rotulo"], marc8["botoes"]))
+                # CLICA o "baixar o trecho": e' o caminho da tela que pede o intervalo ao bordo
+                pagc.evaluate("""() => { const b = Array.from(document.querySelectorAll('#ldd-intervalo button'))
+                    .find((x) => x.textContent.indexOf('baixar o trecho') === 0); if (b) b.click(); }""")
+                pagc.wait_for_timeout(1600)
+                it8 = pagc.evaluate("""() => (S.intervalo ? Object.assign({}, S.intervalo) : null)""")
+                print("T008 O INTERVALO PEDIDO PELA TELA: %s" % (json.dumps(it8, ensure_ascii=False),))
+                it8 = it8 or {}
+                agora8 = pagc.evaluate("""() => minutosDoAgora()""")
+                ok("T008. o pedido fecha no `ate` marcado (os minutos sao os do trecho, nao os %d ate' o agora)"
+                   % int(round(agora8 - (base8 + 0.5))),
+                   (it8.get("minutos") or 0) == minutos8 and (it8.get("minutos") or 0) <= 5,
+                   "minutos pedidos=%s (marcados=%s, ate' o agora=%d)" % (it8.get("minutos"), minutos8,
+                                                                          int(round(agora8 - base8))))
+                cat8 = pagc.evaluate("""async (cam) => {
+                    const r = await fetch('/api/hd/catalogo?camera_id=' + cam);
+                    const j = await r.json();
+                    const c = ((j && j.catalogos) || []).find((x) => x.camera_id === cam) || {};
+                    return (c.blocos || []).map((b) => b.inicio);
+                }""", alvo8["camera_id"])
+                de8_iso = (it8.get("de") or "")
+                dentro8 = [x for x in cat8 if _minuto_iso(x) is not None
+                           and _minuto_iso(de8_iso) is not None
+                           and _minuto_iso(de8_iso) <= _minuto_iso(x) < _minuto_iso(de8_iso) + (it8.get("minutos") or 0)]
+                print("T008 O CATALOGO (%d blocos) E OS QUE CAEM NO INTERVALO (%s): %s"
+                      % (len(cat8), len(dentro8), cat8))
+                ok("T008. o pedido leva SO' os blocos que cobrem o trecho marcado",
+                   (it8.get("total") or 0) == len(dentro8) == len(cobertos8), str(it8)[:180])
+                ok("T008. os blocos DEPOIS do `ate` ficaram FORA (o agora nao invadiu o pedido)",
+                   all(_minuto_iso(iso8(m)) not in [_minuto_iso(x) for x in dentro8] for m in fora8),
+                   "fora=%s dentro=%s" % ([iso8(m) for m in fora8], dentro8))
+                # CONTROLE: o mesmo pedido com minutos que alcancam os blocos de fora traz os 5 — logo os de
+                # fora EXISTEM no catalogo e so' ficaram de fora porque a janela fecha no `ate`.
+                dif8 = (pagc.evaluate("""async ([cam, de, min]) => {
+                    const r = await fetch('/api/hd/intervalo', {method: 'POST',
+                        headers: {'Content-Type': 'application/json'},
+                        body: JSON.stringify({camera_id: cam, de: de, minutos: min})});
+                    const j = await r.json();
+                    return {status: r.status, total: j.total, minutos: j.minutos, erro: j.erro || ''};
+                }""", [alvo8["camera_id"], de8_iso, len(todos8) + 2]))
+                print("T008 CONTROLE (o mesmo `de` com minutos maiores): %s" % (dif8,))
+                ok("T008. CONTROLE: com minutos maiores os blocos de fora ENTRAM (eles existem; so' nao invadem)",
+                   (dif8.get("total") or 0) == len(todos8), str(dif8))
+                pagc.evaluate("() => { S.selecao = null; desenharLinhaDoDia(); }")
+                pagc.wait_for_timeout(500)
+
+            # ------------------- A VARREDURA VISUAL COMO SINTOMA MEDIDO (T009, P2): TELA CHEIA, CABER, PISCAR
+            # O que o Muse pediu: a varredura visual (tela cheia, caber na tela, o piscar) NAO e' prova por si
+            # — aqui ela entra como NUMERO medido pelo navegador: (a) a tela nao estoura a largura em duas
+            # resolucoes; (b) a fita cabe e aparece; (c) o tique de 1 s move SO' o marcador do "agora" e NAO
+            # redesenha a fita (o piscar) — nem com o player aberto e pedido vivo (o unico movimento DENTRO
+            # da fita e' o rotulo da agulha, que o video reescreve a cada quadro); (e) a tela cheia do player
+            # realmente entra (o navegador confirma), e o que muda DENTRO da fita fica medido, nao suposto.
+            def medida9(pagina) -> dict:
+                return pagina.evaluate("""() => {
+                    const d = document.documentElement;
+                    const campo = document.getElementById('ldd-campo');
+                    const r = campo ? campo.getBoundingClientRect() : null;
+                    return {largo: window.innerWidth, alto: window.innerHeight,
+                            estoura: Math.max(0, d.scrollWidth - d.clientWidth),
+                            doc: d.scrollWidth, visivel: d.clientWidth,
+                            campo: r ? {l: Math.round(r.left), t: Math.round(r.top),
+                                        w: Math.round(r.width), h: Math.round(r.height)} : null};
+                }""")
+
+            v9 = medida9(pagc)
+            print("T009 O CLIENTE EM 1920x940: %s" % (v9,))
+            ok("T009. a tela NAO estoura a largura (o corpo nao rola para o lado)",
+               v9["estoura"] <= 1, "scrollWidth=%s clientWidth=%s" % (v9["doc"], v9["visivel"]))
+            ok("T009. e a fita CABE na tela (dentro da janela, com altura de verdade)",
+               bool(v9["campo"]) and v9["campo"]["w"] > 200 and v9["campo"]["h"] > 0
+               and v9["campo"]["l"] >= -1 and v9["campo"]["l"] + v9["campo"]["w"] <= v9["largo"] + 1,
+               str(v9["campo"]))
+            pagc.set_viewport_size({"width": 1024, "height": 768})
+            pagc.wait_for_timeout(900)
+            v9b = medida9(pagc)
+            print("T009 O CLIENTE EM 1024x768: %s" % (v9b,))
+            ok("T009. em 1024x768 a tela tambem nao estoura e a fita continua dentro da janela",
+               v9b["estoura"] <= 1 and bool(v9b["campo"]) and v9b["campo"]["w"] > 200
+               and v9b["campo"]["l"] + v9b["campo"]["w"] <= v9b["largo"] + 1, str(v9b))
+            pagc.set_viewport_size({"width": 1920, "height": 940})
+            pagc.wait_for_timeout(900)
+
+            # DOIS OBSERVADORES, cada um medindo UMA coisa (medido ao montar esta prova: com `subtree: true`
+            # no container, o texto do rotulo da agulha — que o app reescreve a cada quadro do video — contava
+            # como "redesenho da fita" e a leitura dizia 378 num tique de 1 s; nao era a fita). Aqui:
+            # (a) `reconstrucoes` = os FILHOS DIRETOS do `#hd-linha-do-dia` (o que um redesenho troca);
+            # (b) `marcador` = o `style` do `#ldd-agora` (o marcador do "agora" andando).
+            pagc.evaluate("""() => {
+                window.__obsFita = {filhos: 0, internos: 0, marcador: 0};
+                const cx = document.getElementById('hd-linha-do-dia');
+                window.__moFita = new MutationObserver((ms) => { window.__obsFita.filhos += ms.length; });
+                window.__moFita.observe(cx, {childList: true});                 // o REDESENHO da fita
+                window.__moInterno = new MutationObserver((ms) => { window.__obsFita.internos += ms.length; });
+                window.__moInterno.observe(cx, {childList: true, subtree: true});   // o que mexe DENTRO dela
+                const ag = document.getElementById('ldd-agora');
+                window.__moMarcador = new MutationObserver((ms) => { window.__obsFita.marcador += ms.length; });
+                if (ag) window.__moMarcador.observe(ag, {attributes: true, attributeFilter: ['style']});
+            }""")
+            pagc.wait_for_timeout(9000)                    # 9 tiques do "agora" (1 s cada) sem nada chegando
+            quieto9 = pagc.evaluate("() => Object.assign({}, window.__obsFita)")
+            print("T009 9 s DE TIQUES (o 'agora' anda de 1 em 1 s): %s" % (quieto9,))
+            ok("T009. o tique do 'agora' move o marcador (o 1 s dele roda)",
+               (quieto9["marcador"] or 0) >= 5, str(quieto9))
+            ok("T009. e NAO redesenha a fita (o piscar nao vem do tique)",
+               (quieto9["filhos"] or 0) <= 1, str(quieto9))
+
+            pagc.evaluate("([cam, arq]) => tocarTrecho(cam, arq)", ["cam-a-radar", "bloco-20261216-160500.mp4"])
+            pagc.wait_for_timeout(1500)
+            pagc.evaluate("""() => {
+                window.__obsFita = {filhos: 0, internos: 0, marcador: 0};
+                const b = Array.from(document.querySelectorAll('button'))
+                    .find((x) => (x.textContent || '').indexOf('tela cheia') >= 0);
+                window.__btnCheia = !!b;
+                if (b) b.click();
+            }""")
+            pagc.wait_for_timeout(900)
+            cheia9 = pagc.evaluate("""() => {
+                const el = document.fullscreenElement;
+                return {tem_botao: !!window.__btnCheia, cheio: !!el,
+                        alvo: el ? (el.id || el.className || el.tagName) : '',
+                        tem_fita: !!(el && el.querySelector && el.querySelector('#ldd-campo'))};
+            }""")
+            print("T009 A TELA CHEIA DO PLAYER: %s" % (cheia9,))
+            ok("T009. o player tem o botao de TELA CHEIA e ele entra mesmo (o navegador confirma)",
+               cheia9["tem_botao"] and cheia9["cheio"] and cheia9["tem_fita"], str(cheia9))
+            pagc.evaluate("() => { if (document.fullscreenElement) document.exitFullscreen(); }")
+            pagc.wait_for_timeout(600)
+
+            pagc.wait_for_timeout(7000)                    # o player aberto + pedidos vivos: o relogio de 3 s
+            cheio9 = pagc.evaluate("() => Object.assign({}, window.__obsFita)")
+            print("T009 7 s COM O PLAYER ABERTO E PEDIDO VIVO (relogio de 3 s): %s" % (cheio9,))
+            ok("T009. com o player aberto e pedido vivo a FITA tambem nao e' redesenhada (o piscar nao e' a fita)",
+               (cheio9["filhos"] or 0) <= 1,
+               "filhos=%s internos=%s (o que mexe dentro da fita e' o rotulo da agulha, "
+               "que o video reescreve a cada quadro)" % (cheio9.get("filhos"), cheio9.get("internos")))
+            pagc.evaluate("""() => {                if (window.__moFita) window.__moFita.disconnect();
+                if (window.__moMarcador) window.__moMarcador.disconnect();
+                S.tocando = null; if (PLAYER) { PLAYER.vids.forEach((v) => { v.pause();
+                    v.removeAttribute('src'); v.load(); }); } }""")
             pagc.wait_for_timeout(400)
 
 
