@@ -61,22 +61,22 @@ def db_path():
 @pytest.fixture
 def db_com_eventos(db_path):
     """Banco com eventos de exemplo."""
-    registrar('transmissao.pedida', '{"camera":"cam-1","embarcacao":"barco-a"}',
-              'terra', db_path=db_path)
-    registrar('transmissao.no_ar', '{"camera":"cam-1","embarcacao":"barco-a"}',
-              'bordo', db_path=db_path)
-    registrar('gravacao.iniciada', '{"camera":"cam-1","embarcacao":"barco-a"}',
-              'bordo', db_path=db_path)
-    registrar('gravacao.pronta', '{"camera":"cam-1","embarcacao":"barco-a"}',
-              'bordo', db_path=db_path)
-    registrar('transmissao.encerrada', '{"camera":"cam-1","embarcacao":"barco-a","motivo":"fim"}',
-              'terra', db_path=db_path)
-    registrar('ordem.pedido', '{"camera":"cam-2","embarcacao":"barco-b"}',
-              'terra', db_path=db_path)
-    registrar('saude.atencao', '{"camera":"cam-1","disco":"85%"}',
-              'bordo', db_path=db_path)
-    registrar('admin.config', '{"parametro":"bitrate","valor":"2000"}',
-              'terra', db_path=db_path)
+    registrar('transmissao.pedida', 'terra',
+              detalhes='{"camera":"cam-1","embarcacao":"barco-a"}', db_path=db_path)
+    registrar('transmissao.no_ar', 'bordo',
+              detalhes='{"camera":"cam-1","embarcacao":"barco-a"}', db_path=db_path)
+    registrar('gravacao.iniciada', 'bordo',
+              detalhes='{"camera":"cam-1","embarcacao":"barco-a"}', db_path=db_path)
+    registrar('gravacao.pronta', 'bordo',
+              detalhes='{"camera":"cam-1","embarcacao":"barco-a"}', db_path=db_path)
+    registrar('transmissao.encerrada', 'terra',
+              detalhes='{"camera":"cam-1","embarcacao":"barco-a","motivo":"fim"}', db_path=db_path)
+    registrar('ordem.pedido', 'terra',
+              detalhes='{"camera":"cam-2","embarcacao":"barco-b"}', db_path=db_path)
+    registrar('saude.atencao', 'bordo',
+              detalhes='{"camera":"cam-1","disco":"85%"}', db_path=db_path)
+    registrar('admin.config', 'terra',
+              detalhes='{"parametro":"bitrate","valor":"2000"}', db_path=db_path)
     return db_path
 
 
@@ -211,9 +211,10 @@ class TestT013Rotas:
         assert dados['total_paginas'] == 1
 
     def test_listar_erro(self):
-        """Cenário 'erro': banco em diretório sem permissão."""
+        """Cenário 'erro': banco em diretório inexistente (SQLite não abre)."""
+        alvo = os.path.join(tempfile.gettempdir(), '067-067-nao-existe', 'x.db')
         with pytest.raises(Exception):
-            listar_trilha(db_path='/root/sem-permissao.db')
+            listar_trilha(db_path=alvo)
 
     def test_integridade_dados_ok(self, db_com_eventos):
         """Cenário 'dados ok': chain íntegra."""
@@ -230,9 +231,10 @@ class TestT013Rotas:
         assert estado['ultimo_hash'] == 'GENESIS'
 
     def test_integridade_erro(self):
-        """Cenário 'erro': banco em diretório sem permissão."""
+        """Cenário 'erro': banco em diretório inexistente (SQLite não abre)."""
+        alvo = os.path.join(tempfile.gettempdir(), '067-067-nao-existe', 'x.db')
         with pytest.raises(Exception):
-            estado_integridade(db_path='/root/sem-permissao.db')
+            estado_integridade(db_path=alvo)
 
     def test_csv_dados_ok(self, db_com_eventos):
         """Cenário 'dados ok': CSV com 8 linhas + cabeçalho."""
@@ -247,7 +249,7 @@ class TestT013Rotas:
         for row in rows:
             assert row['id']
             assert row['tipo']
-            assert row['payload']
+            assert row['detalhes']
 
     def test_csv_vazio(self, db_path):
         """Cenário 'vazio': CSV só com cabeçalho."""
@@ -289,9 +291,9 @@ class TestT014Indicador:
         # Adulterar um registro — desativa gatilho
         conn = sqlite3.connect(db_com_eventos)
         conn.execute("PRAGMA journal_mode=WAL")
-        conn.executescript("DROP TRIGGER IF EXISTS trg_trilha_auditoria_no_update")
+        conn.executescript("DROP TRIGGER IF EXISTS trg_eventos_auditoria_no_update")
         conn.execute(
-            "UPDATE trilha_auditoria SET payload = 'ADULTERADO' "
+            "UPDATE eventos_auditoria SET detalhes = 'ADULTERADO' "
             "WHERE tipo = 'transmissao.pedida'"
         )
         conn.commit()
@@ -312,13 +314,13 @@ class TestT014Indicador:
         # Adulterar 2 registros
         conn = sqlite3.connect(db_com_eventos)
         conn.execute("PRAGMA journal_mode=WAL")
-        conn.executescript("DROP TRIGGER IF EXISTS trg_trilha_auditoria_no_update")
+        conn.executescript("DROP TRIGGER IF EXISTS trg_eventos_auditoria_no_update")
         conn.execute(
-            "UPDATE trilha_auditoria SET payload = 'ADULTERADO-1' "
+            "UPDATE eventos_auditoria SET detalhes = 'ADULTERADO-1' "
             "WHERE tipo = 'transmissao.pedida'"
         )
         conn.execute(
-            "UPDATE trilha_auditoria SET payload = 'ADULTERADO-2' "
+            "UPDATE eventos_auditoria SET detalhes = 'ADULTERADO-2' "
             "WHERE tipo = 'gravacao.iniciada'"
         )
         conn.commit()
@@ -377,8 +379,8 @@ class TestT015CSV:
         clean = csv_content[1:] if csv_content.startswith('\ufeff') else csv_content
         reader = csv.DictReader(io.StringIO(clean))
         fieldnames = reader.fieldnames or []
-        esperadas = {'id', 'tipo', 'categoria', 'payload', 'hash_entrada',
-                     'hash_entrada_anterior', 'criado_em', 'origem'}
+        esperadas = {'id', 'tipo', 'categoria', 'detalhes', 'hash',
+                     'hash_anterior', 'criado_em', 'origem'}
         for col in esperadas:
             assert col in fieldnames, f"Coluna {col} faltando no CSV"
 
@@ -389,9 +391,8 @@ class TestT015CSV:
 
     def test_csv_com_acentos(self, db_path):
         """CSV com payload acentuado não quebra."""
-        registrar('transmissao.pedida',
-                  '{"motivo":"gravação iniciada — teste de acentuação"}',
-                  'terra', db_path=db_path)
+        registrar('transmissao.pedida', 'terra',
+              detalhes='{"motivo":"gravação iniciada — teste de acentuação"}', db_path=db_path)
         csv_content = exportar_csv(db_path=db_path)
         assert 'gravação' in csv_content or 'grava\\u00e7\\u00e3o' in csv_content
 

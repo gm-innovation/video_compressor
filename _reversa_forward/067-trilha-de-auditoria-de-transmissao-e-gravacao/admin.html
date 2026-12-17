@@ -274,7 +274,7 @@
   <details class="quebras-lista" id="quebras-detalhes" style="display:none">
     <summary>Ver quebras da chain</summary>
     <table><thead><tr>
-      <th>Linha</th><th>Hash esperado</th><th>Hash encontrado</th><th>Data</th>
+      <th>Linha</th><th>Motivo</th><th>Hash esperado</th><th>Hash encontrado</th><th>Data</th>
     </tr></thead><tbody id="quebras-corpo"></tbody></table>
   </details>
 </div>
@@ -297,11 +297,11 @@
   </div>
   <div class="filtro-grupo">
     <label for="filtro-embarcacao">Embarcação</label>
-    <input id="filtro-embarcacao" type="text" placeholder="Buscar no payload...">
+    <input id="filtro-embarcacao" type="text" placeholder="ex.: BARCO-01">
   </div>
   <div class="filtro-grupo">
     <label for="filtro-camera">Câmera</label>
-    <input id="filtro-camera" type="text" placeholder="Buscar no payload...">
+    <input id="filtro-camera" type="text" placeholder="ex.: cam-1">
   </div>
   <div class="filtro-grupo">
     <label for="filtro-desde">De</label>
@@ -445,10 +445,10 @@
     estadoVazio.style.display = 'none';
     tabelaCorpo.innerHTML = dados.dados.map(item => {
       const cor = item.cor || corDoTipo(item.tipo);
-      const payloadPreview = typeof item.payload === 'string'
-        ? item.payload.substring(0, 80) + (item.payload.length > 80 ? '...' : '')
-        : JSON.stringify(item.payload).substring(0, 80);
-      const hashAbr = item.hash_entrada ? item.hash_entrada.substring(0, 12) + '…' : '—';
+      const payloadPreview = typeof item.detalhes === 'string'
+        ? item.detalhes.substring(0, 80) + (item.detalhes.length > 80 ? '...' : '')
+        : JSON.stringify(item.detalhes).substring(0, 80);
+      const hashAbr = item.hash ? item.hash.substring(0, 12) + '…' : '—';
       const origemClass = item.origem === 'bordo' ? 'bordo' : 'terra';
 
       return '<tr>' +
@@ -466,7 +466,7 @@
             esc(payloadPreview) +
           '</span>' +
           '<div class="payload-detalhe" id="payload-' + esc(item.id) + '">' +
-            formatarPayload(item.payload) +
+            formatarPayload(item.detalhes) +
           '</div>' +
         '</td>' +
         '<td style="font-family:monospace;font-size:11px;color:var(--muted)">' +
@@ -543,6 +543,7 @@
         badge.className = 'off';
         badge.textContent = 'chain vazia';
         quebrasDetalhes.style.display = 'none';
+        quebrasDetalhes.open = false;
         return;
       }
 
@@ -554,6 +555,7 @@
         badge.className = 'off';
         badge.textContent = 'chain ok';
         quebrasDetalhes.style.display = 'none';
+        quebrasDetalhes.open = false;
       } else {
         indicador.className = 'erro';
         status.textContent = '❌ Chain QUEBRADA';
@@ -565,9 +567,11 @@
 
         if (quebras.length > 0) {
           quebrasDetalhes.style.display = 'block';
+          quebrasDetalhes.open = true;
           const corpo = $('quebras-corpo');
           corpo.innerHTML = quebras.map(q => '<tr>' +
             '<td style="font-family:monospace;font-size:11px">' + esc(q.linha ? q.linha.substring(0, 8) + '…' : '—') + '</td>' +
+            '<td style="font-size:12px">' + esc(q.motivo || '—') + '</td>' +
             '<td style="font-family:monospace;font-size:11px;color:var(--ok)">' + esc(q.hash_esperado || '') + '</td>' +
             '<td style="font-family:monospace;font-size:11px;color:var(--erro)">' + esc(q.hash_encontrado || '') + '</td>' +
             '<td style="font-size:12px">' + esc(q.criado_em || '') + '</td>' +

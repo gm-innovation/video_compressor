@@ -196,7 +196,7 @@ def test_sincronizacao_bordo_atrasado(db_bordo, db_terra):
     assert len(eventos_sinc) >= 1
     ultimo_sinc = eventos_sinc[-1]
     payload = json.loads(ultimo_sinc['detalhes'])
-    assert payload['total_inserido'] == 2
+    assert payload['fragmentos_recebidos'] == 2
 
 
 def test_sincronizacao_sem_fragmentos(db_bordo):

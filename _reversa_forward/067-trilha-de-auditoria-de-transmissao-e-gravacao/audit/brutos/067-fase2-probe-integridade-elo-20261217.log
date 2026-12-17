@@ -1,0 +1,11 @@
+base íntegra:
+  leitura antiga (só recalcula o hash): ok=True · 0 hash(es) divergente(s)
+  leitura nova   (verifica o elo)     : ok=True · 0 quebra(s) 
+base com evento do meio apagado:
+  leitura antiga (só recalcula o hash): ok=True · 0 hash(es) divergente(s)
+  leitura nova   (verifica o elo)     : ok=False · 1 quebra(s) → {"linha": "bc45cdd7-04dc-4deb-9b65-de35caa31c47", "motivo": "elo_quebrado", "hash_esperado": "2670779a03f5244c947389790fd0659130f5025a4e517c91bc5ec705eefe1ea0",
+  → o furo existia (leitura antiga dizia ok) e o conserto fecha: evento apagado do meio agora é detectado
+duas sincronizações seguidas (emenda):
+  sincronizado: True/True · inseridos: 2+2 · cadeia ok=True (0 falha(s)) · últimos hashes iguais: True
+
+RESULTADO: 0 falha(s) — TODAS VERDES

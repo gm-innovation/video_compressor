@@ -263,6 +263,24 @@ def registrar(
     }
 
 
+def _costura_de_sincronizacao(anterior, linha) -> bool:
+    """Reconhece a emenda intencional entre o marcador e o primeiro fragmento.
+
+    A trilha local não é um espelho perfeito da outra ponta: ao adotar
+    fragmentos de terra, o marcador 'trilha.sincronizada' fica ANTES do
+    primeiro fragmento e a cadeia ganha uma emenda. A emenda é legítima —
+    e verificável — quando o hash_anterior do fragmento é exatamente o hash
+    que o marcador declarou conhecer (e não um elo perdido qualquer).
+    """
+    if anterior['tipo'] != EVENTO_SINCRONIZACAO:
+        return False
+    try:
+        dados = json.loads(anterior['detalhes'] or '{}')
+    except (TypeError, ValueError):
+        return False
+    return dados.get('ultimo_hash_conhecido') == linha['hash_anterior']
+
+
 def validar_integridade(db_path: str = ':memory:') -> tuple[bool, list[dict]]:
     """Percorre toda a hash chain e devolve (ok, falhas)."""
     conn = _conectar(db_path)
@@ -277,6 +295,7 @@ def validar_integridade(db_path: str = ':memory:') -> tuple[bool, list[dict]]:
         ).fetchall()
 
         falhas: list[dict] = []
+        anterior = None
         for row in rows:
             hash_calculado = _calcular_hash(
                 row['tipo'], row['seq'], row['criado_em'],
@@ -289,10 +308,31 @@ def validar_integridade(db_path: str = ':memory:') -> tuple[bool, list[dict]]:
             if hash_calculado != row['hash']:
                 falhas.append({
                     'linha': row['id'],
+                    'motivo': 'hash_alterado',
                     'hash_esperado': hash_calculado,
                     'hash_encontrado': row['hash'],
                     'criado_em': row['criado_em'],
                 })
+            # O encadeamento: o hash_anterior tem de ser o hash da linha precedente.
+            # Sem isto, apagar/inserir/trocar um evento do meio passaria despercebido.
+            if anterior is None:
+                if row['hash_anterior'] != 'GENESIS':
+                    falhas.append({
+                        'linha': row['id'],
+                        'motivo': 'elo_quebrado',
+                        'hash_esperado': 'GENESIS',
+                        'hash_encontrado': row['hash_anterior'],
+                        'criado_em': row['criado_em'],
+                    })
+            elif row['hash_anterior'] != anterior['hash'] and not _costura_de_sincronizacao(anterior, row):
+                falhas.append({
+                    'linha': row['id'],
+                    'motivo': 'elo_quebrado',
+                    'hash_esperado': anterior['hash'],
+                    'hash_encontrado': row['hash_anterior'],
+                    'criado_em': row['criado_em'],
+                })
+            anterior = row
 
         return (len(falhas) == 0, falhas)
     finally:
@@ -312,6 +352,39 @@ def ultimo_hash(db_path: str = ':memory:') -> str:
         conn.close()
 
 
+def _where(tipo: Optional[str] = None, desde: Optional[str] = None,
+           ate: Optional[str] = None, origem: Optional[str] = None,
+           empresa: Optional[str] = None, embarcacao: Optional[str] = None,
+           camera: Optional[str] = None,
+           tipo_like: bool = False) -> tuple[list[str], list[Any]]:
+    """Monta o WHERE e os parâmetros dos filtros (usado por obter() e contar())."""
+    where: list[str] = []
+    params: list[Any] = []
+
+    if tipo is not None:
+        where.append("tipo LIKE ?" if tipo_like else "tipo = ?")
+        params.append(tipo)
+    if desde is not None:
+        where.append("criado_em >= ?")
+        params.append(desde)
+    if ate is not None:
+        where.append("criado_em <= ?")
+        params.append(ate)
+    if origem is not None:
+        where.append("origem = ?")
+        params.append(origem)
+    if empresa is not None:
+        where.append("empresa = ?")
+        params.append(empresa)
+    if embarcacao is not None:
+        where.append("embarcacao = ?")
+        params.append(embarcacao)
+    if camera is not None:
+        where.append("camera = ?")
+        params.append(camera)
+    return where, params
+
+
 def obter(
     db_path: str = ':memory:',
     tipo: Optional[str] = None,
@@ -321,35 +394,21 @@ def obter(
     empresa: Optional[str] = None,
     embarcacao: Optional[str] = None,
     camera: Optional[str] = None,
-    limite: int = 100,
+    limite: Optional[int] = 100,
+    offset: int = 0,
+    desc: bool = False,
+    tipo_like: bool = False,
 ) -> list[dict[str, Any]]:
-    """Consulta a trilha com filtros opcionais."""
+    """Consulta a trilha com filtros opcionais.
+
+    limite=None devolve tudo; desc=True traz o mais recente primeiro;
+    tipo_like=True trata `tipo` como padrão LIKE ('transmissao.%').
+    """
     conn = _conectar(db_path)
     try:
-        where: list[str] = []
-        params: list[Any] = []
-
-        if tipo is not None:
-            where.append("tipo = ?")
-            params.append(tipo)
-        if desde is not None:
-            where.append("criado_em >= ?")
-            params.append(desde)
-        if ate is not None:
-            where.append("criado_em <= ?")
-            params.append(ate)
-        if origem is not None:
-            where.append("origem = ?")
-            params.append(origem)
-        if empresa is not None:
-            where.append("empresa = ?")
-            params.append(empresa)
-        if embarcacao is not None:
-            where.append("embarcacao = ?")
-            params.append(embarcacao)
-        if camera is not None:
-            where.append("camera = ?")
-            params.append(camera)
+        where, params = _where(tipo=tipo, desde=desde, ate=ate, origem=origem,
+                               empresa=empresa, embarcacao=embarcacao, camera=camera,
+                               tipo_like=tipo_like)
 
         sql = (
             """SELECT id, seq, criado_em, hora_local, desvio_utc,
@@ -360,11 +419,44 @@ def obter(
         )
         if where:
             sql += " WHERE " + " AND ".join(where)
-        sql += " ORDER BY rowid ASC LIMIT ?"
-        params.append(limite)
+        sql += " ORDER BY rowid DESC" if desc else " ORDER BY rowid ASC"
+        if limite is not None:
+            sql += " LIMIT ? OFFSET ?"
+            params.extend([int(limite), int(offset or 0)])
 
         rows = conn.execute(sql, params).fetchall()
         return [dict(r) for r in rows]
+    finally:
+        conn.close()
+
+
+def contar(db_path: str = ':memory:', tipo: Optional[str] = None,
+           desde: Optional[str] = None, ate: Optional[str] = None,
+           origem: Optional[str] = None, empresa: Optional[str] = None,
+           embarcacao: Optional[str] = None, camera: Optional[str] = None,
+           tipo_like: bool = False) -> int:
+    """Conta as entradas que satisfazem os filtros (mesmos critérios de obter())."""
+    conn = _conectar(db_path)
+    try:
+        where, params = _where(tipo=tipo, desde=desde, ate=ate, origem=origem,
+                               empresa=empresa, embarcacao=embarcacao, camera=camera,
+                               tipo_like=tipo_like)
+        sql = "SELECT COUNT(*) AS n FROM eventos_auditoria"
+        if where:
+            sql += " WHERE " + " AND ".join(where)
+        return int(conn.execute(sql, params).fetchone()['n'])
+    finally:
+        conn.close()
+
+
+def tipos_distintos(db_path: str = ':memory:') -> list[str]:
+    """Tipos presentes na trilha, em ordem alfabética (dropdown da página)."""
+    conn = _conectar(db_path)
+    try:
+        rows = conn.execute(
+            "SELECT DISTINCT tipo FROM eventos_auditoria ORDER BY tipo ASC"
+        ).fetchall()
+        return [r['tipo'] for r in rows]
     finally:
         conn.close()
 
@@ -593,6 +685,15 @@ def sincronizar(ultimo_hash_conhecido: str,
             ),
         }
 
+    # O marcador entra ANTES dos fragmentos: ele se encadeia ao fim local e o
+    # primeiro fragmento importado se encadeia ao hash que o marcador declara
+    # conhecer. É essa emenda única — e verificável — que mantém a cadeia válida
+    # e deixa o último hash local igual ao da outra ponta a cada sincronização.
+    evento = _registrar_reparo(EVENTO_SINCRONIZACAO, {
+        'ultimo_hash_conhecido': ultimo_hash_conhecido,
+        'fragmentos_recebidos': len(fragmentos),
+    }, db_path, origem='bordo')
+
     conn = _conectar(db_path)
     try:
         conn.execute("BEGIN IMMEDIATE")
@@ -678,12 +779,6 @@ def sincronizar(ultimo_hash_conhecido: str,
         raise
     finally:
         conn.close()
-
-    evento = _registrar_reparo(EVENTO_SINCRONIZACAO, {
-        'total_inserido': total_inserido,
-        'total_conflito': total_conflito,
-        'ultimo_hash_conhecido': ultimo_hash_conhecido,
-    }, db_path, origem='bordo')
 
     return {
         'sincronizado': True,
