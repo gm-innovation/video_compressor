@@ -32,6 +32,58 @@ Artefatos brutos: `scratch/066/fase1-resumo.txt` (o mapa), `scratch/066/fase1-re
 
 *(os demais blocos da emenda e a prova de código de cada um estão no `requirements.md`; o resultado entra aqui com a evidência de cada um.)*
 
-## Fase 3 — os achados da Fase 2 e o cruzamento com a cobertura
+## Fase 3 — os achados desta revisão e o cruzamento com a cobertura (T010 + T011)
 
-*(a preencher)*
+**Rodada da medição: 16–17/12/2026 · papel CLIENTE (web, VPS:8085) · prova por embarcação
+(`tests/e2e-gravacoes-por-embarcacao.py`).** Cada linha abaixo é leitura da saída da prova; as evidências
+estão nos arquivos citados.
+
+### 3.1 As provas desta revisão — o que cada uma MEDIU e o veredito
+
+| ID | O que mediu (o número) | Veredito | Evidência |
+|---|---|---|---|
+| T004 | arrasto mirando 504 min + **31 s** e 505 min + **47 s** → `S.selecao` = **30.271 s** e **30.347 s**, cravado no SEGUNDO | VERDE, 5 checagens | `audit/T004-selecao-no-segundo-20261216.txt` |
+| T005 | sem arquivo: link com `href` **vazio** + `aria-disabled` + *"aguardando o barco"* e a rota **404 "trecho nao esta' pronto em terra"**; com o bloco (36 B): o link sai com `href=/api/hd/baixar?id=bc32f78c2ae10c1c` e baixa **200/36 B** | VERDE, 7 | `audit/T005-download-so-com-arquivo-20261216.txt` |
+| T006 | clique calculado para **17:39:24** → agulha em **1059.4000 min = 17:39:24**, `left=62%` (esperado 62,00%), balão "17:39:24", `agulhaDoUsuario=true`; o quadro do vídeo (`agulhaDoVideo`) **não mexeu** no cursor | VERDE, 6 | `audit/T006-agulha-onde-se-clica-20261216.txt` |
+| T007 | 0 byte → `/api/hd/tocar` **409** e a tela **não monta** `<video>`; bordo mandando 3.000.044 B em pedaços de 1 MB → a tela leu **1 MB → 2 MB → 3 MB** (206 `bytes 0-15/…`); re-montagem: `…&t=1` e o app contou **2** tentativas | VERDE, 11 | `audit/T007-play-do-bloco-que-cresce-20261216.txt` |
+| T008 | catálogo de teste com blocos DEPOIS do `até`; marcação **17:53:30 → 17:55:30 (3 min)** → pedido com **minutos=3** e **total=3** (não os ~17 até o agora); os de fora (17:58/17:59) **excluídos**; CONTROLE com minutos=7 → **total=5** | VERDE, 7 | `audit/T008-fim-do-trecho-o-ate-20261216.txt` |
+| T009 | 1920×940 e 1024×768 → `estoura 0` e a fita dentro da janela; **9 s de tiques** → filhos diretos da fita = **0** e `#ldd-agora` = 8; player aberto + pedido vivo (7 s) → filhos **0**; **⛶ tela cheia** entra no `hd-janela-player` com a fita | VERDE, 7 | `audit/T009-varredura-visual-medida-20261217.txt` |
+| T009b–T009h (revisão do Muse) | trocar sem perder (zoom/embarcação PRESERVAM; câmera/dia APAGAM), dia/fuso/meia-noite, os 3 estados do pedido, isolamento, download parcial e bloco ilegível, refresh no meio, custo real (= T003) | ver os achados A007/A008/A009 | `audit/T009b-…`, `T009c-…`, `T009d-…`, `T009e-…`, `T009f-…`, `T009g-…`, `T009h-…` |
+
+**Prova inteira na rodada final: 108 checagens, 2 falhas** — as 2 falhas são as do **A007** (trocar câmera e
+trocar dia apagam a seleção). Nenhuma outra prova desta revisão falhou.
+
+### 3.2 Os achados, por severidade, e o estado de cada um
+
+| ID | Severidade | O que é (medido) | Estado |
+|---|---|---|---|
+| **A005** | **P0** | o contador do destaque não anda com o tick (regra do dono, 25/11 — **não** é regra congelada) | **DEFEITO REAL, ABERTO** — conserto em `app/app.js` (T014c) |
+| **A007** | **P0** | trocar a **câmera** (`app/app.js:3568`) e o **dia** (`:1310`, `:3544`, `:3560`) **apagam** `S.selecao`/`S.cursor`; zoom e embarcação preservam | **DEFEITO REAL, ABERTO** — `app/app.js` fora do `allowedPaths` (T014) |
+| **A008** | P1 | o bloco que cruza a meia-noite (23:58 → 00:03) é recortado às 23:59 e o rabo (00:00–00:03) não aparece em dia nenhum | **DECISÃO DO DONO** (`app/app.js:1060`) |
+| **A009** | P2 | `/api/hd/baixar` **ignora o `Range`** (200 com o arquivo inteiro) enquanto `/api/hd/tocar` devolve 206 — download interrompido recomeça do zero | **DECISÃO DO DONO** (`ground/api.py:4197` × `:4210`) |
+| A003, A004, A001, A002 | — | **não eram defeito de produto**: prova podre por data fixa (A003), prova lendo a raiz do HD (A004), provas congeladas na regra da 0.53.0 (A001/A002) | **CONSERTADAS no `tests/`** (T014b, T014a-bis, T014d) |
+| A006 | — | falha de navegação do Playwright | **flake do driver** — verde na re-rodada |
+
+**Nenhum achado NOVO de produto saiu das provas T004–T009 desta rodada** (todas verdes, sem exceção). O que a
+rodada produziu de novo foram **consertos de bancada**, listados em 3.3.
+
+### 3.3 O cruzamento achado × cobertura (T011) — os verdes que não provavam
+
+**A regra:** o verde que não podia ficar vermelho é **lacuna de prova**, não cobertura. Nesta revisão, o que
+apareceu nessa classe foi **medido e consertado no `tests/`** (o produto não é tocado por isso):
+
+| Onde | O verde não provava porque | Conserto (no `tests/`) |
+|---|---|---|
+| fixture do catálogo (`:156`) | publicava `inicio` de **data fixa** (`2026-12-10`) → `blocosDoDia(hoje)` = 0 e a fita desenhava vazia (**A003**) | `hoje = datetime.date.today().isoformat()` (T014b) |
+| a checagem **G** da prova por embarcação | **não lê a fita** (lê `S.hd.catalogos` + nomes) — passava verde com a fita vazia | registrado na sonda A003; a fita passou a ser medida em C/D |
+| glob do HD (`:203`) | lia a **raiz** do HD, e `pasta_dos_blocos()` grava em `blocos/<camera>/` (**A004**) | `hd.rglob("bloco-*.mp4")` (T014a-bis) |
+| nome dos blocos da fixture | usava `cam-a-radar-0.mp4`, nome que a **rota de pedido recusa** (`ground/api.py:1239` exige `bloco-AAAAMMDD-HHMMSS.mp4`) — o pedido que a tela dispara sozinha voltava **422** e o caminho ficava sem prova | a fixture passou ao nome real do bordo (`bloco-20261216-160500.mp4`) — medido ao montar a T005 |
+| catálogo da T008 | publicado numa câmera que **não era a em foco** (`S.cameraDoHd` é por TIPO) → a fita ficava sem bloco e a marcação dizia *"sem gravação neste trecho"* | o catálogo da prova passou a ser publicado na câmera EM FOCO — medido ao montar a T008 |
+| métrica do "piscar" (T009) | observador com `subtree: true` contava o **texto do rótulo da agulha** (que o vídeo reescreve a cada quadro) como "redesenho da fita" (378 eventos num tique de 1 s) | dois observadores: os **filhos diretos** (o redesenho) e o que mexe **dentro** — medido ao montar a T009 |
+| clique na fita (T006) | o ponto do meio da caixa caía num **rótulo** e o clique não pegava a trilha (o `agulhaDoUsuario` ficava `false`) | o clique tenta alguns pontos da altura e confere pelo ESTADO do app |
+| invariante do **player** (T009b) | os blocos do catálogo daquela prova **não têm bytes em terra** → o player não é medível ali | **LACUNA REGISTRADA** — a medição do player com bytes existe na T005/T006/T007 (o trecho pronto) |
+
+**O que isso quer dizer:** os quatro achados que sustentavam risco (A001–A004) caíram por medição, não por
+argumento; os defeitos que ficam de pé são **A005** (o único de produto que a Fase 1 já apontava) e **A007**
+(revisão do Muse); **A008** e **A009** são decisão do dono, com o número medido na mão.
+

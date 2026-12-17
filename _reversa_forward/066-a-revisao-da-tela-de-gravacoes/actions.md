@@ -39,8 +39,8 @@ Cada linha termina no checkbox do Reversa. As chaves fecham na ordem; nenhum `[X
 
 | ID | Ação | Onde | Fase | Prio | Feito |
 |---|---|---|---|---|---|
-| T010 | Escrever o `audit/cross-check.md`: ID, severidade e evidência por achado; causa de runtime **sem medição de runtime** entra como INFERÊNCIA | `_reversa_forward/066-*/audit/cross-check.md` | 3 | P0 | [ ] |
-| T011 | Cruzar achado × cobertura: o que passou verde e mesmo assim é defeito é **lacuna de prova** | idem | 3 | P1 | [ ] |
+| T010 | Escrever o `audit/cross-check.md`: ID, severidade e evidência por achado; causa de runtime **sem medição de runtime** entra como INFERÊNCIA | `_reversa_forward/066-*/audit/cross-check.md` | 3 | P0 | [X] | **FEITO 17/12/2026 — Fase 3 escrita (3.1/3.2):** as 6 provas desta rodada (T004–T009) com o NÚMERO de cada uma e o arquivo de evidência, todas VERDES, e o quadro dos achados por severidade: **A005 (P0, defeito real, aberto)** e **A007 (P0, defeito real, aberto)**; **A008 (P1)** e **A009 (P2)** = decisão do dono com o número na mão; **A001–A004** = prova congelada podre, consertada no `tests/`. Nenhum achado NOVO de produto saiu das T004–T009. Prova final: **108 checagens, 2 falhas** (as do A007) |
+| T011 | Cruzar achado × cobertura: o que passou verde e mesmo assim é defeito é **lacuna de prova** | idem | 3 | P1 | [X] | **FEITO 17/12/2026 — seção 3.3 do `cross-check.md`:** 8 lacunas de prova MEDIDAS e consertadas no `tests/` (data fixa do fixture; a checagem G que não lê a fita; o glob da raiz do HD; o nome de bloco que a rota de pedido recusa; o catálogo publicado fora da câmera em foco; a métrica do "piscar" contando o rótulo da agulha; o clique que caía num rótulo) + **1 lacuna REGISTRADA** (o invariante do player na T009b, sem bytes em terra — a medição com bytes existe na T005/T006/T007) |
 | T012 | Anexar os artefatos brutos (logs, o JSON do resultado da suíte, capturas) | `_reversa_forward/066-*/audit/` | 3 | P2 | [ ] |
 
 ## Fase 4 — As correções
