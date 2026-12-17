@@ -1,0 +1,10 @@
+  OK   eventos_auditoria tem 17 colunas — medido: 17
+  OK   as 17 colunas são exatamente as esperadas
+  OK   2 gatilhos INSERT ONLY — trg_eventos_auditoria_no_delete,trg_eventos_auditoria_no_update
+  OK   8 índices de consulta — medido: 8
+  OK   INSERT permitido
+  OK   UPDATE bloqueado pelo gatilho — eventos_auditoria e INSERT ONLY — UPDATE nao permitido
+  OK   DELETE bloqueado pelo gatilho — eventos_auditoria e INSERT ONLY — DELETE nao permitido
+  OK   origem inválida ('lua') recusada pelo CHECK
+
+RESULTADO: 0 falha(s) — TODAS VERDES

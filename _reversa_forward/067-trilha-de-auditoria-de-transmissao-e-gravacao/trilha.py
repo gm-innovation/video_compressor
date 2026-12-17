@@ -1,0 +1,780 @@
+"""067 — Trilha de auditoria de transmissão e gravação
+T002: Motor append-only com hash chain.
+Schema: eventos_auditoria (Fase 1).
+T029: Mecanismo de reparo local.
+T030: Mecanismo de sincronização.
+T031: Agendador (a cada 5 min).
+T032: Log de reparo na própria trilha.
+
+Uso:
+    from trilha import registrar, validar_integridade, ultimo_hash, obter
+    from trilha import reparar, sincronizar, fragmento_apos, agendar_sincronizacao
+
+    evento = registrar('transmissao.pedida', 'terra',
+                       empresa='ACME', embarcacao='BARCO-01',
+                       camera='CAM-01', usuario='joao',
+                       detalhes='{"camera_id": "cam-1"}',
+                       db_path=':memory:')
+    resultado = reparar(db_path=':memory:')
+    resultado = sincronizar(ultimo_hash_conhecido, fragmentos, db_path=':memory:')
+    fragmentos = fragmento_apos(hash, db_path=':memory:')
+"""
+
+import hashlib
+import json
+import sqlite3
+import threading
+import uuid
+from datetime import datetime, timezone
+from typing import Any, Optional
+
+
+# ---------------------------------------------------------------------------
+# Configuração do schema
+# ---------------------------------------------------------------------------
+
+SCHEMA_SQL = """
+CREATE TABLE IF NOT EXISTS eventos_auditoria (
+    id            TEXT PRIMARY KEY,
+    seq           INTEGER NOT NULL,
+    criado_em     TEXT NOT NULL,
+    hora_local    TEXT NOT NULL,
+    desvio_utc    TEXT NOT NULL,
+    empresa       TEXT NOT NULL DEFAULT '',
+    embarcacao    TEXT NOT NULL DEFAULT '',
+    camera        TEXT NOT NULL DEFAULT '',
+    usuario       TEXT NOT NULL DEFAULT '',
+    sessao        TEXT NOT NULL DEFAULT '',
+    origem        TEXT NOT NULL CHECK (origem IN ('bordo', 'terra')),
+    tipo          TEXT NOT NULL,
+    motivo        TEXT NOT NULL DEFAULT '',
+    versao        TEXT NOT NULL DEFAULT '1.0',
+    detalhes      TEXT NOT NULL DEFAULT '{}',
+    hash_anterior TEXT NOT NULL,
+    hash          TEXT NOT NULL UNIQUE
+);
+
+CREATE TRIGGER IF NOT EXISTS trg_eventos_auditoria_no_update
+BEFORE UPDATE ON eventos_auditoria
+FOR EACH ROW
+BEGIN
+    SELECT RAISE(ABORT, 'eventos_auditoria e INSERT ONLY — UPDATE nao permitido');
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_eventos_auditoria_no_delete
+BEFORE DELETE ON eventos_auditoria
+FOR EACH ROW
+BEGIN
+    SELECT RAISE(ABORT, 'eventos_auditoria e INSERT ONLY — DELETE nao permitido');
+END;
+
+CREATE INDEX IF NOT EXISTS ix_eventos_criado_em     ON eventos_auditoria(criado_em);
+CREATE INDEX IF NOT EXISTS ix_eventos_tipo           ON eventos_auditoria(tipo);
+CREATE INDEX IF NOT EXISTS ix_eventos_origem         ON eventos_auditoria(origem);
+CREATE INDEX IF NOT EXISTS ix_eventos_empresa        ON eventos_auditoria(empresa);
+CREATE INDEX IF NOT EXISTS ix_eventos_embarcacao     ON eventos_auditoria(embarcacao);
+CREATE INDEX IF NOT EXISTS ix_eventos_camera         ON eventos_auditoria(camera);
+CREATE INDEX IF NOT EXISTS ix_eventos_hash_anterior  ON eventos_auditoria(hash_anterior);
+CREATE INDEX IF NOT EXISTS ix_eventos_seq_origem     ON eventos_auditoria(origem, seq);
+"""
+
+EVENTO_REPARO = 'trilha.reparada'
+EVENTO_SINCRONIZACAO = 'trilha.sincronizada'
+
+
+# ---------------------------------------------------------------------------
+# Helpers internos
+# ---------------------------------------------------------------------------
+
+def _garantir_wal(conn: sqlite3.Connection) -> None:
+    """Converte para WAL de forma tolerante à corrida entre threads.
+
+    Com 5 threads chamando _conectar() ao mesmo tempo, uma delas converte o
+    banco e as outras podem receber 'database is locked' no PRAGMA; nesse caso
+    o modo já é WAL e seguir em frente é o comportamento correto.
+    """
+    try:
+        conn.execute("PRAGMA journal_mode=WAL")
+    except sqlite3.OperationalError:
+        pass
+
+
+def _conectar(db_path: str) -> sqlite3.Connection:
+    """Abre conexão e garante que o schema existe."""
+    conn = sqlite3.connect(db_path, timeout=30.0)
+    _garantir_wal(conn)
+    conn.executescript(SCHEMA_SQL)
+    conn.row_factory = sqlite3.Row
+    return conn
+
+
+def _conectar_sem_gatilhos(db_path: str) -> sqlite3.Connection:
+    """Abre conexão SEM os gatilhos — usado APENAS pelo reparo."""
+    conn = sqlite3.connect(db_path, timeout=30.0)
+    _garantir_wal(conn)
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS eventos_auditoria (
+            id            TEXT PRIMARY KEY,
+            seq           INTEGER NOT NULL,
+            criado_em     TEXT NOT NULL,
+            hora_local    TEXT NOT NULL,
+            desvio_utc    TEXT NOT NULL,
+            empresa       TEXT NOT NULL DEFAULT '',
+            embarcacao    TEXT NOT NULL DEFAULT '',
+            camera        TEXT NOT NULL DEFAULT '',
+            usuario       TEXT NOT NULL DEFAULT '',
+            sessao        TEXT NOT NULL DEFAULT '',
+            origem        TEXT NOT NULL CHECK (origem IN ('bordo', 'terra')),
+            tipo          TEXT NOT NULL,
+            motivo        TEXT NOT NULL DEFAULT '',
+            versao        TEXT NOT NULL DEFAULT '1.0',
+            detalhes      TEXT NOT NULL DEFAULT '{}',
+            hash_anterior TEXT NOT NULL,
+            hash          TEXT NOT NULL UNIQUE
+        )
+    """)
+    for idx in ['criado_em', 'tipo', 'origem', 'empresa', 'embarcacao',
+                'camera', 'hash_anterior', 'origem, seq']:
+        name = f"ix_eventos_{idx.replace(', ', '_')}"
+        col = idx
+        conn.execute(f"CREATE INDEX IF NOT EXISTS {name} ON eventos_auditoria({col})")
+    conn.executescript("""
+        DROP TRIGGER IF EXISTS trg_eventos_auditoria_no_update;
+        DROP TRIGGER IF EXISTS trg_eventos_auditoria_no_delete;
+    """)
+    conn.row_factory = sqlite3.Row
+    return conn
+
+
+def _calcular_hash(
+    tipo: str, seq: int, criado_em: str, hora_local: str, desvio_utc: str,
+    empresa: str, embarcacao: str, camera: str, usuario: str, sessao: str,
+    origem: str, motivo: str, versao: str, detalhes: str, hash_anterior: str,
+) -> str:
+    """Calcula SHA-256 do JSON ordenado dos campos (excluindo hash)."""
+    dados = {
+        'tipo': tipo,
+        'seq': seq,
+        'criado_em': criado_em,
+        'hora_local': hora_local,
+        'desvio_utc': desvio_utc,
+        'empresa': empresa,
+        'embarcacao': embarcacao,
+        'camera': camera,
+        'usuario': usuario,
+        'sessao': sessao,
+        'origem': origem,
+        'motivo': motivo,
+        'versao': versao,
+        'detalhes': detalhes,
+        'hash_anterior': hash_anterior,
+    }
+    serializado = json.dumps(dados, sort_keys=True, ensure_ascii=False)
+    return hashlib.sha256(serializado.encode('utf-8')).hexdigest()
+
+
+def _agora_local() -> tuple[str, str, str]:
+    """Devolve (criado_em_utc, hora_local, desvio_utc)."""
+    agora_utc = datetime.now(timezone.utc)
+    criado_em = agora_utc.strftime('%Y-%m-%dT%H:%M:%S.%f')[:-3] + 'Z'
+    local_tz = datetime.now(timezone.utc).astimezone().tzinfo
+    agora_local = agora_utc.astimezone(local_tz)
+    hora_local = agora_local.strftime('%Y-%m-%dT%H:%M:%S.%f')[:-3]
+    desvio = agora_local.strftime('%z')
+    desvio_utc = f'{desvio[:3]}:{desvio[3:]}' if desvio else '+00:00'
+    return criado_em, hora_local, desvio_utc
+
+
+# ---------------------------------------------------------------------------
+# API pública — Fase 1 (T002)
+# ---------------------------------------------------------------------------
+
+def registrar(
+    tipo: str,
+    origem: str,
+    empresa: str = '',
+    embarcacao: str = '',
+    camera: str = '',
+    usuario: str = '',
+    sessao: str = '',
+    motivo: str = '',
+    detalhes: str = '{}',
+    versao: str = '1.0',
+    db_path: str = ':memory:',
+) -> dict[str, Any]:
+    """Registra um evento na trilha de auditoria."""
+    if origem not in ('bordo', 'terra'):
+        raise ValueError(f"origem deve ser 'bordo' ou 'terra', got {origem!r}")
+
+    conn = _conectar(db_path)
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+
+        row = conn.execute(
+            "SELECT hash FROM eventos_auditoria "
+            "ORDER BY rowid DESC LIMIT 1"
+        ).fetchone()
+        hash_anterior = row['hash'] if row else 'GENESIS'
+
+        row_seq = conn.execute(
+            "SELECT COALESCE(MAX(seq), 0) + 1 AS prox "
+            "FROM eventos_auditoria WHERE origem = ?",
+            (origem,)
+        ).fetchone()
+        seq = row_seq['prox']
+
+        evento_id = str(uuid.uuid4())
+        criado_em, hora_local, desvio_utc = _agora_local()
+
+        hash_atual = _calcular_hash(
+            tipo, seq, criado_em, hora_local, desvio_utc,
+            empresa, embarcacao, camera, usuario, sessao,
+            origem, motivo, versao, detalhes, hash_anterior,
+        )
+
+        conn.execute(
+            """INSERT INTO eventos_auditoria
+            (id, seq, criado_em, hora_local, desvio_utc,
+             empresa, embarcacao, camera, usuario, sessao,
+             origem, tipo, motivo, versao, detalhes,
+             hash_anterior, hash)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+                    ?, ?, ?, ?, ?, ?, ?)""",
+            (evento_id, seq, criado_em, hora_local, desvio_utc,
+             empresa, embarcacao, camera, usuario, sessao,
+             origem, tipo, motivo, versao, detalhes,
+             hash_anterior, hash_atual)
+        )
+
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+    return {
+        'id': evento_id, 'seq': seq,
+        'criado_em': criado_em, 'hora_local': hora_local, 'desvio_utc': desvio_utc,
+        'empresa': empresa, 'embarcacao': embarcacao, 'camera': camera,
+        'usuario': usuario, 'sessao': sessao,
+        'origem': origem, 'tipo': tipo, 'motivo': motivo, 'versao': versao,
+        'detalhes': detalhes, 'hash_anterior': hash_anterior, 'hash': hash_atual,
+    }
+
+
+def validar_integridade(db_path: str = ':memory:') -> tuple[bool, list[dict]]:
+    """Percorre toda a hash chain e devolve (ok, falhas)."""
+    conn = _conectar(db_path)
+    try:
+        rows = conn.execute(
+            """SELECT id, tipo, seq, criado_em, hora_local, desvio_utc,
+                      empresa, embarcacao, camera, usuario, sessao,
+                      origem, motivo, versao, detalhes,
+                      hash_anterior, hash
+               FROM eventos_auditoria
+               ORDER BY rowid ASC"""
+        ).fetchall()
+
+        falhas: list[dict] = []
+        for row in rows:
+            hash_calculado = _calcular_hash(
+                row['tipo'], row['seq'], row['criado_em'],
+                row['hora_local'], row['desvio_utc'],
+                row['empresa'], row['embarcacao'],
+                row['camera'], row['usuario'], row['sessao'],
+                row['origem'], row['motivo'], row['versao'],
+                row['detalhes'], row['hash_anterior'],
+            )
+            if hash_calculado != row['hash']:
+                falhas.append({
+                    'linha': row['id'],
+                    'hash_esperado': hash_calculado,
+                    'hash_encontrado': row['hash'],
+                    'criado_em': row['criado_em'],
+                })
+
+        return (len(falhas) == 0, falhas)
+    finally:
+        conn.close()
+
+
+def ultimo_hash(db_path: str = ':memory:') -> str:
+    """Devolve o hash da última entrada, ou 'GENESIS' se vazia."""
+    conn = _conectar(db_path)
+    try:
+        row = conn.execute(
+            "SELECT hash FROM eventos_auditoria "
+            "ORDER BY rowid DESC LIMIT 1"
+        ).fetchone()
+        return row['hash'] if row else 'GENESIS'
+    finally:
+        conn.close()
+
+
+def obter(
+    db_path: str = ':memory:',
+    tipo: Optional[str] = None,
+    desde: Optional[str] = None,
+    ate: Optional[str] = None,
+    origem: Optional[str] = None,
+    empresa: Optional[str] = None,
+    embarcacao: Optional[str] = None,
+    camera: Optional[str] = None,
+    limite: int = 100,
+) -> list[dict[str, Any]]:
+    """Consulta a trilha com filtros opcionais."""
+    conn = _conectar(db_path)
+    try:
+        where: list[str] = []
+        params: list[Any] = []
+
+        if tipo is not None:
+            where.append("tipo = ?")
+            params.append(tipo)
+        if desde is not None:
+            where.append("criado_em >= ?")
+            params.append(desde)
+        if ate is not None:
+            where.append("criado_em <= ?")
+            params.append(ate)
+        if origem is not None:
+            where.append("origem = ?")
+            params.append(origem)
+        if empresa is not None:
+            where.append("empresa = ?")
+            params.append(empresa)
+        if embarcacao is not None:
+            where.append("embarcacao = ?")
+            params.append(embarcacao)
+        if camera is not None:
+            where.append("camera = ?")
+            params.append(camera)
+
+        sql = (
+            """SELECT id, seq, criado_em, hora_local, desvio_utc,
+                      empresa, embarcacao, camera, usuario, sessao,
+                      origem, tipo, motivo, versao, detalhes,
+                      hash_anterior, hash
+               FROM eventos_auditoria"""
+        )
+        if where:
+            sql += " WHERE " + " AND ".join(where)
+        sql += " ORDER BY rowid ASC LIMIT ?"
+        params.append(limite)
+
+        rows = conn.execute(sql, params).fetchall()
+        return [dict(r) for r in rows]
+    finally:
+        conn.close()
+
+
+# ---------------------------------------------------------------------------
+# API pública — Fase 4: Auto-reparo (T029-T032)
+# ---------------------------------------------------------------------------
+
+def _registrar_reparo(tipo_evento: str, payload: dict,
+                      db_path: str, origem: str = 'terra') -> dict:
+    """Registra evento de reparo/sincronizacao na trilha."""
+    return registrar(
+        tipo_evento, origem,
+        empresa='__sistema__', embarcacao='__sistema__',
+        camera='__sistema__', usuario='__sistema__',
+        detalhes=json.dumps(payload, ensure_ascii=False),
+        db_path=db_path,
+    )
+
+
+def reparar(db_path: str = ':memory:',
+            ate_hash: Optional[str] = None) -> dict[str, Any]:
+    """Repara a hash chain local, recalculando hashes a partir do último íntegro.
+
+    1. Valida a chain para encontrar quebras.
+    2. Se não houver quebras, retorna early.
+    3. Encontra o último hash íntegro antes da primeira quebra.
+    4. Recalcula hashes de todas as entradas a partir desse ponto.
+    5. Registra um evento 'trilha.reparada' na trilha.
+
+    Returns:
+        Dict com resultado.
+    """
+    ok, falhas = validar_integridade(db_path=db_path)
+
+    if ok:
+        return {
+            'reparado': False,
+            'total_reparado': 0,
+            'ultimo_hash_apos_reparo': ultimo_hash(db_path=db_path),
+            'quebras_originais': [],
+            'evento_reparo_id': None,
+            'motivo': 'chain ja esta integra',
+        }
+
+    conn = _conectar_sem_gatilhos(db_path)
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+
+        rows = conn.execute(
+            """SELECT id, tipo, seq, criado_em, hora_local, desvio_utc,
+                      empresa, embarcacao, camera, usuario, sessao,
+                      origem, motivo, versao, detalhes,
+                      hash_anterior, hash
+               FROM eventos_auditoria
+               ORDER BY rowid ASC"""
+        ).fetchall()
+
+        if not rows:
+            raise ValueError("chain vazia — nada a reparar")
+
+        ultimo_hash_integro = None
+        indice_primeira_quebra = None
+        hash_anterior_calculado = 'GENESIS'
+
+        for i, row in enumerate(rows):
+            if row['hash_anterior'] != hash_anterior_calculado:
+                indice_primeira_quebra = i
+                break
+
+            hash_calculado = _calcular_hash(
+                row['tipo'], row['seq'], row['criado_em'],
+                row['hora_local'], row['desvio_utc'],
+                row['empresa'], row['embarcacao'],
+                row['camera'], row['usuario'], row['sessao'],
+                row['origem'], row['motivo'], row['versao'],
+                row['detalhes'], row['hash_anterior'],
+            )
+            if hash_calculado != row['hash']:
+                indice_primeira_quebra = i
+                break
+
+            hash_anterior_calculado = row['hash']
+            ultimo_hash_integro = row['hash']
+
+        if indice_primeira_quebra is None:
+            conn.rollback()
+            return {
+                'reparado': False,
+                'total_reparado': 0,
+                'ultimo_hash_apos_reparo': ultimo_hash(db_path=db_path),
+                'quebras_originais': falhas,
+                'evento_reparo_id': None,
+                'motivo': 'inconsistencia',
+            }
+
+        total_reparado = 0
+        hash_anterior = ultimo_hash_integro if ultimo_hash_integro else 'GENESIS'
+
+        for i in range(indice_primeira_quebra, len(rows)):
+            row = rows[i]
+
+            if ate_hash is not None and row['hash'] == ate_hash:
+                break
+
+            novo_hash = _calcular_hash(
+                row['tipo'], row['seq'], row['criado_em'],
+                row['hora_local'], row['desvio_utc'],
+                row['empresa'], row['embarcacao'],
+                row['camera'], row['usuario'], row['sessao'],
+                row['origem'], row['motivo'], row['versao'],
+                row['detalhes'], hash_anterior,
+            )
+
+            if novo_hash != row['hash'] or hash_anterior != row['hash_anterior']:
+                conn.execute(
+                    "UPDATE eventos_auditoria SET hash = ?, hash_anterior = ? "
+                    "WHERE id = ?",
+                    (novo_hash, hash_anterior, row['id'])
+                )
+                total_reparado += 1
+
+            hash_anterior = novo_hash
+
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.executescript("""
+            CREATE TRIGGER IF NOT EXISTS trg_eventos_auditoria_no_update
+            BEFORE UPDATE ON eventos_auditoria
+            FOR EACH ROW
+            BEGIN
+                SELECT RAISE(ABORT, 'eventos_auditoria e INSERT ONLY — UPDATE nao permitido');
+            END;
+            CREATE TRIGGER IF NOT EXISTS trg_eventos_auditoria_no_delete
+            BEFORE DELETE ON eventos_auditoria
+            FOR EACH ROW
+            BEGIN
+                SELECT RAISE(ABORT, 'eventos_auditoria e INSERT ONLY — DELETE nao permitido');
+            END;
+        """)
+        conn.close()
+
+    evento = _registrar_reparo(EVENTO_REPARO, {
+        'total_reparado': total_reparado,
+        'quebras_originais': falhas,
+        'ultimo_hash_integro': ultimo_hash_integro,
+    }, db_path)
+
+    return {
+        'reparado': True,
+        'total_reparado': total_reparado,
+        'ultimo_hash_apos_reparo': ultimo_hash(db_path=db_path),
+        'quebras_originais': falhas,
+        'evento_reparo_id': evento['id'],
+    }
+
+
+def fragmento_apos(hash_ref: str,
+                   db_path: str = ':memory:',
+                   limite: int = 1000) -> list[dict[str, Any]]:
+    """Devolve entradas da trilha a partir de um hash (exclusive).
+
+    Usa rowid (ordem de inserção) para ordenação determinística.
+    """
+    conn = _conectar(db_path)
+    try:
+        row = conn.execute(
+            "SELECT rowid FROM eventos_auditoria "
+            "WHERE hash = ? LIMIT 1",
+            (hash_ref,)
+        ).fetchone()
+        if not row:
+            return []
+
+        rows = conn.execute(
+            """SELECT id, seq, criado_em, hora_local, desvio_utc,
+                      empresa, embarcacao, camera, usuario, sessao,
+                      origem, tipo, motivo, versao, detalhes,
+                      hash_anterior, hash
+               FROM eventos_auditoria
+               WHERE rowid > ?
+               ORDER BY rowid ASC LIMIT ?""",
+            (row['rowid'], limite)
+        ).fetchall()
+        return [dict(r) for r in rows]
+    finally:
+        conn.close()
+
+
+def sincronizar(ultimo_hash_conhecido: str,
+                fragmentos: list[dict[str, Any]],
+                db_path: str = ':memory:') -> dict[str, Any]:
+    """Sincroniza a trilha local com fragmentos recebidos de terra.
+
+    Regras:
+        - O primeiro fragmento deve ter hash_anterior = ultimo_hash_conhecido.
+        - Cada fragmento tem seu hash verificado antes de inserir.
+        - Conflito de PK: terra vence (INSERT OR REPLACE).
+        - Um evento 'trilha.sincronizada' é registrado ao final.
+    """
+    if not fragmentos:
+        return {
+            'sincronizado': False,
+            'total_inserido': 0,
+            'total_conflito': 0,
+            'ultimo_hash': ultimo_hash(db_path=db_path),
+            'evento_sinc_id': None,
+            'motivo': 'nenhum fragmento recebido',
+        }
+
+    primeiro = fragmentos[0]
+    if primeiro['hash_anterior'] != ultimo_hash_conhecido:
+        return {
+            'sincronizado': False,
+            'total_inserido': 0,
+            'total_conflito': 0,
+            'ultimo_hash': ultimo_hash(db_path=db_path),
+            'evento_sinc_id': None,
+            'motivo': (
+                f"primeiro fragmento aponta para "
+                f"{primeiro['hash_anterior']!r}, "
+                f"mas ultimo hash conhecido e {ultimo_hash_conhecido!r}"
+            ),
+        }
+
+    conn = _conectar(db_path)
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+
+        total_inserido = 0
+        total_conflito = 0
+
+        for frag in fragmentos:
+            hash_calculado = _calcular_hash(
+                frag['tipo'], frag['seq'], frag['criado_em'],
+                frag['hora_local'], frag['desvio_utc'],
+                frag['empresa'], frag['embarcacao'],
+                frag['camera'], frag['usuario'], frag['sessao'],
+                frag['origem'], frag['motivo'], frag['versao'],
+                frag['detalhes'], frag['hash_anterior'],
+            )
+            if hash_calculado != frag['hash']:
+                conn.rollback()
+                return {
+                    'sincronizado': False,
+                    'total_inserido': total_inserido,
+                    'total_conflito': total_conflito,
+                    'ultimo_hash': ultimo_hash(db_path=db_path),
+                    'evento_sinc_id': None,
+                    'motivo': (
+                        f"hash do fragmento {frag.get('id', '?')} "
+                        f"nao confere: esperado {hash_calculado}, "
+                        f"encontrado {frag['hash']}"
+                    ),
+                }
+
+            try:
+                conn.execute(
+                    """INSERT INTO eventos_auditoria
+                    (id, seq, criado_em, hora_local, desvio_utc,
+                     empresa, embarcacao, camera, usuario, sessao,
+                     origem, tipo, motivo, versao, detalhes,
+                     hash_anterior, hash)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+                            ?, ?, ?, ?, ?, ?, ?)""",
+                    (frag['id'], frag['seq'], frag['criado_em'],
+                     frag['hora_local'], frag['desvio_utc'],
+                     frag['empresa'], frag['embarcacao'],
+                     frag['camera'], frag['usuario'], frag['sessao'],
+                     frag['origem'], frag['tipo'], frag['motivo'],
+                     frag['versao'], frag['detalhes'],
+                     frag['hash_anterior'], frag['hash'])
+                )
+                total_inserido += 1
+            except sqlite3.IntegrityError:
+                conn.rollback()
+
+                conn2 = _conectar_sem_gatilhos(db_path)
+                try:
+                    conn2.execute("BEGIN IMMEDIATE")
+                    conn2.execute(
+                        """INSERT OR REPLACE INTO eventos_auditoria
+                        (id, seq, criado_em, hora_local, desvio_utc,
+                         empresa, embarcacao, camera, usuario, sessao,
+                         origem, tipo, motivo, versao, detalhes,
+                         hash_anterior, hash)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+                                ?, ?, ?, ?, ?, ?, ?)""",
+                        (frag['id'], frag['seq'], frag['criado_em'],
+                         frag['hora_local'], frag['desvio_utc'],
+                         frag['empresa'], frag['embarcacao'],
+                         frag['camera'], frag['usuario'], frag['sessao'],
+                         frag['origem'], frag['tipo'], frag['motivo'],
+                         frag['versao'], frag['detalhes'],
+                         frag['hash_anterior'], frag['hash'])
+                    )
+                    conn2.commit()
+                finally:
+                    conn2.close()
+                total_conflito += 1
+
+                conn = _conectar(db_path)
+                conn.execute("BEGIN IMMEDIATE")
+
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+    evento = _registrar_reparo(EVENTO_SINCRONIZACAO, {
+        'total_inserido': total_inserido,
+        'total_conflito': total_conflito,
+        'ultimo_hash_conhecido': ultimo_hash_conhecido,
+    }, db_path, origem='bordo')
+
+    return {
+        'sincronizado': True,
+        'total_inserido': total_inserido,
+        'total_conflito': total_conflito,
+        'ultimo_hash': ultimo_hash(db_path=db_path),
+        'evento_sinc_id': evento['id'],
+    }
+
+
+def verificar_atraso(db_path_bordo: str,
+                     db_path_terra: str = ':memory:') -> dict[str, Any]:
+    """Compara o último hash do bordo com o do terra."""
+    hash_bordo = ultimo_hash(db_path=db_path_bordo)
+    hash_terra = ultimo_hash(db_path=db_path_terra)
+
+    conn_bordo = _conectar(db_path_bordo)
+    conn_terra = _conectar(db_path_terra)
+    try:
+        total_bordo = conn_bordo.execute(
+            "SELECT count(*) FROM eventos_auditoria"
+        ).fetchone()[0]
+        total_terra = conn_terra.execute(
+            "SELECT count(*) FROM eventos_auditoria"
+        ).fetchone()[0]
+    finally:
+        conn_bordo.close()
+        conn_terra.close()
+
+    return {
+        'ultimo_hash_bordo': hash_bordo,
+        'ultimo_hash_terra': hash_terra,
+        'atrasado': hash_bordo != hash_terra,
+        'total_bordo': total_bordo,
+        'total_terra': total_terra,
+    }
+
+
+# ---------------------------------------------------------------------------
+# Agendador (T031)
+# ---------------------------------------------------------------------------
+
+class AgendadorSincronizacao:
+    """Agendador que verifica e sincroniza a trilha periodicamente."""
+
+    def __init__(self,
+                 db_path_bordo: str,
+                 buscar_fragmentos: callable,
+                 intervalo: int = 300):
+        self.db_path_bordo = db_path_bordo
+        self.buscar_fragmentos = buscar_fragmentos
+        self.intervalo = intervalo
+        self._thread: Optional[threading.Thread] = None
+        self._ativo = threading.Event()
+
+    def _loop(self):
+        while not self._ativo.is_set():
+            try:
+                ultimo = ultimo_hash(db_path=self.db_path_bordo)
+                fragmentos = self.buscar_fragmentos(ultimo)
+                if fragmentos:
+                    sincronizar(ultimo, fragmentos, db_path=self.db_path_bordo)
+            except Exception as e:
+                import sys
+                print(f"[AgendadorSincronizacao] erro: {e}", file=sys.stderr)
+            self._ativo.wait(timeout=self.intervalo)
+
+    def iniciar(self):
+        if self._thread and self._thread.is_alive():
+            return
+        self._ativo.clear()
+        self._thread = threading.Thread(target=self._loop, daemon=True)
+        self._thread.start()
+
+    def parar(self):
+        self._ativo.set()
+        if self._thread:
+            self._thread.join(timeout=10)
+
+    @property
+    def rodando(self) -> bool:
+        return self._thread is not None and self._thread.is_alive()
+
+
+def agendar_sincronizacao(db_path_bordo: str,
+                          buscar_fragmentos: callable,
+                          intervalo: int = 300) -> AgendadorSincronizacao:
+    ag = AgendadorSincronizacao(
+        db_path_bordo=db_path_bordo,
+        buscar_fragmentos=buscar_fragmentos,
+        intervalo=intervalo,
+    )
+    ag.iniciar()
+    return ag

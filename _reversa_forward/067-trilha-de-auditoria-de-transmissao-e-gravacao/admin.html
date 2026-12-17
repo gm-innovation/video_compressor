@@ -1,0 +1,703 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Trilha de auditoria — LECSOR</title>
+<style>
+  :root {
+    --bg: #060b16;
+    --card: #0b1220;
+    --card2: #111827;
+    --border: #1e293b;
+    --border2: #334155;
+    --texto: #e2e8f0;
+    --texto2: #94a3b8;
+    --muted: #64748b;
+    --marca: #e2604a;
+    --ok: #22c55e;
+    --erro: #ef4444;
+    --aviso: #eab308;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--texto);
+    padding: 20px;
+    line-height: 1.5;
+  }
+  h1 { font-size: 22px; margin-bottom: 4px; }
+  .sub { color: var(--texto2); font-size: 14px; margin-bottom: 20px; }
+
+  /* --- Integridade (T008) --- */
+  #indicador-integridade {
+    display: flex; align-items: center; gap: 12px;
+    padding: 14px 18px; border-radius: 10px;
+    margin-bottom: 20px; border: 1px solid var(--border);
+    flex-wrap: wrap;
+  }
+  #indicador-integridade.ok {
+    background: rgba(34,197,94,0.08);
+    border-color: #166534;
+  }
+  #indicador-integridade.erro {
+    background: rgba(239,68,68,0.08);
+    border-color: #7f1d1d;
+  }
+  #indicador-integridade.neutro {
+    background: rgba(100,116,139,0.08);
+    border-color: var(--border);
+  }
+  .icone-chain {
+    font-size: 28px; line-height: 1;
+  }
+  .info-chain {
+    flex: 1; min-width: 0;
+  }
+  .info-chain .status {
+    font-weight: 600; font-size: 16px;
+  }
+  .info-chain .detalhes {
+    font-size: 13px; color: var(--texto2); margin-top: 2px;
+  }
+  .quebras-lista {
+    width: 100%; margin-top: 8px;
+    font-size: 13px;
+  }
+  .quebras-lista summary {
+    cursor: pointer; color: var(--erro); font-weight: 500;
+  }
+  .quebras-lista table {
+    width: 100%; margin-top: 6px;
+    border-collapse: collapse;
+  }
+  .quebras-lista th, .quebras-lista td {
+    text-align: left; padding: 4px 8px;
+    border-bottom: 1px solid var(--border);
+    font-size: 12px;
+  }
+  .quebras-lista th {
+    color: var(--texto2); font-weight: 500;
+  }
+
+  /* --- Filtros (T007) --- */
+  #filtros {
+    display: flex; flex-wrap: wrap; gap: 10px;
+    padding: 14px 18px;
+    background: var(--card); border-radius: 10px;
+    border: 1px solid var(--border);
+    margin-bottom: 16px;
+    align-items: end;
+  }
+  .filtro-grupo {
+    display: flex; flex-direction: column; gap: 3px;
+  }
+  .filtro-grupo label {
+    font-size: 11px; text-transform: uppercase;
+    letter-spacing: .5px; color: var(--texto2);
+  }
+  .filtro-grupo select, .filtro-grupo input {
+    background: var(--card2); color: var(--texto);
+    border: 1px solid var(--border2);
+    border-radius: 6px; padding: 6px 10px;
+    font-size: 13px; min-width: 140px;
+  }
+  .filtro-grupo select:focus, .filtro-grupo input:focus {
+    outline: none; border-color: var(--marca);
+  }
+  .btn {
+    background: var(--marca); color: #fff;
+    border: none; border-radius: 6px;
+    padding: 7px 16px; font-size: 13px;
+    cursor: pointer; font-weight: 500;
+  }
+  .btn:hover { filter: brightness(1.1); }
+  .btn.secundario {
+    background: var(--border2); color: var(--texto);
+  }
+  .btn.secundario:hover { background: var(--muted); }
+  .btn.perigo {
+    background: var(--erro);
+  }
+
+  /* --- Badge de alerta (T011) --- */
+  #badge-alerta {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 6px 12px; border-radius: 999px;
+    font-size: 12px; font-weight: 600;
+    margin-left: 12px; cursor: default;
+  }
+  #badge-alerta.off { background: var(--ok); color: #052e16; }
+  #badge-alerta.on  { background: var(--erro); color: #fff; animation: pulse 2s infinite; }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.7; }
+  }
+
+  /* --- Tabela (T006) --- */
+  .tabela-wrapper {
+    background: var(--card); border-radius: 10px;
+    border: 1px solid var(--border);
+    overflow-x: auto;
+  }
+  table#tabela-trilha {
+    width: 100%; border-collapse: collapse;
+    font-size: 13px;
+  }
+  table#tabela-trilha th {
+    text-align: left; padding: 10px 12px;
+    background: var(--card2);
+    color: var(--texto2); font-weight: 500;
+    font-size: 11px; text-transform: uppercase;
+    letter-spacing: .5px;
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+  }
+  table#tabela-trilha td {
+    padding: 8px 12px;
+    border-bottom: 1px solid rgba(255,255,255,0.04);
+    vertical-align: top;
+  }
+  table#tabela-trilha tr:hover td {
+    background: rgba(255,255,255,0.02);
+  }
+  table#tabela-trilha tr:last-child td {
+    border-bottom: none;
+  }
+  .tag-tipo {
+    display: inline-block;
+    padding: 2px 8px; border-radius: 999px;
+    font-size: 11px; font-weight: 500;
+    color: #fff; white-space: nowrap;
+  }
+  .tag-origem {
+    font-size: 11px; color: var(--texto2);
+  }
+  .tag-origem.bordo { color: #60a5fa; }
+  .tag-origem.terra { color: #f472b6; }
+
+  /* --- Detalhe expansivel do payload (T009) --- */
+  .payload-toggle {
+    cursor: pointer; color: var(--marca);
+    font-size: 12px; text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+  .payload-toggle:hover { filter: brightness(1.2); }
+  .payload-detalhe {
+    display: none;
+    margin-top: 6px;
+    background: #00000033;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px 10px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 11px;
+    line-height: 1.5;
+    max-width: 500px;
+    overflow-x: auto;
+    white-space: pre-wrap;
+    word-break: break-all;
+  }
+  .payload-detalhe.aberto { display: block; }
+
+  /* --- Paginação --- */
+  #paginacao {
+    display: flex; align-items: center; justify-content: center;
+    gap: 8px; padding: 14px 0;
+  }
+  #paginacao button {
+    background: var(--card2); color: var(--texto);
+    border: 1px solid var(--border2);
+    border-radius: 6px; padding: 5px 12px;
+    font-size: 13px; cursor: pointer;
+  }
+  #paginacao button:hover:not(:disabled) {
+    background: var(--border2);
+  }
+  #paginacao button:disabled {
+    opacity: 0.4; cursor: default;
+  }
+  #paginacao .info-pag {
+    font-size: 13px; color: var(--texto2);
+    padding: 0 8px;
+  }
+
+  /* --- CSV (T010) --- */
+  #acoes-csv {
+    display: flex; gap: 8px; align-items: center;
+    margin-bottom: 16px;
+  }
+
+  /* --- Estados --- */
+  .vazio, .erro-msg {
+    text-align: center; padding: 40px 20px;
+    color: var(--texto2); font-size: 14px;
+  }
+  .erro-msg { color: var(--erro); }
+  .carregando {
+    text-align: center; padding: 40px;
+    color: var(--texto2);
+  }
+  .carregando::after {
+    content: ''; display: inline-block;
+    width: 16px; height: 16px;
+    border: 2px solid var(--border2);
+    border-top-color: var(--marca);
+    border-radius: 50%;
+    animation: spin .6s linear infinite;
+    margin-left: 8px;
+    vertical-align: middle;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* --- Responsivo --- */
+  @media (max-width: 700px) {
+    body { padding: 10px; }
+    #filtros { flex-direction: column; }
+    .filtro-grupo select, .filtro-grupo input { min-width: 100%; }
+  }
+</style>
+</head>
+<body>
+
+<h1>Trilha de auditoria <span id="badge-alerta" class="off">chain ok</span></h1>
+<p class="sub">Eventos de transmissão, gravação, ordens e administração — hash chain com verificação de integridade.</p>
+
+<!-- T008: Indicador de integridade -->
+<div id="indicador-integridade" class="neutro">
+  <div class="icone-chain">🔗</div>
+  <div class="info-chain">
+    <div class="status" id="chain-status">Verificando...</div>
+    <div class="detalhes" id="chain-detalhes"></div>
+  </div>
+  <details class="quebras-lista" id="quebras-detalhes" style="display:none">
+    <summary>Ver quebras da chain</summary>
+    <table><thead><tr>
+      <th>Linha</th><th>Hash esperado</th><th>Hash encontrado</th><th>Data</th>
+    </tr></thead><tbody id="quebras-corpo"></tbody></table>
+  </details>
+</div>
+
+<!-- T007: Filtros -->
+<div id="filtros">
+  <div class="filtro-grupo">
+    <label for="filtro-tipo">Tipo</label>
+    <select id="filtro-tipo">
+      <option value="">Todos</option>
+    </select>
+  </div>
+  <div class="filtro-grupo">
+    <label for="filtro-origem">Origem</label>
+    <select id="filtro-origem">
+      <option value="">Todas</option>
+      <option value="bordo">Bordo</option>
+      <option value="terra">Terra</option>
+    </select>
+  </div>
+  <div class="filtro-grupo">
+    <label for="filtro-embarcacao">Embarcação</label>
+    <input id="filtro-embarcacao" type="text" placeholder="Buscar no payload...">
+  </div>
+  <div class="filtro-grupo">
+    <label for="filtro-camera">Câmera</label>
+    <input id="filtro-camera" type="text" placeholder="Buscar no payload...">
+  </div>
+  <div class="filtro-grupo">
+    <label for="filtro-desde">De</label>
+    <input id="filtro-desde" type="datetime-local">
+  </div>
+  <div class="filtro-grupo">
+    <label for="filtro-ate">Até</label>
+    <input id="filtro-ate" type="datetime-local">
+  </div>
+  <button class="btn" id="btn-filtrar">Filtrar</button>
+  <button class="btn secundario" id="btn-limpar">Limpar</button>
+</div>
+
+<!-- T010: Ações CSV -->
+<div id="acoes-csv">
+  <button class="btn secundario" id="btn-csv">📥 Exportar CSV</button>
+  <span style="font-size:12px;color:var(--texto2)" id="total-label"></span>
+</div>
+
+<!-- T006: Tabela -->
+<div class="tabela-wrapper">
+  <table id="tabela-trilha">
+    <thead><tr>
+      <th>Data/hora</th>
+      <th>Tipo</th>
+      <th>Origem</th>
+      <th>Payload</th>
+      <th>Hash (abreviado)</th>
+    </tr></thead>
+    <tbody id="corpo-tabela"></tbody>
+  </table>
+  <div id="estado-vazio" class="vazio" style="display:none">Nenhum evento encontrado.</div>
+  <div id="estado-erro" class="erro-msg" style="display:none"></div>
+  <div id="estado-carregando" class="carregando">Carregando</div>
+</div>
+
+<!-- Paginação -->
+<div id="paginacao">
+  <button id="btn-pag-ant" disabled>◀ Anterior</button>
+  <span class="info-pag" id="info-pag">Página 1</span>
+  <button id="btn-pag-prox" disabled>Próxima ▶</button>
+</div>
+
+<script>
+/* ----------------------------------------------------------------
+   Admin da Trilha de Auditoria — T006 a T011
+   Single-page, sem dependências externas.
+   ---------------------------------------------------------------- */
+(function() {
+  'use strict';
+
+  // ---- Estado ----
+  const state = {
+    pagina: 1,
+    porPagina: 50,
+    total: 0,
+    totalPaginas: 1,
+    tipos: [],
+    cores: {},
+    carregando: false,
+    dbPath: '',  // vazio = default do servidor
+  };
+
+  // ---- DOM refs ----
+  const $ = id => document.getElementById(id);
+  const tabelaCorpo = $('corpo-tabela');
+  const estadoVazio = $('estado-vazio');
+  const estadoErro = $('estado-erro');
+  const estadoCarregando = $('estado-carregando');
+
+  // ---- Cores por tipo ----
+  const COR_PADRAO = '#6b7280';
+
+  function corDoTipo(tipo) {
+    const cat = (tipo || '').split('.')[0];
+    return state.cores[cat] || COR_PADRAO;
+  }
+
+  // ---- Buscar dados da API ----
+  async function carregarDados() {
+    if (state.carregando) return;
+    state.carregando = true;
+    estadoCarregando.style.display = 'block';
+    estadoVazio.style.display = 'none';
+    estadoErro.style.display = 'none';
+
+    try {
+      const params = new URLSearchParams();
+      params.set('pagina', String(state.pagina));
+      params.set('por_pagina', String(state.porPagina));
+      if (state.dbPath) params.set('db_path', state.dbPath);
+
+      const tipo = $('filtro-tipo').value;
+      if (tipo) params.set('tipo', tipo);
+
+      const origem = $('filtro-origem').value;
+      if (origem) params.set('origem', origem);
+
+      const embarcacao = $('filtro-embarcacao').value.trim();
+      if (embarcacao) params.set('embarcacao', embarcacao);
+
+      const camera = $('filtro-camera').value.trim();
+      if (camera) params.set('camera', camera);
+
+      const desde = $('filtro-desde').value;
+      if (desde) params.set('desde', new Date(desde).toISOString());
+
+      const ate = $('filtro-ate').value;
+      if (ate) params.set('ate', new Date(ate).toISOString());
+
+      const r = await fetch('/api/trilha?' + params.toString());
+      if (!r.ok) throw new Error('Erro HTTP ' + r.status);
+
+      const dados = await r.json();
+      renderizarTabela(dados);
+    } catch (e) {
+      estadoErro.textContent = 'Erro ao carregar: ' + e.message;
+      estadoErro.style.display = 'block';
+      tabelaCorpo.innerHTML = '';
+    } finally {
+      state.carregando = false;
+      estadoCarregando.style.display = 'none';
+    }
+  }
+
+  // ---- Renderizar tabela (T006) ----
+  function renderizarTabela(dados) {
+    state.total = dados.total;
+    state.totalPaginas = dados.total_paginas;
+    state.pagina = dados.pagina;
+
+    $('total-label').textContent = dados.total + ' evento(s)';
+
+    if (!dados.dados || dados.dados.length === 0) {
+      tabelaCorpo.innerHTML = '';
+      estadoVazio.style.display = 'block';
+      atualizarPaginacao();
+      return;
+    }
+
+    estadoVazio.style.display = 'none';
+    tabelaCorpo.innerHTML = dados.dados.map(item => {
+      const cor = item.cor || corDoTipo(item.tipo);
+      const payloadPreview = typeof item.payload === 'string'
+        ? item.payload.substring(0, 80) + (item.payload.length > 80 ? '...' : '')
+        : JSON.stringify(item.payload).substring(0, 80);
+      const hashAbr = item.hash_entrada ? item.hash_entrada.substring(0, 12) + '…' : '—';
+      const origemClass = item.origem === 'bordo' ? 'bordo' : 'terra';
+
+      return '<tr>' +
+        '<td style="white-space:nowrap;font-size:12px;color:var(--texto2)">' +
+          esc(item.criado_em) +
+        '</td>' +
+        '<td><span class="tag-tipo" style="background:' + cor + '">' +
+          esc(item.tipo) +
+        '</span></td>' +
+        '<td><span class="tag-origem ' + origemClass + '">' +
+          esc(item.origem) +
+        '</span></td>' +
+        '<td>' +
+          '<span class="payload-toggle" data-id="' + esc(item.id) + '">' +
+            esc(payloadPreview) +
+          '</span>' +
+          '<div class="payload-detalhe" id="payload-' + esc(item.id) + '">' +
+            formatarPayload(item.payload) +
+          '</div>' +
+        '</td>' +
+        '<td style="font-family:monospace;font-size:11px;color:var(--muted)">' +
+          hashAbr +
+        '</td>' +
+      '</tr>';
+    }).join('');
+
+    // T009: Eventos de clique para expandir payload
+    tabelaCorpo.querySelectorAll('.payload-toggle').forEach(el => {
+      el.addEventListener('click', function(e) {
+        e.stopPropagation();
+        const id = this.dataset.id;
+        const detalhe = document.getElementById('payload-' + id);
+        if (detalhe) {
+          detalhe.classList.toggle('aberto');
+          // Atualiza o texto do toggle
+          this.textContent = detalhe.classList.contains('aberto')
+            ? '▼ recolher'
+            : this.textContent = esc(
+                (typeof state._payloads && state._payloads[id])
+                ? state._payloads[id].substring(0, 80)
+                : 'ver payload'
+              );
+        }
+      });
+    });
+
+    atualizarPaginacao();
+  }
+
+  // ---- Formatar payload JSON (T009) ----
+  function formatarPayload(payload) {
+    try {
+      const obj = typeof payload === 'string' ? JSON.parse(payload) : payload;
+      return JSON.stringify(obj, null, 2);
+    } catch (e) {
+      return esc(String(payload));
+    }
+  }
+
+  // ---- Paginação ----
+  function atualizarPaginacao() {
+    $('info-pag').textContent = 'Página ' + state.pagina + ' de ' + state.totalPaginas +
+      ' (' + state.total + ' eventos)';
+    $('btn-pag-ant').disabled = state.pagina <= 1;
+    $('btn-pag-prox').disabled = state.pagina >= state.totalPaginas;
+  }
+
+  function irPagina(n) {
+    if (n < 1 || n > state.totalPaginas) return;
+    state.pagina = n;
+    carregarDados();
+  }
+
+  // ---- Carregar integridade (T008) ----
+  async function carregarIntegridade() {
+    try {
+      const params = state.dbPath ? '?db_path=' + encodeURIComponent(state.dbPath) : '';
+      const r = await fetch('/api/trilha/integridade' + params);
+      if (!r.ok) throw new Error('Erro HTTP ' + r.status);
+      const dados = await r.json();
+
+      const indicador = $('indicador-integridade');
+      const status = $('chain-status');
+      const detalhes = $('chain-detalhes');
+      const badge = $('badge-alerta');
+      const quebrasDetalhes = $('quebras-detalhes');
+
+      if (dados.total === 0) {
+        indicador.className = 'neutro';
+        status.textContent = '🔗 Trilha vazia';
+        detalhes.textContent = 'Nenhum evento registrado ainda.';
+        badge.className = 'off';
+        badge.textContent = 'chain vazia';
+        quebrasDetalhes.style.display = 'none';
+        return;
+      }
+
+      if (dados.ok) {
+        indicador.className = 'ok';
+        status.textContent = '✅ Chain íntegra';
+        detalhes.textContent = dados.total + ' entrada(s) · último hash: ' +
+          (dados.ultimo_hash ? dados.ultimo_hash.substring(0, 16) + '…' : '—');
+        badge.className = 'off';
+        badge.textContent = 'chain ok';
+        quebrasDetalhes.style.display = 'none';
+      } else {
+        indicador.className = 'erro';
+        status.textContent = '❌ Chain QUEBRADA';
+        const quebras = dados.quebras || [];
+        detalhes.textContent = quebras.length + ' quebra(s) encontrada(s) em ' +
+          dados.total + ' entrada(s)';
+        badge.className = 'on';
+        badge.textContent = '⚠ ' + quebras.length + ' quebra(s)';
+
+        if (quebras.length > 0) {
+          quebrasDetalhes.style.display = 'block';
+          const corpo = $('quebras-corpo');
+          corpo.innerHTML = quebras.map(q => '<tr>' +
+            '<td style="font-family:monospace;font-size:11px">' + esc(q.linha ? q.linha.substring(0, 8) + '…' : '—') + '</td>' +
+            '<td style="font-family:monospace;font-size:11px;color:var(--ok)">' + esc(q.hash_esperado || '') + '</td>' +
+            '<td style="font-family:monospace;font-size:11px;color:var(--erro)">' + esc(q.hash_encontrado || '') + '</td>' +
+            '<td style="font-size:12px">' + esc(q.criado_em || '') + '</td>' +
+          '</tr>').join('');
+        }
+      }
+    } catch (e) {
+      $('chain-status').textContent = '⚠ Erro ao verificar integridade';
+      $('chain-detalhes').textContent = e.message;
+    }
+  }
+
+  // ---- Carregar tipos (para o select de filtro) ----
+  async function carregarTipos() {
+    try {
+      const r = await fetch('/api/trilha/tipos');
+      if (!r.ok) return;
+      const dados = await r.json();
+      state.tipos = dados.tipos || [];
+      state.cores = dados.cores || {};
+
+      const select = $('filtro-tipo');
+      state.tipos.forEach(tipo => {
+        const opt = document.createElement('option');
+        opt.value = tipo;
+        opt.textContent = tipo;
+        select.appendChild(opt);
+      });
+    } catch (e) {
+      // Se não conseguir carregar tipos, o select fica só com "Todos"
+    }
+  }
+
+  // ---- CSV (T010) ----
+  async function exportarCSV() {
+    try {
+      const params = new URLSearchParams();
+      if (state.dbPath) params.set('db_path', state.dbPath);
+
+      const tipo = $('filtro-tipo').value;
+      if (tipo) params.set('tipo', tipo);
+
+      const origem = $('filtro-origem').value;
+      if (origem) params.set('origem', origem);
+
+      const embarcacao = $('filtro-embarcacao').value.trim();
+      if (embarcacao) params.set('embarcacao', embarcacao);
+
+      const camera = $('filtro-camera').value.trim();
+      if (camera) params.set('camera', camera);
+
+      const desde = $('filtro-desde').value;
+      if (desde) params.set('desde', new Date(desde).toISOString());
+
+      const ate = $('filtro-ate').value;
+      if (ate) params.set('ate', new Date(ate).toISOString());
+
+      const r = await fetch('/api/trilha/csv?' + params.toString());
+      if (!r.ok) throw new Error('Erro HTTP ' + r.status);
+
+      const blob = await r.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'trilha-auditoria-' + (tipo || 'todas') + '.csv';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    } catch (e) {
+      alert('Erro ao exportar CSV: ' + e.message);
+    }
+  }
+
+  // ---- Helpers ----
+  function esc(s) {
+    if (s === null || s === undefined) return '';
+    const d = document.createElement('div');
+    d.textContent = String(s);
+    return d.innerHTML;
+  }
+
+  // ---- Inicializar ----
+  async function init() {
+    // Eventos dos botões de filtro
+    $('btn-filtrar').addEventListener('click', () => {
+      state.pagina = 1;
+      carregarDados();
+    });
+
+    $('btn-limpar').addEventListener('click', () => {
+      $('filtro-tipo').value = '';
+      $('filtro-origem').value = '';
+      $('filtro-embarcacao').value = '';
+      $('filtro-camera').value = '';
+      $('filtro-desde').value = '';
+      $('filtro-ate').value = '';
+      state.pagina = 1;
+      carregarDados();
+    });
+
+    $('btn-pag-ant').addEventListener('click', () => irPagina(state.pagina - 1));
+    $('btn-pag-prox').addEventListener('click', () => irPagina(state.pagina + 1));
+    $('btn-csv').addEventListener('click', exportarCSV);
+
+    // Tecla Enter nos campos de texto aplica filtro
+    $('filtro-embarcacao').addEventListener('keydown', e => {
+      if (e.key === 'Enter') { state.pagina = 1; carregarDados(); }
+    });
+    $('filtro-camera').addEventListener('keydown', e => {
+      if (e.key === 'Enter') { state.pagina = 1; carregarDados(); }
+    });
+
+    // Carrega tipos, integridade e dados iniciais
+    await Promise.all([
+      carregarTipos(),
+      carregarIntegridade(),
+    ]);
+    await carregarDados();
+
+    // Recarrega integridade a cada 30s
+    setInterval(carregarIntegridade, 30000);
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+})();
+</script>
+</body>
+</html>

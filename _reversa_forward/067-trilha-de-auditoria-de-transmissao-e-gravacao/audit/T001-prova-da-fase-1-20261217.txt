@@ -1,0 +1,72 @@
+067 — Fase 1 (T001-T003): PROVA MEDIDA
+=====================================
+
+Data:       2026-12-17 (Hora oficial do Brasil)
+Base:       origin/main = 611bc53f9d4608f4d2154cc37fcaa092f94381dc
+            (clone do autor: HEAD 0a73506de0b3080e2e2d8b82723dd394a4d3b011 —
+             conteúdo idêntico ao publicado; o publicador reescreve o hash)
+Onde:       _reversa_forward/067-trilha-de-auditoria-de-transmissao-e-gravacao/
+Ambiente:   Python 3.14.7 (hermes tools) + pytest via `uv run --with pytest`
+Legado:     nenhum arquivo fora do pacote foi tocado (.reversa/reversa-config.json intacto)
+
+
+COMANDO 1 — prova dos três artefatos da Fase 1
+----------------------------------------------
+  uv run --with pytest --python 3.14 python -m pytest \
+      test-trilha.py test-regressao-fase1.py test-hooks.py -v
+
+SAÍDA REAL (fim do log):
+  ============================= 46 passed in 2.41s ==============================
+  test-trilha.py .......... 13 · test-regressao-fase1.py .... 4 · test-hooks.py .. 29
+
+Log bruto:  audit/brutos/067-fase1-pytest-20261217.log
+
+
+COMANDO 2 — prova do artefato `schema.sql` (o arquivo, não a constante do motor)
+-------------------------------------------------------------------------------
+  python audit/probe-schema-fase1.py
+
+SAÍDA REAL:
+  OK   eventos_auditoria tem 17 colunas — medido: 17
+  OK   as 17 colunas são exatamente as esperadas
+  OK   2 gatilhos INSERT ONLY — trg_eventos_auditoria_no_delete,trg_eventos_auditoria_no_update
+  OK   8 índices de consulta — medido: 8
+  OK   INSERT permitido
+  OK   UPDATE bloqueado pelo gatilho — eventos_auditoria e INSERT ONLY — UPDATE nao permitido
+  OK   DELETE bloqueado pelo gatilho — eventos_auditoria e INSERT ONLY — DELETE nao permitido
+  OK   origem inválida ('lua') recusada pelo CHECK
+
+  RESULTADO: 0 falha(s) — TODAS VERDES
+
+Log bruto:  audit/brutos/067-fase1-probe-schema-20261217.log
+
+
+ANTES — primeira execução real destes testes (o Muse não conseguiu rodar pytest)
+--------------------------------------------------------------------------------
+  test-trilha.py:        1 failed, 12 passed
+                         (test_insercao_paralela → sqlite3.OperationalError: database is locked)
+  test-hooks.py:        15 failed, 31 passed
+                         (14 × KeyError: 'payload' + 1 PermissionError que mascarava um AssertionError)
+
+
+CORREÇÕES (todas dentro do pacote; nenhuma linha de produto/legado)
+-------------------------------------------------------------------
+  trilha.py     _conectar() e _conectar_sem_gatilhos(): timeout=30s e _garantir_wal()
+                tolerante à corrida → causa do "database is locked" com 5 threads (T003-c).
+  hooks.py      _registrar_seguro(): a chamada passa a usar a assinatura real de
+                trilha.py:179 (keywords) e mapeia empresa/embarcacao/camera/usuario/motivo
+                a partir do payload. ANTES: argumentos na ordem antiga → ValueError
+                engolido pelo try/except → a trilha NUNCA gravava nada (silencioso).
+  test-hooks.py (10×) eventos[0]['payload'] → eventos[0]['detalhes'] — a coluna aprovada
+                da Fase 1 é `detalhes` (payload era o nome antigo).
+  test-hooks.py TestInstalarTrilha: tabela esperada trilha_auditoria → eventos_auditoria
+                e gatilhos trg_trilha% → trg_eventos_auditoria%; a limpeza do tmp deixou de
+                rodar `os.unlink` fora de try/except (no Windows ela mascarava o AssertionError
+                real com PermissionError).
+  test-hooks.py T042 (cenário completo): assert 8 → 7 eventos — o próprio teste lista 7 tipos
+                logo abaixo (uma mudança de estado = um evento).
+
+FORA DESTA PROVA (ficam no pacote, NÃO contam como fase feita)
+--------------------------------------------------------------
+  test-rotas.py, test_autoreparo.py, INTEGRACAO.md  → Fases 2 e 5.
+  run-tests.py (hífen) é cópia antiga/duplicada do runner; o runner atual é run_tests.py.

@@ -1,0 +1,101 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>067 — Plano: Trilha de auditoria (Fase 1)</title>
+<style>
+  body{color:var(--foreground,#e6edf3);font-family:var(--app-font,system-ui,Segoe UI,Roboto,sans-serif);
+       margin:0;padding:20px 22px;font-size:13.5px;line-height:1.5}
+  h1{font-size:19px;margin:0 0 2px}
+  h2{font-size:14.5px;margin:22px 0 6px;padding-bottom:4px;border-bottom:1px solid var(--border,#30363d);
+     text-transform:uppercase;letter-spacing:.04em;color:var(--muted-foreground,#8b949e)}
+  .sub{color:var(--muted-foreground,#8b949e);font-size:12.5px;margin-bottom:4px}
+  .prio{color:#f85149;font-weight:700}
+  table{border-collapse:collapse;width:100%;margin:8px 0 4px;font-size:12.8px;table-layout:fixed}
+  th,td{border:1px solid var(--border,#30363d);padding:6px 9px;text-align:left;vertical-align:top;word-wrap:break-word}
+  th{background:var(--accent,#161b22);color:var(--muted-foreground,#8b949e);font-weight:600}
+  code{background:var(--accent,#161b22);padding:1px 5px;border-radius:4px;font-size:12px}
+  .num{color:#58a6ff;font-weight:700}
+  .bx{font-family:ui-monospace,Consolas,monospace;font-weight:700;color:#d29922}
+  .ok{color:#3fb950;font-weight:600}.warn{color:#d29922;font-weight:600}.bad{color:#f85149;font-weight:600}
+  ul{margin:6px 0 6px 18px;padding:0}li{margin:3px 0}
+  .note{background:var(--card,#161b22);border:1px solid var(--border,#30363d);border-left:3px solid #d29922;
+        border-radius:6px;padding:8px 11px;margin:8px 0;font-size:12.5px;color:var(--muted-foreground,#8b949e)}
+  .note b{color:var(--foreground,#e6edf3)}
+  .f{padding:8px 11px;border:1px solid var(--border,#30363d);border-radius:8px;margin:8px 0}
+  .f b{font-size:13.5px}
+  .locked{border-left:3px solid #3fb950}
+</style></head><body>
+
+<h1>067 — Trilha de auditoria de transmissão e gravação · Fase 1</h1>
+<div class="sub">pacote A2A de Muse (LECSOR) · aprovado Alexandre 2026-12-17 · <b>43 ações (T001-T043)</b> ·
+Gate Reversa: allowLegacyEdits=false</div>
+
+<h2>O que a feature entrega (completa)</h2>
+<table>
+<tr><th style="width:28%">Componente</th><th>Descrição</th></tr>
+<tr><td><b>Trilha append-only + hash chain</b></td><td>Cada evento de transmissão/gravação vira registro imutável com SHA-256 do anterior. Qualquer adulteração quebra a corrente.</td></tr>
+<tr><td><b>Visão consolidada /admin</b></td><td>Página com filtros (tipo, embarcação, câmera, data), indicador de integridade verde/vermelho, detalhe expansível do payload, exportação CSV.</td></tr>
+<tr><td><b>Alertas dashboard</b></td><td>Widget com contagem por severidade, toast de notificação, reconciliação periódica. Detecta chain quebrada, lacunas e eventos órfãos.</td></tr>
+<tr><td><b>Auto-reparo</b></td><td>Reparo local da chain, sincronização bordo→terra, agendador periódico, log de reparo na própria trilha.</td></tr>
+</table>
+
+<h2>Números fechados (dono via pacote A2A, 2026-12-17)</h2>
+<table>
+<tr><th style="width:40%">Parâmetro</th><th>Valor</th></tr>
+<tr><td>Algoritmo de hash</td><td><span class="num">SHA-256</span></td></tr>
+<tr><td>Hash da primeira entrada</td><td><code>'GENESIS'</code></td></tr>
+<tr><td>Serialização para hash</td><td>JSON ordenado por chave de toda a linha (exceto <code>hash_entrada</code>)</td></tr>
+<tr><td>Serialização para INSERT</td><td>transação <code>BEGIN IMMEDIATE</code></td></tr>
+<tr><td>Gatilho de proteção</td><td><code>BEFORE UPDATE</code> e <code>BEFORE DELETE</code> — <code>RAISE(ABORT)</code></td></tr>
+<tr><td>Identificador único</td><td>UUID v4</td></tr>
+<tr><td>Ordenação</td><td><code>criado_em ASC</code>, desempate por <code>id</code></td></tr>
+<tr><td>Fonte da origem</td><td><code>'bordo'</code> ou <code>'terra'</code></td></tr>
+</table>
+
+<h2>Fase 1 — Fundação: schema + motor + prova (T001-T003)</h2>
+
+<div class="f"><b><span class="prio">T001</span> — Schema SQLite da trilha</b>
+<ul>
+<li>Tabela <code>trilha_auditoria</code>: <code>id TEXT PK</code> (UUID v4), <code>tipo TEXT NOT NULL</code>, <code>payload TEXT NOT NULL</code>,
+<code>hash_entrada TEXT NOT NULL UNIQUE</code>, <code>hash_entrada_anterior TEXT NOT NULL</code>, <code>criado_em TEXT NOT NULL</code>,
+<code>origem TEXT NOT NULL CHECK (origem IN ('bordo','terra'))</code>.</li>
+<li><code>hash_entrada</code> = SHA-256 do JSON ordenado de <code>{tipo,payload,hash_entrada_anterior,criado_em,origem}</code>.</li>
+<li><code>hash_entrada_anterior</code> = <code>hash_entrada</code> da linha anterior (por <code>criado_em</code>, desempate <code>id</code>).
+Primeira entrada = <code>'GENESIS'</code>.</li>
+<li>Gatilhos: <code>BEFORE UPDATE</code> e <code>BEFORE DELETE</code> — <code>RAISE(ABORT, 'trilha_auditoria e INSERT ONLY')</code>.</li>
+<li>Índices: <code>(criado_em)</code>, <code>(tipo)</code>, <code>(origem)</code>.</li>
+</ul></div>
+
+<div class="f"><b><span class="prio">T002</span> — Motor Python <code>trilha.py</code></b>
+<ul>
+<li><code>registrar(tipo, payload, origem, db_path)</code> → <code>dict</code> da linha inserida. Usa <code>BEGIN IMMEDIATE</code>.</li>
+<li><code>validar_integridade(db_path)</code> → <code>(ok: bool, falhas: list[dict])</code>. Percorre toda a corrente.</li>
+<li><code>ultimo_hash(db_path)</code> → <code>str</code> (o hash da última entrada ou <code>'GENESIS'</code> se vazia).</li>
+<li><code>obter(db_path, tipo=None, desde=None, ate=None, origem=None, limite=100)</code> → <code>list[dict]</code>.</li>
+</ul></div>
+
+<div class="f"><b><span class="prio">T003</span> — Prova <code>test-trilha.py</code></b>
+<ul>
+<li>(a) 3 inserts → corrente fecha: cada <code>hash_entrada_anterior</code> aponta para o hash anterior.</li>
+<li>(b) Adulterar <code>payload</code> de uma linha → <code>validar_integridade</code> detecta e devolve hash esperado vs. encontrado.</li>
+<li>(c) 5 threads inserindo em paralelo → corrente íntegra, sem duplicatas.</li>
+<li>(d) <code>UPDATE</code>/<code>DELETE</code> na tabela → <code>OperationalError</code> com a mensagem do gatilho.</li>
+<li>Usa <code>:memory:</code> SQLite. Roda com <code>pytest</code>.</li>
+</ul></div>
+
+<h2>Artefatos (Fase 1)</h2>
+<table>
+<tr><th>Artefato</th><th>Conteúdo</th></tr>
+<tr><td><code>_reversa_forward/067-…/requirements.md</code></td><td>O que a feature entrega, medições, critérios de aceite</td></tr>
+<tr><td><code>_reversa_forward/067-…/roadmap.md</code></td><td>O plano completo (5 fases, 43 ações)</td></tr>
+<tr><td><code>_reversa_forward/067-…/actions.md</code></td><td>As 3 ações da Fase 1</td></tr>
+<tr><td><code>_reversa_forward/067-…/schema.sql</code></td><td>DDL da tabela + gatilhos + índices</td></tr>
+<tr><td><code>_reversa_forward/067-…/trilha.py</code></td><td>Motor Python da trilha</td></tr>
+<tr><td><code>_reversa_forward/067-…/test-trilha.py</code></td><td>Prova com 4 cenários</td></tr>
+<tr><td><code>.hermes/plans/2026-12-17-067-trilha-de-auditoria.md</code></td><td>Apontador para os artefatos acima</td></tr>
+</table>
+
+<div class="note locked"><b>Gate Reversa: allowLegacyEdits=false</b> — todo o código é novo em
+<code>_reversa_forward/067-*/</code>. Nenhum arquivo existente (<code>ground/</code>, <code>admin/</code>, <code>db/</code>, <code>app/</code>) é
+modificado nesta fase. A integração com o sistema real (hooks nas tabelas existentes) entra na Fase 5.</div>
+
+</body></html>
