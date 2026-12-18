@@ -978,7 +978,12 @@ function preencherSeletorDeCamera() {
   /* O SELETOR FICA À VISTA (dono, 02/12/2026, componente 1 dos recortes do mockup: "onde estão esses
      componentes?"). Antes ele só aparecia com 2+ tipos publicados e ficava escondido com um só — o cliente
      não sabia de QUAL câmera era a gravação. R-C03: ele vale só para o que vem do HD. */
-  caixa.hidden = chaves.length === 0 || !escopoDaVez;
+  /* A REGRA DO DONO (18/12/2026, verbatim): "se houver apenas uma embarcacao, e uma unica camera, nao
+     precisa abrir mais nenhum seletor, mas se houver mais de uma embarcacao e mais de uma camera,
+     precisa abrir o seletor pra elas". Entao o seletor de camera SO' aparece com MAIS DE UMA camera no
+     escopo escolhido: com uma so', ela ja' vale (`S.cameraDoHd` fica com ela) e a tela nao pede nada.
+     (Supera a regra de 02/12/2026, que queria o seletor a' vista mesmo com uma camera - o dono mudou.) */
+  caixa.hidden = chaves.length <= 1 || !escopoDaVez;
   sel.innerHTML = '';
   /* Mapa de tipos para nomes (feature 012): radar → "Radar de óleo", flir → "FLIR (térmica)" — o mesmo
      NOMES_DE_TIPO que a lista usa (uma fonte só, para a tela não dizer dois nomes diferentes). */
@@ -2742,7 +2747,9 @@ function recarregarPelaSelecao() {
 
 function desenharSeletorDeEmbarcacoes() {
   const cx = $('embarcacao'); if (!cx) return;
-  const ems = S.embarcacoes || [];
+  /* A CASCATA (dono, 18/12/2026): com a EMPRESA escolhida, o seletor de embarcacao lista SO' as
+     embarcacoes daquela empresa. Sem empresa escolhida, a lista inteira - como sempre. */
+  const ems = embarcacoesDaEmpresa();
   limpar(cx);
   /* A1 — UMA embarcação: não há seletor; o nome fica como texto. */
   if (ems.length <= 1) {
@@ -3678,7 +3685,15 @@ const seletorEmpresa = $('hd-empresa');
 if (seletorEmpresa) seletorEmpresa.addEventListener('change', () => {
   S.empresaDoHd = seletorEmpresa.value;
   S.embarcacaoDoHd = ''; S.cameraDoHd = '';
+  /* A REGRA DO DONO (18/12/2026, verbatim): "se houver apenas uma embarcacao, e uma unica camera, nao
+     precisa abrir mais nenhum seletor, mas se houver mais de uma embarcacao e mais de uma camera,
+     precisa abrir o seletor pra elas". Entao: a empresa com UMA embarcacao ja' a marca sozinha (a
+     cascata segue sem ele abrir nada); com mais de uma, a escolha fica com ele e o seletor do menu
+     mostra SO' as embarcacoes daquela empresa. */
+  const daCasa = embarcacoesDaEmpresa();
+  S.embarcacoesSel = new Set(daCasa.length === 1 ? [daCasa[0].id] : []);
   S.cursor = null; S.selecao = null;
+  desenharSeletorDeEmbarcacoes();
   desenharTela();
   mostrarTrabalhando('mostrando as gravações de ' + (S.empresaDoHd || 'todas as empresas') + '…');
 });

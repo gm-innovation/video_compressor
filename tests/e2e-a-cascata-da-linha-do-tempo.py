@@ -219,6 +219,24 @@ def main() -> int:  # noqa: C901
                "escolha" in fita["conta"], f"conta={fita['conta']!r}")
         checar("a fita nao desenhou nenhuma faixa", fita["faixas"] == 0, f"faixas={fita['faixas']}")
 
+        print("\n== 6. A REGRA DE 18/12: uma embarcacao = sem seletor; uma camera = sem seletor")
+        # Palavras do dono (verbatim): "se houver apenas uma embarcacao, e uma unica camera, nao precisa
+        # abrir mais nenhum seletor, mas se houver mais de uma embarcacao e mais de uma camera, precisa
+        # abrir o seletor pra elas".
+        pag.select_option("#hd-empresa", "Beta Nav (prova)")
+        pag.wait_for_timeout(900)
+        regra = pag.evaluate("""() => ({ empresa: S.empresaDoHd, sel: [...S.embarcacoesSel],
+            fixo: !!document.querySelector('#embarcacao.fixo'),
+            lista: !!document.querySelector('#embarcacao-lista'),
+            camCaixa: (document.querySelector('#hd-camera-caixa') || {}).hidden,
+            camDoHd: S.cameraDoHd, cams: document.querySelectorAll('#hd-camera option').length })""")
+        checar("empresa com UMA embarcacao: ela ja' vale sozinha (sem abrir seletor)",
+               regra["sel"] == ["beta-1"] and regra["fixo"] is True, f"estado={regra}")
+        checar("com UMA camera: o seletor de camera nao aparece e ela ja' vale",
+               regra["camCaixa"] is True and regra["camDoHd"] == "flir" and regra["cams"] == 1, f"estado={regra}")
+        pag.evaluate("() => { S.empresaDoHd = ''; S.embarcacoesSel = new Set(['bancada', 'beta-1']); }")
+        pag.wait_for_timeout(400)
+
         checar("nenhum erro de pagina", not erros, f"erros={erros[:3]}")
         nav.close()
     api.terminate()
