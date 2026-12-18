@@ -3691,7 +3691,12 @@ if (seletorEmpresa) seletorEmpresa.addEventListener('change', () => {
      cascata segue sem ele abrir nada); com mais de uma, a escolha fica com ele e o seletor do menu
      mostra SO' as embarcacoes daquela empresa. */
   const daCasa = embarcacoesDaEmpresa();
+  /* O CLIENTE marca embarcacoes no seletor do cabecalho (`S.embarcacoesSel`) e o OBSERVADOR escolhe na
+     ARVORE (`S.embarcacaoDoHd`). Com a empresa de UMA embarcacao, OS DOIS ganham ela sozinha - e' o
+     pedido do dono (18/12/2026): "a fita so' aparece se selecionar a embarcacao na lateral, deveria
+     aparecer ja' quando selecionada a empresa no topo, ja' que a empresa tem apenas uma embarcacao". */
   S.embarcacoesSel = new Set(daCasa.length === 1 ? [daCasa[0].id] : []);
+  S.embarcacaoDoHd = daCasa.length === 1 ? daCasa[0].id : '';
   S.cursor = null; S.selecao = null;
   desenharSeletorDeEmbarcacoes();
   desenharTela();
