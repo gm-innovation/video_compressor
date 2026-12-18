@@ -27,12 +27,16 @@ mkdir -p "$AUDIT"
 cd "$RAIZ" || exit 2
 
 echo "== rodando a suite (tools/rodar-suites.py) — o log completo vai para $RODAR"
-# A suite inteira nao cabe numa sessao (medido 18/12/2026: 11+ min sem terminar). Com um
-# filtro, rodam so' os testes da area — o runner canonico e' 'python -m unittest discover'
-# (docstring de tests/suite.py) e o unittest ja' filtra por nome com '-k'.
+# A suite inteira nao cabe numa sessao (medido 18/12/2026: 11+ min sem terminar). O nome
+# unittest real e' 'TestesDoSistema.test_scripts_do_projeto' (tests/suite.py), e esse teste
+# roda TODOS os tests/test-*.py num so' metodo — logo '-k scripts_do_projeto' e' a unica
+# forma de rodar "a area" pelo runner. O log antigo e' apagado antes: lido stale, ele
+# contamina o depois com nomes de outra rodada (aconteceu em 18/12/2026).
 FILTRO="${*:-}"
-case "$FILTRO" in *--baseline*) FILTRO="${FILTRO/--baseline/}";; esac
+PEDE_BASELINE=nao
+case "$FILTRO" in *--baseline*) FILTRO="${FILTRO/--baseline/}"; PEDE_BASELINE=sim;; esac
 FILTRO="$(printf '%s' "$FILTRO" | xargs)"
+rm -f "$RODAR"
 if [ -n "$FILTRO" ]; then
   echo "== filtro por nome: '$FILTRO'"
   python -u -m unittest discover -s tests -p 'suite.py' -t . -k "$FILTRO" >"$RODAR" 2>&1
@@ -41,13 +45,19 @@ else
 fi
 CODIGO=$?
 echo "== a suite saiu com codigo $CODIGO"
+# codigo 5 = 'nenhum teste rodou': o filtro nao casou. Sem isso o depois sairia vazio e a
+# comparacao diria "sumiram todos" — mentira de ferramenta, nao resultado.
+if [ "$CODIGO" = "5" ]; then
+  echo "== ABORTADO: o filtro '$FILTRO' nao casou nenhum teste (codigo 5). Confira o nome no runner."
+  exit 2
+fi
 
 # O MESMO padrao do runner (`_RE_FALHA` em tools/rodar-suites.py): 'FAIL: nome' / 'ERROR: nome'.
 grep -E "^(FAIL|ERROR):" "$RODAR" 2>/dev/null | sed -E 's/^(FAIL|ERROR):[[:space:]]+//' | sort -u > "$DEPOIS"
 N_DEPOIS=$(wc -l < "$DEPOIS" | tr -d ' ')
 echo "== falhas de agora, por nome: $N_DEPOIS"
 
-if [ "${1:-}" = "--baseline" ]; then
+if [ "$PEDE_BASELINE" = "sim" ]; then
   cp "$DEPOIS" "$BASELINE"
   echo "== baseline gravado em $BASELINE ($N_DEPOIS nomes)"
   exit 0
