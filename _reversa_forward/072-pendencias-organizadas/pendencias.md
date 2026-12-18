@@ -43,13 +43,15 @@ Prioridade = o que destrava aceite ou evita prova mentirosa. **P0** hoje; **P1**
 
 ## §3 — To-do: a ordem de execução (uma frente por vez, nada fatiado sem a palavra do dono)
 
-1. **P2** → atualizar a prova 014 e declarar falhas antes×depois (Fase 1, P0).
-2. **P1** → semear/servir o observador na prova da cascata e medir a fita abrindo com só a empresa (Fase 1, P0).
+**Estado em 18/12/2026 (fim do dia):** 1 ✅ (T006, com defeito real corrigido — a fita com uma embarcação só), 2 ✅ (T001/T002, prova do observador + o erro de `vids` corrigido), 4 ✅ (T008, os dois ponteiros medidos), 5 ✅ em curso (T017 passou inteiro; T018 destravou com `tools/regressao-069.sh` novo, primeira rodada em andamento; o D4 rodou com erro no `hd_pedidos` — recuperado em parte, registrado), 6 ✅ (T007 corrigido por medição: a varredura sem câmera é do terra, o bordo está ok em 0.74.0), 7 ✅ medido (os três arquivos da trilha não existem em lugar nenhum), 8 segue só com o dono.
+
+1. **P2** → ✅ feito (T006).
+2. **P1** → ✅ feito (T001/T002).
 3. **P5** → o dono olha a tela; se faltar algo, volta para a 071 como correção nova (Fase 2, P0).
-4. **P4** → os dois ponteiros, sem tocar no plugin do gate (Fase 1, P1).
-5. **P6** → retomar a 069 pelo D4 (expurgo do que é teste) e pela prova de tela por nome (Fase 2, P1).
-6. **P7** → declarar no registro da 068 que o aceite espera o bordo 0.75.0 (Fase 3, P0, dono).
-7. **P8** → medir por que o pacote da 067 saiu sem os três arquivos da trilha (Fase 3, P1).
+4. **P4** → ✅ feito (T008).
+5. **P6** → em curso: falta a primeira rodada do T018 fechar (e o T019 sai dela) e a prova de tela da 069 (T010/T013).
+6. **P7** → ✅ medido (T007; o bordo em 0.74.0 já registrado).
+7. **P8** → ✅ medido (P8: `ground/trilha*.py` não existe no repo nem na VPS).
 8. **P9** → só entra com a palavra do dono (Fase 3, P2).
 
 ## §4 — Regras que valem para tudo acima (verbatim do dono)
