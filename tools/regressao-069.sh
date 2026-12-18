@@ -27,7 +27,7 @@ mkdir -p "$AUDIT"
 cd "$RAIZ" || exit 2
 
 echo "== rodando a suite (tools/rodar-suites.py) — o log completo vai para $RODAR"
-python tools/rodar-suites.py >"$RODAR" 2>&1
+python -u tools/rodar-suites.py >"$RODAR" 2>&1
 CODIGO=$?
 echo "== a suite saiu com codigo $CODIGO"
 
