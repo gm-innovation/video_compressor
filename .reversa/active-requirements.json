@@ -426,5 +426,16 @@
     "plan": "_reversa_forward/070-a-cascata-da-linha-do-tempo/roadmap.md",
     "to-do": "_reversa_forward/070-a-cascata-da-linha-do-tempo/actions.md"
   },
-  "nota": "a-cascata-da-linha-do-tempo"
+  "nota": "a-cascata-da-linha-do-tempo",
+  "paused": [
+    {
+      "feature": "070-a-cascata-da-linha-do-tempo",
+      "paused-at": "2026-12-18",
+      "why": "correcoes abertas na 071 (a fita com a empresa, a espera da agulha, a prova 014)",
+      "state": "main=d831917, VPS app.js 231.034 B; T010 (aceite na tela) aberto"
+    }
+  ],
+  "current-feature": "071-correcoes-da-cascata",
+  "allowLegacyEdits": false,
+  "updated-at": "2026-12-18"
 }
