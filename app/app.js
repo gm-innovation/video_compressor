@@ -974,6 +974,19 @@ function preencherSeletorDeCamera() {
      "2. todas as cameras". Vale para a aba "Gravado do HD"; a "Linha do tempo" tem regra propria
      (a cascata empresa > embarcacao > camera/radar, Fase 4 do plano). */
   const escopoDaVez = embarcacoesDoHd();
+  /* A CASCATA SE COMPLETA SOZINHA QUANDO SO' HA' UMA OPCAO (dono, 18/12/2026, verbatim: "se houver apenas
+     uma embarcacao, e uma unica camera, nao precisa abrir mais nenhum seletor"; e "a fita ... deveria
+     aparecer ja' quando selecionada a empresa no topo, ja' que a empresa tem apenas uma embarcacao").
+     MEDIDO em 18/12/2026: a prova 014 (uma embarcacao, uma camera) passou a parar na fita depois da
+     cascata, porque nada escolhia essa embarcacao sozinha - a fita so' desenha com a escolha completa.
+     Com UMA empresa e UMA embarcacao, as duas ja' valem: o dono nao precisa abrir seletor nenhum. */
+  const nomesDeEmpresa = empresasDoHd();
+  if (!S.empresaDoHd && nomesDeEmpresa.length === 1) S.empresaDoHd = nomesDeEmpresa[0];
+  const soUma = embarcacoesDaEmpresa();
+  if (soUma.length === 1) {
+    if (S.papel === 'observador') { if (!S.embarcacaoDoHd) S.embarcacaoDoHd = soUma[0].id; }
+    else if (S.embarcacoesSel && S.embarcacoesSel.size === 0) S.embarcacoesSel = new Set([soUma[0].id]);
+  }
   S.cameraDoHd = escopoDaVez ? cameraDoHd(catDaVez, S.cameraDoHd) : '';
   /* O SELETOR FICA À VISTA (dono, 02/12/2026, componente 1 dos recortes do mockup: "onde estão esses
      componentes?"). Antes ele só aparecia com 2+ tipos publicados e ficava escondido com um só — o cliente
@@ -3737,7 +3750,17 @@ document.querySelectorAll('#grav-abas [data-aba]').forEach((b) => b.addEventList
    observador escolhe na ÁRVORE do menu (`S.embarcacaoDoHd`); o cliente, no seletor do cabeçalho. '' =
    todas — o comportamento de sempre. */
 function embarcacoesDoHd() {
-  const esc = (S.papel === 'observador') ? (S.embarcacaoDoHd || '') : (embarcacoesDaConsulta() || '');
+  let esc = (S.papel === 'observador') ? (S.embarcacaoDoHd || '') : (embarcacoesDaConsulta() || '');
+  /* UMA EMBARCACAO SO' NAO E' ESCOLHA (dono, 18/12/2026, verbatim: "se houver apenas uma embarcacao, e
+     uma unica camera, nao precisa abrir mais nenhum seletor"). MEDIDO na prova 014 (18/12/2026): com UMA
+     embarcacao a lista do cliente considera "todas" (`embarcacoesDaConsulta` devolve '' quando a marcacao
+     cobre a lista inteira), o escopo voltava vazio e a fita pedia uma escolha que nao existe -
+     `nota: "escolha a embarcacao (e a camera/radar) para ver a linha do tempo"`, `zoom20: false`. Com uma
+     so' na lista, "todas" E' ela. */
+  if (!esc) {
+    const daVez = embarcacoesDaEmpresa();
+    if (daVez.length === 1) esc = daVez[0].id;
+  }
   if (!esc) return '';
   /* NIVEL 2 DENTRO DO NIVEL 1: a embarcacao so' vale se for da EMPRESA escolhida. Trocar a empresa zera
      a embarcacao e a camera (o handler do `#hd-empresa` faz isso), e esta checagem garante que uma
@@ -3761,7 +3784,9 @@ function embarcacaoDaVez() {
    (o caso da troca de empresa, quando a embarcacao antiga ainda esta' marcada), ela nao vale - a cascata
    desce e a tela espera a escolha nova. */
 function embarcacaoEscolhida() {
-  const id = embarcacaoDaVez();
+  /* O MESMO ESCOPO DA FITA (18/12/2026): com UMA embarcacao so', `embarcacoesDoHd()` ja' a devolve -
+     antes o `embarcacaoDaVez()` do cliente voltava '' ("todas") e a fita ficava pedindo escolha. */
+  const id = embarcacoesDoHd() || embarcacaoDaVez();
   if (!id) return '';
   const e = ((S.hd || {}).embarcacoes || []).find((x) => String(x.id) === String(id));
   if (e && S.empresaDoHd && String(e.empresa_nome || '') !== String(S.empresaDoHd)) return '';

@@ -9,7 +9,9 @@ Palavras do dono (verbatim, 02/12/2026), depois de mandar os recortes numerados 
   *"C-02 some"* · *"C-03 so' no que vem do hd"* · *"C-04 o trecho marcado"*.
 
 O que esta prova mede (e o que ela exige):
-  1. o seletor de camera fica VISIVEL no cabecalho (na faixa do dia) e so' diz respeito ao HD;
+  1. com UMA camera o seletor NAO aparece e ela ja' vale; com MAIS DE UMA, o seletor aparece no
+     cabecalho (na faixa do dia) e so' diz respeito ao HD (regra do dono, 18/12/2026 - supera a de
+     02/12/2026, que exigia o seletor a' vista mesmo com uma camera);
   2. a PAUSA fica na barra de reproducao (nao no cabecalho do player);
   3. o cabecalho do player tem "baixar o trecho (N min)" e "tela cheia" COM rotulo, e "← voltar para a lista";
   4. "baixar o trecho" baixa O TRECHO MARCADO (o pedido da marcacao, nao o que estiver tocando);
@@ -153,7 +155,8 @@ def main() -> int:  # noqa: C901
     con = sqlite3.connect(str(banco))
     cliente = con.execute("SELECT cliente_id FROM usuarios WHERE email='cliente@lecsor.test'").fetchone()[0]
     emb = con.execute("SELECT id FROM embarcacoes WHERE cliente_id=? LIMIT 1", (cliente,)).fetchone()[0]
-    # UMA camera cadastrada (o mockup mostra o seletor mesmo com uma): e' o HD dessa camera.
+    # UMA camera cadastrada: pela regra de 18/12/2026 o seletor NAO aparece (com uma so' camera nao ha'
+    # o que escolher) e ela ja' vale - e' esse o caminho medido aqui.
     con.execute("""INSERT OR REPLACE INTO cameras
                    (id,embarcacao_id,rotulo,fluxo_id,local,ativo,ip,porta,protocolo,canal,tipo,alvo)
                    VALUES ('radar-01',?,'Radar de óleo','',1,1,'','','dshow','','radar','300k')""", (emb,))
@@ -229,8 +232,13 @@ def main() -> int:  # noqa: C901
             })"""), ensure_ascii=False))
 
         print("== 1. O SELETOR DE CAMERA NO CABECALHO (o componente 1 do mockup)")
-        checar("o seletor de camera esta' VISIVEL no cabecalho", visivel(pag, "#hd-camera-caixa"),
-               f"visivel={visivel(pag, '#hd-camera-caixa')}")
+        # Palavras do dono (18/12/2026, verbatim): "se houver apenas uma embarcacao, e uma unica camera,
+        # nao precisa abrir mais nenhum seletor, mas se houver mais de uma embarcacao e mais de uma camera,
+        # precisa abrir o seletor pra elas". Esta prova semeia UMA camera.
+        checar("com UMA camera o seletor NAO aparece e ela ja' vale (regra de 18/12/2026)",
+               (not visivel(pag, "#hd-camera-caixa"))
+               and (pag.evaluate("() => S.cameraDoHd") in ("radar", "radar-01")),
+               f"visivel={visivel(pag, '#hd-camera-caixa')} camDoHd={pag.evaluate('() => S.cameraDoHd')}")
         checar("o seletor mora na faixa do dia (#hd-filtro), nao dentro da lista",
                bool(pag.evaluate("""() => !!document.querySelector('#hd-filtro #hd-camera-caixa')""")))
         checar("o seletor traz a camera do HD ('Radar de óleo')",
@@ -303,6 +311,16 @@ def main() -> int:  # noqa: C901
             print(f"     (nao consegui salvar a foto: {e})")
 
         print("\n== 7. A FITA MARCA SO' O ARRASTADO, EM QUALQUER ZOOM (o defeito medido)")
+        # DIAGNOSTICO (18/12/2026): a prova passou a parar aqui depois da cascata - mede o estado antes de culpar.
+        diag = pag.evaluate("""() => ({ papel: S.papel, empresa: S.empresaDoHd, emb: S.embarcacaoDoHd,
+            sel: S.embarcacoesSel ? [...S.embarcacoesSel] : null, cam: S.cameraDoHd,
+            empresas: (typeof empresasDoHd === 'function') ? empresasDoHd() : null,
+            daCasa: (typeof embarcacoesDaEmpresa === 'function') ? embarcacoesDaEmpresa().map((e) => e.id) : null,
+            escopo: (typeof embarcacoesDoHd === 'function') ? embarcacoesDoHd() : null,
+            zoom20: !!document.querySelector('#ldd-zoom button[data-janela="20"]'),
+            janelas: [...document.querySelectorAll('#ldd-zoom button')].map((b) => b.dataset.janela),
+            nota: (document.body.innerText.match(/escolha a embarca[^\\n]*/) || [''])[0] })""")
+        print("     DIAGNOSTICO antes da fita:", diag)
         pag.click('#ldd-zoom button[data-janela="20"]')
         pag.wait_for_timeout(700)
         antes = estado(pag)
