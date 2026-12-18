@@ -2790,6 +2790,17 @@ function desenharTela() {
      nao funcionam, elas sao apenas da tela 'Gravacoes'". Elas so' eram ACHADAS em Gravacoes (nada as
      escondia ao sair) e ficavam no Radar ao vivo para sempre. */
   $('grav-abas').classList.toggle('oculto', S.tela !== 'gravacoes');
+  /* AS DUAS LISTAS TAMBEM SAO DA TELA DE GRAVACOES (T024, medido pelo dono em 18/12/2026 — e de novo no
+     observador depois do primeiro fix): a barra acima ja' sumia por `S.tela`, mas as listas so' eram
+     escondidas dentro de `desenharAbas()`, que so' roda quando a aba e' redesenhada — e na troca de tela do
+     observador isso nao acontece, entao o cartao dos trechos ia junto para o Radar ao vivo. Aqui, no
+     `desenharTela()`, que roda em TODA troca de tela, a lista some (e nem fica desenhada). */
+  if (S.tela !== 'gravacoes') {
+    for (const idLista of ['grav-lista-hd', 'grav-lista-vivo']) {
+      const el = $(idLista);
+      if (el) { el.classList.add('oculto'); limpar(el); }
+    }
+  }
   /* O SELETOR DE CAMERA e' da tela de Gravacoes e desenha ANTES da fita (a fita usa a camera da vez). */
   if (S.tela === 'gravacoes') preencherSeletorDeCamera();
   /* Feature 012: a JANELA do player (vídeo + fita + controles) é da tela de Gravações. Fora dela, some. */
