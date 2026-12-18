@@ -10,7 +10,8 @@
 | T006 | Integração | Fita: `desenharLinhaDoDia()` exige a escolha completa e a nota diz o que falta | `app/app.js` | [X] |
 | T007 | Testes | Prova de tela da cascata (11 checagens por DOM, troca de empresa trocando embarcações E câmeras) | `tests/e2e-a-cascata-da-linha-do-tempo.py` | [X] |
 | T008 | Polimento | Commit no `main` antes de qualquer deploy (`351dbe9`) e prova vermelha em `b14eae0` | `main` | [X] |
-| T009 | Polimento | Deploy no VPS a partir do `main` + aceite do dono na tela | VPS `:8085` (aguarda o dono) | [ ] |
+| T009 | Polimento | Deploy no VPS **a partir do `main`** (conteúdo extraído do commit, não da árvore de trabalho) | `/opt/pipeline/app/app/` | [X] |
+| T010 | Polimento | Aceite do dono na tela (`:8085`) | VPS `:8085` (aguarda o dono) | [ ] |
 
 ## Resumo
 

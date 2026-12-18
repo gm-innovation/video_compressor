@@ -33,4 +33,5 @@ Ver `requirements.md` (tabela "Estado atual, MEDIDO"): a cascata já está no `m
 - [x] MEDIDO 18/12/2026 — a fita não desenha com a escolha incompleta e diz o que falta (`#ldd-conta`, 0 faixas).
 - [x] MEDIDO 18/12/2026 — vermelho no código antigo (`b14eae0`).
 - [x] MEDIDO 18/12/2026 — commit no `main` antes do deploy (`351dbe9`, `origin/main` = `351dbe9`).
-- [ ] ABERTO — deploy no VPS a partir do `main` e o aceite do dono na tela.
+- [x] MEDIDO 18/12/2026 — deploy no VPS **a partir do `main`** (`git show 351dbe9:app/…` → scp): `app.js` 229.255 B (`empresaDoHd` ×9) e `index.html` 13.791 B (`hd-empresa` ×2) em `/opt/pipeline/app/app/`, backups `.antes-070`; o `:8085` serve os mesmos contadores.
+- [ ] ABERTO — aceite do dono na tela (`:8085`).
