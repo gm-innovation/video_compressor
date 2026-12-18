@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>068 — O monitoramento da frota em tempo real</title>
+<style>
+  body { font: 15px/1.55 system-ui, sans-serif; color: var(--foreground); margin: 0; padding: 18px 20px 26px; }
+  h1 { font-size: 20px; margin: 0 0 2px; }
+  .sub { color: var(--muted-foreground); font-size: 13px; margin-bottom: 14px; }
+  h2 { font-size: 15px; margin: 20px 0 8px; padding-bottom: 5px; border-bottom: 1px solid var(--border); }
+  table { border-collapse: collapse; width: 100%; margin: 6px 0 4px; font-size: 13.5px; }
+  th, td { text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { color: var(--muted-foreground); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .03em; }
+  code { font-family: ui-monospace, monospace; font-size: 12.5px; background: var(--card); padding: 1px 5px; border-radius: 4px; }
+  .num { display: inline-block; min-width: 26px; font-weight: 700; color: var(--accent); }
+  .tag { font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 999px; border: 1px solid var(--border); }
+  .p0 { color: #ef4444; border-color: #ef4444; } .p1 { color: #f59e0b; border-color: #f59e0b; } .p2 { color: var(--muted-foreground); }
+  .grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-top: 6px; }
+  .kpi { border: 1px solid var(--border); border-radius: 10px; padding: 9px 11px; background: var(--card); }
+  .kpi b { display: block; font-size: 20px; }
+  .kpi span { color: var(--muted-foreground); font-size: 12px; }
+  .nota { color: var(--muted-foreground); font-size: 12.5px; margin-top: 4px; }
+  ul { margin: 6px 0 0; padding-left: 18px; } li { margin-bottom: 3px; }
+</style>
+</head>
+<body>
+  <h1>068 — O monitoramento da frota em tempo real</h1>
+  <div class="sub">Plano (fases com P0/P1/P2) · <b>estágio: plan/to-do</b> · gate medido: <code>allowLegacyEdits=false</code> com os alvos desta rodada em <code>allowedPaths</code> · <b>sem bump/release</b> neste fecho</div>
+
+  <h2>O que foi medido (o problema)</h2>
+  <table>
+    <tr><th>#</th><th>Fato</th><th>Prova</th></tr>
+    <tr><td>P1</td><td>O bordo manda o retrato a cada <b>60 s</b>; nada no produto baixa isso</td><td><code>ground/agente_de_ordens.py:986-993</code></td></tr>
+    <tr><td>P2</td><td>Os KPIs do corpo saem do retrato guardado (não da máquina)</td><td><code>ground/api.py:2691,2753,2760,2804</code></td></tr>
+    <tr><td>P3</td><td>O clique re-lê de verdade (rota <code>no-store</code>) mas <b>não redesenha</b> quando a assinatura do bloco é igual</td><td><code>admin/admin.js:3060</code> (<code>_bloco</code>)</td></tr>
+    <tr><td>P4</td><td>Existe <b>uma só</b> idade na tela (o retrato mais novo da frota)</td><td><code>admin/admin.js:3244</code></td></tr>
+    <tr><td>P5</td><td>A régua usa 75%/90% sem dwell — a 60 s já piscava (dívida da 058)</td><td><code>admin/admin.js:3253</code>, <code>ground/api.py:2473</code></td></tr>
+  </table>
+
+  <h2>Números fechados (antes da primeira linha de código)</h2>
+  <div class="grade">
+    <div class="kpi"><b>10 s</b><span>cadência do retrato no bordo (piso do produto)</span></div>
+    <div class="kpi"><b>30 s</b><span>dwell do estado = 3 leituras (anti-pisca)</span></div>
+    <div class="kpi"><b>≤ 20 s</b><span>defasagem aceita no aceite de campo (≤ 2 ciclos)</span></div>
+    <div class="kpi"><b>0</b><span>cliques sem resposta (selo ou redesenho)</span></div>
+  </div>
+
+  <h2>Fases</h2>
+  <table>
+    <tr><th>Fase</th><th>Ações</th><th>Prioridade</th></tr>
+    <tr><td>1 — Preparação</td><td><span class="num">T001</span> medir o estado vivo (idade real do retrato, custo no link) · <span class="num">T002</span> fechar os números · <span class="num">T003</span> prova vermelha no <code>HEAD</code></td><td><span class="tag p0">P0</span></td></tr>
+    <tr><td>2 — Testes</td><td><span class="num">T004</span> cadência · <span class="num">T005</span> dwell (2 leituras não mudam, a 3ª muda) · <span class="num">T006</span> clique · <span class="num">T007</span> idade</td><td><span class="tag p0">P0</span> T004/T005 · <span class="tag p1">P1</span> T006/T007</td></tr>
+    <tr><td>3 — Núcleo</td><td><span class="num">T008</span> default 60→10 s (<code>agente_de_ordens.py</code>) · <span class="num">T009</span> dwell 30 s (<code>api.py</code>) · <span class="num">T010</span> clique com selo (<code>admin.js</code>) · <span class="num">T011</span> idade por bloco · <span class="num">T012</span> textos</td><td><span class="tag p0">P0</span> T008-T010 · <span class="tag p1">P1</span> T011 · <span class="tag p2">P2</span> T012</td></tr>
+    <tr><td>4 — Integração</td><td><span class="num">T013</span> os 3 níveis · <span class="num">T014</span> suíte da área antes/depois · <span class="num">T015</span> navegador real (CDP)</td><td><span class="tag p0">P0</span> T013/T014 · <span class="tag p1">P1</span> T015</td></tr>
+    <tr><td>5 — Polimento</td><td><span class="num">T016</span> cross-check + evidência · <span class="num">T017</span> publicar (branch/PR, sem release) · <span class="num">T018</span> prova de campo com o dono</td><td><span class="tag p1">P1</span> T016/T017 · <span class="tag p0">P0</span> T018</td></tr>
+  </table>
+  <div class="nota">18 ações · 9 marcadas <code>[//]</code> · maior cadeia: T003 → T004 → T005 → T009 → T014 → T018</div>
+
+  <h2>Critério de pronto</h2>
+  <ul>
+    <li>Cadência de 10 s <b>medida no bordo</b> (não inferida do código).</li>
+    <li>Painel × máquina dentro de <b>≤ 2 ciclos (≤ 20 s)</b> no aceite de campo.</li>
+    <li><b>Zero</b> clique mudo: todo clique responde com redesenho ou "sem novidade desde HH:MM:SS".</li>
+    <li>Idade visível em <b>2 lugares</b> (equipamento e "no ar" por embarcação).</li>
+    <li><b>Zero</b> troca de estado com 2 leituras (dwell de 3) — provado por teste.</li>
+    <li>Suíte da área: os mesmos vermelhos do <code>HEAD</code>, linha a linha.</li>
+    <li><b>Sem bump/release</b>: o pacote só depois do teste do dono.</li>
+  </ul>
+
+  <h2>Fora de escopo</h2>
+  <ul>
+    <li>Push/streaming do bordo (o bordo não recebe conexão — <code>agente_de_ordens.py:1115</code>).</li>
+    <li>O vídeo ao vivo e os "FLUXOS NO MEDIAMTX" (já lidos ao vivo).</li>
+    <li>O laço de ordens (2 s) e a licença (300 s).</li>
+  </ul>
+</body>
+</html>

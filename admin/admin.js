@@ -99,14 +99,16 @@ async function abrir() {
   $('iniciais').textContent = (eu.corpo.nome.split(/\s+/).filter((p) => p.length > 2).slice(0, 2).map((p) => p[0]).join('') || 'LC').toUpperCase();
   await atualizar();
   // Nao redesenhar por cima do que o usuario esta digitando: era isso que apagava o formulario de
-  // envio (link + rotulo) a cada 15 s e parecia que o app "voltava ao estado anterior".
-  if (!A.timer) A.timer = setInterval(() => { if (!digitandoNaTela()) atualizarDoRelogio(); }, 15000);
-  /* O PAINEL DE SAUDE AO VIVO (dono, 10/12/2026): "preciso que essas informacoes sejam atualizadas
-     automaticamente a cada 60s". A tela Empresas e' de FORMULARIO (TELAS_DE_FORMULARIO) — o timer de
-     15 s NAO a repinta, para nao apagar o que o admin digita (por isso o painel congelava ate' alguem
-     apertar "Atualizar"). Aqui o refresco e' CIRURGICO e no ritmo do bordo (o retrato sobe de 60 em 60 s):
-     troca SO' o no' do painel (`.saude-emb[data-emb]`), nunca o cartao. */
-  if (!A.timerSaude) A.timerSaude = setInterval(() => { atualizarPainelDeSaude().catch(() => {}); }, 60000);
+  // envio (link + rotulo) e parecia que o app "voltava ao estado anterior".
+  // 17/12/2026 (068): o relogio passou de 15 s para 10 s — a MESMA cadencia do retrato do bordo
+  // ("monitoramento não está em tempo real": o painel tem de acompanhar a maquina de perto, dono).
+  if (!A.timer) A.timer = setInterval(() => { if (!digitandoNaTela()) atualizarDoRelogio(); }, 10000);
+  /* O PAINEL DE SAUDE AO VIVO (dono, 10/12/2026: "preciso que essas informacoes sejam atualizadas
+     automaticamente"). A tela Empresas e' de FORMULARIO (TELAS_DE_FORMULARIO) — o timer NAO a repinta,
+     para nao apagar o que o admin digita (por isso o painel congelava ate' alguem apertar "Atualizar").
+     Aqui o refresco e' CIRURGICO e no ritmo do bordo: troca SO' o no' do painel (`.saude-emb[data-emb]`),
+     nunca o cartao. 17/12/2026 (068): era 60 s e virou 10 s — o retrato agora sobe de 10 em 10 s. */
+  if (!A.timerSaude) A.timerSaude = setInterval(() => { atualizarPainelDeSaude().catch(() => {}); }, 10000);
 }
 
 function digitandoNaTela() {
@@ -115,7 +117,7 @@ function digitandoNaTela() {
 }
 
 /* Telas em que o usuario esta' TRABALHANDO (formulario): se a tela for reconstruida no meio, o que ele
-   digitou/escolheu se perde. O auto-refresh de 15 s NAO repinta estas telas — ele so' AVISA
+   digitou/escolheu se perde. O auto-refresh de 10 s NAO repinta estas telas — ele so' AVISA
    (dono, 26/11/2026: "eu estou fazendo algo e do nada a pagina 'pisca' e eu perco o que estou fazendo").
    Quem repinta e' o usuario, pelo botao "Atualizar" (ou trocando de tela). */
 const TELAS_DE_FORMULARIO = { empresas: 1, envios: 1, usuarios: 1, licencas: 1,
@@ -3056,13 +3058,24 @@ function nomeDoSinal(a) {
 }
 function _texto(el, txt) { if (el && el.textContent !== txt) el.textContent = txt; }
 /* Troca o conteúdo de um bloco SÓ quando a assinatura do dado dele muda (o "alterar apenas o que mudou"
-   do dono). Sem isto o timer remontaria os 7 blocos a cada rodada — que é a queixa dele. */
+   do dono). Sem isto o timer remontaria os 7 blocos a cada rodada — que é a queixa dele.
+   O CLIQUE MANUAL fura a assinatura (`A.forcarRedesenho`, dono 17/12/2026: "cliquei várias vezes em
+   Atualizar e nada mudava"): o botão tem de dar resposta VISÍVEL mesmo com o dado idêntico. */
 function _bloco(container, assinatura, montar) {
   const s = JSON.stringify(assinatura);
-  if (container._sig === s) return;
+  if (!A.forcarRedesenho && container._sig === s) return;
   container._sig = s;
   limpar(container);
   montar(container);
+}
+/* A IDADE DO RETRATO NA ASSINATURA DO BLOCO (17/12/2026). O cartão escreve "há X s"
+   (`dashQuando(e.em)`), mas a assinatura do bloco não carregava o carimbo do retrato: com os NÚMEROS
+   repetidos (bordo parado, sem carga), o bloco NÃO era redesenhado e a idade congelava na tela —
+   parecia que nada atualizava. O balde de 10 s acompanha a cadência nova do retrato (068). */
+function _baldeDaIdade(iso) {
+  const t = Date.parse(iso || '');
+  if (!isFinite(t)) return 0;
+  return Math.floor(Math.max(0, Date.now() - t) / 10000);
 }
 
 /* ================================================================================================
@@ -3217,13 +3230,42 @@ async function telaFrota(t) {
   aplicarFrota(F, d);
 }
 
-/* Atualiza o monitoramento: SÓ o que mudou (o topo fica parado). */
-async function atualizarFrota() {
+/* Atualiza o monitoramento: SÓ o que mudou (o topo fica parado).
+   O CLIQUE MANUAL (dono, 17/12/2026) tem de dar resposta VISÍVEL sempre: redesenha o corpo mesmo com o
+   dado idêntico e, quando não veio novidade, DIZ desde quando — o botão nunca fica mudo. */
+async function atualizarFrota(manual) {
   if (!A.frota || A.tela !== 'frota') return;
   const r = await api(urlFrota());
   if (!r.ok) { statusAtualizar('não consegui ler o dashboard'); return; }
-  aplicarFrota(A.frota, r.corpo || {});
-  statusAtualizar('atualizado ' + agora());
+  const d = r.corpo || {};
+  const assinatura = assinaturaDoCorpo(d);
+  const novidade = assinatura !== A.frotaAssinatura;
+  A.frotaAssinatura = assinatura;
+  A.forcarRedesenho = !!manual;
+  aplicarFrota(A.frota, d);
+  A.forcarRedesenho = false;
+  statusAtualizar(novidade ? 'atualizado ' + agora()
+    : 'sem novidade desde ' + horaDe((d.conexoes || {}).ultimo_retrato_em));
+}
+/* "Veio dado novo?" — o corpo do painel em uma linha. Fica de fora só o relógio (muda sozinho e não é
+   notícia); o carimbo do último retrato CONTA: é exatamente a notícia que o operador espera. */
+function assinaturaDoCorpo(d) {
+  return JSON.stringify({
+    kpis: d.kpis || {},
+    embs: (d.embarcacoes || []).map((e) => [e.id, e.estado, e.cpu_pct, e.memoria_pct, e.no_ar, e.cameras,
+      e.gravando_a_bordo, e.gravacao_medida, e.versao_app, (e.saude || {}).em]),
+    alertas: (d.alertas || []).map((a) => [a.id, a.estado, a.em, a.sinal]),
+    retrato: (d.conexoes || {}).ultimo_retrato_em || '',
+    video: (d.conexoes || {}).ultima_ingestao_em || '',
+  });
+}
+/* A HORA CHEIA (HH:MM:SS) do carimbo do servidor — o "sem novidade desde HH:MM:SS" pedido pelo dono.
+   Sem carimbo, a hora de agora (a resposta ao clique não pode ser vazia). */
+function horaDe(iso) {
+  const d = new Date(iso || '');
+  if (isNaN(d.getTime())) return agora();
+  const p = (n) => String(n).padStart(2, '0');
+  return p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds());
 }
 
 function aplicarFrota(F, d) {
@@ -3241,8 +3283,8 @@ function aplicarFrota(F, d) {
   _texto(F.refs.h2, pior === 'problema' ? alvo + ' com problema'
     : (pior === 'alerta' ? alvo + ' em atenção'
       : (pior === 'ok' ? alvo + ' operacional' : alvo + ' sem dado do bordo')));
-  _texto(F.refs.quando, 'atualizado ' + dashQuando(d.agora) + ' · auto-refresh 5 s · o bordo reportou '
-    + dashQuando((d.conexoes || {}).ultimo_retrato_em));
+  _texto(F.refs.quando, 'atualizado ' + dashQuando(d.agora) + ' · auto-refresh 10 s · o bordo reportou '
+    + dashQuando((d.conexoes || {}).ultimo_retrato_em) + ' · idade por embarcação no cartão');
 
   /* faixa de causas: conta os alertas por causa E DIZ QUAL (dono, 11/12/2026 — "qual o alerta?") */
   for (const chave of ['sistema', 'equipamento', 'internet']) {
@@ -3321,7 +3363,7 @@ function aplicarFrota(F, d) {
   const idadeRetrato = cx.ultimo_retrato_em ? (Date.now() - Date.parse(cx.ultimo_retrato_em)) / 1000 : null;
   if (F.refs.diag) _bloco(F.refs.diag, cx, (c) => {
     c.appendChild(dashConexao('Bordo → terra (retrato)', idadeRetrato === null ? 'problema'
-      : (idadeRetrato < 180 ? 'ok' : (idadeRetrato < 600 ? 'atencao' : 'problema')),
+      : (idadeRetrato < 60 ? 'ok' : (idadeRetrato < 180 ? 'atencao' : 'problema')),
       'último retrato ' + dashQuando(cx.ultimo_retrato_em)));
     c.appendChild(dashConexao('Bordo → terra (vídeo)', (cx.fluxos_no_ar || 0) > 0 ? 'ok' : 'atencao',
       (cx.fluxos_no_ar || 0) + ' fluxo(s) no ar · última ingestão ' + dashQuando(cx.ultima_ingestao_em)));
@@ -3390,7 +3432,7 @@ function aplicarFrota(F, d) {
   } else if (nivel === 'empresa') {
     if (F.refs.baixoTitulo) F.refs.baixoTitulo.innerHTML = 'Embarcações (' + embs.length +
       ') <span class="de">pior estado primeiro — clique para abrir a embarcação</span>';
-    if (F.refs.baixo) _bloco(F.refs.baixo, embs.map((e) => [e.id, e.estado, e.cpu_pct, e.memoria_pct, e.no_ar, e.cameras, e.gravando_a_bordo, e.versao_app]), (c) => {
+    if (F.refs.baixo) _bloco(F.refs.baixo, embs.map((e) => [e.id, e.estado, e.cpu_pct, e.memoria_pct, e.no_ar, e.cameras, e.gravando_a_bordo, e.versao_app, _baldeDaIdade(e.em)]), (c) => {
       if (embs.length) for (const e of embs) c.appendChild(dashItemDaEmbarcacao(e, F.linhas, () => irParaFrota(F.escopo.empresa_id, e.id)));
       else c.appendChild(notaDe('nenhuma embarcação cadastrada ainda'));
     });
@@ -3783,7 +3825,7 @@ function painelDeSaude(emb, cfg) {
   const s = emb.saude || {};
   const cx = document.createElement('div'); cx.className = 'saude-emb';
   /* O MARCADOR DO REFRESCO CIRURGICO (rodada 047): e' por ele que o painel de CADA embarcacao e' achado e
-     trocado sozinho a cada 60 s, sem tocar no resto do cartao. */
+     trocado sozinho a cada 10 s (068: era 60 s), sem tocar no resto do cartao. */
   cx.dataset.emb = emb.id;
   if (!s.estado) {
     /* 029/RN-04: o estado "sem retorno" fica no selo do cabeçalho (uma vez). Aqui vai a AÇÃO. */
@@ -3975,7 +4017,8 @@ function cartaoDaEmbarcacao(emb) {
   h.appendChild(seloDe(tomDaSaude(se), se === 'ok' ? 'saúde ok' : (se === 'atencao' ? 'atenção'
     : (se ? 'problema' : 'sem retorno do bordo'))));
   caixa.appendChild(h);
-  /* OS DADOS DE SAUDE (o painel da 047 — o mesmo que o timer de 60 s atualiza pelo `.saude-emb[data-emb]`). */
+  /* OS DADOS DE SAUDE (o painel da 047 — o mesmo que o timer de 10 s atualiza pelo `.saude-emb[data-emb]`,
+     e a idade do retrato que ele escreve e' a de CADA embarcacao, nao a da frota). */
   caixa.appendChild(painelDeSaude(emb, (A.teto || {})[emb.id] || { chaves: [], aplicadas: [] }));
   return caixa;
 }

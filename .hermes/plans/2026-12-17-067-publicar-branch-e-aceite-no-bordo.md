@@ -43,6 +43,48 @@ Inclui também `0a73506` (fechamento do 066, já commitado antes desta rodada e 
 - Volta atrás: `git push origin --delete 067-trilha-de-auditoria-de-transmissao-e-gravacao` (o local
   continua intacto).
 
+## Publicação 0.74.0 (a versão que leva a 067 ao bordo) — pedido do dono: "commit, merge e publicação"
+
+1. **Bump (feito no working tree)**: `VERSION` e `desktop/package.json` em `0.74.0`, `"0.74.0"` na frente de
+   `VERSOES_PUBLICADAS` (é o `latest`) e a nota da release em `NOTAS` — causa, o que mudou, o que a prova
+   mede, o que não muda, o aceite no bordo. Script `tools/_tmp_0740_bump.py` (mesmo formato dos `_tmp_0XXX_bump.py`).
+2. **Commit + push deste bump** em `main`.
+3. **Build** dos três pacotes a partir de `desktop/` (`unico` → `.exe`, `terra-linux-amd64`, `terra-linux-arm64`, `terra-windows`).
+4. **Publicar** com `bash tools/publicar-releases.sh` (token vindo do cofre do git, nunca impresso; envio dos ativos grande → em segundo plano).
+5. **Conferir na fonte** que o padrão novo entrou no pacote: baixar os `.tar.gz` do `latest` e procurar o texto que só existe na 0.74.0; incluir o resultado em `ROADMAP.md`; ajustar o total com o que o instalador somou.
+6. **Aceite de campo (T043)** no bordo, com o roteiro e o coletor do passo anterior.
+
+Fora do escopo do bump: `desktop/`, `entrada/`, `portal/` (legado) e qualquer LLM.
+
+## ACHADO P0 (17/12/2026, na conferência na fonte) — o pacote publicado NÃO leva o motor da trilha
+
+Medido nos dois artefatos publicados da 0.74.0:
+
+- `lecsor-terra-0.74.0-linux-amd64.tar.gz` (2204 entradas): `servidor/ground/api.py` presente, com as rotas
+  (`api/trilha` ×5) e a procura por `_reversa_forward/067-…` (×1), e `servidor/admin/admin.js` com a tela
+  ("Trilha de auditoria" ×1) — mas **0** ocorrências de `trilha.py`/`ponte_api.py` e **0** de `_reversa_forward`.
+- `.exe`: `dist/unico/win-unpacked/resources/servidor/ground/` **não** tem `trilha.py`, e não há
+  `resources/servidor/_reversa_forward`. O `package.json` só leva `../ground` (filter `*.py`) e os diretórios
+  de tela — o pacote da 067 nunca entra no instalador (e o build do terra exclui "reversa" de propósito).
+
+Consequência no campo: o menu aparece, as rotas existem e respondem **503**, e **nada é registrado** — a
+feature viaja inerte. O `ground/api.py` carrega o motor de dentro do pacote da 067 (`sys.path`), e o pacote
+não viaja. Sustentar isso é o desenho errado: o motor tem de ser um módulo do produto.
+
+### Correção proposta (fases, P0/P1)
+
+- **Fase A (P0) — o motor vira módulo do produto.** `ground/trilha.py`, `ground/trilha_hooks.py` e
+  `ground/trilha_ponte.py` (os três do pacote, imports ajustados) e `ground/api.py` importando de `ground/`,
+  sem mexer em `sys.path`. O `ground/` já viaja inteiro nos dois pacotes (exe: `../ground` `*.py`; terra: copia
+  `ground/`), então o motor passa a ir junto por construção. **Pede liberação do gate para 3 caminhos novos**
+  (`ground/trilha.py`, `ground/trilha_hooks.py`, `ground/trilha_ponte.py`).
+- **Fase B (P0) — prova de empacotamento.** Rebuild dos três pacotes e a verificação de que
+  `servidor/ground/trilha.py` (e os outros dois) estão **dentro** do `.exe` (win-unpacked) e do `.tar.gz`;
+  a suíte do pacote roda contra o motor de `ground/` (não só contra a cópia da bancada).
+- **Fase C (P0) — republicar e conferir na fonte.** Republicar a **0.74.0** (o script troca o ativo de mesmo
+  nome quando o tamanho muda — caminho já previsto) e repetir a conferência baixando o `.tar.gz` do `latest`.
+- **Fase D (P1) — T043 no bordo** com o roteiro e o coletor que já estão no pacote.
+
 ## Aceite deste passo
 
 A branch aparece no remoto com os 7 commits da 067 e o diff contra `611bc53` sendo exatamente a lista

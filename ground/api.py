@@ -2820,7 +2820,11 @@ LIMIARES_DE_SAUDE = {
     "cpu_pct": {"atencao": 75.0, "problema": 90.0, "unidade": "%"},
     "memoria_pct": {"atencao": 80.0, "problema": 92.0, "unidade": "%"},
     "disco_pct": {"atencao": 88.0, "problema": 95.0, "unidade": "% usado"},
-    "mudo_s": {"atencao": 180.0, "problema": 600.0, "unidade": "s sem reportar"},
+    # 17/12/2026 (068): a cadencia do retrato no bordo caiu de 60 s para 10 s
+    # (`agente_de_ordens.intervalo_da_saude`). Os limiares de silencio ACOMPANHAM a cadencia: 60 s = 6
+    # retratos perdidos (atencao) e 180 s = 18 (problema). Sem esta correcao o painel ficaria verde com o
+    # computador de captura calado por 3 min — verde falso e' pior que lentidao.
+    "mudo_s": {"atencao": 60.0, "problema": 180.0, "unidade": "s sem reportar"},
     "erros_24h": {"atencao": 20.0, "problema": 100.0, "unidade": "erros nas ultimas 24 h"},
 }
 
