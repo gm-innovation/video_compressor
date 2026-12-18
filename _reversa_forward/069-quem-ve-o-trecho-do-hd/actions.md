@@ -63,14 +63,14 @@ como escrever a prova antes do caminho liberado, e prova escrita depois do códi
 | T011 | **Vizinho em cache de sessão** (`origem='cache'`, 1 para cada lado), fora da lista de todo mundo — **D6** | T010 | - | `app/app.js` (`2305-2313`, `1788-1794`, `3705-3712`) | 🟢 | `[X]` FEITO 18/12/2026 |
 | T012 | **Baixar puxa se faltar** e mostra que está puxando; **guardar** promove a linha de `cache` para `guarda` (audita quem promoveu) | T011 | - | `ground/api.py` (`/api/hd/guardar`) | 🟢 | `[X]` SERVIDOR FEITO 18/12/2026 (o botão é da T010) |
 | T016 | Executar o expurgo dos expirados, sobre a lista medida, com manifesto e medição antes/depois | T002 | `[//]` | VPS `ground/gravacoes/hd` | 🟢 | `[X]` MEDIDO 18/12/2026 |
-| T017 | Provar que pedido e auditoria **não** são apagados e que a cópia baixada por admin permanece | T014, T016 | - | `tests/test-069-quem-ve-o-trecho.py` (**gate**) | 🟢 | `[ ]` |
+| T017 | Provar que pedido e auditoria **não** são apagados e que a cópia baixada por admin permanece | T014, T016 | - | `tests/test-069-quem-ve-o-trecho.py` (**gate**) | 🟢 | `[X]` **RODADO 18/12/2026: passa inteiro** (exit 0) — A) a lista é a da empresa e o observador só vê o próprio pedido; B) o arquivo só sai para o dono (403 para colega/outra empresa/observador; 200 para o dono e para a operação/admin); C) o intervalo é de quem pediu (403 para os outros, 200 para admin); D) a dedupe só reusa o pedido do próprio usuário (T009) |
 
 ## Fase 5, Polimento
 
 | ID | Descrição | Dependências | Paralelismo | Arquivo alvo | Confidência | Status |
 |----|-----------|--------------|-------------|--------------|-------------|--------|
 | T013 | Texto de vazio explicando que assistir não guarda (o que é cache) | T012 | - | `app/index.html` (**gate**) | 🟡 | `[~]` CÓDIGO NO DISCO 18/12/2026: o texto de vazio agora diz que assistir não guarda (é cache) — falta a prova de tela
-| T018 | Suíte da área antes × depois, comparando **por nome** contra o baseline (13 falhas `test_scripts_do_projeto`) | T013, T017 | `[//]` | `tools/regressao-069.sh` (**gate**) | 🟢 | `[ ]` |
+| T018 | Suíte da área antes × depois, comparando **por nome** contra o baseline (13 falhas `test_scripts_do_projeto`) | T013, T017 | `[//]` | `tools/regressao-069.sh` (**gate**) | 🟢 | `[ ]` **FALTA CRIAR O TOOL** (medido 18/12/2026: `tools/regressao-069.sh` **não existe** no repo — o T018 está bloqueado por ele, não pela suíte) |
 | T019 | `cross-check.md` do audit + evidência da rodada (`arquivo:linha` e saída real) | T018 | `[//]` | `_reversa_forward/069-.../audit/cross-check.md` | 🟢 | `[ ]` |
 | T020 | Decidir `bump`/`release` — **só com o dono** (a 069 mexe no app de captura? se sim, novo release) | T019 | `[//]` | `.reversa/active-requirements.json` | 🟡 | `[ ]` |
 | T021 | **Coluna `origem`** em `hd_pedidos` (+ migração do banco existente): `cache` nunca entra na lista, nem do dono; o filtro vive no `pedido_na_lista_do_usuario` | T011 | `[//]` | `ground/api.py` | 🟢 | `[X]` FEITO 18/12/2026 |
