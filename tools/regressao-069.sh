@@ -27,7 +27,18 @@ mkdir -p "$AUDIT"
 cd "$RAIZ" || exit 2
 
 echo "== rodando a suite (tools/rodar-suites.py) — o log completo vai para $RODAR"
-python -u tools/rodar-suites.py >"$RODAR" 2>&1
+# A suite inteira nao cabe numa sessao (medido 18/12/2026: 11+ min sem terminar). Com um
+# filtro, rodam so' os testes da area — o runner canonico e' 'python -m unittest discover'
+# (docstring de tests/suite.py) e o unittest ja' filtra por nome com '-k'.
+FILTRO="${*:-}"
+case "$FILTRO" in *--baseline*) FILTRO="${FILTRO/--baseline/}";; esac
+FILTRO="$(printf '%s' "$FILTRO" | xargs)"
+if [ -n "$FILTRO" ]; then
+  echo "== filtro por nome: '$FILTRO'"
+  python -u -m unittest discover -s tests -p 'suite.py' -t . -k "$FILTRO" >"$RODAR" 2>&1
+else
+  python -u tools/rodar-suites.py >"$RODAR" 2>&1
+fi
 CODIGO=$?
 echo "== a suite saiu com codigo $CODIGO"
 
