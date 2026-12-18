@@ -264,6 +264,53 @@ def main() -> int:  # noqa: C901
                "não respondeu em 10 min" in espera["vencido"] and "pedir de novo" in espera["botoes"],
                f"texto={espera['vencido']} botoes={espera['botoes']}")
 
+        print("\n== 8. O PAPEL OBSERVADOR: a fita abre com so' a empresa escolhida (T001/T002 da 071)")
+        # Palavras do dono (18/12/2026, verbatim): "a fita so' aparece se selecionar a embarcacao na
+        # lateral, deveria aparecer ja' quando selecionada a empresa no topo, ja' que a empresa tem
+        # apenas uma embarcacao e a embarcacao apenas uma camera".
+        # O demo so' semeia o cliente (`semear_usuarios_demo`, ground/api.py:4190) - o observador e' criado
+        # aqui, pelo MESMO caminho do semeador: `hash_senha(senha, salt)` e a mesma senha da prova.
+        os.environ.setdefault("LECSOR_BANCO", str(banco))
+        sys.path.insert(0, str(RAIZ / "ground"))
+        import api as _api  # noqa: PLC0415
+        con = sqlite3.connect(str(banco))
+        if not con.execute("SELECT 1 FROM usuarios WHERE email='observador@demo.test'").fetchone():
+            _salt = os.urandom(16).hex()   # o salt entra em `bytes.fromhex` (api.py:330), tem de ser hex
+            con.execute("""INSERT INTO usuarios (id,email,nome,papel,cliente_id,senha_hash,salt)
+                           VALUES (?,?,?,?,?,?,?)""",
+                        ("observador-prova", "observador@demo.test", "Observador (prova)", "observador", None,
+                         _api.hash_senha(SENHA, _salt), _salt))
+            con.commit()
+            print("     semeado: observador@demo.test (papel observador, a mesma senha da prova)")
+        con.close()
+
+        ctx2 = nav.new_context(viewport={"width": 1366, "height": 768})
+        pag2 = ctx2.new_page()
+        pag2.on("pageerror", lambda e: erros.append("observador: " + str(e) + " || " + str(getattr(e, "stack", ""))[:300]))
+        pag2.goto(base + "/app/")
+        pag2.fill("#email", "observador@demo.test")
+        pag2.fill("#senha", SENHA)
+        pag2.click("form#form-entrar button[type=submit]")
+        pag2.wait_for_selector("#sistema:not(.oculto)", timeout=20000)
+        pag2.click('.item[data-tela="gravacoes"]')
+        pag2.wait_for_timeout(1500)
+        obs_antes = pag2.evaluate("""() => ({ papel: S.papel, emb: S.embarcacaoDoHd,
+            zoom: !!document.querySelector('#ldd-zoom'),
+            nota: (document.body.innerText.match(/escolha a embarca[^\\n]*/) || [''])[0] })""")
+        checar("observador: sem empresa escolhida a fita nao desenha e a tela diz o que falta (o que ele viu)",
+               obs_antes["emb"] == "" and bool(obs_antes["nota"]), f"estado={obs_antes}")
+        pag2.select_option("#hd-empresa", "LECSOR (interno)")
+        pag2.wait_for_timeout(1500)
+        obs = pag2.evaluate("""() => ({ papel: S.papel, empresa: S.empresaDoHd, emb: S.embarcacaoDoHd,
+            cam: S.cameraDoHd, zoom: !!document.querySelector('#ldd-zoom'),
+            nota: (document.body.innerText.match(/escolha a embarca[^\\n]*/) || [''])[0] })""")
+        checar("observador: a empresa escolhida no topo acende a embarcacao unica, SEM clique na lateral",
+               obs["papel"] == "observador" and obs["empresa"] == "LECSOR (interno)"
+               and obs["emb"] == "bancada", f"estado={obs}")
+        checar("observador: a fita desenha com so' a empresa escolhida (a camera unica ja' vale)",
+               obs["zoom"] is True and not obs["nota"] and bool(obs["cam"]), f"estado={obs}")
+        ctx2.close()
+
         checar("nenhum erro de pagina", not erros, f"erros={erros[:3]}")
         nav.close()
     api.terminate()

@@ -3430,7 +3430,7 @@ async function baterPonto() {
    `e2e-o-player-nao-vaza-de-tela` mede). */
 function pararOEencerrarHd() {
   for (const slot of [0, 1]) {
-    const v = (PLAYER.vids || [])[slot];
+    const v = ((PLAYER || {}).vids || [])[slot];
     if (v) { try { v.pause(); } catch (e) { /* sem player aberto, segue */ } }
   }
   S.hdPausadoPorMim = true;   /* quem voltar tem de RETOMAR (feature 016) */
@@ -3440,7 +3440,7 @@ function pararOEencerrarHd() {
 function retomarHd() {
   if (S.tela !== 'gravacoes' || !S.tocando || !S.hdPausadoPorMim) return;
   S.hdPausadoPorMim = false;
-  const v = (PLAYER.vids || [])[PLAYER.ativo];
+  const v = ((PLAYER || {}).vids || [])[PLAYER.ativo];
   if (v) { try { v.play(); } catch (e) { /* o autoplay pode esperar o gesto */ } }
 }
 
