@@ -47,7 +47,7 @@
 | # | Ação | Alvo | Depende | Prova | Done |
 |---|---|---|---|---|---|
 | T016 | `cross-check.md` + evidência da rodada | `audit/cross-check.md` | T014,T015 | artefato escrito; o que NÃO foi provado está declarado (§5) | [x] MEDIDO 17/12 |
-| T017 | Publicar (branch/PR) **sem release** | git | T016 | PR aberto (sem pacote) | [ ] `[//]` |
+| T017 | Publicar (branch/PR) **sem release** | git | T016 | branch `068-o-monitoramento-em-tempo-real` no origin (`9a8a0f4`) + **PR #2** https://github.com/gm-innovation/video_compressor/pull/2 (2 commits, 17 arquivos, `mergeable: clean`) | [x] MEDIDO 17/12 |
 | T018 | Prova de campo com o dono no bordo: painel × máquina ≤ 2 ciclos | máquina do dono | T014 | comparação lado a lado registrada | [ ] `[//]` |
 
 ## Resumo
@@ -65,4 +65,6 @@
 - A ordem do Reversa é levada a sério: **nada de código antes de T001–T003** (medir, fechar número, prova
   vermelha).
 - O `coding` só começa depois do **aprovado** do dono no plano (`plan.html`/`roadmap.md`).
-- Toda caixa marcada leva `MEDIDO <data>` + o caminho da evidência em `audit/`.
+- Toda caixa marcada leva `MEDIDO <data>` + o caminho da evidência em `audit/`.
+- A suíte completa do repositório tem UM comando (`python tools/rodar-suites.py`, criado nesta rodada): o runner
+  real é `tests/suite.py`, e sem esse atalho o gate do Hermes não tinha como registrar que a suíte inteira rodou.
