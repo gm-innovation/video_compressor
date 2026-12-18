@@ -956,11 +956,19 @@ function preencherSeletorDeCamera() {
   const cat = ((S.hd || {}).catalogos || [])
     .filter((c) => S.papel !== 'observador' || ['radar', 'flir'].includes(chaveDaCamera(c)));
   const chaves = camerasDoCatalogo(cat);
-  S.cameraDoHd = cameraDoHd(cat, S.cameraDoHd);
+  /* A CAMERA E' UMA ESCOLHA DENTRO DA EMBARCACAO (dono, 18/12/2026, verbatim: "se esta' marcado todas as
+     embarcacoes, nao tem porque escolher a camera, so' escolhe camera se escolher embarcacao antes").
+     Sem embarcacao escolhida (escopo = todas), o seletor SOME e o acervo vale INTEIRO: `S.cameraDoHd`
+     fica vazio — antes ele era normalizado para a primeira camera da lista, e era isso que dava a
+     impressao de ja' estar escolhida. Respostas 1 e 2 do dono (18/12/2026): "1. sumir" e
+     "2. todas as cameras". Vale para a aba "Gravado do HD"; a "Linha do tempo" tem regra propria
+     (a cascata empresa > embarcacao > camera/radar, Fase 4 do plano). */
+  const escopoDaVez = embarcacoesDoHd();
+  S.cameraDoHd = escopoDaVez ? cameraDoHd(cat, S.cameraDoHd) : '';
   /* O SELETOR FICA À VISTA (dono, 02/12/2026, componente 1 dos recortes do mockup: "onde estão esses
      componentes?"). Antes ele só aparecia com 2+ tipos publicados e ficava escondido com um só — o cliente
      não sabia de QUAL câmera era a gravação. R-C03: ele vale só para o que vem do HD. */
-  caixa.hidden = chaves.length === 0;
+  caixa.hidden = chaves.length === 0 || !escopoDaVez;
   sel.innerHTML = '';
   /* Mapa de tipos para nomes (feature 012): radar → "Radar de óleo", flir → "FLIR (térmica)" — o mesmo
      NOMES_DE_TIPO que a lista usa (uma fonte só, para a tela não dizer dois nomes diferentes). */
