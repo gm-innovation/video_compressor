@@ -4,7 +4,7 @@
   "feature-id": "070",
   "short-name": "a-cascata-da-linha-do-tempo",
   "started-at": "2026-12-18T15:10:00-03:00",
-  "current-stage": "to-do",
+  "current-stage": "backlog",
   "stages-completed": [
     "requirements",
     "clarify",
@@ -435,7 +435,33 @@
       "state": "main=d831917, VPS app.js 231.034 B; T010 (aceite na tela) aberto"
     }
   ],
-  "current-feature": "071-correcoes-da-cascata",
+  "current-feature": "072-pendencias-organizadas",
   "allowLegacyEdits": false,
-  "updated-at": "2026-12-18"
+  "updated-at": "2026-12-18",
+  "backlog-de": {
+    "071-correcoes-da-cascata": [
+      "T001",
+      "T002",
+      "T006",
+      "T007",
+      "T008"
+    ],
+    "070-a-cascata-da-linha-do-tempo": [
+      "T010 (aceite na tela)"
+    ],
+    "069-quem-ve-o-trecho-do-hd": [
+      "T010",
+      "T013",
+      "T017",
+      "T018",
+      "T019",
+      "T020"
+    ],
+    "068": [
+      "T018 (depende do bordo 0.75.0)"
+    ],
+    "067": [
+      "P0 - pacote sem o motor de trilha"
+    ]
+  }
 }
