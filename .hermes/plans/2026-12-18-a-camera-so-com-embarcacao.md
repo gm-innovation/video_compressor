@@ -1,6 +1,12 @@
 # Plano — a câmera só se escolhe embarcação antes (Gravações → "Gravado do HD")
 
-**Estado:** aguardando aprovação do dono (nada implementado).
+> **Status: APONTADOR.** A spec desta rodada vive no forward do Reversa —
+> `_reversa_forward/070-a-cascata-da-linha-do-tempo/` (`requirements.md`, `clarify.md`, `roadmap.md`,
+> `actions.md`), aberto em 18/12/2026 por correção de processo (dono: *"nada é feito sem passar pelo
+> reversa primeiro, independente se saiu de mim"*). O código já saiu antes da abertura, no commit
+> `351dbe9` do `main` — declarado em `requirements.md` ("Registro de execução FORA DE ORDEM").
+
+**Estado:** IMPLEMENTADO e no `main` (commit `351dbe9`, 18/12/2026), com prova verde em `tests/e2e-a-cascata-da-linha-do-tempo.py`; falta o deploy no VPS a partir do `main` e o aceite na tela. (A linha antiga dizia "aguardando aprovação do dono" e ficou velha — o dono aprovou e o código saiu.)
 **Pedido (dono, 18/12/2026, verbatim):** *"se está marcado todas as embarcações, não tem porquê escolher a câmera, só escolhe câmera se escolher embarcação antes"*.
 **Onde ele mediu:** tela Gravações → aba "Gravado do HD", sidebar com **"todas as embarcações"** marcada, e o seletor **câmera: Radar de Óleo** à vista na linha da data (print de 18/12/2026).
 
