@@ -1,0 +1,94 @@
+=== ESTADO DO BANCO ===
+hd_pedidos: 1086 linhas
+por estado: {"cancelado": 7, "enviado": 1049, "erro": 28, "sem_resposta": 2}
+por embarcacao: {"bancada": 1086}
+
+=== DISCO (ground/gravacoes/hd) ===
+arquivos: 1049 | bytes: 11228533394 (10.46 GB)
+zero byte: 0
+
+=== CLASSES ===
+A. guardado valido (enviado, <= 7 dias)        n=20    bytes=180378718    (0.17 GB)
+B. EXPIRADO (> 7 dias) - expurgar              n=1029  bytes=11048154676  (10.29 GB)
+C. parcial/abandonado (estado != enviado)      n=0     bytes=0            (0.00 GB)
+D. ORFAO (arquivo sem pedido)                  n=0     bytes=0            (0.00 GB)
+
+=== E. PEDIDO SEM ARQUIVO (no banco, sem arquivo em terra) ===
+n=37
+  61f98dab9a17358a estado=erro      dono=cliente@lecsor.test      criado=2026-11-30T15:04:04+00:00 bytes=0 trecho=
+  a694035658990de8 estado=erro      dono=cliente@lecsor.test      criado=2026-11-30T15:05:30+00:00 bytes=0 trecho=
+  1798c7456405c2fc estado=erro      dono=cliente@lecsor.test      criado=2026-11-30T15:05:38+00:00 bytes=0 trecho=
+  b510006636a36e27 estado=erro      dono=cliente@lecsor.test      criado=2026-11-30T19:40:23+00:00 bytes=0 trecho=
+  0a75fc92ce0e5830 estado=erro      dono=cliente@lecsor.test      criado=2026-12-01T10:44:08+00:00 bytes=0 trecho=
+  f86f02d478679cfc estado=erro      dono=cliente@lecsor.test      criado=2026-12-01T10:44:08+00:00 bytes=0 trecho=
+  540d3fce63f7f340 estado=erro      dono=cliente@lecsor.test      criado=2026-12-01T10:46:24+00:00 bytes=0 trecho=
+  7c62d2306ee12f79 estado=erro      dono=cliente@lecsor.test      criado=2026-12-01T10:46:37+00:00 bytes=0 trecho=
+  6285d2707c5ca0cc estado=erro      dono=cliente@lecsor.test      criado=2026-12-01T11:45:49+00:00 bytes=0 trecho=
+  61a259a7dc0c3133 estado=erro      dono=cliente@lecsor.test      criado=2026-12-01T11:59:56+00:00 bytes=0 trecho=
+  83f546f08ef272cc estado=erro      dono=cliente@lecsor.test      criado=2026-12-01T12:00:03+00:00 bytes=0 trecho=
+  ae856a0524e21d54 estado=erro      dono=cliente@lecsor.test      criado=2026-12-01T12:04:52+00:00 bytes=0 trecho=
+  31becf58744292cc estado=erro      dono=cliente@lecsor.test      criado=2026-12-01T12:04:52+00:00 bytes=0 trecho=
+  887c51c9f560ab5a estado=erro      dono=cliente@lecsor.test      criado=2026-12-01T13:15:50+00:00 bytes=0 trecho=
+  a726b50a146eff07 estado=erro      dono=cliente@lecsor.test      criado=2026-12-01T13:16:24+00:00 bytes=0 trecho=
+  8738a17458e82896 estado=erro      dono=cliente@lecsor.test      criado=2026-12-01T13:17:03+00:00 bytes=0 trecho=
+  755838dfd5a44770 estado=sem_resposta dono=cliente@lecsor.test      criado=2026-12-02T19:54:39+00:00 bytes=0 trecho=
+  cfa47118a7b6aee2 estado=sem_resposta dono=cliente@lecsor.test      criado=2026-12-02T19:55:39+00:00 bytes=0 trecho=
+  d8db3cba7de1b873 estado=cancelado dono=cliente@lecsor.test      criado=2026-12-03T16:50:39+00:00 bytes=0 trecho=
+  5fb6a24fdb142a85 estado=cancelado dono=cliente@lecsor.test      criado=2026-12-03T17:05:14+00:00 bytes=0 trecho=
+  6f7d0b4451e2f35a estado=cancelado dono=cliente@lecsor.test      criado=2026-12-03T17:05:17+00:00 bytes=0 trecho=
+  73d96b6563e990b8 estado=erro      dono=cliente@lecsor.test      criado=2026-12-03T20:18:26+00:00 bytes=0 trecho=
+  d77807ad7d7c5971 estado=erro      dono=cliente@lecsor.test      criado=2026-12-03T20:19:30+00:00 bytes=0 trecho=
+  d2f88d6b71ac406d estado=cancelado dono=cliente@lecsor.test      criado=2026-12-03T20:26:05+00:00 bytes=0 trecho=
+  0dd075bfc634d3bd estado=cancelado dono=cliente@lecsor.test      criado=2026-12-03T20:26:06+00:00 bytes=0 trecho=
+  0982dcf15fec6189 estado=cancelado dono=cliente@lecsor.test      criado=2026-12-03T20:26:07+00:00 bytes=0 trecho=
+  04815496730a04c2 estado=erro      dono=cliente@lecsor.test      criado=2026-12-07T11:23:14+00:00 bytes=0 trecho=
+  9cbec995b4b435f5 estado=erro      dono=cliente@lecsor.test      criado=2026-12-07T11:23:14+00:00 bytes=0 trecho=
+  4cf5226fe8c08bd5 estado=erro      dono=cliente@lecsor.test      criado=2026-12-07T11:24:20+00:00 bytes=0 trecho=
+  d3845ea31b96f89e estado=erro      dono=cliente@lecsor.test      criado=2026-12-07T11:24:27+00:00 bytes=0 trecho=
+  5bcc76891716ebc9 estado=erro      dono=cliente@lecsor.test      criado=2026-12-07T11:26:34+00:00 bytes=0 trecho=
+  7090dff88d040bfb estado=erro      dono=cliente@lecsor.test      criado=2026-12-08T19:20:18+00:00 bytes=0 trecho=
+  1dd97cfd6afd6b91 estado=erro      dono=cliente@lecsor.test      criado=2026-12-08T20:53:40+00:00 bytes=0 trecho=
+  8b144418f191d75b estado=erro      dono=cliente@lecsor.test      criado=2026-12-08T20:54:23+00:00 bytes=0 trecho=
+  83a28768a270fcc9 estado=erro      dono=cliente@lecsor.test      criado=2026-12-08T20:54:54+00:00 bytes=0 trecho=
+  0a6364e392c8f30f estado=erro      dono=cliente@lecsor.test      criado=2026-12-08T20:55:05+00:00 bytes=0 trecho=
+  dcd2982a098ce55a estado=cancelado dono=cliente@lecsor.test      criado=2026-12-09T12:32:49+00:00 bytes=0 trecho=
+
+=== F. intervalos/ (arquivo juntado entregue) ===
+n=12 bytes=134893308 (0.13 GB)
+
+=== DONOS com arquivo em terra ===
+  cliente@lecsor.test            1038
+  observador@demo.test           11
+
+=== 10 MAIS ANTIGOS (por criado_em do pedido) ===
+  193f193b47243eb0-bloco-20261130-104800.mp4             3407900 B  17.98 dias  [('193f193b47243eb0', 'enviado', 'cliente@lecsor.test')]
+  51e5d44874d8012d-bloco-20261130-104630.mp4              278246 B  17.98 dias  [('51e5d44874d8012d', 'enviado', 'cliente@lecsor.test')]
+  6d66a8abb9ddc068-bloco-20261130-105100.mp4             2621468 B  17.98 dias  [('6d66a8abb9ddc068', 'enviado', 'cliente@lecsor.test')]
+  94f7269e453cec7d-bloco-20261130-104635.mp4             4671599 B  17.98 dias  [('94f7269e453cec7d', 'enviado', 'cliente@lecsor.test')]
+  fcd2b6241fede502-bloco-20261130-104625.mp4              201347 B  17.98 dias  [('fcd2b6241fede502', 'enviado', 'cliente@lecsor.test')]
+  2c141c76d36bcf96-bloco-20261130-131251.mp4             1598107 B  17.88 dias  [('2c141c76d36bcf96', 'enviado', 'cliente@lecsor.test')]
+  3aecdf14dc1146e9-bloco-20261130-131700.mp4            11292672 B  17.88 dias  [('3aecdf14dc1146e9', 'enviado', 'cliente@lecsor.test')]
+  445fc5e4f4984a62-bloco-20261130-131500.mp4            11195853 B  17.88 dias  [('445fc5e4f4984a62', 'enviado', 'cliente@lecsor.test')]
+  68c265964e19b233-bloco-20261130-131300.mp4            11181574 B  17.88 dias  [('68c265964e19b233', 'enviado', 'cliente@lecsor.test')]
+  a24d71f1f7a54d28-bloco-20261130-131800.mp4            11327029 B  17.88 dias  [('a24d71f1f7a54d28', 'enviado', 'cliente@lecsor.test')]
+
+=== 5 MAIS NOVOS ===
+  2ffb697d3f4ecfcb-bloco-20261218-090900.mp4             9029545 B  0.04 dias  [('2ffb697d3f4ecfcb', 'enviado', 'observador@demo.test')]
+  773d23b85d7ed69b-bloco-20261218-091000.mp4             9011289 B  0.04 dias  [('773d23b85d7ed69b', 'enviado', 'observador@demo.test')]
+  b2347a813f23328e-bloco-20261218-091100.mp4             9011123 B  0.04 dias  [('b2347a813f23328e', 'enviado', 'observador@demo.test')]
+  012b82f59921f9b1-bloco-20261216-180700.mp4             9001816 B  1.67 dias  [('012b82f59921f9b1', 'enviado', 'cliente@lecsor.test')]
+  5a2b2e6a4cb74e3a-bloco-20261216-180800.mp4             9002625 B  1.67 dias  [('5a2b2e6a4cb74e3a', 'enviado', 'cliente@lecsor.test')]
+
+=== OS 9 PEDIDOS DO PRINT (existem em disco?) ===
+  b2347a813f23328e dono=observador@demo.test     estado=enviado   criado=2026-12-18T12:21:17+00:00 disco=b2347a813f23328e-bloco-20261218-091100.mp4
+  773d23b85d7ed69b dono=observador@demo.test     estado=enviado   criado=2026-12-18T12:20:52+00:00 disco=773d23b85d7ed69b-bloco-20261218-091000.mp4
+  2ffb697d3f4ecfcb dono=observador@demo.test     estado=enviado   criado=2026-12-18T12:20:52+00:00 disco=2ffb697d3f4ecfcb-bloco-20261218-090900.mp4
+  012b82f59921f9b1 dono=cliente@lecsor.test      estado=enviado   criado=2026-12-16T21:18:53+00:00 disco=012b82f59921f9b1-bloco-20261216-180700.mp4
+  e711c43f0372e6ec dono=cliente@lecsor.test      estado=enviado   criado=2026-12-16T21:18:52+00:00 disco=e711c43f0372e6ec-bloco-20261216-181200.mp4
+  61ac5ca34a1b7784 dono=cliente@lecsor.test      estado=enviado   criado=2026-12-16T21:18:48+00:00 disco=61ac5ca34a1b7784-bloco-20261216-180900.mp4
+  5a2b2e6a4cb74e3a dono=cliente@lecsor.test      estado=enviado   criado=2026-12-16T21:18:48+00:00 disco=5a2b2e6a4cb74e3a-bloco-20261216-180800.mp4
+  df987bf4e69b5999 dono=cliente@lecsor.test      estado=enviado   criado=2026-12-16T21:18:42+00:00 disco=df987bf4e69b5999-bloco-20261216-181100.mp4
+  cd79faea8e7df267 dono=cliente@lecsor.test      estado=enviado   criado=2026-12-16T21:18:42+00:00 disco=cd79faea8e7df267-bloco-20261216-181000.mp4
+  de7da861d7f37550 dono=cliente@lecsor.test      estado=enviado   criado=2026-12-16T21:18:38+00:00 disco=de7da861d7f37550-bloco-20261216-181300.mp4
+
+=== DRY-RUN: nada foi apagado, nada foi escrito ===

@@ -1,32 +1,202 @@
 {
   "schema-version": 1,
-  "feature-dir": "_reversa_forward/068-o-monitoramento-em-tempo-real",
-  "feature-id": "068-o-monitoramento-em-tempo-real",
-  "short-name": "o-monitoramento-em-tempo-real",
-  "started-at": "2026-12-17T18:00:00-03:00",
-  "updated-at": "2026-12-17T19:40:00-03:00",
-  "current-stage": "audit",
+  "feature-dir": "_reversa_forward/069-quem-ve-o-trecho-do-hd",
+  "feature-id": "069",
+  "short-name": "quem-ve-o-trecho-do-hd",
+  "started-at": "2026-12-18T10:10:00-03:00",
+  "current-stage": "to-do",
   "stages-completed": [
     "requirements",
     "clarify",
     "plan",
-    "to-do",
-    "coding",
-    "audit"
+    "to-do"
   ],
-  "artifacts": {
-    "requirements": "_reversa_forward/068-o-monitoramento-em-tempo-real/requirements.md",
-    "clarify": "_reversa_forward/068-o-monitoramento-em-tempo-real/clarify.md",
-    "roadmap": "_reversa_forward/068-o-monitoramento-em-tempo-real/roadmap.md",
-    "actions": "_reversa_forward/068-o-monitoramento-em-tempo-real/actions.md",
-    "plan": "_reversa_forward/068-o-monitoramento-em-tempo-real/plan.html",
-    "audit": "_reversa_forward/068-o-monitoramento-em-tempo-real/audit/"
-  },
-  "feature-anterior": "067-trilha-de-auditoria-de-transmissao-e-gravacao",
-  "round": "sem versao nova (VERSION segue 0.74.0)",
-  "note": "ABERTA em 17/12/2026 por pedido do dono: \"monitoramento nao esta em tempo real\" + \"demora mais de 60s para atualizar, cliquei varias vezes em Atualizar e nada mudava\" (conferido por ele contra a maquina ao vivo). MEDIDO no codigo: o corpo da tela so' remonta quando a assinatura do bloco muda (admin.js:3060), os KPIs saem do retrato guardado (api.py:2691/2753/2760/2804) e o bordo so' manda o retrato de 60 em 60 s (agente_de_ordens.py:986-993, nada no produto baixa esse valor). 3 [DUVIDA] abertas (cadencia alvo, comportamento do clique, idade por numero). FECHADOS em 17/12/2026 sob `prossiga`: as 3 [DUVIDA] viraram esclarecimentos (cadencia 10 s pelo default do produto; clique com redesenho + selo 'sem novidade desde HH:MM:SS'; idade por bloco/embarcacao) e nasceu a Q4 (dwell de 30 s = 3 leituras, para o pisca da 058 nao voltar com a cadencia curta). Artefatos: requirements.md, clarify.md, roadmap.md (10 secoes, §10 criterio de pronto) e actions.md (18 acoes em 5 fases, 9 [//]). ESTAGIO to-do: o `coding` so' comeca com o `aprovado` do dono no plano. SEM bump/release nesta rodada. CODING+PROVA em 17/12/2026 (aprovado pelo dono): cadencia 10 s, mudo_s 60/180, relogios 10 s, clique que nunca fica mudo. Prova de codigo 9/9 verdes (3 vermelhos no HEAD), prova de TELA real (CDP) 12/12 com o retrato novo aparecendo em 4,9 s, suite da area identica ao HEAD (4 vermelhos pre-existentes). A MEDICAO corrigiu o plano em 3 itens (T009 cancelado, T011 redefinido, T012 virou P0) — audit/T001-T003 e audit/cross-check.md. FALTA: T017 (publicar branch/PR, SEM release) e T018 (aceite de campo com o dono).",
-  "feature": "o-monitoramento-em-tempo-real",
-  "hermes-plan": ".hermes/plans/2026-12-17-o-monitoramento-em-tempo-real.md",
+  "paused-features": [
+    {
+      "feature-dir": "_reversa_forward/059-o-dashboard-do-bordo",
+      "feature-id": "059-o-dashboard-do-bordo",
+      "short-name": "o-dashboard-do-bordo",
+      "started-at": "2026-12-11T00:00:00-03:00",
+      "current-stage": "sync",
+      "stages-completed": [
+        "requirements",
+        "clarify",
+        "plan",
+        "to-do",
+        "coding",
+        "audit"
+      ],
+      "paused-at": "2026-12-14T00:00:00-03:00",
+      "paused-from-stage": "sync",
+      "note": "Pausada em 14/12/2026 para abrir a 062 (a transmissao que cai sozinha e a gravacao que nao desliga). Item ABERTO: esta' em `sync` — o codigo foi para a VPS mas o dono AINDA NAO testou; sem release/pacote (VERSION segue 0.67.0). RETOMAR quando o dono pedir o teste."
+    },
+    {
+      "feature-dir": "_reversa_forward/029-o-painel-sem-elementos-duplicados",
+      "feature-id": "029",
+      "short-name": "o-painel-sem-elementos-duplicados",
+      "started-at": "2026-12-07T00:00:00-03:00",
+      "current-stage": "requirements",
+      "stages-completed": [
+        "requirements"
+      ],
+      "paused-at": "2026-12-07T00:00:00-03:00",
+      "paused-from-stage": "requirements",
+      "note": "3 [DUVIDA] abertas (D1-D3 no plano). Pausada a pedido do dono para abrir a 030. RETOMAR depois que a 030 fechar (pedido verbatim: 'me lembre depois de continuar com o 029')."
+    },
+    {
+      "feature-dir": "_reversa_forward/035-o-envio-que-volta-sozinho",
+      "feature-id": "035-o-envio-que-volta-sozinho",
+      "short-name": "o-envio-que-volta-sozinho",
+      "started-at": "2026-12-08T00:00:00-03:00",
+      "current-stage": "sync",
+      "stages-completed": [
+        "requirements",
+        "clarify",
+        "plan",
+        "to-do",
+        "coding",
+        "audit"
+      ],
+      "paused-at": "2026-12-09T00:00:00-03:00",
+      "paused-from-stage": "sync",
+      "note": "D1-D4 PUBLICADAS (commit 97ebbdf, release v0.64.0): o rele do gravador e por camera. D5 (a agulha da fita) ABERTO — nao medido (a sonda no navegador real parou no login do app). Pausada em 09/12/2026 para abrir a 036 a pedido do dono (a troca de camera avisa + a grafia)."
+    },
+    {
+      "feature-dir": "_reversa_forward/060-isolamento-por-cliente",
+      "feature-id": "060-isolamento-por-cliente",
+      "short-name": "isolamento-por-cliente",
+      "started-at": "2026-12-11T00:00:00-03:00",
+      "current-stage": "clarify",
+      "stages-completed": [
+        "requirements",
+        "clarify"
+      ],
+      "paused-at": "2026-12-14T00:00:00-03:00",
+      "paused-from-stage": "clarify",
+      "note": "Aberta como pergunta de viabilidade (11-14/12/2026). VEREDITO MEDIDO: DA' para isolar banco/processo/midia por cliente SEM tocar codigo (LECSOR_BANCO / LECSOR_BIND / LECSOR_GRAVACOES_DIR); video (mediamtx) e repasse NAO. D1 ABERTA: isolar por CLIENTE (2 instancias) ou por EMBARCACAO (4)? O dono nao decidiu."
+    },
+    {
+      "feature-dir": "_reversa_forward/061-capacidade-medida",
+      "feature-id": "061-capacidade-medida",
+      "short-name": "capacidade-medida",
+      "started-at": "2026-12-11T00:00:00-03:00",
+      "current-stage": "roadmap",
+      "stages-completed": [
+        "requirements",
+        "roadmap"
+      ],
+      "paused-at": "2026-12-14T00:00:00-03:00",
+      "paused-from-stage": "roadmap",
+      "note": "Aberta como pergunta de viabilidade (11-14/12/2026). MEDIDO: o teto de hoje e' o BANCO (~12 MB/dia por embarcacao; `saude_bordo` = 235,31 MB / 44.756 linhas) e o disco; com 30 dias de retencao ~127 embarcacoes (~63 clientes). A banda (898 Mbit/s up) nao trava (~590 streams). O teto de CPU (~129 streams na KVM 8) so' vale com os 30 dias. Resposta entregue; sem codigo."
+    },
+    {
+      "feature-dir": "_reversa_forward/062-a-transmissao-que-cai-e-a-gravacao-que-nao-desliga",
+      "feature-id": "062-a-transmissao-que-cai-e-a-gravacao-que-nao-desliga",
+      "short-name": "a-transmissao-que-cai-e-a-gravacao-que-nao-desliga",
+      "started-at": "2026-12-14T00:00:00-03:00",
+      "current-stage": "coding",
+      "stages-completed": [
+        "requirements",
+        "clarify",
+        "plan",
+        "to-do",
+        "coding"
+      ],
+      "paused-at": "2026-12-14T15:31:44-03:00",
+      "paused-from-stage": "sync",
+      "note": "Publicada na release v0.68.0 (14/12/2026). ABERTO: o TESTE DO DONO no bordo — o ciclo PARAR->LIGAR da Cam1 sob carga + a gravacao continua; e' o que fecha a Fase 5 do roadmap."
+    },
+    {
+      "feature-dir": "_reversa_forward/063-o-admin-manda-no-bordo-e-o-gargalo-do-encode",
+      "feature-id": "063-o-admin-manda-no-bordo-e-o-gargalo-do-encode",
+      "short-name": "o-admin-manda-no-bordo-e-o-gargalo-do-encode",
+      "started-at": "2026-12-14T15:31:44-03:00",
+      "current-stage": "sync",
+      "stages-completed": [
+        "requirements",
+        "clarify",
+        "plan",
+        "to-do",
+        "coding",
+        "audit"
+      ],
+      "paused-at": "2026-12-14T17:27:21-03:00",
+      "paused-from-stage": "coding-em-progresso",
+      "note": "publicada na v0.69.0 e instalada no bordo (ida-e-volta provada); ficam ABERTOS T003 (qsv no mesmo tamanho) e T016 (-c:v copy no vivo) alem do TESTE DO DONO."
+    },
+    {
+      "feature-dir": "_reversa_forward/064-a-queda-do-ao-vivo",
+      "feature-id": "064-a-queda-do-ao-vivo",
+      "short-name": "a-queda-do-ao-vivo",
+      "started-at": "2026-12-14T17:27:21-03:00",
+      "current-stage": "audit",
+      "stages-completed": [
+        "requirements",
+        "clarify",
+        "plan",
+        "to-do",
+        "coding"
+      ],
+      "paused-at": "2026-12-15T10:11:52-03:00",
+      "paused-from-stage": "audit",
+      "note": "PAUSADA em 15/12/2026 para abrir a 065 (o achado A001 do audit). ITENS ABERTOS: T013 (release + instalacao no bordo — depende do `git push`, barrado pelo gate de escopo) e T014 (o TESTE DO DONO). O codigo das Fases 1-3 e do T009 esta' no `main` LOCAL (7d0f389, 6bdf621) e o audit em baab27f; nada foi empacotado (regra do dono)."
+    },
+    {
+      "feature-dir": "_reversa_forward/065-o-bordo-que-nao-se-ouve",
+      "feature-id": "065-o-bordo-que-nao-se-ouve",
+      "short-name": "o-bordo-que-nao-se-ouve",
+      "started-at": "2026-12-15T10:11:52-03:00",
+      "current-stage": "clarify",
+      "stages-completed": [
+        "requirements",
+        "clarify",
+        "plan",
+        "to-do",
+        "coding",
+        "sync"
+      ],
+      "paused-at": "2026-12-15T17:21:48-03:00",
+      "paused-from-stage": "coding-em-progresso",
+      "note": "PAUSADA em 15/12/2026 para abrir a 066 (a revisao da tela de Gravacoes do cliente, pedido do dono). ESTAGIO FISICO = coding-em-progresso (actions.md: 4 abertos, 8 fechados). ITEM ABERTO: o vivo cam-... fora do mediamtx e' da 064 (nao instalada no bordo) e o default 8085->8765 do base_local() e' robustez sem defeito medido. RETOMAR pelo /reversa-resume quando o dono pedir."
+    },
+    {
+      "feature-dir": "_reversa_forward/067-trilha-de-auditoria-de-transmissao-e-gravacao",
+      "feature-id": "067-trilha-de-auditoria-de-transmissao-e-gravacao",
+      "short-name": "trilha-de-auditoria-de-transmissao-e-gravacao",
+      "started-at": "2026-12-17T00:00:00-03:00",
+      "current-stage": "coding",
+      "stages-completed": [
+        "requirements",
+        "clarify",
+        "plan",
+        "to-do",
+        "coding"
+      ],
+      "paused-at": "2026-12-17T18:00:00-03:00",
+      "paused-from-stage": "coding",
+      "note": "Pausada em 17/12/2026 para abrir a 068 (o monitoramento em tempo real). ABERTO 1: T043 = aceite no bordo real (roteiro e coletor prontos em audit/T043-ROTEIRO-DE-ACEITE-NO-BORDO.md e audit/coletar-prova-t043.py); nada foi medido em campo ainda. ABERTO 2 (achado P0 da conferencia na fonte, decidido em .hermes/plans/2026-12-17-067-publicar-branch-e-aceite-no-bordo.md): a 0.74.0 publicada LEVA o ground/api.py com as rotas /api/trilha* mas NAO leva o motor — 0 ocorrencias de trilha.py/ponte_api.py/_reversa_forward dentro do .tar.gz (2204 entradas) e nenhum servidor/ground/trilha.py no win-unpacked do .exe: no bordo as rotas respondem 503 e nada e' registrado. Correcao proposta (Fase A/B/C) espera a liberacao do gate para ground/trilha.py, ground/trilha_hooks.py e ground/trilha_ponte.py."
+    },
+    {
+      "feature-dir": "_reversa_forward/068-o-monitoramento-em-tempo-real",
+      "feature-id": "068-o-monitoramento-em-tempo-real",
+      "short-name": "o-monitoramento-em-tempo-real",
+      "started-at": "2026-12-17T18:00:00-03:00",
+      "current-stage": "audit",
+      "stages-completed": [
+        "requirements",
+        "clarify",
+        "plan",
+        "to-do",
+        "coding",
+        "audit"
+      ],
+      "paused-at": "2026-12-18T10:10:00-03:00",
+      "paused-from-stage": "coding-em-progresso",
+      "note": "PAUSADA em 18/12/2026 para abrir a 069 a pedido do dono. Aberta: T018 (aceite de campo do monitoramento em tempo real, <= 2 ciclos = <= 20 s) — depende de ele atualizar o app de bordo com o release 0.75.0 (publicado em 18/12/2026, id 487851940). T017 (branch/PR) fechado: PR #2 mergeado em b39c67d e deploy do lado terra feito na VPS."
+    }
+  ],
+  "note": "ABERTA em 18/12/2026 por achado do dono na tela de Gravacoes (papel observador). REVISAO 3 (18/12/2026): Q1, Q2 e Q3 FECHADAS pelo dono com texto verbatim registrado em clarify.md. Q1: regra hibrida nomeada no servidor - cliente ve os pedidos da EMPRESA dele, operador/admin veem tudo, observador so os proprios e so radar de oleo/FLIR; vale em TODA rota do trecho (lista, assistir/tocar, baixar, intervalo); extrair a funcao unica das 3 copias inline (ground/api.py:5512-5515, 5554-5557, 7810-7811) e aplicar nos 2 buracos: catalogo_do_hd (1195-1205) e GET /api/hd/intervalo (5531); aceite com teste negativo de acesso direto e com dois clientes de empresas distintas. Q2: tres estados - assistir = cache transitorio curto e o pedirSeFalta(proximo) de app/app.js:2307 SAI; guardar/marcar = deliberado, guarda de 7 dias; baixar = puxa se faltar e registra quem baixou. Q3: 7 dias corridos com expurgo real do arquivo, download NAO apaga (so registra na auditoria), auditoria nunca e' apagada, e rotulo da tela + docstring de _apagar_parcial_do_pedido passam a dizer a mesma coisa. Novas RN-05/RN-06 e RF-07/RF-08 (teto+alerta de disco e dry-run de reconciliacao antes de qualquer expurgo). D4 FECHADA (18/12/2026, verbatim do dono): os orfaos do dry-run podem ser apagados direto - \"e tudo teste, nada em producao ainda\", com a lista do dry-run aprovada antes. Prova do defeito usou contas de teste na mesma embarcacao 'bancada' - o aceite exige DOIS clientes de empresas distintas. Artefatos: requirements.md rev.3, clarify.md com Q1-Q3 verbatim, plan .hermes/plans/2026-12-18-quem-ve-o-trecho-do-hd.md rev.3 (5 fases, P0/P1/P2). Nada de codigo antes do aprovado. FASE 1, TO-DO E **FASE 2 (T005/T006/T007)** FECHADAS (18/12/2026). O dono liberou o gate em 18/12/2026 (tests/test-069-*.py, app/app.js, app/index.html, tools/ de regressao) e fechou o teto do disco em 8 GB com alerta em 70% (5,6 GB). CODIGO FEITO em ground/api.py: `pode_ver_trecho(usuario,pedido)` (dono do pedido ou operador/admin/tecnico) e `pedido_na_lista_do_usuario(usuario,pedido,empresa)` (dono, a EMPRESA dele, ou operacao; observador SO os proprios) + `_pedidos_do_intervalo(chave)`, substituindo as 3 copias inline (baixar/tocar/batimento 5512-5515, 5554-5557, 7810-7811) e aplicadas em catalogo_do_hd/catalogo_do_observador e no GET /api/hd/intervalo, que agora AMARRA a chave aos pedidos e a camera (achado novo da medicao: um cliente de OUTRA empresa baixava o intervalo da alfa passando o camera_id dele). PROVA: tests/test-069-quem-ve-o-trecho.py (19 checagens) - com o api.py SEM a correcao (git stash) = 4 FALHAS, com a correcao = 0; provas da area todas rc=0 e test-o-limite-de-tipo-do-observador corrigido (codificava a regra antiga; 15 checagens ok). LEITURA DA Q1 registrada em clarify.md (D5): a LISTA e a da empresa, o ARQUIVO e so do dono. DESENHO DO CACHE DO VIZINHO (D6 em clarify.md, 18/12/2026): o dono pediu manter a pre-busca do vizinho anterior/posterior como cache de SESSAO (nao 7 dias) com tres travas — (1) cache nao vira guarda por acidente (coluna `origem` em hd_pedidos; cache nunca aparece na lista de ninguem, nem do dono; promover para guarda so pelo ato deliberado, auditando quem promoveu), (2) expiracao PROVADA (apaga arquivo E LINHA ao sair da tela/sem batimento e na subida da API; prova propria tests/test-069-o-cache-do-vizinho.py) e (3) teto por sessao e total no disco + cancelamento ao trocar de trecho/camera e prioridade do vivo. ESCOPO (dono, 18/12/2026): o cache do vizinho e SO da tela \"Gravado do HD\" — a transmissao ao vivo nao tem vizinho nem cache e nao entra nessa conta. Revisa Q2/T011. A fechar com o dono: teto total do cache (proposta 200 MB) e janela do vizinho (1 para cada lado). NADA CODADO sem o aprovado. CACHE DO VIZINHO IMPLEMENTADO E PROVADO (18/12/2026, D6 aprovado pelo dono): coluna `origem` em hd_pedidos (pedido/cache/guarda) com migracao; lista nunca mostra cache (SQL + pedido_na_lista_do_usuario, vale em toda rota, inclusive para o dono); a guarda de 7 dias nao pega cache; sem-batimento apaga LINHA e ARQUIVO do cache e so cancela o pedido de verdade; POST /api/hd/guardar e o unico caminho que promove cache->guarda com auditoria (trecho_do_hd_guardado); janela de 3 por sessao; teto total de 200 MB; expurgar_cache_do_hd_na_subida limpa tudo no boot; POST /api/hd/pedir aceita origem=cache; app/app.js pre-busca os DOIS vizinhos como cache (so na tela Gravado do HD). PROVA: tests/test-069-o-cache-do-vizinho.py = 22 checagens verdades no banco e no disco. FEITO agora: T011, T012 (servidor), T021-T023, alem de T001-T008/T014/T015. T009 FEITO (18/12/2026): a dedupe de pedir_trecho_do_hd so reusa o pedido DO PROPRIO usuario/operacao — antes ela devolvia o pedido do colega (mesmo bloco), um id que o cliente nao pode baixar (403). Provado na secao D do tests/test-069-quem-ve-o-trecho.py (22 checagens). ABERTO: T010/T013 (a tela dos tres estados e o botao de guardar), T016-T020. Sem push, sem merge, sem release.",
+  "hermes-plan": ".hermes/plans/2026-12-18-quem-ve-o-trecho-do-hd.md",
   "closed-features": [
     {
       "feature-dir": "_reversa_forward/058-radar-do-gravador-le-o-rele",
@@ -232,170 +402,14 @@
       "note": "Fechada em 17/12/2026: a revisao da tela de Gravacoes foi executada e publicada (origin/main 611bc53; 34 itens [X]; suite da area verde). Ficou ABERTO o T017 (uma caixa nunca tickada) e as decisoes do dono A008/A009 — nada disso foi medido nesta rodada."
     }
   ],
-  "paused-features": [
-    {
-      "feature-dir": "_reversa_forward/059-o-dashboard-do-bordo",
-      "feature-id": "059-o-dashboard-do-bordo",
-      "short-name": "o-dashboard-do-bordo",
-      "started-at": "2026-12-11T00:00:00-03:00",
-      "current-stage": "sync",
-      "stages-completed": [
-        "requirements",
-        "clarify",
-        "plan",
-        "to-do",
-        "coding",
-        "audit"
-      ],
-      "paused-at": "2026-12-14T00:00:00-03:00",
-      "paused-from-stage": "sync",
-      "note": "Pausada em 14/12/2026 para abrir a 062 (a transmissao que cai sozinha e a gravacao que nao desliga). Item ABERTO: esta' em `sync` — o codigo foi para a VPS mas o dono AINDA NAO testou; sem release/pacote (VERSION segue 0.67.0). RETOMAR quando o dono pedir o teste."
-    },
-    {
-      "feature-dir": "_reversa_forward/029-o-painel-sem-elementos-duplicados",
-      "feature-id": "029",
-      "short-name": "o-painel-sem-elementos-duplicados",
-      "started-at": "2026-12-07T00:00:00-03:00",
-      "current-stage": "requirements",
-      "stages-completed": [
-        "requirements"
-      ],
-      "paused-at": "2026-12-07T00:00:00-03:00",
-      "paused-from-stage": "requirements",
-      "note": "3 [DUVIDA] abertas (D1-D3 no plano). Pausada a pedido do dono para abrir a 030. RETOMAR depois que a 030 fechar (pedido verbatim: 'me lembre depois de continuar com o 029')."
-    },
-    {
-      "feature-dir": "_reversa_forward/035-o-envio-que-volta-sozinho",
-      "feature-id": "035-o-envio-que-volta-sozinho",
-      "short-name": "o-envio-que-volta-sozinho",
-      "started-at": "2026-12-08T00:00:00-03:00",
-      "current-stage": "sync",
-      "stages-completed": [
-        "requirements",
-        "clarify",
-        "plan",
-        "to-do",
-        "coding",
-        "audit"
-      ],
-      "paused-at": "2026-12-09T00:00:00-03:00",
-      "paused-from-stage": "sync",
-      "note": "D1-D4 PUBLICADAS (commit 97ebbdf, release v0.64.0): o rele do gravador e por camera. D5 (a agulha da fita) ABERTO — nao medido (a sonda no navegador real parou no login do app). Pausada em 09/12/2026 para abrir a 036 a pedido do dono (a troca de camera avisa + a grafia)."
-    },
-    {
-      "feature-dir": "_reversa_forward/060-isolamento-por-cliente",
-      "feature-id": "060-isolamento-por-cliente",
-      "short-name": "isolamento-por-cliente",
-      "started-at": "2026-12-11T00:00:00-03:00",
-      "current-stage": "clarify",
-      "stages-completed": [
-        "requirements",
-        "clarify"
-      ],
-      "paused-at": "2026-12-14T00:00:00-03:00",
-      "paused-from-stage": "clarify",
-      "note": "Aberta como pergunta de viabilidade (11-14/12/2026). VEREDITO MEDIDO: DA' para isolar banco/processo/midia por cliente SEM tocar codigo (LECSOR_BANCO / LECSOR_BIND / LECSOR_GRAVACOES_DIR); video (mediamtx) e repasse NAO. D1 ABERTA: isolar por CLIENTE (2 instancias) ou por EMBARCACAO (4)? O dono nao decidiu."
-    },
-    {
-      "feature-dir": "_reversa_forward/061-capacidade-medida",
-      "feature-id": "061-capacidade-medida",
-      "short-name": "capacidade-medida",
-      "started-at": "2026-12-11T00:00:00-03:00",
-      "current-stage": "roadmap",
-      "stages-completed": [
-        "requirements",
-        "roadmap"
-      ],
-      "paused-at": "2026-12-14T00:00:00-03:00",
-      "paused-from-stage": "roadmap",
-      "note": "Aberta como pergunta de viabilidade (11-14/12/2026). MEDIDO: o teto de hoje e' o BANCO (~12 MB/dia por embarcacao; `saude_bordo` = 235,31 MB / 44.756 linhas) e o disco; com 30 dias de retencao ~127 embarcacoes (~63 clientes). A banda (898 Mbit/s up) nao trava (~590 streams). O teto de CPU (~129 streams na KVM 8) so' vale com os 30 dias. Resposta entregue; sem codigo."
-    },
-    {
-      "feature-dir": "_reversa_forward/062-a-transmissao-que-cai-e-a-gravacao-que-nao-desliga",
-      "feature-id": "062-a-transmissao-que-cai-e-a-gravacao-que-nao-desliga",
-      "short-name": "a-transmissao-que-cai-e-a-gravacao-que-nao-desliga",
-      "started-at": "2026-12-14T00:00:00-03:00",
-      "current-stage": "coding",
-      "stages-completed": [
-        "requirements",
-        "clarify",
-        "plan",
-        "to-do",
-        "coding"
-      ],
-      "paused-at": "2026-12-14T15:31:44-03:00",
-      "paused-from-stage": "sync",
-      "note": "Publicada na release v0.68.0 (14/12/2026). ABERTO: o TESTE DO DONO no bordo — o ciclo PARAR->LIGAR da Cam1 sob carga + a gravacao continua; e' o que fecha a Fase 5 do roadmap."
-    },
-    {
-      "feature-dir": "_reversa_forward/063-o-admin-manda-no-bordo-e-o-gargalo-do-encode",
-      "feature-id": "063-o-admin-manda-no-bordo-e-o-gargalo-do-encode",
-      "short-name": "o-admin-manda-no-bordo-e-o-gargalo-do-encode",
-      "started-at": "2026-12-14T15:31:44-03:00",
-      "current-stage": "sync",
-      "stages-completed": [
-        "requirements",
-        "clarify",
-        "plan",
-        "to-do",
-        "coding",
-        "audit"
-      ],
-      "paused-at": "2026-12-14T17:27:21-03:00",
-      "paused-from-stage": "coding-em-progresso",
-      "note": "publicada na v0.69.0 e instalada no bordo (ida-e-volta provada); ficam ABERTOS T003 (qsv no mesmo tamanho) e T016 (-c:v copy no vivo) alem do TESTE DO DONO."
-    },
-    {
-      "feature-dir": "_reversa_forward/064-a-queda-do-ao-vivo",
-      "feature-id": "064-a-queda-do-ao-vivo",
-      "short-name": "a-queda-do-ao-vivo",
-      "started-at": "2026-12-14T17:27:21-03:00",
-      "current-stage": "audit",
-      "stages-completed": [
-        "requirements",
-        "clarify",
-        "plan",
-        "to-do",
-        "coding"
-      ],
-      "paused-at": "2026-12-15T10:11:52-03:00",
-      "paused-from-stage": "audit",
-      "note": "PAUSADA em 15/12/2026 para abrir a 065 (o achado A001 do audit). ITENS ABERTOS: T013 (release + instalacao no bordo — depende do `git push`, barrado pelo gate de escopo) e T014 (o TESTE DO DONO). O codigo das Fases 1-3 e do T009 esta' no `main` LOCAL (7d0f389, 6bdf621) e o audit em baab27f; nada foi empacotado (regra do dono)."
-    },
-    {
-      "feature-dir": "_reversa_forward/065-o-bordo-que-nao-se-ouve",
-      "feature-id": "065-o-bordo-que-nao-se-ouve",
-      "short-name": "o-bordo-que-nao-se-ouve",
-      "started-at": "2026-12-15T10:11:52-03:00",
-      "current-stage": "clarify",
-      "stages-completed": [
-        "requirements",
-        "clarify",
-        "plan",
-        "to-do",
-        "coding",
-        "sync"
-      ],
-      "paused-at": "2026-12-15T17:21:48-03:00",
-      "paused-from-stage": "coding-em-progresso",
-      "note": "PAUSADA em 15/12/2026 para abrir a 066 (a revisao da tela de Gravacoes do cliente, pedido do dono). ESTAGIO FISICO = coding-em-progresso (actions.md: 4 abertos, 8 fechados). ITEM ABERTO: o vivo cam-... fora do mediamtx e' da 064 (nao instalada no bordo) e o default 8085->8765 do base_local() e' robustez sem defeito medido. RETOMAR pelo /reversa-resume quando o dono pedir."
-    },
-    {
-      "feature-dir": "_reversa_forward/067-trilha-de-auditoria-de-transmissao-e-gravacao",
-      "feature-id": "067-trilha-de-auditoria-de-transmissao-e-gravacao",
-      "short-name": "trilha-de-auditoria-de-transmissao-e-gravacao",
-      "started-at": "2026-12-17T00:00:00-03:00",
-      "current-stage": "coding",
-      "stages-completed": [
-        "requirements",
-        "clarify",
-        "plan",
-        "to-do",
-        "coding"
-      ],
-      "paused-at": "2026-12-17T18:00:00-03:00",
-      "paused-from-stage": "coding",
-      "note": "Pausada em 17/12/2026 para abrir a 068 (o monitoramento em tempo real). ABERTO 1: T043 = aceite no bordo real (roteiro e coletor prontos em audit/T043-ROTEIRO-DE-ACEITE-NO-BORDO.md e audit/coletar-prova-t043.py); nada foi medido em campo ainda. ABERTO 2 (achado P0 da conferencia na fonte, decidido em .hermes/plans/2026-12-17-067-publicar-branch-e-aceite-no-bordo.md): a 0.74.0 publicada LEVA o ground/api.py com as rotas /api/trilha* mas NAO leva o motor — 0 ocorrencias de trilha.py/ponte_api.py/_reversa_forward dentro do .tar.gz (2204 entradas) e nenhum servidor/ground/trilha.py no win-unpacked do .exe: no bordo as rotas respondem 503 e nada e' registrado. Correcao proposta (Fase A/B/C) espera a liberacao do gate para ground/trilha.py, ground/trilha_hooks.py e ground/trilha_ponte.py."
-    }
-  ]
+  "feature": "quem-ve-o-trecho-do-hd",
+  "round": "0.76.0",
+  "artifacts": {
+    "requirements": "_reversa_forward/069-quem-ve-o-trecho-do-hd/requirements.md",
+    "clarify": "_reversa_forward/069-quem-ve-o-trecho-do-hd/clarify.md",
+    "plan": "_reversa_forward/069-quem-ve-o-trecho-do-hd/roadmap.md",
+    "to-do": "_reversa_forward/069-quem-ve-o-trecho-do-hd/actions.md",
+    "audit": "_reversa_forward/069-quem-ve-o-trecho-do-hd/audit/"
+  },
+  "nota": "ABERTA em 18/12/2026 por achado do dono na tela de Gravacoes (papel observador). REVISAO 3 (18/12/2026): Q1, Q2 e Q3 FECHADAS pelo dono com texto verbatim registrado em clarify.md. Q1: regra hibrida nomeada no servidor - cliente ve os pedidos da EMPRESA dele, operador/admin veem tudo, observador so os proprios e so radar de oleo/FLIR; vale em TODA rota do trecho (lista, assistir/tocar, baixar, intervalo); extrair a funcao unica das 3 copias inline (ground/api.py:5512-5515, 5554-5557, 7810-7811) e aplicar nos 2 buracos: catalogo_do_hd (1195-1205) e GET /api/hd/intervalo (5531); aceite com teste negativo de acesso direto e com dois clientes de empresas distintas. Q2: tres estados - assistir = cache transitorio curto e o pedirSeFalta(proximo) de app/app.js:2307 SAI; guardar/marcar = deliberado, guarda de 7 dias; baixar = puxa se faltar e registra quem baixou. Q3: 7 dias corridos com expurgo real do arquivo, download NAO apaga (so registra na auditoria), auditoria nunca e' apagada, e rotulo da tela + docstring de _apagar_parcial_do_pedido passam a dizer a mesma coisa. Novas RN-05/RN-06 e RF-07/RF-08 (teto+alerta de disco e dry-run de reconciliacao antes de qualquer expurgo). D4 FECHADA (18/12/2026, verbatim do dono): os orfaos do dry-run podem ser apagados direto - \"e tudo teste, nada em producao ainda\", com a lista do dry-run aprovada antes. Prova do defeito usou contas de teste na mesma embarcacao 'bancada' - o aceite exige DOIS clientes de empresas distintas. Artefatos: requirements.md rev.3, clarify.md com Q1-Q3 verbatim, plan .hermes/plans/2026-12-18-quem-ve-o-trecho-do-hd.md rev.3 (5 fases, P0/P1/P2). Nada de codigo antes do aprovado. FASE 1, TO-DO E **FASE 2 (T005/T006/T007)** FECHADAS (18/12/2026). O dono liberou o gate em 18/12/2026 (tests/test-069-*.py, app/app.js, app/index.html, tools/ de regressao) e fechou o teto do disco em 8 GB com alerta em 70% (5,6 GB). CODIGO FEITO em ground/api.py: `pode_ver_trecho(usuario,pedido)` (dono do pedido ou operador/admin/tecnico) e `pedido_na_lista_do_usuario(usuario,pedido,empresa)` (dono, a EMPRESA dele, ou operacao; observador SO os proprios) + `_pedidos_do_intervalo(chave)`, substituindo as 3 copias inline (baixar/tocar/batimento 5512-5515, 5554-5557, 7810-7811) e aplicadas em catalogo_do_hd/catalogo_do_observador e no GET /api/hd/intervalo, que agora AMARRA a chave aos pedidos e a camera (achado novo da medicao: um cliente de OUTRA empresa baixava o intervalo da alfa passando o camera_id dele). PROVA: tests/test-069-quem-ve-o-trecho.py (19 checagens) - com o api.py SEM a correcao (git stash) = 4 FALHAS, com a correcao = 0; provas da area todas rc=0 e test-o-limite-de-tipo-do-observador corrigido (codificava a regra antiga; 15 checagens ok). LEITURA DA Q1 registrada em clarify.md (D5): a LISTA e a da empresa, o ARQUIVO e so do dono. DESENHO DO CACHE DO VIZINHO (D6 em clarify.md, 18/12/2026): o dono pediu manter a pre-busca do vizinho anterior/posterior como cache de SESSAO (nao 7 dias) com tres travas — (1) cache nao vira guarda por acidente (coluna `origem` em hd_pedidos; cache nunca aparece na lista de ninguem, nem do dono; promover para guarda so pelo ato deliberado, auditando quem promoveu), (2) expiracao PROVADA (apaga arquivo E LINHA ao sair da tela/sem batimento e na subida da API; prova propria tests/test-069-o-cache-do-vizinho.py) e (3) teto por sessao e total no disco + cancelamento ao trocar de trecho/camera e prioridade do vivo. ESCOPO (dono, 18/12/2026): o cache do vizinho e SO da tela \"Gravado do HD\" — a transmissao ao vivo nao tem vizinho nem cache e nao entra nessa conta. Revisa Q2/T011. A fechar com o dono: teto total do cache (proposta 200 MB) e janela do vizinho (1 para cada lado). NADA CODADO sem o aprovado. CACHE DO VIZINHO IMPLEMENTADO E PROVADO (18/12/2026, D6 aprovado pelo dono): coluna `origem` em hd_pedidos (pedido/cache/guarda) com migracao; lista nunca mostra cache (SQL + pedido_na_lista_do_usuario, vale em toda rota, inclusive para o dono); a guarda de 7 dias nao pega cache; sem-batimento apaga LINHA e ARQUIVO do cache e so cancela o pedido de verdade; POST /api/hd/guardar e o unico caminho que promove cache->guarda com auditoria (trecho_do_hd_guardado); janela de 3 por sessao; teto total de 200 MB; expurgar_cache_do_hd_na_subida limpa tudo no boot; POST /api/hd/pedir aceita origem=cache; app/app.js pre-busca os DOIS vizinhos como cache (so na tela Gravado do HD). PROVA: tests/test-069-o-cache-do-vizinho.py = 22 checagens verdades no banco e no disco. FEITO agora: T011, T012 (servidor), T021-T023, alem de T001-T008/T014/T015. T009 FEITO (18/12/2026): a dedupe de pedir_trecho_do_hd so reusa o pedido DO PROPRIO usuario/operacao — antes ela devolvia o pedido do colega (mesmo bloco), um id que o cliente nao pode baixar (403). Provado na secao D do tests/test-069-quem-ve-o-trecho.py (22 checagens). ABERTO: T010/T013 (a tela dos tres estados e o botao de guardar), T016-T020. Sem push, sem merge, sem release."
 }

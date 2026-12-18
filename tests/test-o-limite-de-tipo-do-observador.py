@@ -91,7 +91,10 @@ def sobe_api(banco: pathlib.Path, porta: int) -> subprocess.Popen:
               "LECSOR_DESTINO_SRT", "LECSOR_LICENCA", "LECSOR_LADO_TERRA_API"):
         env.pop(k, None)
     env.update({"LECSOR_BANCO": str(banco), "LECSOR_SEM_AMBIENTE": "1", "LECSOR_TOKEN_INGESTAO": TOKEN,
-                "LECSOR_HD_DIR": str(banco.parent / "hd"), "PYTHONIOENCODING": "utf-8"})
+                "LECSOR_HD_DIR": str(banco.parent / "hd"),
+                # 069: o diretorio dos trechos e' `<LECSOR_GRAVACOES_DIR>/hd` (NAO o LECSOR_HD_DIR).
+                # Sem esta linha o caso C olhava dentro do REPOSITORIO e o intervalo nao tinha dono.
+                "LECSOR_GRAVACOES_DIR": str(banco.parent / "gravacoes"), "PYTHONIOENCODING": "utf-8"})
     log = (banco.parent / f"api-{porta}.log").open("wb")
     proc = subprocess.Popen([sys.executable, str(RAIZ / "ground" / "api.py"), str(porta)],
                             cwd=str(RAIZ), env=env, stdout=log, stderr=subprocess.STDOUT)
@@ -144,6 +147,28 @@ def main() -> int:
             tok_obs = sessao_de(con, "obs", OBSERVADOR, "observador")
             tok_cli = sessao_de(con, "cli", CLIENTE, "cliente", "lecsor")
             tok_adm = sessao_de(con, "adm", ADMIN, "admin")
+        finally:
+            con.close()
+
+        # 069 (dono, 18/12/2026): o ARQUIVO do intervalo so' sai para quem tem direito sobre TODOS os
+        # pedidos que o formam (`pode_ver_trecho`) — a regra do caso C passou a incluir o dono, nao so'
+        # o TIPO da camera. Aqui o intervalo e' DO OBSERVADOR (um pedido dele na cam-radar + a lista do
+        # ffmpeg) e o `.mp4` NAO existe: ele passa do filtro e cai no "ainda nao esta' pronto" (409).
+        intervalo = banco.parent / "gravacoes" / "hd" / "intervalos"
+        intervalo.mkdir(parents=True, exist_ok=True)
+        trecho_do_obs = "trecho-do-observador-069.mp4"
+        (intervalo / f"{CHAVE}.txt").write_text(
+            "file '%s'\n" % (RAIZ / "ground" / "gravacoes" / "hd" / trecho_do_obs).as_posix(),
+            encoding="utf-8")
+        agora = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
+        con = sqlite3.connect(str(banco))
+        try:
+            con.execute("""INSERT OR REPLACE INTO hd_pedidos
+                           (id,embarcacao_id,camera_id,arquivo,usuario_email,estado,trecho,bytes,motivo,
+                            criado_em,pronto_em,batimento_em)
+                           VALUES ('ped-do-obs',?,'cam-radar','bloco-do-obs.mp4',?,'enviado',?,4096,'',?,?,?)""",
+                        (EMB, OBSERVADOR, trecho_do_obs, agora, agora, agora))
+            con.commit()
         finally:
             con.close()
 

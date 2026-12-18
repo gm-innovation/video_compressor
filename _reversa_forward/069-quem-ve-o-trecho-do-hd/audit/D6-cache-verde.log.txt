@@ -1,0 +1,24 @@
+  OK   A0 o pedido de verdade entra (201)
+  OK   A1 o vizinho entra como cache (201)
+  OK   A2 a LINHA do vizinho nasceu com origem='cache'
+  OK   A3 o DONO não vê a linha do cache na lista
+  OK   A4 o ADMIN também não (nem o dono vê cache)
+  OK   A5 o pedido de verdade continua na lista
+  OK   B1 guardar promove o cache para guarda (200)
+  OK   B2 a origem virou 'guarda' no banco
+  OK   B3 a auditoria registra QUEM promoveu
+  OK   B4 o trecho guardado PASSA a aparecer na lista (não é mais cache)
+  OK   C1 a LINHA do cache sumiu do banco
+  OK   C2 o ARQUIVO do cache sumiu do disco
+  OK   C3 a auditoria registrou o cache expirado
+  OK   C4 o pedido de VERDADE mantém a linha (a trilha é imutável) e só é cancelado
+  OK   C5 o trecho GUARDADO sobrevive ao batimento morto (não é cache)
+  OK   E1 a janela segura 3 linhas de cache na sessão (o foco + 1 para cada lado)
+  OK   E2 o teto total derrubou o mais antigo (o cache ficou abaixo de 200 MB)
+  OK   E3 o mais antigo dos grandes saiu (arquivo E linha)
+  OK   D0 havia cache vivo antes do reinicio
+  OK   D1 na subida da API o cache saiu INTEIRO (linhas)
+  OK   D2 e os ARQUIVOS do cache saíram do disco
+  OK   D3 o pedido de verdade e o guardado continuam no banco
+
+VERDE — as tres travas do cache do vizinho estao de pe

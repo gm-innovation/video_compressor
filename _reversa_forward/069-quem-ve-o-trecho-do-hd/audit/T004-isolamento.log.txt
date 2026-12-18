@@ -1,0 +1,35 @@
+
+================================================================================================================
+069 T004 -- isolamento do trecho, medido no codigo de HOJE (2026-12-18T13:34:29+00:00)
+================================================================================================================
+elenco: cli-a1 e cli-a2 = cliente da MESMA empresa (alfa) | cli-b = cliente de beta
+        obs = observador (dono de p-obs) | adm = admin
+        cameras cam-alfa/cam-beta = tipo 'radar' (o tipo que o observador enxerga)
+Q1 (dono, verbatim): cliente ve os pedidos da EMPRESA dele; operador/admin veem tudo; observador
+                      so' os PROPRIOS e so' radar de oleo/FLIR; vale em TODA rota do trecho.
+
+usuario   rota                                                 medido                      o que o Q1 exige
+cli-a2    GET /api/hd/catalogo (lista)                         200, pedidos=['p-a1', 'p-a2', 'p-obs'] pode conter p-a1 (mesma empresa)
+cli-a2    GET /api/hd/catalogo?camera_id=cam-alfa              200, pedidos=['p-a1', 'p-a2', 'p-obs'] pode conter p-a1 (mesma empresa)
+cli-b     GET /api/hd/catalogo (lista)                         200, pedidos=['p-b1']       NAO conter p-a1/p-a2 (outra empresa)
+obs       GET /api/hd/catalogo (lista)                         200, pedidos=['p-a1', 'p-a2', 'p-obs', 'p-b1'] SO' os proprios   <<< FALHA DO Q1
+obs       GET /api/hd/catalogo (lista)                         200, pedidos=['p-a1', 'p-a2', 'p-obs', 'p-b1'] conter p-obs (o proprio)
+cli-a2    GET /api/hd/baixar?id=p-a1                           403                         403 (pedido de outro usuario)
+cli-a2    GET /api/hd/tocar?id=p-a1                            403                         403
+cli-a1    GET /api/hd/baixar?id=p-a1 (o dono)                  200, 4096 B                 200
+adm       GET /api/hd/baixar?id=p-a1                           200, 4096 B                 200 (admin ve tudo)
+cli-b     GET /api/hd/baixar?id=p-a1 (outra empresa)           403                         403
+obs       GET /api/hd/baixar?id=p-a1 (de outro usuario)        403                         403
+obs       GET /api/hd/baixar?id=p-obs (o proprio)              200, 4096 B                 200
+obs       GET /api/hd/intervalo?chave=...&camera_id=cam-alfa   200                         403 (nao ha pedido dele neste intervalo)   <<< FALHA DO Q1
+cli-b     GET /api/hd/intervalo?...&camera_id=cam-beta         200                         403 (outra empresa)   <<< FALHA DO Q1
+cli-a2    GET /api/hd/intervalo?...&camera_id=cam-alfa         200                         hoje 200: mesma empresa (Q1 permite) x regra inline (so' o dono) -> DECIDIR   <<< CONFLITO DE REGRA
+
+================================================================================================================
+VEREDITO: 3 falha(s) do Q1 e 1 conflito(s) de regra.
+   FALHA    - obs GET /api/hd/catalogo (lista): medido 200, pedidos=['p-a1', 'p-a2', 'p-obs', 'p-b1']; Q1 pede SO' os proprios
+   FALHA    - obs GET /api/hd/intervalo?chave=...&camera_id=cam-alfa: medido 200; Q1 pede 403 (nao ha pedido dele neste intervalo)
+   FALHA    - cli-b GET /api/hd/intervalo?...&camera_id=cam-beta: medido 200; Q1 pede 403 (outra empresa)
+   CONFLITO - cli-a2 GET /api/hd/intervalo?...&camera_id=cam-alfa: medido 200; Q1 pede hoje 200: mesma empresa (Q1 permite) x regra inline (so' o dono) -> DECIDIR
+As falhas sao a PROVA VERMELHA da Fase 2 (T007 -> T005/T006).
+================================================================================================================

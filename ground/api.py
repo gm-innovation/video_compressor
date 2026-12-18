@@ -624,6 +624,101 @@ def pode_ver_camera(usuario, camera: sqlite3.Row | None) -> bool:
     return pode_ver_embarcacao(usuario, camera["embarcacao_id"])
 
 
+def pode_ver_trecho(usuario, pedido) -> bool:
+    """A REGRA UNICA do ARQUIVO do trecho (feature 069, dono, 18/12/2026) — o arquivo tem UM dono.
+
+    Vale em TODA rota que ENTREGA o arquivo (`/api/hd/baixar`, `/api/hd/tocar`, `/api/hd/intervalo`
+    e o batimento): so' o dono do pedido ou quem opera (admin/operador/tecnico). Antes esta mesma
+    regra vivia COPiada em tres pontos — assistir/tocar/baixar — e os outros dois pontos que servem
+    arquivo (o intervalo e o batimento) nao a tinham; agora e' uma so', aqui.
+
+    A LISTA tem regra propria e mais larga (`pedido_na_lista_do_usuario`): o dono olhou a tela e
+    resumiu o Q1 em "cliente ve os pedidos da empresa dele; operador/admin veem tudo; observador so'
+    os proprios" — mas o aceite dele pede "teste negativo de acesso direto ao trecho de outro
+    usuario". Ler a lista do colega da mesma empresa e' uma coisa; levar o ARQUIVO dele e' outra.
+    """
+    if not usuario or not pedido:
+        return False
+    if usuario["papel"] in PAPEL_ADMIN or usuario["papel"] == "tecnico":
+        return True
+    return (pedido["usuario_email"] or "") == (usuario["email"] or "")
+
+
+def _pode_reusar_pedido(usuario, pedido) -> bool:
+    """O pedido que JA' existe pode ser reusado por quem esta' pedindo? (T009, 069)
+
+    Parecido com `pode_ver_trecho`, mas TOLERANTE: os chamadores internos (o `intervalo_do_hd`, os testes)
+    passam um `usuario` magro, nem sempre com `papel` — e um `KeyError` aqui derrubava o pedido inteiro
+    (medido 18/12/2026, `tests/test-intervalo-continuo.py`). O que decide e' DE QUEM e' o pedido.
+    """
+    if not usuario or not pedido:
+        return False
+    try:
+        email = usuario["email"] or ""
+    except (KeyError, IndexError, TypeError):
+        email = usuario.get("email", "") if isinstance(usuario, dict) else ""
+    try:
+        papel = usuario["papel"] or ""
+    except (KeyError, IndexError, TypeError):
+        papel = usuario.get("papel", "") if isinstance(usuario, dict) else ""
+    if papel in PAPEL_ADMIN or papel == "tecnico":
+        return True
+    try:
+        dono = pedido["usuario_email"] or ""
+    except (KeyError, IndexError, TypeError):
+        dono = pedido.get("usuario_email", "") if isinstance(pedido, dict) else ""
+    return dono == email
+
+
+def pedido_na_lista_do_usuario(usuario, pedido, empresa_do_pedido: str = "") -> bool:
+    """Quem ve' o PEDIDO na LISTA (a tela "Gravado do HD") — a regra hibrida do Q1 (069, 18/12/2026).
+
+    Dono, verbatim: "Cliente ve os pedidos da EMPRESA dele; operador/admin veem tudo; observador so'
+    os PROPRIOS pedidos e so' radar de oleo/FLIR". O observador NAO ganha a lista dos outros nem
+    quando a camera e' radar de oleo/FLIR: o que o TIPO da camera limita e' QUAL camera ele enxerga
+    (`pode_o_observador_ver`), o que o dono limita aqui e' DE QUEM e' o pedido. Era exatamente este o
+    defeito que abriu a 069: a tela dele listava os trechos pedidos por outros usuarios.
+    """
+    if not usuario or not pedido:
+        return False
+    # CACHE NAO ENTRA NA LISTA DE NINGUEM, NEM DO DONO (D6/069, aprovado 18/12/2026): a linha do vizinho e'
+    # cache de sessao da tela "Gravado do HD". Fica aqui, na regra UNICA da lista, para valer em toda rota.
+    if _origem_do_pedido(pedido) == "cache":
+        return False
+    email = (pedido["usuario_email"] or "")
+    meu = email == (usuario["email"] or "")
+    if usuario["papel"] in PAPEL_ADMIN or usuario["papel"] == "tecnico":
+        return True
+    if usuario["papel"] == PAPEL_OBSERVADOR:
+        return meu
+    if meu:
+        return True
+    return bool(empresa_do_pedido) and empresa_do_pedido == str(usuario["cliente_id"] or "")
+
+
+def _pedidos_do_intervalo(chave: str) -> list[dict]:
+    """Os PEDIDOS cujos trechos formam o intervalo `chave` (a lista que o ffmpeg usa, `<chave>.txt`).
+
+    E' o unico jeito de saber de QUEM e' o intervalo: a `chave` e' um resumo do (camera, de, minutos)
+    (`_intervalo_chave`), nunca do dono — e era por isso que a rota do GET servia o arquivo de
+    qualquer camera para quem visse QUALQUER camera (medido no T004 de 18/12/2026). Sem `.txt` (ou sem
+    pedido que case com os nomes), a lista volta vazia e quem nao opera nao recebe o arquivo.
+    """
+    lista = hd_dir() / "intervalos" / f"{chave}.txt"
+    try:
+        nomes = [Path(linha.split("'")[1]).name
+                 for linha in lista.read_text(encoding="utf-8").splitlines() if "'" in linha]
+    except OSError:
+        return []
+    if not nomes:
+        return []
+    with conexao() as c:
+        marcas = ",".join("?" * len(nomes))
+        return [dict(x) for x in c.execute(
+            f"SELECT id,camera_id,usuario_email,estado,trecho FROM hd_pedidos "
+            f"WHERE trecho IN ({marcas})", tuple(nomes)).fetchall()]
+
+
 def tipo_da_camera(camera) -> str:
     """O TIPO da camera: `camera` | `radar` | `flir`, gravado no cadastro do bordo (coluna `tipo`).
     Para uma linha antiga, sem a coluna, cai no NOME — o criterio que o observador usava antes
@@ -1171,7 +1266,7 @@ def guardar_catalogo_do_hd(embarcacao_id: str, camera_id: str, resumo: dict, blo
     return {"ok": True, "camera_id": camera_id, "blocos": len(blocos or []), "dias": len(indice or [])}
 
 
-def catalogo_do_hd(embarcacao_id: str, camera_id: str = "") -> dict:
+def catalogo_do_hd(embarcacao_id: str, camera_id: str = "", usuario=None) -> dict:
     """O catalogo publicado pelo bordo (para a tela pesquisar por data e hora).
 
     Antes de ler, fecha os pedidos que o bordo NAO respondeu no prazo (dono, 26/11/2026: o "chegando…"
@@ -1187,21 +1282,31 @@ def catalogo_do_hd(embarcacao_id: str, camera_id: str = "") -> dict:
         fechar_pedidos_do_hd_sem_batimento()
     except Exception as e:  # noqa: BLE001
         print("[api] aviso: fechar pedidos do HD sem batimento:", type(e).__name__, e, flush=True)
+    try:
+        # A GUARDA DE 7 DIAS (feature 069, Q3): a leitura da tela tambem expurga o trecho vencido — assim
+        # o disco nao volta a crescer so' porque ninguem abriu o vigia. Nunca derruba a leitura da lista.
+        expurgar_trechos_vencidos()
+    except Exception as e:  # noqa: BLE001
+        print("[api] aviso: expurgo do trecho do HD:", type(e).__name__, e, flush=True)
     with conexao() as c:
         if camera_id:
             linhas = [dict(x) for x in c.execute(
                 "SELECT * FROM hd_catalogo WHERE embarcacao_id=? AND camera_id=?",
                 (embarcacao_id, camera_id)).fetchall()]
             pedidos = [dict(x) for x in c.execute(
-                """SELECT id,camera_id,arquivo,estado,trecho,bytes,motivo,criado_em,pronto_em,usuario_email
-                   FROM hd_pedidos WHERE embarcacao_id=? AND camera_id=? ORDER BY criado_em DESC LIMIT 50""",
+                """SELECT id,camera_id,arquivo,estado,trecho,bytes,motivo,criado_em,pronto_em,usuario_email,
+                          COALESCE(origem,'pedido') AS origem
+                   FROM hd_pedidos WHERE COALESCE(origem,'pedido')<>'cache'
+                     AND embarcacao_id=? AND camera_id=? ORDER BY criado_em DESC LIMIT 50""",
                 (embarcacao_id, camera_id)).fetchall()]
         else:
             linhas = [dict(x) for x in c.execute(
                 "SELECT * FROM hd_catalogo WHERE embarcacao_id=?", (embarcacao_id,)).fetchall()]
             pedidos = [dict(x) for x in c.execute(
-                """SELECT id,camera_id,arquivo,estado,trecho,bytes,motivo,criado_em,pronto_em,usuario_email
-                   FROM hd_pedidos WHERE embarcacao_id=? ORDER BY criado_em DESC LIMIT 50""",
+                """SELECT id,camera_id,arquivo,estado,trecho,bytes,motivo,criado_em,pronto_em,usuario_email,
+                          COALESCE(origem,'pedido') AS origem
+                   FROM hd_pedidos WHERE COALESCE(origem,'pedido')<>'cache'
+                     AND embarcacao_id=? ORDER BY criado_em DESC LIMIT 50""",
                 (embarcacao_id,)).fetchall()]
     saida = []
     for l in linhas:
@@ -1232,11 +1337,24 @@ def catalogo_do_hd(embarcacao_id: str, camera_id: str = "") -> dict:
         # A BANDA MEDIDA (feature 018): kbps medio e o kbps da janela que passou do trecho que esta'
         # chegando — a tela de Gravacoes passa a mostrar o que oHD consome, como o ao vivo mostra.
         p.update(_banda_do_pedido(p))
+    if usuario is not None:
+        # QUEM VE' O PEDIDO NA LISTA (Q1 da 069, dono, 18/12/2026): o dono, a EMPRESA dele (o cliente
+        # ve a empresa) ou operacao; o OBSERVADOR so' os PROPRIOS. Era aqui que a lista dele mostrava
+        # os trechos pedidos por outros usuarios — inclusive de OUTRA empresa (medido no T004).
+        empresa = ""
+        try:
+            with conexao() as c:
+                linha = c.execute("SELECT COALESCE(cliente_id,'') FROM embarcacoes WHERE id=?",
+                                  (embarcacao_id,)).fetchone()
+            empresa = str(linha[0]) if linha else ""
+        except Exception as e:  # noqa: BLE001  (a lista nunca cai por causa do filtro)
+            print("[api] aviso: empresa da embarcacao no catalogo:", type(e).__name__, e, flush=True)
+        pedidos = [p for p in pedidos if pedido_na_lista_do_usuario(usuario, p, empresa)]
     return {"embarcacao_id": embarcacao_id, "catalogos": saida, "pedidos": pedidos,
             "limite_sem_resposta_s": int(segundos_sem_resposta_do_hd())}
 
 
-def catalogo_do_observador(embarcacao_id: str) -> dict:
+def catalogo_do_observador(embarcacao_id: str, usuario=None) -> dict:
     """O catalogo do HD como o OBSERVADOR pode ver: SEM as cameras que nao sao radar de oleo nem FLIR.
 
     Dono (10/12/2026): *"o observador so' pode ver radar de oleo e camera flir, mas esta' dando a opcao de
@@ -1248,7 +1366,9 @@ def catalogo_do_observador(embarcacao_id: str) -> dict:
         cameras = [dict(x) for x in c.execute(
             "SELECT * FROM cameras WHERE embarcacao_id=?", (embarcacao_id,)).fetchall()]
     permitidas = {cam["id"] for cam in cameras if pode_o_observador_ver(cam)}
-    r = catalogo_do_hd(embarcacao_id)
+    # 069: alem do TIPO da camera, o dono do PEDIDO — o observador so' ve os proprios (um pedido de
+    # outra empresa aparecia na tela dele, medido no T004 de 18/12/2026).
+    r = catalogo_do_hd(embarcacao_id, usuario=usuario)
     r["catalogos"] = [cat for cat in r["catalogos"] if cat.get("camera_id") in permitidas]
     r["pedidos"] = [p for p in r["pedidos"] if p.get("camera_id") in permitidas]
     return r
@@ -1276,6 +1396,10 @@ def _apagar_parcial_do_pedido(p: dict) -> bool:
     para ele fazer o download do video, quando ele desligar o sistema ou sair da tela os arquivos serao
     apagados"*. O PEDIDO continua no banco (a trilha e' imutavel); o ARQUIVO em terra vai embora — o cliente
     saiu, nao ha' quem acompanhe, e banda de Starlink Maritime nao se guarda por engano.
+
+    ISTO NAO E' A GUARDA DE 7 DIAS. O parcial abandonado sai na hora (o cliente saiu da tela); o trecho
+    que ele DESCARREGOU ou guardou tem prazo (`expurgar_trechos_vencidos`, 7 dias — Q3 de 18/12/2026) e
+    BAIXAR NAO APAGA: quem baixou fica na auditoria e o arquivo segue ate' o prazo vencer.
     """
     try:
         alvo = hd_dir() / f"{p['id']}-{Path(str(p.get('arquivo') or 'trecho.mp4')).name}"
@@ -1285,6 +1409,151 @@ def _apagar_parcial_do_pedido(p: dict) -> bool:
     except Exception:  # noqa: BLE001
         pass
     return False
+
+
+DIAS_DE_GUARDA_DO_TRECHO = 7      # a guarda do trecho em terra (Q3 da 069, dono, 18/12/2026)
+
+# O CACHE DO VIZINHO (D6 da 069, aprovado pelo dono em 18/12/2026): e' SO' da tela "Gravado do HD" — a
+# transmissao ao vivo nao tem vizinho nem cache. A linha nasce com `origem='cache'`, NUNCA aparece na lista
+# de ninguem (nem do dono), NAO tem guarda de 7 dias e sai INTEIRA (arquivo + linha) quando deixa de ser
+# vizinho ou quando a tela para de bater ponto. Guardar e' o unico caminho que a promove para a guarda.
+LIMITE_DE_CACHE_POR_SESSAO = 3               # o trecho em foco + 1 vizinho para cada lado (1 min cada)
+TETO_DO_CACHE_EM_BYTES = 200 * 1024 * 1024   # teto do cache no disco, todas as sessoes juntas (D6/T023)
+
+
+def _origem_do_pedido(p) -> str:
+    """A origem da linha de `hd_pedidos` — `pedido` quando a coluna nao veio (Row/banco antigo)."""
+    try:
+        return str(p["origem"] or "pedido")
+    except (KeyError, IndexError, TypeError):
+        return "pedido"
+
+
+def _apagar_trecho_do_cache(p: dict) -> bool:
+    """O ARQUIVO do cache do vizinho sai (a LINHA quem apaga e' quem chama) — D6/069."""
+    try:
+        alvo = hd_dir() / str(p.get("trecho") or "")
+        if p.get("trecho") and alvo.is_file():
+            alvo.unlink()
+            return True
+    except Exception as e:  # noqa: BLE001
+        print("[api] aviso: apagar o cache do vizinho", p.get("id"), type(e).__name__, e, flush=True)
+    return False
+
+
+def _soltar_do_cache(usuario_email: str, camera_id: str, manter: int) -> int:
+    """Tira do disco E DO BANCO o cache que saiu da JANELA do vizinho (D6/T023, aprovado 18/12/2026).
+
+    A janela e' o trecho em foco + 1 vizinho para cada lado (`LIMITE_DE_CACHE_POR_SESSAO`). O que sai da
+    janela sai INTEIRO — arquivo e linha —, porque a linha de cache nao vira historico nem guarda.
+    """
+    with conexao() as c:
+        linhas = [dict(x) for x in c.execute(
+            """SELECT id,trecho FROM hd_pedidos WHERE usuario_email=? AND camera_id=?
+               AND COALESCE(origem,'pedido')='cache' ORDER BY criado_em DESC""",
+            (usuario_email, camera_id)).fetchall()]
+    saiu = 0
+    for p in linhas[manter:]:
+        _apagar_trecho_do_cache(p)
+        _apagar_parcial_do_pedido(p)
+        with conexao() as c:
+            c.execute("DELETE FROM hd_pedidos WHERE id=?", (p["id"],))
+        saiu += 1
+    return saiu
+
+
+def limpar_cache_do_hd_no_teto() -> int:
+    """O TETO TOTAL do cache no disco (T023): varias sessoes abertas ao mesmo tempo multiplicam o cache."""
+    with conexao() as c:
+        linhas = [dict(x) for x in c.execute(
+            """SELECT id,trecho,bytes FROM hd_pedidos WHERE COALESCE(origem,'pedido')='cache'
+               ORDER BY criado_em""").fetchall()]
+
+    def _tamanho(p: dict) -> int:
+        try:
+            alvo = hd_dir() / str(p.get("trecho") or "")
+            if p.get("trecho") and alvo.is_file():
+                return alvo.stat().st_size
+        except Exception:  # noqa: BLE001
+            pass
+        return int(p.get("bytes") or 0)
+
+    total = sum(_tamanho(p) for p in linhas)
+    saiu = 0
+    for p in linhas:
+        if total <= TETO_DO_CACHE_EM_BYTES:
+            break
+        total -= _tamanho(p)
+        _apagar_trecho_do_cache(p)
+        _apagar_parcial_do_pedido(p)
+        with conexao() as c:
+            c.execute("DELETE FROM hd_pedidos WHERE id=?", (p["id"],))
+        saiu += 1
+    if saiu:
+        print(f"[api] teto do cache do vizinho: {saiu} arquivo(s) do mais antigo apagado(s)", flush=True)
+    return saiu
+
+
+def expurgar_cache_do_hd_na_subida() -> int:
+    """NA SUBIDA da API o cache do vizinho INTEIRO sai (D6/T023, aprovado 18/12/2026).
+
+    Se o lado terra reiniciou, o vizinho que estava na tela nao e' de ninguem: a linha e o arquivo saem.
+    """
+    with conexao() as c:
+        linhas = [dict(x) for x in c.execute(
+            "SELECT id,trecho FROM hd_pedidos WHERE COALESCE(origem,'pedido')='cache'").fetchall()]
+    for p in linhas:
+        _apagar_trecho_do_cache(p)
+        _apagar_parcial_do_pedido(p)
+        with conexao() as c:
+            c.execute("DELETE FROM hd_pedidos WHERE id=?", (p["id"],))
+    return len(linhas)
+
+
+def expurgar_trechos_vencidos(agora: dt.datetime | None = None) -> list[dict]:
+    """A GUARDA DE 7 DIAS DO TRECHO — apaga o ARQUIVO, nunca o pedido nem a auditoria (Q3, dono, 18/12/2026).
+
+    Dono, verbatim: *"7 dias corridos, expurgo real do arquivo, download NAO apaga — so' registra na
+    auditoria; a auditoria nunca e' apagada"*. Antes desta funcao a guarda era so' ROTULO da tela: o
+    diretorio em terra tinha **1049 arquivos / 10,46 GiB**, com blocos de **17,98 dias** (medido no T002,
+    18/12/2026) e o `/api/hd/baixar` entregava trecho vencido normalmente.
+
+    O que sai: o arquivo do trecho e o `trecho` do PEDIDO (fica vazio — a tela para de oferecer o download
+    e o `/api/hd/baixar` responde "trecho nao esta' pronto em terra"). O que NAO sai: a LINHA do pedido
+    (`hd_pedidos`, com a hora e o dono) e a auditoria — a trilha e' imutavel. Baixar nao chama isto e nao
+    apaga nada: o download so' entra na auditoria (`trecho_do_hd_baixado`, T008).
+    """
+    agora = agora or dt.datetime.now(dt.timezone.utc)
+    corte = (agora - dt.timedelta(days=DIAS_DE_GUARDA_DO_TRECHO)).isoformat(timespec="seconds")
+    try:
+        with conexao() as c:
+            velhos = [dict(x) for x in c.execute(
+                """SELECT id,camera_id,trecho,usuario_email,criado_em,pronto_em FROM hd_pedidos
+                   WHERE COALESCE(trecho,'')<>'' AND COALESCE(origem,'pedido')<>'cache'
+                     AND COALESCE(NULLIF(pronto_em,''), criado_em) < ?""",
+                (corte,)).fetchall()]
+    except Exception as e:  # noqa: BLE001  (a limpeza nunca derruba quem a chamou)
+        print("[api] aviso: expurgo do trecho (leitura):", type(e).__name__, e, flush=True)
+        return []
+    vencidos = []
+    for p in velhos:
+        alvo = hd_dir() / str(p.get("trecho") or "")
+        try:
+            if not alvo.is_file():
+                continue
+            alvo.unlink()
+        except Exception as e:  # noqa: BLE001
+            print("[api] aviso: expurgo do trecho", p.get("id"), type(e).__name__, e, flush=True)
+            continue
+        vencidos.append(p)
+        with conexao() as c:
+            c.execute("UPDATE hd_pedidos SET trecho='' WHERE id=?", (p["id"],))
+        auditar(None, "trecho_do_hd_expurgado",
+                f"{p.get('camera_id','')} {p.get('trecho','')} (pedido de {p.get('criado_em','')}; "
+                f"guarda de {DIAS_DE_GUARDA_DO_TRECHO} dias)", "")
+    if vencidos:
+        print(f"[api] expurgo do trecho do HD: {len(vencidos)} arquivo(s) vencido(s) apagado(s)", flush=True)
+    return vencidos
 
 
 def marcar_ordens_entregues_pela_flag(embarcacao_id: str, carimbo: str = "") -> int:
@@ -1319,8 +1588,13 @@ def pedidos_de_hd(embarcacao_id: str) -> list:
                                    (embarcacao_id,)).fetchall()]
 
 
-def pedir_trecho_do_hd(usuario, camera_id: str, arquivo: str) -> dict:
-    """O cliente pede um trecho do HD do radar: vira pedido para o bordo (quem envia e' o bordo)."""
+def pedir_trecho_do_hd(usuario, camera_id: str, arquivo: str, origem: str = "pedido") -> dict:
+    """O cliente pede um trecho do HD do radar: vira pedido para o bordo (quem envia e' o bordo).
+
+    `origem='cache'` e' o VIZINHO da tela "Gravado do HD" (D6/069, aprovado 18/12/2026): nasce como cache,
+    nunca aparece na lista de ninguem, nao tem guarda de 7 dias e sai inteiro quando deixa de ser vizinho.
+    """
+    origem = "cache" if str(origem) == "cache" else "pedido"
     nome = Path(str(arquivo or "")).name
     if not re.match(r"^bloco-\d{8}-\d{6}\.mp4$", nome):
         return {"erro": "trecho invalido: informe um bloco (bloco-AAAAMMDD-HHMMSS.mp4)"}
@@ -1328,26 +1602,39 @@ def pedir_trecho_do_hd(usuario, camera_id: str, arquivo: str) -> dict:
         cam = c.execute("SELECT id, embarcacao_id FROM cameras WHERE id=?", (camera_id,)).fetchone()
         if not cam:
             return {"erro": "camera nao encontrada"}
-        ja = c.execute("""SELECT id,estado FROM hd_pedidos WHERE camera_id=? AND arquivo=?
+        ja = c.execute("""SELECT id,estado,usuario_email FROM hd_pedidos WHERE camera_id=? AND arquivo=?
                           AND estado IN ('pedido','enviado') ORDER BY criado_em DESC""",
                        (camera_id, nome)).fetchone()
-        if ja and ja["estado"] == "enviado":
+        # O PEDIDO DE OUTRO USUARIO NAO SERVE (069/T009, medido 18/12/2026): o arquivo tem UM dono
+        # (`pode_ver_trecho`) e reusar o pedido do colega entregava ao cliente um `id` que ele NAO pode
+        # baixar (403) — um pedido que termina sem arquivo. Reusa o pedido DELE (ou de quem opera); de
+        # outro, cria um novo (custa uma transmissao, mas o cliente recebe o que pediu).
+        if ja and ja["estado"] == "enviado" and _pode_reusar_pedido(usuario, ja):
             return {"ok": True, "ja_tinha": True, "id": ja["id"],
                     "recado": "este trecho ja' esta' em terra: baixe pelo historico"}
-        if ja and ja["estado"] == "pedido":
+        if ja and ja["estado"] == "pedido" and _pode_reusar_pedido(usuario, ja):
             # Ja' existe um pedido VIVO deste bloco: repetir criava um pedido duplicado para o bordo
             # (achado de 26/11/2026). O velho e' fechado por `fechar_pedidos_do_hd_sem_resposta`.
             return {"ok": True, "ja_tinha": True, "id": ja["id"],
                     "recado": "este trecho ja' foi pedido: o PC de captura esta' enviando"}
+        if origem == "cache":
+            # A JANELA DO VIZINHO (T023): o trecho em foco + 1 para cada lado; o que sai da janela sai do
+            # disco na hora, e o teto TOTAL do cache (todas as sessoes juntas) e' varrido junto.
+            _soltar_do_cache(usuario["email"], camera_id, LIMITE_DE_CACHE_POR_SESSAO - 1)
+            limpar_cache_do_hd_no_teto()
         pid = secrets.token_hex(8)
         # O PEDIDO NASCE COM O BATIMENTO DE AGORA (feature 018): se o cliente pedir e nao acompanhar, o
         # vigia cancela em SEGUNDOS_SEM_BATIMENTO s e o bordo para de mandar o que ninguem esta' vendo —
         # a mesma regra do ao vivo. O batimento e' renovado pela tela de Gravacoes enquanto ela viver.
         agora = em_iso()
         c.execute("""INSERT INTO hd_pedidos
-                       (id,embarcacao_id,camera_id,arquivo,usuario_email,estado,criado_em,batimento_em)
-                     VALUES (?,?,?,?,?,'pedido',?,?)""",
-                  (pid, cam["embarcacao_id"], camera_id, nome, usuario["email"], agora, agora))
+                       (id,embarcacao_id,camera_id,arquivo,usuario_email,estado,criado_em,batimento_em,origem)
+                     VALUES (?,?,?,?,?,'pedido',?,?,?)""",
+                  (pid, cam["embarcacao_id"], camera_id, nome, usuario["email"], agora, agora, origem))
+    if origem == "cache":
+        # Acao propria na auditoria: "o sistema pediu sozinho o vizinho" NAO e' "o cliente pediu o trecho".
+        auditar(usuario, "trecho_do_hd_cache", f"{camera_id} {nome}", "")
+        return {"ok": True, "id": pid, "origem": "cache", "recado": "vizinho em cache"}
     auditar(usuario, "trecho_do_hd_pedido", f"{camera_id} {nome}", "")
     return {"ok": True, "id": pid, "recado": "pedido enviado ao PC de captura: o trecho chega em instantes"}
 
@@ -1425,14 +1712,25 @@ def fechar_pedidos_do_hd_sem_batimento(agora: dt.datetime | None = None) -> list
               "(ou a tela foi fechada) — o envio do trecho foi cancelado")
     with conexao() as c:
         velhos = [dict(x) for x in c.execute(
-            """SELECT id,embarcacao_id,camera_id,arquivo,usuario_email,criado_em FROM hd_pedidos
-               WHERE estado IN ('pedido','pedindo')
+            """SELECT id,embarcacao_id,camera_id,arquivo,usuario_email,criado_em,COALESCE(origem,'pedido') AS origem
+               FROM hd_pedidos WHERE estado IN ('pedido','pedindo')
                  AND COALESCE(NULLIF(batimento_em,''), criado_em) < ?""",
             (corte,)).fetchall()]
         for p in velhos:
-            c.execute("UPDATE hd_pedidos SET estado='cancelado', motivo=?, pronto_em=? WHERE id=?",
-                      (motivo, em_iso(agora), p["id"]))
+            if p["origem"] == "cache":
+                # O CACHE NAO E' GUARDA (D6/069): a linha do vizinho sai INTEIRA — se ficasse cancelada
+                # viraria historico na tela, e o dono foi explicito: cache nao aparece na lista de ninguem.
+                c.execute("DELETE FROM hd_pedidos WHERE id=?", (p["id"],))
+            else:
+                c.execute("UPDATE hd_pedidos SET estado='cancelado', motivo=?, pronto_em=? WHERE id=?",
+                          (motivo, em_iso(agora), p["id"]))
     for p in velhos:
+        if p["origem"] == "cache":
+            _apagar_trecho_do_cache(p)
+            _apagar_parcial_do_pedido(p)
+            auditar(None, "trecho_do_hd_cache_expirado",
+                    f"{p['camera_id']} {p['arquivo']} (sem batimento: a linha e o arquivo sairam)", "")
+            continue
         auditar(None, "trecho_do_hd_sem_batimento",
                 f"{p['camera_id']} {p['arquivo']} (ninguem acompanhando; pedido de {p['criado_em']})", "")
         _apagar_parcial_do_pedido(p)
@@ -3772,6 +4070,12 @@ def inicializar(semear_demo: bool = False) -> None:
         if colunas_ped and "batimento_em" not in colunas_ped:
             c.execute("ALTER TABLE hd_pedidos ADD COLUMN batimento_em TEXT DEFAULT ''")
             print("[api] migracao aplicada: batimento_em em hd_pedidos", flush=True)
+        if "origem" not in colunas_ped:
+            # A ORIGEM da linha (D6/069, aprovado 18/12/2026): `pedido` (o cliente pediu), `cache` (o
+            # vizinho da tela "Gravado do HD", que sai sozinho) ou `guarda` (o cliente guardou de
+            # proposito, 7 dias). Banco antigo fica com `pedido` — nada muda de comportamento.
+            c.execute("ALTER TABLE hd_pedidos ADD COLUMN origem TEXT DEFAULT 'pedido'")
+            print("[api] migracao aplicada: origem em hd_pedidos", flush=True)
         # A RESPOSTA DO BORDO E POR MAQUINA (dono, 07/12/2026). Duas maquinas na mesma embarcacao (um
         # notebook com app antigo rodando como bordo) faziam a resposta de uma sobrescrever a do PC de
         # captura e o painel do HD mostrava o disco do notebook. SQLite nao altera a PK no lugar: a
@@ -5416,7 +5720,7 @@ class Handler(SimpleHTTPRequestHandler):
                     return self._json(403, {"erro": "esta camera nao e' da sua empresa"})
                 if not u and not self._local():
                     return self._json(401, {"erro": "entre no sistema"})
-                return self._json(200, catalogo_do_hd(cam["embarcacao_id"], cam_id),
+                return self._json(200, catalogo_do_hd(cam["embarcacao_id"], cam_id, usuario=u),
                                   {"Cache-Control": "no-store"})
             if u and u["papel"] == PAPEL_OBSERVADOR:
                 # Tipo 4 (Petrobras — plano de 19/11/2026, Fase 4): o HD do radar de TODAS as
@@ -5447,7 +5751,7 @@ class Handler(SimpleHTTPRequestHandler):
                 # O CATALOGO DO OBSERVADOR PASSA PELO TIPO DA CAMERA (dono, 10/12/2026): a camera comum
                 # (a "cam1" que o cliente tambem grava) NAO entra — nem na contagem da arvore, nem na
                 # faixa, nem no seletor de camera. Ele ve' o radar de oleo e a FLIR, e nada mais.
-                por_embarcacao = {e["id"]: catalogo_do_observador(e["id"]) for e in embs}
+                por_embarcacao = {e["id"]: catalogo_do_observador(e["id"], usuario=u) for e in embs}
                 for e in embs:
                     r = por_embarcacao[e["id"]]
                     e["catalogos"] = len(r["catalogos"])
@@ -5486,7 +5790,7 @@ class Handler(SimpleHTTPRequestHandler):
                 junto = {"embarcacao_id": u["cliente_id"], "embarcacao_pedida": pedido_emb,
                          "embarcacoes": embs, "catalogos": [], "pedidos": []}
                 for e in embs:
-                    r = catalogo_do_hd(e["id"])
+                    r = catalogo_do_hd(e["id"], usuario=u)
                     for cat in r["catalogos"]:
                         cat["embarcacao_nome"] = e["nome"]
                         cat["empresa_nome"] = e["empresa_nome"]
@@ -5498,7 +5802,7 @@ class Handler(SimpleHTTPRequestHandler):
             emb2 = (parse_qs(urlparse(self.path).query).get("embarcacao_id", [""])[0] or "").strip()
             if not emb2:
                 return self._json(422, {"erro": "informe a camera ou a embarcacao"})
-            return self._json(200, catalogo_do_hd(emb2), {"Cache-Control": "no-store"})
+            return self._json(200, catalogo_do_hd(emb2, usuario=u), {"Cache-Control": "no-store"})
         if rota == "/api/hd/baixar":
             # O cliente baixa o trecho que ELE pediu (ou a operacao/admin). O arquivo veio do bordo.
             qq = parse_qs(urlparse(self.path).query)
@@ -5509,10 +5813,12 @@ class Handler(SimpleHTTPRequestHandler):
                 p = c.execute("SELECT * FROM hd_pedidos WHERE id=?", (pid,)).fetchone()
             if not p or p["estado"] != "enviado" or not p["trecho"]:
                 return self._json(404, {"erro": "trecho nao esta' pronto em terra"})
-            dono = (p["usuario_email"] or "") == (u["email"] or "") or u["papel"] in PAPEL_ADMIN \
-                or u["papel"] in ("operador", "tecnico")
-            if not dono:
+            if not pode_ver_trecho(u, p):
                 return self._json(403, {"erro": "este trecho nao e' seu"})
+            # QUEM BAIXOU (Q2 da 069, dono, 18/12/2026: "baixar puxa se faltar e REGISTRA quem baixou").
+            # Baixar NAO apaga nem encurta a guarda (Q3): quem guarda o fato e' a auditoria.
+            auditar(u, "trecho_do_hd_baixado", f"{p['id']} {p['trecho']} ({p['camera_id']})",
+                    getattr(self, "client_address", ("",))[0])
             return self._enviar_arquivo(hd_dir() / p["trecho"], baixar=True)
         if rota == "/api/hd/intervalo":
             # O INTERVALO CONTINUO (dono, 30/11/2026: "nao quero por blocos, preciso que seja continuo").
@@ -5532,6 +5838,18 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._json(403, {"erro": "esta camera nao e' da sua empresa"})
             if not re.match(r"^[0-9a-f]{16}$", chave):
                 return self._json(422, {"erro": "intervalo invalido"})
+            # A CHAVE NAO DIZ DE QUEM E' O INTERVALO (069, medido no T004 de 18/12/2026): com o
+            # `camera_id` de OUTRA empresa o arquivo da alfa saiu — o `camera_id` da URL nao era
+            # comparado com nada e a `chave` sozinha identificava o arquivo. Quem diz de quem e' sao os
+            # PEDIDOS cujos trechos formam o intervalo (`<chave>.txt`, a lista do ffmpeg): o arquivo so'
+            # sai para quem tem direito sobre TODOS eles (`pode_ver_trecho`) e para a camera DELES.
+            pedidos = _pedidos_do_intervalo(chave)
+            if pedidos:
+                pode = all(pode_ver_trecho(u, p) and (p["camera_id"] or "") == cam_id for p in pedidos)
+            else:
+                pode = u["papel"] in PAPEL_ADMIN   # sem como atribuir: so' a operacao
+            if not pode:
+                return self._json(403, {"erro": "este trecho nao e' seu"})
             alvo = hd_dir() / "intervalos" / f"{chave}.mp4"
             if not alvo.is_file():
                 return self._json(409, {"erro": "o intervalo ainda nao esta' pronto em terra"})
@@ -5551,9 +5869,7 @@ class Handler(SimpleHTTPRequestHandler):
                 p = c.execute("SELECT * FROM hd_pedidos WHERE id=?", (pid,)).fetchone()
             if not p:
                 return self._json(404, {"erro": "pedido nao encontrado"})
-            dono = (p["usuario_email"] or "") == (u["email"] or "") or u["papel"] in PAPEL_ADMIN \
-                or u["papel"] in ("operador", "tecnico")
-            if not dono:
+            if not pode_ver_trecho(u, p):
                 return self._json(403, {"erro": "este trecho nao e' seu"})
             if p["estado"] == "erro":
                 return self._json(409, {"erro": p["motivo"] or "o bordo nao conseguiu enviar este trecho"})
@@ -7772,10 +8088,36 @@ class Handler(SimpleHTTPRequestHandler):
                 cam = c.execute("SELECT * FROM cameras WHERE id=?", (cam_id,)).fetchone()
             if not pode_ver_camera(u, cam):
                 return self._json(403, {"erro": "esta camera nao e' da sua empresa"})
-            r = pedir_trecho_do_hd(u, cam_id, str(d.get("arquivo") or ""))
+            # O CACHE DO VIZINHO (D6/069, aprovado 18/12/2026): a tela "Gravado do HD" pede o vizinho com
+            # `origem='cache'`. E' SO' dessa tela — a transmissao ao vivo nao tem vizinho nem cache.
+            origem = "cache" if str(d.get("origem") or "").strip() == "cache" else "pedido"
+            r = pedir_trecho_do_hd(u, cam_id, str(d.get("arquivo") or ""), origem=origem)
             if "erro" in r:
                 return self._json(422, r)
             return self._json(201, r, {"Cache-Control": "no-store"})
+        if rota == "/api/hd/guardar":
+            # GUARDAR E' A ACAO DELIBERADA (D6/069, aprovado 18/12/2026): e' o UNICO caminho que promove um
+            # trecho para a guarda de 7 dias — tira a linha do cache, poe `origem='guarda'` e registra QUEM
+            # promoveu. Sem isto, cache nao vira guarda por acidente.
+            if not u:
+                return self._json(401, {"erro": "entre no sistema"})
+            d = self._corpo()
+            pid = str(d.get("id") or "").strip()
+            with conexao() as c:
+                p = c.execute("SELECT * FROM hd_pedidos WHERE id=?", (pid,)).fetchone()
+            if not p:
+                return self._json(404, {"erro": "trecho nao encontrado"})
+            if not pode_ver_trecho(u, p):
+                return self._json(403, {"erro": "este trecho nao e' seu"})
+            antes = _origem_do_pedido(p)
+            with conexao() as c:
+                c.execute("UPDATE hd_pedidos SET origem='guarda' WHERE id=?", (pid,))
+            auditar(u, "trecho_do_hd_guardado",
+                    f"{pid} {p['camera_id']} {p['arquivo']} ({antes} -> guarda de "
+                    f"{DIAS_DE_GUARDA_DO_TRECHO} dias)", "")
+            return self._json(200, {"ok": True, "id": pid, "origem": "guarda",
+                                    "guarda_dias": DIAS_DE_GUARDA_DO_TRECHO},
+                              {"Cache-Control": "no-store"})
         if rota == "/api/hd/cancelar":
             # Feature 012, item 6 (dono, 02/12/2026): ao sair da tela, cancela os pedidos EM VOO (pedido/pedindo)
             # do cliente — é a mesma regra de parar transmissão do ao vivo. O trecho já recebido NÃO é apagado.
@@ -7807,7 +8149,7 @@ class Handler(SimpleHTTPRequestHandler):
                 p = c.execute("SELECT * FROM hd_pedidos WHERE id=?", (pid,)).fetchone()
             if not p:
                 return self._json(404, {"erro": "pedido nao encontrado"})
-            if p["usuario_email"] != u["email"] and not self._pode_operar(u):
+            if not pode_ver_trecho(u, p):
                 return self._json(403, {"erro": "este trecho nao e' seu"})
             # a tela ESTA' VIVA: um pedido de saida pendente (a pagina recarregou) cai, como no ao vivo.
             cancelar_saida(u["email"])
@@ -8992,6 +9334,14 @@ def principal() -> int:
         gravacao_modulo.limpar_orfas()
     except Exception as e:
         print(f"[api] aviso: limpeza das gravacoes falhou ({type(e).__name__}: {e})", flush=True)
+    # O CACHE DO VIZINHO NAO SOBREVIVE AO BOOT (D6/T023, aprovado 18/12/2026): se o lado terra reiniciou,
+    # o vizinho que estava na tela nao e' de ninguem — a linha e o arquivo saem na subida.
+    try:
+        _n = expurgar_cache_do_hd_na_subida()
+        if _n:
+            print(f"[api] cache do vizinho na subida: {_n} linha(s) apagada(s)", flush=True)
+    except Exception as e:  # noqa: BLE001
+        print("[api] aviso: cache do vizinho na subida:", type(e).__name__, e, flush=True)
     print(f"[ok] sistema em http://127.0.0.1:{porta}/  (bancada: /  ·  cliente: /app  ·  admin: /admin)")
     # por padrão o servidor fica SÓ no loopback da máquina; no lado terra ele precisa aceitar o
     # acesso do navegador do cliente, então o endereço vem do ambiente (LECSOR_BIND)

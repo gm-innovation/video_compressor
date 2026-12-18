@@ -1,0 +1,18 @@
+  (antes) hd_pedidos=3  auditoria=0  arquivos no disco=['p-novo.mp4', 'p-velho.mp4']
+  OK   a lista do operador abre (200)
+  OK   A1 o arquivo VENCIDO saiu do disco
+  OK   A2 o PEDIDO do vencido continua no banco (a trilha e' imutavel)
+  OK   A3 o vencido ficou SEM trecho (a tela nao oferece mais o download)
+  OK   A4 a auditoria ganhou UM `trecho_do_hd_expurgado`
+  OK   A5 baixar o trecho vencido agora da' 404 (nao esta' pronto em terra)
+  OK   B1 o arquivo RECENTE continua no disco
+  OK   B2 o recente mantem o `trecho`
+  OK   B3 o dono baixa o trecho recente (200)
+  OK   C1 baixar NAO apagou o arquivo (o download so' registra)
+  OK   C2 a auditoria ganhou o `trecho_do_hd_baixado`
+  OK   C3 a auditoria diz QUEM baixou
+  OK   D1 nenhuma linha de `hd_pedidos` foi apagada
+  OK   D2 nenhuma linha de auditoria foi apagada
+  OK   D3 o vencido SEM arquivo nao virou expurgo nenhum (2 pedidos vencidos, 1 arquivo)
+
+VERDE — a guarda de 7 dias e o registro do download estao de pe

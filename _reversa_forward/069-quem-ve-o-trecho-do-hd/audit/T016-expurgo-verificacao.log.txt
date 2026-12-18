@@ -1,0 +1,44 @@
+MANIFESTO: /root/069-expurgo-manifest-20261218-132238.txt
+  # 069 expurgo de trechos expirados (>7.0 dias) - 2026-12-18T13:22:38.287327+00:00
+  # 1029 arquivos, 11048154676 bytes
+  # nome	bytes	pedido_id	dono	criado_em	idade_dias
+linhas de dados: 1029 | bytes: 11048154676 (10.29 GB)
+donos apagados: {'cliente@lecsor.test': 1021, 'observador@demo.test': 8}
+exemplos: 00722b151b7f0890-bloco-20261203-134300.mp4 | ffa482958eb2c486-bloco-20261203-082600.mp4
+
+RESTANTES no dir: 20 arquivos / 180378718 bytes (172.02 MB) | entradas: 21
+  012b82f59921f9b1-bloco-20261216-180700.mp4               9001816 B
+  0c4a3f4e220ac189-bloco-20261215-165900.mp4               9011206 B
+  0ddaddb382a0b294-bloco-20261215-165600.mp4               9016481 B
+  1bd0b28e9af6fe72-bloco-20261216-135100.mp4               9005531 B
+  229da87dc6c92b55-bloco-20261216-135200.mp4               9021732 B
+  2ffb697d3f4ecfcb-bloco-20261218-090900.mp4               9029545 B
+  3df05300d7f6eaad-bloco-20261215-165800.mp4               9006276 B
+  5a2b2e6a4cb74e3a-bloco-20261216-180800.mp4               9002625 B
+  61ac5ca34a1b7784-bloco-20261216-180900.mp4               9018791 B
+  67d5279275b16d6a-bloco-20261216-134900.mp4               9156649 B
+  706822489ff2802d-bloco-20261216-181400.mp4               9009196 B
+  773d23b85d7ed69b-bloco-20261218-091000.mp4               9011289 B
+  8af6c71d6732f004-bloco-20261215-165700.mp4               9016778 B
+  9ac01dd3e3da6c6b-bloco-20261215-170000.mp4               9009243 B
+  b2347a813f23328e-bloco-20261218-091100.mp4               9011123 B
+  cd79faea8e7df267-bloco-20261216-181000.mp4               8997090 B
+  de7da861d7f37550-bloco-20261216-181300.mp4               9013164 B
+  df987bf4e69b5999-bloco-20261216-181100.mp4               9026035 B
+  e711c43f0372e6ec-bloco-20261216-181200.mp4               9011632 B
+  ed6d2749e84af5d6-bloco-20261216-135000.mp4               9002516 B
+  intervalos                                               dir
+  intervalos/: 12 arquivos / 134893308 bytes (128.64 MB)
+
+BANCO (somente leitura):
+  hd_pedidos: 1086
+  auditoria_acesso (trecho_do_hd_pedido): 1087
+  colunas de auditoria_acesso: ['id', 'usuario_id', 'email', 'acao', 'alvo', 'em', 'ip']
+  pedido apagado do disco 00722b151b7f0890: linhas no banco=1
+  auditoria com alvo ~ 00722b151b7f0890: 1
+
+expurgo verificado: nenhum pedido e nenhum evento de auditoria foram removidos.
+=== du final ===
+301M	/opt/pipeline/app/ground/gravacoes/hd
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/sda1        96G   50G   47G  52% /

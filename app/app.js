@@ -1450,7 +1450,8 @@ function desenharIntervalo(blocos) {
   if (!sel && !it) {
     const vazio = document.createElement('span');
     vazio.className = 'ldd-int-vazio';
-    vazio.textContent = 'arraste na fita para marcar o trecho e baixar';
+    vazio.textContent = 'arraste na fita para marcar o trecho — assistir dali nao guarda (e cache); '
+      + 'o trecho marcado voce guarda por 7 dias ou baixa';
     cx.appendChild(vazio);
     return;
   }
@@ -1470,6 +1471,13 @@ function desenharIntervalo(blocos) {
       const b = blocoDaSelecao(blocos, sel);
       if (b) tocarTrecho(b.camera_id, b.arquivo);
     });
+    const bg = document.createElement('button');
+    bg.type = 'button'; bg.className = 'pil'; bg.textContent = 'guardar por 7 dias';
+    bg.disabled = !tem;
+    bg.addEventListener('click', () => {
+      const b = blocoDaSelecao(blocos, sel);
+      if (b) guardarTrecho(b.camera_id, b.arquivo, bg);
+    });
     const b2 = document.createElement('button');
     b2.type = 'button'; b2.className = 'pil'; b2.textContent = 'baixar o trecho (' + minutos + ' min)';
     b2.disabled = !tem;
@@ -1481,7 +1489,7 @@ function desenharIntervalo(blocos) {
     const b3 = document.createElement('button');
     b3.type = 'button'; b3.className = 'pil'; b3.textContent = 'limpar';
     b3.addEventListener('click', () => { S.selecao = null; desenharLinhaDoDia(); });
-    cx.append(rot, b1, b2, b3);
+    cx.append(rot, b1, bg, b2, b3);
   }
   const estado = document.createElement('span');
   estado.className = 'ldd-int-estado';
@@ -1515,6 +1523,35 @@ function desenharIntervalo(blocos) {
     }
   }
   cx.appendChild(estado);
+}
+
+/* T010 (069, 18/12/2026 — aprovado pelo dono): os TRES ESTADOS com rotulo proprio. "assistir" traz o
+   trecho como CACHE (temporario, so' na tela "Gravado do HD"); "guardar" e' a acao DELIBERADA que o mantem
+   por 7 dias (D6) e registra quem guardou; "baixar" puxa o arquivo e registra quem baixou. Nenhum rotulo
+   faz duas coisas — e o pedido tem de EXISTIR antes de guardar (nao se guarda o que nao chegou). */
+async function guardarTrecho(camera_id, arquivo, botao) {
+  const jan = document.querySelector('.ldd-int-estado');
+  const pedido = pedidoDoTrecho(camera_id, arquivo);
+  if (!pedido || !pedido.id) {
+    if (jan) {
+      jan.textContent = 'este trecho ainda nao esta no terra: assista ou baixe primeiro — guardar nao e o mesmo que baixar';
+      jan.classList.add('aviso');
+    }
+    return;
+  }
+  if (botao) botao.disabled = true;
+  try {
+    const d = await api('/api/hd/guardar', { method: 'POST', body: JSON.stringify({ id: pedido.id }) });
+    if (!d.ok) throw new Error((d.corpo && d.corpo.erro) || ('HTTP ' + d.status));
+    if (jan) {
+      jan.classList.remove('aviso');
+      jan.textContent = 'guardado no terra por ' + ((d.corpo && d.corpo.guarda_dias) || 7) + ' dias';
+    }
+  } catch (e) {
+    if (jan) { jan.textContent = 'nao foi possivel guardar: ' + (e && e.message ? e.message : e); jan.classList.add('aviso'); }
+  } finally {
+    if (botao) botao.disabled = false;
+  }
 }
 
 /* O DOWNLOAD DO INTERVALO (feature 024, 04/12/2026). Um botao so': o "baixar o trecho" pede, e quando o
@@ -1785,12 +1822,12 @@ function preBuscar(bloco) {
 }
 
 /* O pedido do bloco ao bordo, UMA vez por sessão (o redesenho da tela não repete o pedido). */
-function pedirSeFalta(camera_id, arquivo) {
+function pedirSeFalta(camera_id, arquivo, origem) {
   if (pedidoDoTrecho(camera_id, arquivo)) return;
   const chave = camera_id + '|' + arquivo;
   if (S.pedidosFeitos && S.pedidosFeitos[chave]) return;
   (S.pedidosFeitos = S.pedidosFeitos || {})[chave] = 1;
-  pedirTrechoDoHd(camera_id, arquivo, null, true);
+  pedirTrechoDoHd(camera_id, arquivo, null, true, origem);
 }
 
 /* Monta o player UMA vez (o cabeçalho + os DOIS <video> + o estado + as ações). Feature 012, itens 2 e 4:
@@ -2304,7 +2341,12 @@ function desenharTrecho() {
   }
   if (!p) pedirSeFalta(t.camera_id, t.arquivo);
   /* A ORDEM do PRÓXIMO bloco vai CEDO (não no fim do atual) — o bordo já começa a mandar. */
-  if (proximo) pedirSeFalta(proximo.camera_id, proximo.arquivo);
+  if (proximo) pedirSeFalta(proximo.camera_id, proximo.arquivo, 'cache');
+  /* O VIZINHO ANTERIOR também (D6/069, aprovado 18/12/2026): o dono pediu os DOIS lados no cache de sessão
+     — 1 para cada lado, em cache, que sai sozinho e não entra na lista de ninguém. ISTO É SÓ DA TELA
+     "Gravado do HD": a transmissão ao vivo não tem vizinho nem cache. */
+  const anterior = blocoAnteriorDe(t.arquivo);
+  if (anterior && anterior.arquivo !== t.arquivo) pedirSeFalta(anterior.camera_id, anterior.arquivo, 'cache');
   const temBytes = trechoTemBytes(p);
   const alvo = P.vids[P.ativo].dataset.arquivo === t.arquivo ? P.ativo : 1 - P.ativo;
   /* O <video> QUEBROU (erro de mídia pegajoso): refaz o elemento — só quando o trecho já tem bytes e
@@ -2391,7 +2433,7 @@ function blocoDeTerra() {
 }
 
 /* AS ABAS DA TELA DE GRAVAÇÕES (feature 012, item 5 — dono, 02/12/2026): "Gravado do HD" (os trechos
-   tirados do HD do bordo, guardados no terra por 7 dias ou até o download) e "Gravado ao Vivo" (o que o
+   tirados do HD do bordo, guardados no terra por 7 dias — baixar não apaga) e "Gravado ao Vivo" (o que o
    cliente gravou na tela ao vivo). Cada aba mostra a lista dela e esconde a outra. */
 /* O INÍCIO DO BLOCO pelo nome do arquivo (`bloco-YYYYMMDD-HHMMSS-<camera>.mp4`) — a tela escreve a data e a
    hora do trecho (feature 013, o front do mockup congelado). */
@@ -2423,7 +2465,7 @@ function prazoDeGuarda(criadoEm) {
 
 /* AS ABAS DA TELA DE GRAVAÇÕES (feature 012, item 5 — e feature 013, dono 02/12/2026: "nas outras abas são as
    listas"): "Linha do tempo" (a fita do dia — e' a aba INICIAL), "Gravado do HD" (os trechos tirados do HD do
-   bordo, guardados no terra por 7 dias ou até o download) e "Gravado ao Vivo" (o que o cliente gravou na tela
+   bordo, guardados no terra por 7 dias — baixar não apaga) e "Gravado ao Vivo" (o que o cliente gravou na tela
    ao vivo). Nas duas abas de lista a janela do player/fita sai de cena; com um trecho aberto ela volta (o player
    por cima, como no mockup). */
 function desenharAbas() {
@@ -2450,12 +2492,19 @@ function desenharAbas() {
      Vivo" não mostrava nada (medido: estado `linha→hd→vivo`, tela igual, listas ocultas). Cada aba agora
      manda na sua parte: a fita mora na "Linha do tempo", cada lista na sua aba. */
   const playerAberto = !!S.tocando;
-  if (janela) janela.classList.toggle('oculto', S.abaGravacoes !== 'linha' && !playerAberto);
-  listaHd.classList.toggle('oculto', S.abaGravacoes !== 'hd' || playerAberto);
-  listaVivo.classList.toggle('oculto', S.abaGravacoes !== 'vivo' || playerAberto);
+  /* A TELA MANDA NA VISIBILIDADE DA LISTA (defeito medido pelo dono, 18/12/2026: "saí da tela de gravações
+     para a de transmissão e o bloco de lista de gravações foi junto"). As condições abaixo só olhavam a ABA
+     (`S.abaGravacoes`), que fica grudada na última escolhida: quem saía da aba "Gravado do HD" para o Radar
+     ao vivo levava o cartão dos trechos junto — e ele desenhava com os valores da tela viva ("4 embarcações"
+     na coluna EMBARCAÇÃO). Fora da tela de gravações, nenhuma lista aparece (nem é desenhada). */
+  const naTelaDeGravacoes = S.tela === 'gravacoes';
+  if (janela) janela.classList.toggle('oculto', !naTelaDeGravacoes || (S.abaGravacoes !== 'linha' && !playerAberto));
+  listaHd.classList.toggle('oculto', !naTelaDeGravacoes || S.abaGravacoes !== 'hd' || playerAberto);
+  listaVivo.classList.toggle('oculto', !naTelaDeGravacoes || S.abaGravacoes !== 'vivo' || playerAberto);
 
   /* Desenha o conteúdo de AMBAS as listas (elas ficam prontas, independente da aba ativa). A lista do "Gravado
      ao Vivo" NÃO é desenhada para o observador (ele não tem essa aba). */
+  if (!naTelaDeGravacoes) { limpar(listaHd); limpar(listaVivo); return; }
   desenharListaDoHd();
   if (S.papel !== 'observador') desenharListaDoVivo();
 }
@@ -2475,8 +2524,8 @@ function desenharListaDoHd() {
     + '</div>';
   if (!pedidos.length) {
     html += '<div class="nota-gravacao">Nenhum trecho guardado no terra ainda. Vá à aba <b>Linha do tempo</b>, '
-      + 'escolha o dia e clique num bloco da fita: o trecho chega em instantes e fica aqui por <b>7 dias ou até o '
-      + 'download</b>.</div>';
+      + 'escolha o dia e clique num bloco da fita: o trecho chega em instantes e fica aqui por <b>7 dias</b> — '
+      + 'baixar não apaga.</div>';
   } else {
     html += '<table class="tab-gravacao"><thead><tr><th>embarcação</th><th>câmera</th><th>trecho</th><th>duração</th>'
       + '<th>tamanho</th><th>guarda até</th><th></th></tr></thead><tbody>';
@@ -3702,9 +3751,13 @@ async function carregarHd() {
   S.hd = (r.ok && r.corpo) || { catalogos: [], pedidos: [], embarcacoes: [] };
   return S.hd;
 }
-async function pedirTrechoDoHd(cameraId, arquivo, botao, silencioso) {
+async function pedirTrechoDoHd(cameraId, arquivo, botao, silencioso, origem) {
   if (botao) { botao.disabled = true; botao.textContent = 'pedindo…'; }
-  const r = await api('/api/hd/pedir', { method: 'POST', body: JSON.stringify({ camera_id: cameraId, arquivo }) });
+  /* `origem: 'cache'` (D6/069, aprovado 18/12/2026): é o VIZINHO da tela "Gravado do HD" — o servidor
+     cria a linha como cache, que não aparece na lista de ninguém e sai sozinha quando deixamos a tela. */
+  const corpo = { camera_id: cameraId, arquivo };
+  if (origem === 'cache') corpo.origem = 'cache';
+  const r = await api('/api/hd/pedir', { method: 'POST', body: JSON.stringify(corpo) });
   if (r.ok) { await carregarHd(); desenharTela(); return; }
   if (botao) { botao.disabled = false; botao.textContent = 'pedir'; }
   /* A pré-busca dispara o pedido sozinha: um alerta ali seria um susto sem clique nenhum. */

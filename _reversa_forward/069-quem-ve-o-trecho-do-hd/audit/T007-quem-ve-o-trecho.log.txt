@@ -1,0 +1,23 @@
+A) A LISTA ('Gravado do HD') — quem ve' o pedido de quem
+  OK   o cliente ve' o pedido do colega da MESMA empresa (Q1: 'a empresa dele')
+  OK   a lista por camera tambem e' a da empresa dele
+  OK   o cliente de OUTRA empresa nao ve' nada da alfa
+  OK   o OBSERVADOR nao ve' o pedido de OUTRO usuario (era o defeito que abriu a 069)
+  OK   o observador ve' o pedido DELE
+B) O ARQUIVO — acesso direto (baixar/assistir)
+  OK   baixar o trecho de outro usuario da MESMA empresa: 403 (aceite do dono)
+  OK   assistir o trecho de outro usuario: 403
+  OK   o DONO baixa o proprio trecho: 200
+  OK   a operacao/admin baixa qualquer trecho: 200
+  OK   o cliente de outra empresa: 403
+  OK   o observador no trecho de outro usuario: 403
+  OK   o observador baixa o trecho DELE: 200
+C) O INTERVALO juntado — a `chave` nao diz de quem e'
+  OK   o DONO do pedido que forma o intervalo baixa o arquivo: 200
+  OK   outro usuario da MESMA empresa no intervalo do colega: 403
+  OK   cliente de OUTRA empresa com a camera certa: 403
+  OK   cliente de OUTRA empresa com a camera DELE no intervalo da alfa: 403 (a chave nao amarrava a camera)
+  OK   o observador no intervalo de outro usuario: 403
+  OK   a operacao/admin baixa o intervalo: 200
+
+OK — a lista e' a da empresa (e a do observador so' os proprios); o ARQUIVO so' sai para o dono (ou a operacao); o INTERVALO e' de quem pediu os trechos e da camera deles.

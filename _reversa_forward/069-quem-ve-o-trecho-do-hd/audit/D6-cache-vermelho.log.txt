@@ -1,0 +1,12 @@
+  OK   A0 o pedido de verdade entra (201)
+  FALHA A1 o vizinho entra como cache (201) — status=201 {'ok': True, 'id': '566e8a6393894b37', 'recado': 'pedido enviado ao PC de captura: o trecho chega em instantes'}
+Traceback (most recent call last):
+  File "C:\Users\EngenhariaGoogleMari\lecsor-pipeline-video\tests\test-069-o-cache-do-vizinho.py", line 276, in <module>
+    sys.exit(main())
+             ~~~~^^
+  File "C:\Users\EngenhariaGoogleMari\lecsor-pipeline-video\tests\test-069-o-cache-do-vizinho.py", line 163, in main
+    linha = ler(banco, "SELECT origem FROM hd_pedidos WHERE id=?", (pid_cache,))
+  File "C:\Users\EngenhariaGoogleMari\lecsor-pipeline-video\tests\test-069-o-cache-do-vizinho.py", line 81, in ler
+    return con.execute(sql, args).fetchall()
+           ~~~~~~~~~~~^^^^^^^^^^^
+sqlite3.OperationalError: no such column: origem
