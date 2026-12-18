@@ -351,7 +351,39 @@ def main() -> int:  # noqa: C901
                        "attachment" in (r.headers.get("content-disposition", "") or "").lower(),
                        f"disposicao={r.headers.get('content-disposition')!r}")
 
-        print("\n== 5. SEM ERRO DE JS NA TELA INTEIRA")
+        print("\n== 5. OS TRES ESTADOS DA FITA E O TEXTO DE VAZIO (T010/T013 da 069)")
+        rot = pag.evaluate("""() => {
+          const b = [...document.querySelectorAll('.ldd-intervalo button.pil')]
+                      .map(e => (e.textContent || '').trim());
+          const v = document.querySelector('.ldd-int-vazio');
+          return { pil: b, vazio: v ? (v.textContent || '').trim() : null };
+        }""")
+        print("     rotulos na fita com o trecho marcado: %r" % rot["pil"])
+        checar("a fita oferece 'assistir dali' (o assistir NAO guarda)",
+               any(x == 'assistir dali' for x in rot["pil"]), f"pil={rot['pil']}")
+        checar("a fita oferece 'guardar por 7 dias' (o guardar e' o unico que promove)",
+               any(x == 'guardar por 7 dias' for x in rot["pil"]), f"pil={rot['pil']}")
+        checar("a fita oferece 'baixar o trecho (N min)'",
+               any(x.startswith('baixar o trecho (') and x.endswith(' min)') for x in rot["pil"]),
+               f"pil={rot['pil']}")
+        checar("nenhum rotulo faz dois servicos (os tres rotulos sao distintos)",
+               len(set(rot["pil"])) == len(rot["pil"]), f"pil={rot['pil']}")
+        pag.evaluate("""() => {
+          const b = [...document.querySelectorAll('.ldd-intervalo button.pil')]
+                      .find(e => (e.textContent || '').trim() === 'limpar');
+          if (b) b.click();
+        }""")
+        pag.wait_for_timeout(600)
+        vz = pag.evaluate("""() => { const v = document.querySelector('.ldd-int-vazio');
+                                     return v ? (v.textContent || '').trim() : null; }""")
+        print("     texto de vazio, sem trecho marcado: %r" % vz)
+        checar("o vazio diz que assistir dali NAO guarda", 'assistir dali nao guarda' in (vz or ''),
+               f"vazio={vz!r}")
+        checar("o vazio diz o que e' (cache)", 'cache' in (vz or ''), f"vazio={vz!r}")
+        checar("o vazio diz o que guarda (7 dias) e o que baixa",
+               ('guarda por 7 dias' in (vz or '')) and ('baixa' in (vz or '')), f"vazio={vz!r}")
+
+        print("\n== 6. SEM ERRO DE JS NA TELA INTEIRA")
         checar("nenhum erro de JS", not erros, f"erros={erros[:3]}")
         nav.close()
     api.terminate()
