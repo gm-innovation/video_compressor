@@ -2249,13 +2249,31 @@ function pintaEstadoDoTrecho() {
   if (!P || !S.tocando) return;
   const t = S.tocando;
   const p = pedidoDoTrecho(t.camera_id, t.arquivo);
+  /* O TETO DO PEDIDO E' O DO SERVIDOR (10 min, o mesmo que fecha a linha como `sem_resposta`). */
+  const TETO_DO_PEDIDO_S = 600;
+  const t0 = (S.pedidoEm || {})[t.camera_id + '|' + t.arquivo];
+  const segEsperando = t0 ? Math.max(0, (Date.now() - t0) / 1000) : null;
+  const venceu = !p && segEsperando !== null && segEsperando > TETO_DO_PEDIDO_S;
   const pronto = p && p.estado === 'enviado';
   const parcial = (p && p.parcial_bytes) || 0;
   const temBytes = trechoTemBytes(p);
   P.caixa.classList.toggle('oculto', !temBytes);      // sem bytes não há o que mostrar (007)
   P.estado.classList.toggle('aviso', !!(p && p.estado === 'erro'));
   if (!p) {
-    P.estado.textContent = 'pedindo o trecho ao computador de captura…';
+    /* A ESPERA DIZ O QUE ESPERA (dono, 18/12/2026, verbatim: "posicionei a agulha na fita, e demora muito
+       o retorno, na verdade eu nem sei se esta realmente funcionando"). Medido no VPS no mesmo dia: os
+       ultimos 3 pedidos viraram `enviado` em 4, 5 e 6 s, e o servidor fecha o pedido vencido em 10 min
+       (`sem_resposta`). Aqui a tela mostra o tempo decorrido e o teto - e, passado o teto, para de
+       parecer que esta' so' demorando. */
+    if (segEsperando > TETO_DO_PEDIDO_S) {
+      P.estado.textContent = 'o computador de captura não respondeu em ' + Math.round(TETO_DO_PEDIDO_S / 60)
+        + ' min — o pedido venceu (' + textoDeEspera(segEsperando) + '). Peça de novo.';
+    } else {
+      P.estado.textContent = 'pedindo o trecho ao computador de captura…'
+        + (segEsperando === null ? '' : textoDeEspera(segEsperando))
+        + ' — os últimos pedidos responderam em poucos segundos; o pedido vence em '
+        + Math.round(TETO_DO_PEDIDO_S / 60) + ' min';
+    }
   } else if (p.estado === 'erro') {
     const velho = /SPS\/PPS/i.test(p.motivo || '');
     P.estado.textContent = velho
@@ -2286,7 +2304,7 @@ function pintaEstadoDoTrecho() {
   /* "pedir de novo" SÓ quando repetir pode dar outro resultado. Bloco sem SPS/PPS está perdido: insistir
      é mentir para o cliente (dono, 30/11/2026). */
   const perdido = p && p.estado === 'erro' && /SPS\/PPS/i.test(p.motivo || '');
-  if (p && (p.estado === 'sem_resposta' || (p.estado === 'erro' && !perdido))) {
+  if (venceu || (p && (p.estado === 'sem_resposta' || (p.estado === 'erro' && !perdido)))) {
     const r = document.createElement('button'); r.className = 'pil'; r.textContent = 'pedir de novo';
     r.addEventListener('click', () => pedirTrechoDoHd(t.camera_id, t.arquivo, null));
     P.acoes.appendChild(r);
@@ -3932,7 +3950,13 @@ async function pedirTrechoDoHd(cameraId, arquivo, botao, silencioso, origem) {
   const corpo = { camera_id: cameraId, arquivo };
   if (origem === 'cache') corpo.origem = 'cache';
   const r = await api('/api/hd/pedir', { method: 'POST', body: JSON.stringify(corpo) });
-  if (r.ok) { await carregarHd(); desenharTela(); return; }
+  if (r.ok) {
+    /* A MARCA DO PEDIDO FEITO (dono, 18/12/2026): o servidor responde 4-6 s depois e a lista de pedidos
+       pode demorar a trazer a chave; sem a marca, a tela ficava "pedindo" para sempre quando a linha do
+       pedido nao aparecia ou ja' tinha virado `enviado` fora da lista. */
+    (S.pedidoEm = S.pedidoEm || {})[cameraId + '|' + arquivo] = Date.now();
+    await carregarHd(); desenharTela(); return;
+  }
   if (botao) { botao.disabled = false; botao.textContent = 'pedir'; }
   /* A pré-busca dispara o pedido sozinha: um alerta ali seria um susto sem clique nenhum. */
   if (!silencioso) alert((r.corpo && r.corpo.erro) || 'não consegui pedir este trecho');
@@ -3959,10 +3983,21 @@ setInterval(async () => {
    abrindo o player está mais"). Com o player ABERTO e um pedido vivo (o trecho que o bordo está mandando, ou
    o próximo que já foi pedido), o catálogo se atualiza a cada 3 s — o vídeo abre sozinho assim que o pedido
    vira `enviado`, sem o cliente ter de sair e voltar na tela. O relógio de 15 s continua para o resto. */
+/* ESTA ESPERANDO ESTE TRECHO? (dono, 18/12/2026) - o pedido que o terra ainda nao devolveu na lista
+   (`S.hd.pedidos` sem a chave) tambem mantem a tela buscando, ate' o pedido aparecer ou o teto vencer;
+   era isto que faltava: o pedido fechou `enviado` em 4-6 s e a tela seguia "pedindo" para sempre. */
+function estaEsperandoOTrecho() {
+  const t = S.tocando;
+  if (!t) return false;
+  const t0 = (S.pedidoEm || {})[t.camera_id + '|' + t.arquivo];
+  if (!t0) return false;
+  if (pedidoDoTrecho(t.camera_id, t.arquivo)) return false;   // ja' apareceu
+  return (Date.now() - t0) < 600000;
+}
 setInterval(async () => {
   if (S.tela !== 'gravacoes' || !S.tocando) return;
   const vivos = (((S.hd || {}).pedidos) || []).some((p) => p.estado === 'pedido' || p.estado === 'pedindo');
-  if (!vivos) return;
+  if (!vivos && !estaEsperandoOTrecho()) return;
   await carregarHd();
   if (S.tela === 'gravacoes') desenharTela();
 }, 3000);

@@ -237,6 +237,33 @@ def main() -> int:  # noqa: C901
         pag.evaluate("() => { S.empresaDoHd = ''; S.embarcacoesSel = new Set(['bancada', 'beta-1']); }")
         pag.wait_for_timeout(400)
 
+        print("\n== 7. A ESPERA DIZ O QUE ESPERA (T003-T005 da 071)")
+        # Palavras do dono (18/12/2026, verbatim): "posicionei a agulha na fita, e demora muito o retorno,
+        # na verdade eu nem sei se esta realmente funcionando". A prova chama a FUNCAO de verdade do app
+        # com um PLAYER de mentira: sem pedido e com a marca do pedido feito (`S.pedidoEm`), o texto tem
+        # de trazer o tempo decorrido e o teto de 10 min; passado o teto, o aviso de vencido + "pedir de novo".
+        espera = pag.evaluate("""() => {
+            S.tocando = { camera_id: 'bancada|cam-1', arquivo: 'x.ts' };
+            PLAYER = { estado: document.createElement('div'), caixa: document.createElement('div'),
+                       acoes: document.createElement('div') };
+            S.pedidoEm = { 'bancada|cam-1|x.ts': Date.now() - 12000 };
+            pintaEstadoDoTrecho();
+            const novo = PLAYER.estado.textContent;
+            S.pedidoEm = { 'bancada|cam-1|x.ts': Date.now() - 700000 };
+            pintaEstadoDoTrecho();
+            const vencido = PLAYER.estado.textContent;
+            const botoes = [...PLAYER.acoes.querySelectorAll('button')].map(b => b.textContent);
+            const devolve = { novo: novo, vencido: vencido, botoes: botoes, vivo: estaEsperandoOTrecho() };
+            S.tocando = null; S.pedidoEm = {}; PLAYER = null;
+            return devolve;
+        }""")
+        checar("a espera diz o tempo decorrido e o teto (não parece travada)",
+               "pedindo o trecho" in espera["novo"] and "vence em 10 min" in espera["novo"]
+               and "há 12 s" in espera["novo"], f"texto={espera['novo']}")
+        checar("passado o teto, avisa que venceu e oferece pedir de novo",
+               "não respondeu em 10 min" in espera["vencido"] and "pedir de novo" in espera["botoes"],
+               f"texto={espera['vencido']} botoes={espera['botoes']}")
+
         checar("nenhum erro de pagina", not erros, f"erros={erros[:3]}")
         nav.close()
     api.terminate()

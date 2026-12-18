@@ -14,3 +14,5 @@
 
 ## Fechados nesta rodada (declarados)
 - **T-C1** — `d831917`: a empresa de UMA embarcação acende `S.embarcacoesSel` **e** `S.embarcacaoDoHd`; `main` + VPS (app.js 231.034 B). Falta a prova (T001/T002).
+- **T003–T005 (Fase 2, P0)** — **fechados em 18/12/2026** com prova: `app/app.js` ganhou `S.pedidoEm` (a marca do pedido feito), o teto de 10 min do servidor (`TETO_DO_PEDIDO_S`) e `estaEsperandoOTrecho()` (o pedido que o terra ainda não devolveu na lista mantém a tela buscando em vez de ficar "pedindo" para sempre); a espera mostra **tempo decorrido + teto** e, passado o teto, vira *"não respondeu em 10 min — peça de novo"* com o botão. Prova: bloco **7** de `tests/e2e-a-cascata-da-linha-do-tempo.py` (chama a função de verdade: `pintaEstadoDoTrecho` com `S.pedidoEm` de 12 s → "pedindo… há 12 s … vence em 10 min"; de 700 s → "não respondeu em 10 min" + "pedir de novo") — 15 checagens verdes.
+- **A causa medida do "pedindo" eterno** (18/12/2026): às 18:32:37 UTC o servidor já dava os 3 últimos pedidos como `enviado` (4, 5 e 6 s) e a tela seguia em "pedindo" — o poll só rodava com `estado === 'pedido'` na lista, e a chave do trecho não estava lá.
