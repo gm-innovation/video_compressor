@@ -117,6 +117,15 @@
       <button class="pil" id="hd-hoje" type="button">hoje</button>
       <!-- DE QUAL CAMERA (feature 010, F4): o bordo publica um catalogo por camera e o cliente escolhe
            a que quer ver. Aparece so' quando ha mais de uma - com uma so', a tela e' a de sempre. -->
+      <!-- A CASCATA DA GRADACAO (Fase 4 - dono, 18/12/2026, verbatim: "para linha do tempo precisa
+           selecionar empresa>embarcacao>camera/radar"): o NIVEL 1 e' a EMPRESA. As opcoes saem do que o
+           payload ja' traz por embarcacao (`empresa_nome`, medido em ground/api.py:5748 e :5786). -->
+      <span class="grupo-hd" id="hd-empresa-caixa">
+        <span class="rotulo-hd">empresa</span>
+        <select class="pil" id="hd-empresa" title="De qual empresa &eacute; a grava&ccedil;&atilde;o">
+          <option value="">escolha a empresa</option>
+        </select>
+      </span>
       <span class="grupo-hd" id="hd-camera-caixa" hidden>
         <span class="rotulo-hd">câmera</span>
         <select class="pil" id="hd-camera" title="De qual câmera é a gravação"></select>

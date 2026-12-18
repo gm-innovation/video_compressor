@@ -931,7 +931,10 @@ function catalogosDaCamera(catalogos, escolhida) {
 
 /* O CATÁLOGO DA VEZ: o que a fita, o acervo do dia e o resumo usam. */
 function catalogosDoHd() {
-  return catalogosDaCamera((S.hd || {}).catalogos, S.cameraDoHd);
+  const cat = (S.hd || {}).catalogos || [];
+  /* NIVEL 2 da cascata (Fase 4): o acervo da vez e' o da EMBARCACAO escolhida, dentro da EMPRESA
+     escolhida (`daEmbarcacaoEscolhida`). Sem etiqueta confiavel no payload, vale o recorte do servidor. */
+  return catalogosDaCamera(daEmbarcacaoEscolhida(cat), S.cameraDoHd);
 }
 
 /* O NOME DE VERDADE DA CÂMERA (037 — dono, 09/12/2026, com o print do seletor dizendo
@@ -948,6 +951,10 @@ function nomeDoCatalogo(tipo) {
 /* O SELETOR DE CÂMERA: só existe quando o bordo publica mais de um TIPO (com um só, a tela é a de sempre).
    Feature 012, item 1 (dono, 02/12/2026): mostra o NOME do catálogo, não o tipo cru. */
 function preencherSeletorDeCamera() {
+  /* A CASCATA ANDA DE CIMA PARA BAIXO (Fase 4): primeiro a EMPRESA (nivel 1), depois a EMBARCACAO
+     (nivel 2, que vem do seletor do cliente ou da arvore do observador) e por ultimo a CAMERA/RADAR
+     (nivel 3). Esta funcao e' chamada no desenho da tela, entao o nivel 1 se preenche aqui. */
+  preencherSeletorDeEmpresa();
   const caixa = $('hd-camera-caixa'), sel = $('hd-camera');
   if (!caixa || !sel) return;
   /* O OBSERVADOR SO' VE' RADAR DE OLEO E FLIR (dono, 10/12/2026): a camera comum NAO entra no seletor,
@@ -955,7 +962,10 @@ function preencherSeletorDeCamera() {
      SERVIDOR (que ja' nao manda o catalogo dela, `catalogo_do_observador`); esta e' a segunda, na tela. */
   const cat = ((S.hd || {}).catalogos || [])
     .filter((c) => S.papel !== 'observador' || ['radar', 'flir'].includes(chaveDaCamera(c)));
-  const chaves = camerasDoCatalogo(cat);
+  /* NIVEL 3: a camera/radar e' escolha DENTRO da embarcacao (nivel 2), dentro da EMPRESA (nivel 1) —
+     a lista do seletor e' a do escopo escolhido, nunca a de outra embarcacao. */
+  const catDaVez = daEmbarcacaoEscolhida(cat);
+  const chaves = camerasDoCatalogo(catDaVez);
   /* A CAMERA E' UMA ESCOLHA DENTRO DA EMBARCACAO (dono, 18/12/2026, verbatim: "se esta' marcado todas as
      embarcacoes, nao tem porque escolher a camera, so' escolhe camera se escolher embarcacao antes").
      Sem embarcacao escolhida (escopo = todas), o seletor SOME e o acervo vale INTEIRO: `S.cameraDoHd`
@@ -964,7 +974,7 @@ function preencherSeletorDeCamera() {
      "2. todas as cameras". Vale para a aba "Gravado do HD"; a "Linha do tempo" tem regra propria
      (a cascata empresa > embarcacao > camera/radar, Fase 4 do plano). */
   const escopoDaVez = embarcacoesDoHd();
-  S.cameraDoHd = escopoDaVez ? cameraDoHd(cat, S.cameraDoHd) : '';
+  S.cameraDoHd = escopoDaVez ? cameraDoHd(catDaVez, S.cameraDoHd) : '';
   /* O SELETOR FICA À VISTA (dono, 02/12/2026, componente 1 dos recortes do mockup: "onde estão esses
      componentes?"). Antes ele só aparecia com 2+ tipos publicados e ficava escondido com um só — o cliente
      não sabia de QUAL câmera era a gravação. R-C03: ele vale só para o que vem do HD. */
@@ -1253,6 +1263,22 @@ function desenharLinhaDoDia() {
   ligarTrilha();
   const hoje = partesLocais(new Date()).data;
   const dia = (($('hd-de-data') || {}).value || '').slice(0, 10) || hoje;
+  /* A ESCOLHA COMPLETA E' OBRIGATORIA NA "LINHA DO TEMPO" (dono, 18/12/2026, verbatim: "para linha do
+     tempo precisa selecionar empresa>embarcacao>camera/radar"). Sem embarcacao escolhida (o escopo em
+     "todas") ou sem camera/radar, a fita NAO desenha nada e o vazio diz o que falta escolher — nada de
+     costurar embarcacoes diferentes (o defeito que a rodada 054 corrigiu). A aba "Gravado do HD" tem regra
+     propria (Fase 1: sem embarcacao o seletor de camera some e o acervo vale inteiro). */
+  const escopoDaVez = embarcacaoEscolhida();
+  const faltaEscolher = !escopoDaVez
+    ? 'escolha a embarcacao (e a camera/radar) para ver a linha do tempo'
+    : (!S.cameraDoHd ? 'escolha a camera/radar para ver a linha do tempo' : '');
+  if (faltaEscolher) {
+    const conta = $('ldd-conta');
+    if (conta) conta.textContent = faltaEscolher;
+    S.blocosDoDia = [];
+    S.selecao = null;
+    return;
+  }
   const blocos = blocosDoDia(dia);
   S.blocosDoDia = blocos;
 
@@ -3644,6 +3670,19 @@ if (seletorCamera) seletorCamera.addEventListener('change', () => {
   mostrarTrabalhando('mostrando a gravação de ' + rotulo + (fechou ? ' — o trecho anterior fechou' : '') + '…');
 });
 
+/* O NIVEL 1 DA CASCATA (Fase 4 - dono, 18/12/2026: "para linha do tempo precisa selecionar
+   empresa>embarcacao>camera/radar"): trocar a EMPRESA zera a embarcacao e a camera/radar - a cascata
+   desce, nunca fica com escolha de uma empresa anterior. E' a prova que o dono pediu: trocar a empresa
+   e ver as embarcacoes E as cameras trocarem. */
+const seletorEmpresa = $('hd-empresa');
+if (seletorEmpresa) seletorEmpresa.addEventListener('change', () => {
+  S.empresaDoHd = seletorEmpresa.value;
+  S.embarcacaoDoHd = ''; S.cameraDoHd = '';
+  S.cursor = null; S.selecao = null;
+  desenharTela();
+  mostrarTrabalhando('mostrando as gravações de ' + (S.empresaDoHd || 'todas as empresas') + '…');
+});
+
 /* AS ABAS (feature 012, item 5 — dono, 02/12/2026): ao clicar numa aba, troca o estado e redesenha.
    SAIR DA "LINHA DO TEMPO" FECHA O TRECHO (prova 015, 02/12/2026): com um trecho aberto, a janela do player
    ficava por cima das listas e o clique nas abas "Gravado do HD"/"Gravado ao Vivo" não mostrava lista nenhuma
@@ -3660,8 +3699,102 @@ document.querySelectorAll('#grav-abas [data-aba]').forEach((b) => b.addEventList
    observador escolhe na ÁRVORE do menu (`S.embarcacaoDoHd`); o cliente, no seletor do cabeçalho. '' =
    todas — o comportamento de sempre. */
 function embarcacoesDoHd() {
+  const esc = (S.papel === 'observador') ? (S.embarcacaoDoHd || '') : (embarcacoesDaConsulta() || '');
+  if (!esc) return '';
+  /* NIVEL 2 DENTRO DO NIVEL 1: a embarcacao so' vale se for da EMPRESA escolhida. Trocar a empresa zera
+     a embarcacao e a camera (o handler do `#hd-empresa` faz isso), e esta checagem garante que uma
+     escolha antiga nao sobreviva a troca. */
+  const e = ((S.hd || {}).embarcacoes || []).find((x) => String(x.id) === String(esc));
+  if (e && S.empresaDoHd && String(e.empresa_nome || '') !== String(S.empresaDoHd)) return '';
+  return esc;
+}
+
+/* A EMBARCACAO DA VEZ (nivel 2), VALENDO PARA OS DOIS PAPEIS: o observador escolhe na arvore
+   (`S.embarcacaoDoHd`); o cliente, no seletor do cabecalho (`embarcacoesDaConsulta()`). Uma so'
+   embarcacao = a da vez; varias marcadas (lista `a,b`) = sem filtro por embarcacao, porque o servidor
+   ja' recortou o payload por elas. */
+function embarcacaoDaVez() {
   if (S.papel === 'observador') return S.embarcacaoDoHd || '';
-  return embarcacoesDaConsulta() || '';
+  const c = embarcacoesDaConsulta() || '';
+  return c.includes(',') ? '' : c;
+}
+
+/* A EMBARCACAO DA VEZ JA' PASSADA PELO NIVEL 1: se a escolha do nivel 2 nao e' da EMPRESA escolhida
+   (o caso da troca de empresa, quando a embarcacao antiga ainda esta' marcada), ela nao vale - a cascata
+   desce e a tela espera a escolha nova. */
+function embarcacaoEscolhida() {
+  const id = embarcacaoDaVez();
+  if (!id) return '';
+  const e = ((S.hd || {}).embarcacoes || []).find((x) => String(x.id) === String(id));
+  if (e && S.empresaDoHd && String(e.empresa_nome || '') !== String(S.empresaDoHd)) return '';
+  return id;
+}
+
+/* O ACERVO DE UMA EMBARCACAO (nivel 2 na pratica): o payload de hoje etiqueta o catalogo por
+   `embarcacao_nome` (a rota do HD grava `cat["embarcacao_nome"] = e["nome"]`), e pode vir tambem o
+   `embarcacao_id`. Tenta pelo id; se o payload nao trouxer id nenhum, casa pelo NOME da embarcacao
+   escolhida. Sem etiqueta confiavel, vale o recorte que o servidor ja' mandou - nunca zera a tela. */
+function daEmbarcacaoEscolhida(cat) {
+  /* NIVEL 1: com a EMPRESA escolhida, o acervo e' o das embarcacoes DELA - as outras empresas saem da
+     tela, inclusive a camera da embarcacao antiga que ficou marcada na troca. */
+  let fora = cat;
+  if (S.empresaDoHd) {
+    const daCasa = embarcacoesDaEmpresa();
+    const ids = new Set(daCasa.map((e) => String(e.id)));
+    const nomes = new Set(daCasa.map((e) => String(e.nome || '')));
+    const casa = (c) => ids.has(String(c.embarcacao_id || '')) || nomes.has(String(c.embarcacao_nome || ''));
+    if (cat.some(casa)) fora = cat.filter(casa);
+  }
+  /* NIVEL 2: a EMBARCACAO escolhida (ja' validada pela empresa). */
+  const id = embarcacaoEscolhida();
+  if (!id) return fora;
+  const porId = fora.filter((c) => String(c.embarcacao_id || '') === String(id));
+  if (porId.length) return porId;
+  const e = ((S.hd || {}).embarcacoes || []).find((x) => String(x.id) === String(id));
+  const nome = e ? String(e.nome || '') : '';
+  if (nome) {
+    const porNome = fora.filter((c) => String(c.embarcacao_nome || '') === nome);
+    if (porNome.length) return porNome;
+  }
+  return fora;
+}
+
+/* AS EMPRESAS DO HD (Fase 4, nivel 1): os nomes saem das embarcacoes que o payload ja' traz, cada uma
+   com `empresa_nome` (medido: ground/api.py:5748 no observador e :5786 no cliente). Ordem alfabetica. */
+function empresasDoHd() {
+  const nomes = [];
+  for (const e of ((S.hd || {}).embarcacoes || [])) {
+    const n = String(e.empresa_nome || '');
+    if (!nomes.includes(n)) nomes.push(n);
+  }
+  return nomes.sort((x, y) => x.localeCompare(y));
+}
+
+/* AS EMBARCACOES DA EMPRESA ESCOLHIDA (nivel 2): e' o que a arvore do observador mostra. Sem empresa
+   escolhida, devolve todas (a tela de sempre). */
+function embarcacoesDaEmpresa() {
+  const emp = S.empresaDoHd || '';
+  const todas = (S.hd || {}).embarcacoes || [];
+  return emp ? todas.filter((e) => String(e.empresa_nome || '') === emp) : todas;
+}
+
+/* O NIVEL 1 NA TELA: o seletor de EMPRESA. A escolha nao pode apontar para empresa que sumiu do payload
+   (troca de papel/dia): cai para '' e a cascata reinicia pelo topo. */
+function preencherSeletorDeEmpresa() {
+  if (S.empresaDoHd == null) S.empresaDoHd = '';
+  const sel = $('hd-empresa'); if (!sel) return;
+  const nomes = empresasDoHd();
+  if (S.empresaDoHd && !nomes.includes(S.empresaDoHd)) { S.empresaDoHd = ''; S.embarcacaoDoHd = ''; S.cameraDoHd = ''; }
+  sel.innerHTML = '';
+  const vazia = document.createElement('option');
+  vazia.value = ''; vazia.textContent = 'escolha a empresa';
+  sel.appendChild(vazia);
+  for (const n of nomes) {
+    const o = document.createElement('option');
+    o.value = n; o.textContent = n || 'Sem empresa';
+    if (n === S.empresaDoHd) o.selected = true;
+    sel.appendChild(o);
+  }
 }
 
 function nomeDaEmbarcacaoDoHd() {
@@ -3682,7 +3815,9 @@ function desenharArvoreDeGravacoes() {
      empresas, abre os links das embarcações daquela empresa"). Duas regras dele:
        - a árvore é DA TELA DE GRAVAÇÕES: fora dela (o Radar ao vivo) o menu não a mostra;
        - a empresa é um SUBLINK QUE ABRE: as embarcações dela só aparecem depois do clique. */
-  const ems = (S.hd || {}).embarcacoes || [];
+  /* A ARVORE E' A CASCATA NA TELA DO OBSERVADOR: com a EMPRESA escolhida no nivel 1, so' o grupo dela
+     aparece (a embarcacao do nivel 2 sai daqui). Sem empresa escolhida, a arvore inteira - como era. */
+  const ems = embarcacoesDaEmpresa();
   const mostra = S.papel === 'observador' && S.tela === 'gravacoes' && ems.length > 0;
   cx.classList.toggle('oculto', !mostra);
   if (!mostra) { limpar(cx); return; }
