@@ -1,0 +1,291 @@
+"""Lista de lados terra e diretorio de resolucao (feature 070, dono 21/12/2026).
+
+O endereco do terra deixa de ser texto livre com vazio= VPS silencioso: terra e' ENTIDADE
+(nome, tipo, endereco que pode nascer pendente, estado, credencial propria) e empresa/
+embarcacao apontam para um item da lista. O token amarra bordo<->terra por IDENTIDADE;
+o diretorio (na VPS atual) so' traduz identidade em endereco, nunca carrega video.
+
+Este modulo e' o miolo testavel sem HTTP: schema/migracao, CRUD, anuncio autenticado,
+resolucao autenticada e a declaracao do caminho em uso. Quem expoe rotas e audita e'
+`ground/api.py`; quem resolve no bordo e' `ground/licenca.py`.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+import secrets
+import sqlite3
+
+TIPOS = ("vps", "fisico")
+ESTADOS = ("pendente", "anunciado", "ativo")
+ID_VPS_PRINCIPAL = "vps-principal"
+NOME_VPS_PRINCIPAL = "VPS principal"
+
+
+def _slug(texto: str) -> str:
+    s = re.sub(r"[^a-z0-9]+", "-", str(texto or "").strip().lower()).strip("-")
+    return s[:48] or "terra"
+
+
+def _hash_credencial(credencial: str) -> str:
+    return hashlib.sha256(str(credencial or "").encode("utf-8")).hexdigest()
+
+
+def endereco_valido(endereco: str) -> bool:
+    e = str(endereco or "").strip()
+    return not e or e.startswith(("http://", "https://"))
+
+
+def garantir_schema(c: sqlite3.Connection) -> None:
+    """Cria a entidade terra e as colunas de vinculo. Idempotente; instalacao que atualiza
+    ganha tudo aqui, sem passo manual. NAO migra dados (isso e' `migrar`, com relatorio)."""
+    c.execute("""CREATE TABLE IF NOT EXISTS terras (
+        id TEXT PRIMARY KEY, nome TEXT NOT NULL, tipo TEXT NOT NULL DEFAULT 'fisico',
+        endereco TEXT NOT NULL DEFAULT '', estado TEXT NOT NULL DEFAULT 'pendente',
+        credencial_hash TEXT NOT NULL DEFAULT '', porta_liberada INTEGER NOT NULL DEFAULT 0,
+        caminho TEXT NOT NULL DEFAULT 'pendente', criado_em TEXT NOT NULL DEFAULT '',
+        anunciado_em TEXT NOT NULL DEFAULT '')""")
+    c.execute("""CREATE TABLE IF NOT EXISTS terras_migracao (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, em TEXT NOT NULL DEFAULT '',
+        relatorio TEXT NOT NULL DEFAULT '{}')""")
+    c.execute("""CREATE TABLE IF NOT EXISTS diretorio_eventos (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, em TEXT NOT NULL DEFAULT '',
+        evento TEXT NOT NULL, terra_id TEXT NOT NULL DEFAULT '',
+        embarcacao_id TEXT NOT NULL DEFAULT '', detalhe TEXT NOT NULL DEFAULT '')""")
+    for tabela in ("clientes", "embarcacoes"):
+        colunas = {r[1] for r in c.execute(f"PRAGMA table_info({tabela})")}
+        if colunas and "terra_id" not in colunas:
+            c.execute(f"ALTER TABLE {tabela} ADD COLUMN terra_id TEXT DEFAULT ''")
+
+
+def _publico(linha) -> dict:
+    d = dict(linha)
+    d.pop("credencial_hash", None)
+    d["porta_liberada"] = bool(d.get("porta_liberada"))
+    d["endereco_pendente"] = not str(d.get("endereco") or "").strip()
+    return d
+
+
+def listar(c: sqlite3.Connection) -> list[dict]:
+    garantir_schema(c)
+    return [_publico(r) for r in c.execute("SELECT * FROM terras ORDER BY nome")]
+
+
+def obter(c: sqlite3.Connection, terra_id: str) -> dict | None:
+    garantir_schema(c)
+    r = c.execute("SELECT * FROM terras WHERE id=?", (str(terra_id or "").strip(),)).fetchone()
+    return _publico(r) if r else None
+
+
+def criar(c: sqlite3.Connection, nome: str, tipo: str = "fisico", endereco: str = "",
+          porta_liberada: bool = False, terra_id: str = "", em: str = "") -> dict:
+    """Cria um terra na lista. Endereco pode nascer pendente ('' = pendente VISIVEL, nunca VPS).
+    A credencial nasce aqui e e' devolvida UMA vez; no banco fica so' o hash."""
+    garantir_schema(c)
+    nome = str(nome or "").strip()
+    if not nome:
+        return {"ok": False, "erro": "nome do terra é obrigatório"}
+    tipo = str(tipo or "fisico").strip().lower()
+    if tipo not in TIPOS:
+        return {"ok": False, "erro": f"tipo tem que ser um de {TIPOS}"}
+    endereco = str(endereco or "").strip().rstrip("/")
+    if not endereco_valido(endereco):
+        return {"ok": False, "erro": "endereço tem que começar com http:// ou https://"}
+    tid = _slug(terra_id or nome)
+    if c.execute("SELECT 1 FROM terras WHERE id=?", (tid,)).fetchone():
+        return {"ok": False, "erro": f"já existe um terra com id '{tid}'"}
+    credencial = secrets.token_urlsafe(24)
+    estado = "ativo" if endereco else "pendente"
+    caminho = ("direto (porta liberada)" if porta_liberada and endereco
+               else "direto" if endereco else "pendente")
+    c.execute("""INSERT INTO terras (id,nome,tipo,endereco,estado,credencial_hash,porta_liberada,
+                 caminho,criado_em) VALUES (?,?,?,?,?,?,?,?,?)""",
+              (tid, nome, tipo, endereco, estado, _hash_credencial(credencial),
+               1 if porta_liberada else 0, caminho, em))
+    terra = obter(c, tid)
+    terra["credencial"] = credencial
+    return {"ok": True, "terra": terra}
+
+
+def editar(c: sqlite3.Connection, terra_id: str, dados: dict) -> dict:
+    garantir_schema(c)
+    atual = obter(c, terra_id)
+    if not atual:
+        return {"ok": False, "erro": "terra não encontrado"}
+    campos = {}
+    if "nome" in dados and str(dados["nome"]).strip():
+        campos["nome"] = str(dados["nome"]).strip()
+    if "tipo" in dados:
+        if str(dados["tipo"]).strip().lower() not in TIPOS:
+            return {"ok": False, "erro": f"tipo tem que ser um de {TIPOS}"}
+        campos["tipo"] = str(dados["tipo"]).strip().lower()
+    if "endereco" in dados:
+        endereco = str(dados["endereco"] or "").strip().rstrip("/")
+        if not endereco_valido(endereco):
+            return {"ok": False, "erro": "endereço tem que começar com http:// ou https://"}
+        campos["endereco"] = endereco
+        campos["estado"] = "ativo" if endereco else "pendente"
+    if "porta_liberada" in dados:
+        campos["porta_liberada"] = 1 if dados["porta_liberada"] else 0
+    if campos:
+        endereco = campos.get("endereco", atual["endereco"])
+        porta = campos.get("porta_liberada", 1 if atual["porta_liberada"] else 0)
+        campos["caminho"] = ("direto (porta liberada)" if porta and endereco
+                             else "direto" if endereco else "pendente")
+        sets = ",".join(f"{k}=?" for k in campos)
+        c.execute(f"UPDATE terras SET {sets} WHERE id=?", (*campos.values(), atual["id"]))
+    return {"ok": True, "terra": obter(c, atual["id"])}
+
+
+def terra_da_embarcacao(c: sqlite3.Connection, embarcacao_id: str) -> dict | None:
+    """O terra EFETIVO: o da embarcacao, senao o padrao da empresa, senao None (pendente)."""
+    garantir_schema(c)
+    linha = c.execute("""SELECT e.terra_id AS da_emb, cl.terra_id AS da_emp,
+                                e.terra_url AS url_emb, cl.terra_url AS url_emp
+                         FROM embarcacoes e LEFT JOIN clientes cl ON cl.id=e.cliente_id
+                         WHERE e.id=?""", (str(embarcacao_id or "").strip(),)).fetchone()
+    if not linha:
+        return None
+    if str(linha[0] or "").strip():
+        return obter(c, str(linha[0]).strip())
+    # legado nao migrado/vinculado: endereco proprio da embarcacao vence o da empresa (045)
+    if str(linha[2] or "").strip():
+        tid = terra_para_url_legada(c, linha[2], f"Terra de {embarcacao_id}")
+        if tid:
+            c.execute("UPDATE embarcacoes SET terra_id=? WHERE id=?", (tid, embarcacao_id))
+            return obter(c, tid)
+    tid = str(linha[1] or "").strip()
+    if tid:
+        return obter(c, tid)
+    if str(linha[3] or "").strip():
+        tid = terra_para_url_legada(c, linha[3], "Terra da empresa")
+        return obter(c, tid) if tid else None
+    return None
+
+
+def registrar_evento(c: sqlite3.Connection, evento: str, terra_id: str = "",
+                     embarcacao_id: str = "", detalhe: str = "", em: str = "") -> None:
+    garantir_schema(c)
+    c.execute("""INSERT INTO diretorio_eventos (em,evento,terra_id,embarcacao_id,detalhe)
+                 VALUES (?,?,?,?,?)""", (em, evento, terra_id, embarcacao_id, detalhe[:300]))
+
+
+def migrar(c: sqlite3.Connection, endereco_instalacao: str = "", em: str = "") -> dict:
+    """T002/Q3: terra_url existente vira item da lista; sem endereco aponta EXPLICITAMENTE
+    para "VPS principal" (comportamento preservado, omissao silenciosa acaba). Idempotente:
+    quem ja' tem terra_id nao e' tocado. Devolve e guarda o relatorio do migrado."""
+    garantir_schema(c)
+    instalacao = str(endereco_instalacao or "").strip().rstrip("/")
+    relatorio = {"empresas": [], "embarcacoes": [], "terras_criados": []}
+
+    def terra_para_url(url: str, nome_sugerido: str) -> str:
+        url = str(url or "").strip().rstrip("/")
+        if not url:
+            if not obter(c, ID_VPS_PRINCIPAL):
+                r = criar(c, NOME_VPS_PRINCIPAL, "vps", instalacao, terra_id=ID_VPS_PRINCIPAL, em=em)
+                if r["ok"]:
+                    relatorio["terras_criados"].append(ID_VPS_PRINCIPAL)
+            return ID_VPS_PRINCIPAL
+        for t in listar(c):
+            if t["endereco"] == url:
+                return t["id"]
+        r = criar(c, nome_sugerido or url, "vps" if url == instalacao else "fisico", url, em=em)
+        if r["ok"]:
+            relatorio["terras_criados"].append(r["terra"]["id"])
+            return r["terra"]["id"]
+        return ID_VPS_PRINCIPAL
+
+    for cl in c.execute("SELECT id,nome,terra_url,terra_id FROM clientes").fetchall():
+        if str(cl[3] or "").strip():
+            continue
+        tid = terra_para_url(cl[2], f"Terra de {cl[1]}" if cl[2] else "")
+        c.execute("UPDATE clientes SET terra_id=? WHERE id=?", (tid, cl[0]))
+        relatorio["empresas"].append({"id": cl[0], "terra_url_antes": cl[2] or "", "terra_id": tid})
+    for emb in c.execute("SELECT id,nome,terra_url,terra_id,cliente_id FROM embarcacoes").fetchall():
+        if str(emb[3] or "").strip():
+            continue
+        if str(emb[2] or "").strip():
+            tid = terra_para_url(emb[2], f"Terra de {emb[1]}")
+        else:
+            # sem endereco proprio: herda o da empresa (regra 045) em vez de duplicar vinculo
+            emp = c.execute("SELECT terra_id FROM clientes WHERE id=?", (emb[4],)).fetchone()
+            tid = str(emp[0]).strip() if emp and str(emp[0] or "").strip() else terra_para_url("", "")
+            if emp and str(emp[0] or "").strip():
+                c.execute("UPDATE embarcacoes SET terra_id=? WHERE id=?", (tid, emb[0]))
+                relatorio["embarcacoes"].append({"id": emb[0], "terra_url_antes": "",
+                                                "terra_id": tid, "via": "empresa"})
+                continue
+        c.execute("UPDATE embarcacoes SET terra_id=? WHERE id=?", (tid, emb[0]))
+        relatorio["embarcacoes"].append({"id": emb[0], "terra_url_antes": emb[2] or "",
+                                        "terra_id": tid})
+    if relatorio["empresas"] or relatorio["embarcacoes"] or relatorio["terras_criados"]:
+        c.execute("INSERT INTO terras_migracao (em,relatorio) VALUES (?,?)",
+                  (em, json.dumps(relatorio, ensure_ascii=False)))
+    return relatorio
+
+
+def ultimo_relatorio_migracao(c: sqlite3.Connection) -> dict:
+    garantir_schema(c)
+    r = c.execute("SELECT relatorio FROM terras_migracao ORDER BY id DESC LIMIT 1").fetchone()
+    try:
+        return json.loads(r[0]) if r else {}
+    except Exception:  # noqa: BLE001
+        return {}
+
+
+def terra_para_url_legada(c: sqlite3.Connection, url: str, nome_sugerido: str = "",
+                          em: str = "") -> str:
+    """Ponte de compatibilidade: quem ainda escreve terra_url (API legada/testes) ganha o
+    item correspondente na lista e o vinculo — a lista continua sendo a fonte da verdade."""
+    url = str(url or "").strip().rstrip("/")
+    if not url:
+        return ""
+    for t in listar(c):
+        if t["endereco"] == url:
+            return t["id"]
+    r = criar(c, nome_sugerido or url, "fisico", url, em=em)
+    return r["terra"]["id"] if r["ok"] else ""
+
+
+def anunciar(c: sqlite3.Connection, terra_id: str, credencial: str, endereco: str,
+             porta_liberada: bool = False, em: str = "") -> dict:
+    """T010: o terra fisico se anuncia ao ligar. Autenticado pela credencial dele;
+    credencial errada nao revela nem altera nada."""
+    garantir_schema(c)
+    linha = c.execute("SELECT * FROM terras WHERE id=?", (str(terra_id or "").strip(),)).fetchone()
+    if not linha or not secrets.compare_digest(
+            str(linha["credencial_hash"] or ""), _hash_credencial(credencial)):
+        registrar_evento(c, "anuncio_recusado", str(terra_id or ""), "", "credencial invalida", em)
+        return {"ok": False, "erro": "credencial do terra inválida"}
+    endereco = str(endereco or "").strip().rstrip("/")
+    if not endereco or not endereco_valido(endereco):
+        return {"ok": False, "erro": "endereço anunciado tem que começar com http:// ou https://"}
+    porta = 1 if porta_liberada else int(linha["porta_liberada"] or 0)
+    caminho = "direto (porta liberada)" if porta else "direto"
+    c.execute("""UPDATE terras SET endereco=?, estado='anunciado', porta_liberada=?, caminho=?,
+                 anunciado_em=? WHERE id=?""", (endereco, porta, caminho, em, linha["id"]))
+    registrar_evento(c, "anuncio", linha["id"], "", endereco, em)
+    return {"ok": True, "terra": obter(c, linha["id"])}
+
+
+def resolver(c: sqlite3.Connection, chave: str, em: str = "") -> dict:
+    """T011: o bordo apresenta a chave e pergunta onde esta' o terra DELE. Responde so' o
+    terra amarrado a'quela embarcacao, ou pendente — nunca o de outra."""
+    garantir_schema(c)
+    lic = c.execute("SELECT embarcacao_id FROM licencas WHERE chave=?",
+                    (str(chave or "").strip(),)).fetchone()
+    if not lic:
+        registrar_evento(c, "resolucao_recusada", "", "", "chave desconhecida", em)
+        return {"ok": False, "erro": "chave não encontrada"}
+    emb = str(lic[0])
+    terra = terra_da_embarcacao(c, emb)
+    if terra is None or not str(terra.get("endereco") or "").strip():
+        registrar_evento(c, "resolucao_pendente", (terra or {}).get("id", ""), emb, "", em)
+        return {"ok": True, "estado": "pendente", "embarcacao_id": emb,
+                "terra_id": (terra or {}).get("id", ""), "endereco": "",
+                "caminho": "pendente"}
+    registrar_evento(c, "resolucao", terra["id"], emb, terra["endereco"], em)
+    return {"ok": True, "estado": terra["estado"], "embarcacao_id": emb,
+            "terra_id": terra["id"], "endereco": terra["endereco"],
+            "caminho": terra.get("caminho") or "direto"}
