@@ -102,15 +102,20 @@ def _conferencia(corpo: str) -> str:
     return hashlib.sha256(corpo.encode("utf-8")).hexdigest()[:8]
 
 
-def gerar_token(chave: str, endereco: str, embarcacao_id: str = "") -> str:
-    """A chave COM o endereco do lado terra daquela embarcacao — o que o admin copia e o bordo cola."""
+def gerar_token(chave: str, endereco: str, embarcacao_id: str = "", cliente_id: str = "",
+                terra_id: str = "", diretorio: str = "") -> str:
+    """A chave COM a identidade (070): empresa, embarcacao e QUAL terra e' o dela, independente
+    de endereco — gerar com endereco pendente e' permitido, o bordo resolve no diretorio.
+    Sem endereco e sem identidade, devolve a chave de sempre (instalacao antiga nao quebra)."""
     canonica = normalizar(chave)
     if not canonica:
         return ""
     alvo = str(endereco or "").strip().rstrip("/")
-    if not alvo:
+    if not alvo and not str(terra_id or "").strip():
         return canonica
-    payload = {"b": str(embarcacao_id or "").strip(), "e": alvo, "k": canonica}
+    payload = {"b": str(embarcacao_id or "").strip(), "e": alvo, "k": canonica,
+               "c": str(cliente_id or "").strip(), "t": str(terra_id or "").strip(),
+               "d": str(diretorio or "").strip().rstrip("/")}
     corpo = json.dumps(payload, separators=(",", ":"), sort_keys=True, ensure_ascii=False)
     b64 = base64.urlsafe_b64encode(corpo.encode("utf-8")).decode("ascii").rstrip("=")
     return f"{PREFIXO}-{b64}-{_conferencia(b64)}"
@@ -137,7 +142,10 @@ def ler_token(texto: str) -> dict:
     if not chave:
         return {}
     return {"chave": chave, "endereco": str(dados.get("e", "")).strip().rstrip("/"),
-            "embarcacao_id": str(dados.get("b", "")).strip()}
+            "embarcacao_id": str(dados.get("b", "")).strip(),
+            "cliente_id": str(dados.get("c", "")).strip(),
+            "terra_id": str(dados.get("t", "")).strip(),
+            "diretorio": str(dados.get("d", "")).strip().rstrip("/")}
 
 
 def endereco_do_terra(texto: str = "") -> str:
@@ -199,6 +207,9 @@ def ler() -> dict:
         dados["chave"] = do_token["chave"]
         if do_token.get("endereco"):
             dados["endereco"] = do_token["endereco"]
+        for campo in ("embarcacao_id", "cliente_id", "terra_id", "diretorio"):
+            if do_token.get(campo):
+                dados[campo] = do_token[campo]
         return dados
     if not normalizar(dados.get("chave", "")):
         return {}
@@ -215,8 +226,9 @@ def gravar(dados: dict) -> dict:
         guardado["chave"] = do_token["chave"]
         if do_token.get("endereco") and not guardado.get("endereco"):
             guardado["endereco"] = do_token["endereco"]
-        if do_token.get("embarcacao_id") and not guardado.get("embarcacao_id"):
-            guardado["embarcacao_id"] = do_token["embarcacao_id"]
+        for campo in ("embarcacao_id", "cliente_id", "terra_id", "diretorio"):
+            if do_token.get(campo) and not guardado.get(campo):
+                guardado[campo] = do_token[campo]
     elif guardado.get("chave"):
         guardado["chave"] = normalizar(guardado["chave"])
     arquivo.parent.mkdir(parents=True, exist_ok=True)
@@ -317,7 +329,8 @@ def resumo() -> dict:
             "cliente_id": lic.get("cliente_id", ""), "cliente_nome": lic.get("cliente_nome", ""),
             "validade_tipo": lic.get("validade_tipo", "indeterminada"),
             "validade_em": lic.get("validade_em", ""),
-            "endereco": lic.get("endereco", ""),
+            "endereco": lic.get("endereco", ""), "terra_id": lic.get("terra_id", ""),
+            "diretorio": lic.get("diretorio", ""),
             "maquina": lic.get("maquina", "") or maquina(),
             "ativada_em": lic.get("ativada_em", ""), "origem": lic.get("origem", "terra"),
             **st}
@@ -336,6 +349,11 @@ def base_do_terra(destino: str = "") -> str:
     da_chave = endereco_do_terra()
     if da_chave:
         return da_chave
+    # 070: endereco pendente resolve no diretorio (cache guarda o ultimo valido)
+    if ler().get("diretorio"):
+        resolvido = resolver_terra()
+        if resolvido.get("endereco"):
+            return resolvido["endereco"]
     try:
         from repasse import _api_lado_terra  # noqa: PLC0415
 
@@ -367,3 +385,70 @@ def pedir_ao_terra(caminho_rota: str, corpo: dict, segundos: int = 15) -> dict:
     except Exception as e:  # noqa: BLE001
         return {"ok": False, "motivo": f"nao falei com o lado terra ({type(e).__name__})",
                 "sem_rede": True, "detalhe": str(e)}
+
+
+def conferir_terra_esperado(esperado: str, respondido: str) -> dict:
+    """070 T008: o bordo so' aceita o terra cuja identidade a chave dele espera.
+    Sem identidade esperada (chave antiga) nao recusa — nada quebra no que ja' existe."""
+    esperado = str(esperado or "").strip()
+    respondido = str(respondido or "").strip()
+    if esperado and respondido and esperado != respondido:
+        return {"ok": False, "erro": "terra com identidade diferente da esperada pela chave",
+                "esperado": esperado, "respondido": respondido}
+    return {"ok": True, "esperado": esperado, "respondido": respondido}
+
+
+def resolver_terra(buscar=None) -> dict:
+    """070 T012: o bordo resolve o endereco do terra dele no diretorio, pela chave.
+
+    Ordem: endereco ja' conhecido (chave/cache) vale offline; diretorio fora do ar com
+    cache segue operando; sem cache e sem diretorio = pendente EXPLICITO (gravacao local
+    intacta, nunca adota outro terra). Resolucao nova so' troca apos conferir identidade.
+    `buscar(diretorio, corpo) -> dict` e' injetavel para prova sem rede.
+    """
+    lic = ler()
+    esperado = str(lic.get("terra_id") or "").strip()
+    cache = str(lic.get("terra_cache_endereco") or lic.get("endereco") or "").strip().rstrip("/")
+    diretorio = str(lic.get("diretorio") or os.environ.get("LECSOR_DIRETORIO_URL")
+                    or "").strip().rstrip("/")
+    if not lic.get("chave"):
+        return {"ok": False, "estado": "sem_chave", "endereco": "", "caminho": "pendente"}
+    if not diretorio:
+        return {"ok": bool(cache), "estado": "ativo" if cache else "pendente",
+                "endereco": cache, "terra_id": esperado,
+                "caminho": "direto" if cache else "pendente"}
+    if buscar is None:
+        def buscar(base, corpo):  # noqa: ANN001
+            req = urllib.request.Request(
+                f"{base}/api/diretorio/resolver", data=json.dumps(corpo).encode("utf-8"),
+                headers={"Content-Type": "application/json"}, method="POST")
+            try:
+                with urllib.request.urlopen(req, timeout=10) as r:
+                    return json.loads(r.read() or b"{}")
+            except Exception as e:  # noqa: BLE001
+                return {"ok": False, "sem_rede": True, "motivo": type(e).__name__}
+    resp = buscar(diretorio, {"chave": lic["chave"]}) or {}
+    if not resp.get("ok"):
+        return {"ok": bool(cache), "estado": "ativo" if cache else "pendente",
+                "endereco": cache, "terra_id": esperado, "sem_rede": True,
+                "caminho": "cache" if cache else "pendente",
+                "nota": "diretorio fora do ar; sigo com o ultimo endereco valido" if cache
+                        else "endereco pendente: diretorio nao respondeu e nao ha cache"}
+    conferencia = conferir_terra_esperado(esperado, resp.get("terra_id", ""))
+    if not conferencia["ok"]:
+        return {"ok": False, "estado": "recusado", "endereco": cache,
+                "terra_id": esperado, "caminho": "pendente", **conferencia}
+    endereco = str(resp.get("endereco") or "").strip().rstrip("/")
+    if endereco:
+        guardado = ler()
+        guardado["terra_cache_endereco"] = endereco
+        guardado["endereco"] = endereco
+        if resp.get("terra_id"):
+            guardado["terra_id"] = resp["terra_id"]
+        gravar(guardado)
+        return {"ok": True, "estado": resp.get("estado", "anunciado"), "endereco": endereco,
+                "terra_id": resp.get("terra_id", esperado),
+                "caminho": resp.get("caminho") or "direto"}
+    return {"ok": False, "estado": "pendente", "endereco": cache, "terra_id": esperado,
+            "caminho": "cache" if cache else "pendente",
+            "nota": "endereco pendente: o terra ainda nao se anunciou"}

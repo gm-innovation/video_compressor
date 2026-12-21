@@ -143,6 +143,7 @@ import licenca as licenca_modulo  # noqa: E402
 import segredo_camera  # noqa: E402  (segredo da camera de rede: vive SO' no PC de captura)
 import vinculo as vinculo_modulo  # noqa: E402  (o vinculo do terra do cliente: T012/T013)
 import atualizacao as atualizacao_modulo  # noqa: E402  (o canal de atualizacao + a trilha: T014/T015)
+import terras as terras_modulo  # noqa: E402  (070: lista de terras + diretorio de resolucao)
 
 # --------------------------------------------------------------------------- trilha 067
 # A TRILHA DE AUDITORIA (feature 067): a ponte vive dentro do pacote da feature. Se ela
@@ -458,9 +459,26 @@ def conferir_licenca_do_terra(origem: str = "127.0.0.1") -> dict:
     ja_estava_bloqueada = bool(r.get("bloqueada"))
     if r.get("tem"):
         resp = licenca_modulo.pedir_ao_terra("/api/licenca/validar",
-                                             {"chave": r["chave"], "maquina": licenca_modulo.maquina()},
+                                             {"chave": r["chave"], "maquina": licenca_modulo.maquina(),
+                                              "terra_esperado": r.get("terra_id", "")},
                                              segundos=8)
         nova = dict(resp.get("licenca") or {}) if isinstance(resp.get("licenca"), dict) else {}
+        # 070 T008: quem respondeu e' mesmo o terra que a chave espera? Se nao, recusa explicita
+        # e auditada, sem adotar nada do que veio (o bordo A nao vira cliente do terra B).
+        conferencia = licenca_modulo.conferir_terra_esperado(
+            r.get("terra_id", ""), nova.get("terra_id") or resp.get("terra_id", ""))
+        if nova and not conferencia["ok"]:
+            with conexao() as c:
+                terras_modulo.registrar_evento(
+                    c, "recusa_identidade_bordo", conferencia["respondido"],
+                    r.get("embarcacao_id", ""),
+                    f"chave espera {conferencia['esperado']}", em_iso())
+            auditar(None, "recusa_identidade_bordo",
+                    f"{r.get('embarcacao_id','')} espera {conferencia['esperado']}, "
+                    f"respondeu {conferencia['respondido']}", origem)
+            r["nota"] = "recusei o lado terra: identidade diferente da que a chave espera"
+            r["recusa_identidade"] = conferencia
+            nova = {}
         if nova:
             guardado = licenca_modulo.ler()
             for campo in ("validade_tipo", "validade_em", "status", "motivo",
@@ -484,6 +502,21 @@ def conferir_licenca_do_terra(origem: str = "127.0.0.1") -> dict:
         elif r.get("bloqueada"):
             r["paradas"] = []
     return r
+
+
+def token_da_embarcacao(chave: str, embarcacao_id: str) -> tuple[str, dict]:
+    """070 T006: o token que o admin copia carrega empresa+embarcacao+terra esperado.
+    Endereco pendente nao impede gerar: quem resolve depois e' o diretorio."""
+    with conexao() as c:
+        emb = c.execute("SELECT cliente_id FROM embarcacoes WHERE id=?",
+                        (embarcacao_id,)).fetchone()
+        terra = terras_modulo.terra_da_embarcacao(c, embarcacao_id)
+    diretorio = (os.environ.get("LECSOR_DIRETORIO_URL")
+                 or os.environ.get("LECSOR_LADO_TERRA_API") or "").strip().rstrip("/")
+    token = licenca_modulo.gerar_token(
+        chave, (terra or {}).get("endereco", ""), embarcacao_id,
+        (emb["cliente_id"] if emb else ""), (terra or {}).get("id", ""), diretorio)
+    return token, (terra or {})
 
 
 def licenca_do_terra(dados: dict, contar: bool = True) -> tuple[int, dict]:
@@ -513,6 +546,26 @@ def licenca_do_terra(dados: dict, contar: bool = True) -> tuple[int, dict]:
                "maquinas_max": int(linha["maquinas_max"] or 1), **{k: st[k] for k in ("estado", "bloqueada", "texto")}}
     if st.get("bloqueada"):
         return 403, {"ok": False, "erro": "licença não libera esta captura", "licenca": licenca}
+    # 070 T007: CONFERENCIA DO LADO TERRA. Esta instalacao sabe quem ela e' (LECSOR_TERRA_ID,
+    # gravado na bancada); token de embarcacao amarrada a OUTRO terra e' recusado aqui, com
+    # auditoria — o bordo A nunca adota o terra B, mesmo apontado manualmente para ele.
+    with conexao() as c:
+        terra_da_emb = terras_modulo.terra_da_embarcacao(c, linha["embarcacao_id"])
+    terra_esperado = str((terra_da_emb or {}).get("id") or "")
+    licenca["terra_id"] = terra_esperado
+    eu_sou = (os.environ.get("LECSOR_TERRA_ID") or "").strip()
+    apresentado = str(dados.get("terra_esperado") or "").strip()
+    if (eu_sou and terra_esperado and eu_sou != terra_esperado) or (
+            apresentado and terra_esperado and apresentado != terra_esperado):
+        with conexao() as c:
+            terras_modulo.registrar_evento(
+                c, "recusa_identidade_terra", eu_sou or apresentado,
+                linha["embarcacao_id"],
+                f"token espera terra {terra_esperado}; esta instalacao e {eu_sou or '?'}", em_iso())
+        auditar(None, "recusa_identidade_terra",
+                f"{linha['embarcacao_id']} espera {terra_esperado}, aqui e {eu_sou or '?'}", "")
+        return 403, {"ok": False, "erro": "esta embarcação não pertence a este lado terra",
+                     "terra_id": eu_sou, "licenca": licenca}
     with conexao() as c:
         emb = c.execute("""SELECT e.id, e.nome, e.cliente_id, c.nome AS cliente_nome
                            FROM embarcacoes e LEFT JOIN clientes c ON c.id = e.cliente_id
@@ -585,6 +638,11 @@ def endereco_do_terra(embarcacao_id: str = "") -> str:
     if not embarcacao_id:
         return ""
     with conexao() as c:
+        # 070: a LISTA manda. Terra pendente devolve "" (pendente explicito, nunca VPS silenciosa);
+        # o terra_url legado so' vale para quem ainda nao foi migrado/vinculado.
+        terra = terras_modulo.terra_da_embarcacao(c, embarcacao_id)
+        if terra is not None:
+            return str(terra.get("endereco") or "").strip().rstrip("/")
         linha = c.execute("""SELECT e.terra_url AS da_emb, cl.terra_url AS da_emp
                              FROM embarcacoes e LEFT JOIN clientes cl ON cl.id = e.cliente_id
                              WHERE e.id=?""", (embarcacao_id,)).fetchone()
@@ -2502,6 +2560,16 @@ def _maquinas_da_embarcacao(embarcacao_id: str) -> list:
     return linhas
 
 
+def _terra_efetivo(emb: dict) -> dict:
+    """070: o terra efetivo da embarcacao para a tela — pendente e' estado visivel."""
+    with conexao() as c:
+        terra = terras_modulo.terra_da_embarcacao(c, emb.get("id") or "")
+    if terra is None:
+        return {"id": "", "nome": "", "estado": "pendente", "endereco": "",
+                "endereco_pendente": True, "caminho": "pendente"}
+    return terra
+
+
 def arvore_do_painel(usuario) -> dict:
     """Empresa -> embarcacoes -> cameras, com o que cada camera e' e o que da' para fazer com ela."""
     mt = caminhos_do_mediamtx()
@@ -2512,7 +2580,7 @@ def arvore_do_painel(usuario) -> dict:
         # JSON (a rota da imagem entrega os bytes). Sem isso o `SELECT *` arrastaria a imagem inteira
         # para dentro da area do cliente a cada leitura.
         clientes = [dict(x) for x in c.execute(
-            "SELECT id,nome,ativo,terra_url,logo_em,(logo IS NOT NULL) AS tem_logo "
+            "SELECT id,nome,ativo,terra_url,terra_id,logo_em,(logo IS NOT NULL) AS tem_logo "
             "FROM clientes ORDER BY nome")]
         embs = [sem_blob(x) for x in c.execute("SELECT * FROM embarcacoes ORDER BY nome")]
         # `tipo` PRECISA vir no SELECT (dono, 26/11/2026: "aplico novo tipo a camera e nao esta
@@ -2589,6 +2657,8 @@ def arvore_do_painel(usuario) -> dict:
             "imo": emb.get("imo") or "", "estado": emb.get("estado") or "",
             # O ENDERECO DO LADO TERRA desta embarcacao (rodada 030): a tela mostra o que esta' guardado.
             "terra_url": emb.get("terra_url") or "",
+            "terra_id": emb.get("terra_id") or "",
+            "terra": _terra_efetivo(emb),
             # A FOTO DA EMBARCACAO (rodada 048): so' o sinal e a HORA da troca (a tela usa a hora como
             # "versao" no src); os bytes saem por `GET /api/embarcacoes/<id>/foto` (o BLOB nunca viaja
             # no JSON).
@@ -2612,6 +2682,7 @@ def arvore_do_painel(usuario) -> dict:
         empresas.append({"id": cl["id"], "nome": cl["nome"], "ativo": cl["ativo"],
                          # O ENDERECO DO LADO TERRA DA EMPRESA (rodada 045): o padrao das embarcacoes.
                          "terra_url": cl.get("terra_url") or "",
+                         "terra_id": cl.get("terra_id") or "",
                          # A LOGO DA EMPRESA (rodada 048): so' o sinal e a HORA da troca (a tela usa a
                          # hora como "versao" no src, senao o navegador guardaria a imagem velha por 60 s);
                          # os bytes saem por `GET /api/clientes/<id>/logo`.
@@ -2625,7 +2696,10 @@ def arvore_do_painel(usuario) -> dict:
     # Embarcacao sem empresa nao pode sumir da tela: a hierarquia manda, mas o dado e' do dono.
     sem_empresa = [embarcacao_completa(e) for e in embs
                    if not any(e["cliente_id"] == cl["id"] for cl in clientes)]
-    return {"empresas": empresas, "embarcacoes_sem_empresa": sem_empresa, "agora": em_iso()}
+    with conexao() as c:
+        lista_terras = terras_modulo.listar(c)
+    return {"empresas": empresas, "embarcacoes_sem_empresa": sem_empresa,
+            "terras": lista_terras, "agora": em_iso()}
 
 
 def _tem_saude(embarcacao_id: str) -> bool:
@@ -4022,6 +4096,12 @@ def inicializar(semear_demo: bool = False) -> None:
         colunas_cli = {r["name"] for r in c.execute("PRAGMA table_info(clientes)")}
         if "terra_url" not in colunas_cli:
             c.execute("ALTER TABLE clientes ADD COLUMN terra_url TEXT DEFAULT ''")
+        # 070: a LISTA DE TERRAS nasce no boot (entidade + vinculo terra_id em empresa/embarcacao).
+        # So' schema aqui; a migracao de dados com relatorio roda logo abaixo (T002).
+        terras_modulo.garantir_schema(c)
+        # T002/Q3: migra o cadastro atual para a lista (sem endereco -> "VPS principal"
+        # explicita), com relatorio guardado para Alexandre conferir. Idempotente.
+        terras_modulo.migrar(c, os.environ.get("LECSOR_LADO_TERRA_API", ""), em_iso())
         # A FOTO DA EMBARCACAO E A LOGO DA EMPRESA (rodada 048, dono 10/12/2026: "quero poder inserir a
         # foto da embarcacao" e "quero inserir a logo da empresa no card da empresa"). A imagem fica no
         # BANCO (BLOB): o backup da VPS ja' cobre e nao nasce caminho novo em disco. `*_tipo` guarda o
@@ -6287,6 +6367,12 @@ class Handler(SimpleHTTPRequestHandler):
                                       (SELECT count(*) FROM usuarios us WHERE us.cliente_id=cl.id) AS usuarios
                                       FROM clientes cl ORDER BY cl.nome""").fetchall()
             return self._json(200, {"clientes": [sem_blob(x) for x in linhas]})
+        if rota == "/api/terras":
+            if not (u and u["papel"] in PAPEL_ADMIN):
+                return self._json(401, {"erro": "so operador/admin"})
+            with conexao() as c:
+                return self._json(200, {"terras": terras_modulo.listar(c),
+                                        "migracao": terras_modulo.ultimo_relatorio_migracao(c)})
         if rota == "/api/sistema":
             if not (u and u["papel"] == "admin"):
                 return self._json(401, {"erro": "so o administrador do sistema"})
@@ -6389,6 +6475,30 @@ class Handler(SimpleHTTPRequestHandler):
             if not r.get("ok"):
                 return self._json(422, r)
             return self._json(200, r)
+        if rota == "/api/terras":
+            # 070 T003: cadastrar terra na lista (endereco pode nascer pendente).
+            if not pode_configurar(u):
+                return self._json(403, {"erro": "so' o admin cadastra terra"})
+            d = self._corpo()
+            with conexao() as c:
+                r = terras_modulo.criar(c, d.get("nome", ""), d.get("tipo", "fisico"),
+                                        d.get("endereco", ""), bool(d.get("porta_liberada")),
+                                        d.get("id", ""), em_iso())
+            if not r.get("ok"):
+                return self._json(422, r)
+            auditar(u, "criar_terra", r["terra"]["id"], self.client_address[0])
+            return self._json(201, r)
+        if rota.startswith("/api/terras/") and rota.endswith("/editar"):
+            if not pode_configurar(u):
+                return self._json(403, {"erro": "so' o admin edita terra"})
+            tid = rota[len("/api/terras/"):-len("/editar")]
+            d = self._corpo()
+            with conexao() as c:
+                r = terras_modulo.editar(c, tid, d)
+            if not r.get("ok"):
+                return self._json(422, r)
+            auditar(u, "editar_terra", tid, self.client_address[0])
+            return self._json(200, r)
         if rota == "/api/licencas":
             # GERAR licenca: so' o admin (dono, 19/11/2026: quem cadastra e configura e' o admin).
             if not (u and u["papel"] in PAPEL_ADMIN):
@@ -6398,6 +6508,19 @@ class Handler(SimpleHTTPRequestHandler):
             if not (u and u["papel"] in PAPEL_ADMIN):
                 return self._json(403, {"erro": "so' o admin mexe em licenca"})
             return self._licenca_acao(u)
+        if rota in ("/api/diretorio/anunciar", "/api/diretorio/resolver"):
+            # 070 T010/T011: diretorio na VPS atual. Sem sessao de proposito: quem autentica e'
+            # a credencial do terra (anuncio) ou a chave do bordo (resolucao).
+            d = self._corpo()
+            with conexao() as c:
+                if rota.endswith("/anunciar"):
+                    r = terras_modulo.anunciar(c, d.get("terra_id", ""), d.get("credencial", ""),
+                                               d.get("endereco", ""), bool(d.get("porta_liberada")),
+                                               em_iso())
+                else:
+                    chave = licenca_modulo.normalizar(d.get("chave", "")) or str(d.get("chave") or "")
+                    r = terras_modulo.resolver(c, chave, em_iso())
+            return self._json(200 if r.get("ok") else 403, r)
         if rota == "/api/licenca/ativar":
             # sem sessao de proposito: o PC de captura recem-instalado ainda nao tem usuario; a CHAVE
             # e' a credencial dele.
@@ -7066,8 +7189,13 @@ class Handler(SimpleHTTPRequestHandler):
                 terra_url = str(d.get("terra_url") or "").strip().rstrip("/")
                 if terra_url and not terra_url.startswith(("http://", "https://")):
                     return self._json(422, {"erro": "terra_url tem que começar com http:// ou https://"})
-                c.execute("INSERT INTO clientes (id,nome,terra_url) VALUES (?,?,?)",
-                          (d["id"], d["nome"], terra_url))
+                terra_id = str(d.get("terra_id") or "").strip()
+                if terra_id and not terras_modulo.obter(c, terra_id):
+                    return self._json(422, {"erro": "terra_id inexistente na lista de terras"})
+                if not terra_id and terra_url:
+                    terra_id = terras_modulo.terra_para_url_legada(c, terra_url, f"Terra de {d['id']}", em_iso())
+                c.execute("INSERT INTO clientes (id,nome,terra_url,terra_id) VALUES (?,?,?,?)",
+                          (d["id"], d["nome"], terra_url, terra_id))
             auditar(u, "criar_cliente", d["id"], self.client_address[0])
             return self._json(201, {"id": d["id"], "nome": d["nome"], "terra_url": terra_url})
         if rota == "/api/embarcacoes":
@@ -7086,9 +7214,14 @@ class Handler(SimpleHTTPRequestHandler):
                 terra_url = str(d.get("terra_url") or "").strip().rstrip("/")
                 if terra_url and not terra_url.startswith(("http://", "https://")):
                     return self._json(422, {"erro": "terra_url tem que começar com http:// ou https://"})
-                c.execute("INSERT INTO embarcacoes (id,cliente_id,nome,imo,estado,terra_url) VALUES (?,?,?,?,?,?)",
+                terra_id = str(d.get("terra_id") or "").strip()
+                if terra_id and not terras_modulo.obter(c, terra_id):
+                    return self._json(422, {"erro": "terra_id inexistente na lista de terras"})
+                if not terra_id and terra_url:
+                    terra_id = terras_modulo.terra_para_url_legada(c, terra_url, f"Terra de {d['id']}", em_iso())
+                c.execute("INSERT INTO embarcacoes (id,cliente_id,nome,imo,estado,terra_url,terra_id) VALUES (?,?,?,?,?,?,?)",
                           (d["id"], d["cliente_id"], d["nome"], d.get("imo", ""), d.get("estado", "em operacao"),
-                           terra_url))
+                           terra_url, terra_id))
             auditar(u, "criar_embarcacao", d["id"], self.client_address[0])
             return self._json(201, {"id": d["id"]})
         if rota.startswith("/api/clientes/") and rota.endswith("/editar"):
@@ -7118,8 +7251,17 @@ class Handler(SimpleHTTPRequestHandler):
                     return self._json(422, {"erro": "terra_url tem que começar com http:// ou https://"})
                 if terra != str(linha["terra_url"] or "").strip().rstrip("/"):
                     with conexao() as c:
-                        c.execute("UPDATE clientes SET terra_url=? WHERE id=?", (terra, cid))
+                        tid = terras_modulo.terra_para_url_legada(c, terra, f"Terra de {cid}", em_iso())
+                        c.execute("UPDATE clientes SET terra_url=?, terra_id=? WHERE id=?",
+                                  (terra, tid, cid))
                     mudou.append("terra_url")
+            if "terra_id" in d:
+                terra_id = str(d.get("terra_id") or "").strip()
+                with conexao() as c:
+                    if terra_id and not terras_modulo.obter(c, terra_id):
+                        return self._json(422, {"erro": "terra_id inexistente na lista de terras"})
+                    c.execute("UPDATE clientes SET terra_id=? WHERE id=?", (terra_id, cid))
+                mudou.append("terra_id")
             id_novo = str(d.get("id_novo") or d.get("novo_id") or "").strip()
             if id_novo and id_novo != cid:
                 r = renomear_identificador("clientes", cid, id_novo)
@@ -7152,6 +7294,17 @@ class Handler(SimpleHTTPRequestHandler):
                 campos["terra_url"] = str(d.get("terra_url") or "").strip().rstrip("/")
                 if campos["terra_url"] and not campos["terra_url"].startswith(("http://", "https://")):
                     return self._json(422, {"erro": "terra_url tem que começar com http:// ou https://"})
+            if "terra_id" in d:
+                terra_id = str(d.get("terra_id") or "").strip()
+                with conexao() as c:
+                    if terra_id and not terras_modulo.obter(c, terra_id):
+                        return self._json(422, {"erro": "terra_id inexistente na lista de terras"})
+                campos["terra_id"] = terra_id
+            elif "terra_url" in campos:
+                # esvaziar o endereco legado = voltar a herdar da empresa (sem terra proprio)
+                with conexao() as c:
+                    campos["terra_id"] = terras_modulo.terra_para_url_legada(
+                        c, campos["terra_url"], f"Terra de {eid}", em_iso())
             if "nome" in campos and not campos["nome"]:
                 return self._json(422, {"erro": "nome da embarcacao nao pode ficar vazio"})
             cliente_novo = str(d.get("cliente_id") or "").strip()
@@ -9091,6 +9244,7 @@ class Handler(SimpleHTTPRequestHandler):
             st = licenca_modulo.estado(linha["validade_tipo"], linha["validade_em"],
                                        linha["status"], linha["motivo"])
             item = dict(linha)
+            item["chave"] = token_da_embarcacao(linha["chave"], linha["embarcacao_id"])[0]
             item.update(st)
             item["chave_ultimos4"] = licenca_modulo.ultimos4(linha["chave"])
             item["pega"] = licenca_modulo.pegada(linha["chave"])
@@ -9140,12 +9294,15 @@ class Handler(SimpleHTTPRequestHandler):
         # que faz o bordo achar o lado terra sem ninguem configurar IP no PC de captura (decisao D3).
         # O ENDERECO EFETIVO (rodada 045): embarcacao -> empresa -> o da instalacao. E' o que a chave
         # leva ao bordo (D3) — e o unico caminho, porque o bordo nao descobre endereco novo sozinho.
-        terra = endereco_do_terra(emb)
-        return self._json(201, {"id": ident, "chave": licenca_modulo.gerar_token(chave, terra, emb),
+        token, terra_obj = token_da_embarcacao(chave, emb)
+        terra = str(terra_obj.get("endereco") or "")
+        return self._json(201, {"id": ident, "chave": token,
                                 "chave_base": chave, "embarcacao_id": emb, "terra_url": terra,
+                                "terra_id": terra_obj.get("id", ""),
+                                "terra_estado": terra_obj.get("estado", "pendente"),
                                 "validade_tipo": tipo, "validade_em": quando, "maquinas_max": maquinas,
-                                "formato": ("chave com o endereço do lado terra dentro" if terra
-                                            else "XXXX-XXXX-XXXX-XXXX")})
+                                "formato": ("chave com a identidade do terra dentro (070)"
+                                            if terra_obj else "XXXX-XXXX-XXXX-XXXX")})
 
     def _licenca_acao(self, u) -> None:
         """revogar / reativar / reemitir (chave nova) / atualizar (prazo e nº de PCs)."""
@@ -9182,7 +9339,8 @@ class Handler(SimpleHTTPRequestHandler):
                 c.execute("DELETE FROM licenca_usos WHERE licenca_id=?", (ident,))
             auditar(u, "reemitir_licenca", f"{ident} -> {linha['embarcacao_id']} "
                     f"(pegada nova {licenca_modulo.pegada(chave)})", self.client_address[0])
-            return self._json(200, {"ok": True, "id": ident, "chave": chave, "status": "ativa",
+            token, _terra = token_da_embarcacao(chave, linha["embarcacao_id"])
+            return self._json(200, {"ok": True, "id": ident, "chave": token, "status": "ativa",
                                     "dica": "a chave antiga parou de funcionar; digite esta no PC de captura"})
         if acao == "atualizar":
             tipo = str(d.get("validade_tipo") or linha["validade_tipo"]).strip().lower()

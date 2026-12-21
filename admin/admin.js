@@ -3532,6 +3532,31 @@ function notaDe(texto) { const p = document.createElement('p'); p.className = 'n
 /* EDITAR O CADASTRO no lugar (dono, 25/11/2026: "não vejo onde editar as câmeras, embarcações e
    clientes"). O formulário abre DENTRO do próprio cartão, com os valores atuais. D3: o IDENTIFICADOR é
    renomeável (não só o nome); D4: só o admin — o backend recusa o resto. */
+/* 070: o terra e' escolhido da LISTA (nao texto livre). Pendente aparece como pendente. */
+function rotuloDoTerra(t) {
+  if (!t) return 'endereço pendente';
+  const end = t.endereco ? t.endereco : 'endereço pendente';
+  return t.nome + ' (' + t.tipo + ', ' + end + ')';
+}
+function opcoesDeTerra(valorAtual, permitirHerdar) {
+  const ops = [];
+  if (permitirHerdar) ops.push({ valor: '', rotulo: 'herdar da empresa' });
+  for (const t of ((A.arvore && A.arvore.terras) || [])) ops.push({ valor: t.id, rotulo: rotuloDoTerra(t) });
+  if (valorAtual && !ops.some((o) => o.valor === valorAtual)) ops.push({ valor: valorAtual, rotulo: valorAtual });
+  return ops;
+}
+function campoDeSelecao(pai, id, rotulo, opcoes, valor) {
+  const d = document.createElement('div');
+  const l = document.createElement('label'); l.textContent = rotulo; l.setAttribute('for', id);
+  const sel = document.createElement('select'); sel.id = id;
+  for (const o of opcoes) {
+    const op = document.createElement('option'); op.value = o.valor; op.textContent = o.rotulo;
+    if (o.valor === (valor || '')) op.selected = true;
+    sel.appendChild(op);
+  }
+  d.appendChild(l); d.appendChild(sel); pai.appendChild(d); return sel;
+}
+
 function formularioDeEdicao(caixa, campos, aoSalvar) {
   const antigo = caixa.querySelector('.form-edicao'); if (antigo) { antigo.remove(); return null; }
   const f = document.createElement('div'); f.className = 'form-edicao';
@@ -3539,6 +3564,10 @@ function formularioDeEdicao(caixa, campos, aoSalvar) {
   const entradas = {};
   for (const c of campos) {
     if (c.tipo === 'imagem') { entradas[c.chave] = campoDeImagem(f, c); continue; }
+    if (c.tipo === 'selecao') {
+      entradas[c.chave] = campoDeSelecao(linha, 'ed-' + c.chave, c.rotulo, c.opcoes || [], c.valor || '');
+      continue;
+    }
     const inp = campo(linha, 'ed-' + c.chave + '-' + Math.random().toString(36).slice(2, 7), c.rotulo, c.valor || '');
     if (c.max) inp.maxLength = c.max;
     if (c.dica) inp.title = c.dica;
@@ -3650,9 +3679,9 @@ function areaDasEmpresas(t, empresas, semEmpresa) {
     const nome = campo(linha, 'em-nome', 'Nome da empresa', '');
     /* O endereco do lado terra da EMPRESA (rodada 045): o padrao das embarcacoes dela. Vazio = o da
        instalacao. Pode ser definido agora ou depois, no "editar". */
-    const terra = campo(linha, 'em-terra', 'Endereço do lado terra (https://… — vazio = o da instalação)', '');
+    const terra = campoDeSelecao(linha, 'em-terra', 'Lado terra padrão (lista)', opcoesDeTerra('', true), '');
     caixa.appendChild(botao('Cadastrar empresa', 'marca', async () => {
-      const r = await api('/api/clientes', { method: 'POST', body: JSON.stringify({ id: id.value.trim(), nome: nome.value, terra_url: terra.value.trim() }) });
+      const r = await api('/api/clientes', { method: 'POST', body: JSON.stringify({ id: id.value.trim(), nome: nome.value, terra_id: terra.value }) });
       if (r.ok) { A.empresaId = id.value.trim(); A.embarcacaoId = null; }
       await atualizar();
       mostrarRecado(r.ok ? 'empresa cadastrada: ' + r.corpo.id : 'recusado: ' + JSON.stringify(r.corpo), !r.ok);
@@ -3666,6 +3695,25 @@ function areaDasEmpresas(t, empresas, semEmpresa) {
   /* OS CARTOES EM COLUNA (rodada 048, dono 10/12/2026: "quero os cards em coluna, em linha ocupa muito
      espaco sem necessidade"): um GRID de colunas de ~330 px no lugar do cartao de 1188 px de largura,
      que deixava os botoes "Abrir/editar" esticados por meia tela. */
+  if (A.usuario.papel === 'admin') {
+    const caixaTerras = document.createElement('div'); caixaTerras.className = 'caixa-form';
+    caixaTerras.appendChild(Object.assign(document.createElement('h2'), { textContent: 'Lados terra (lista)' }));
+    for (const t of ((A.arvore && A.arvore.terras) || [])) {
+      caixaTerras.appendChild(notaDe(rotuloDoTerra(t) + ' — estado: ' + t.estado + ' · caminho: ' + (t.caminho || 'pendente')));
+    }
+    const linhaT = document.createElement('div'); linhaT.className = 'linha-form'; caixaTerras.appendChild(linhaT);
+    const nomeT = campo(linhaT, 'terra-nome', 'Nome do terra (ex.: Servidor do cliente B)', '');
+    const tipoT = campoDeSelecao(linhaT, 'terra-tipo', 'Tipo', [{ valor: 'fisico', rotulo: 'servidor físico do cliente' }, { valor: 'vps', rotulo: 'VPS nossa' }], 'fisico');
+    const endT = campo(linhaT, 'terra-endereco', 'Endereço alcançável (vazio = endereço pendente)', '');
+    const portaT = campoDeSelecao(linhaT, 'terra-porta', 'Porta liberada pelo cliente?', [{ valor: '', rotulo: 'não' }, { valor: '1', rotulo: 'sim — caminho direto preferencial' }], '');
+    caixaTerras.appendChild(botao('Cadastrar terra', 'marca', async () => {
+      const r = await api('/api/terras', { method: 'POST', body: JSON.stringify({ nome: nomeT.value, tipo: tipoT.value, endereco: endT.value.trim(), porta_liberada: !!portaT.value }) });
+      await atualizar();
+      mostrarRecado(r.ok ? ('terra cadastrado: ' + r.corpo.terra.nome + ' — credencial (guarde, aparece uma vez): ' + r.corpo.terra.credencial)
+        : 'recusado: ' + JSON.stringify(r.corpo), !r.ok);
+    }));
+    t.appendChild(caixaTerras);
+  }
   const cartes = document.createElement('div'); cartes.className = 'cartes cartes-empresas';
   for (const e of empresas) {
     const caixa = document.createElement('div'); caixa.className = 'cartao-empresa';
@@ -3684,9 +3732,9 @@ function areaDasEmpresas(t, empresas, semEmpresa) {
     /* O ENDERECO DO LADO TERRA DA EMPRESA (rodada 045, dono 09/12/2026): "preciso poder definir se o
        endereco vai ser por embarcacao ou por empresa". E' o PADRAO das embarcacoes dela — a que tiver o
        proprio endereco vence. Vazio = o da instalacao (a nossa VPS). */
-    caixa.appendChild(notaDe(e.terra_url
-      ? ('Lado terra da empresa: ' + e.terra_url + ' — vale para as embarcações que não têm o próprio.')
-      : 'Lado terra da empresa: o da instalação (as embarcações podem ter o próprio).'));
+    const terraEmp = ((A.arvore && A.arvore.terras) || []).find((x) => x.id === e.terra_id);
+    caixa.appendChild(notaDe('Lado terra da empresa: ' + rotuloDoTerra(terraEmp)
+      + ' — vale para as embarcações que não têm o próprio.'));
     const acoes = document.createElement('div'); acoes.className = 'linha-form';
     acoes.appendChild(botao('Abrir', 'marca', () => { A.empresaId = e.id; A.embarcacaoId = null; desenhar(true); }));
     if (A.usuario.papel === 'admin') {
@@ -3694,8 +3742,7 @@ function areaDasEmpresas(t, empresas, semEmpresa) {
         { chave: 'nome', rotulo: 'Nome da empresa', valor: e.nome, max: 120 },
         { chave: 'id_novo', rotulo: 'Identificador (renomeável)', valor: e.id, max: 64,
           dica: 'D3: o identificador é renomeável — a troca é transacional nos vínculos' },
-        { chave: 'terra_url', rotulo: 'Endereço do lado terra da empresa (https://… — vazio = o da instalação)',
-          valor: e.terra_url || '', max: 200 },
+        { chave: 'terra_id', tipo: 'selecao', rotulo: 'Lado terra padrão (lista)', valor: e.terra_id || '', opcoes: opcoesDeTerra(e.terra_id, true) },
         { chave: 'logo', tipo: 'imagem', rotulo: 'Logo da empresa',
           rota: '/api/clientes/' + encodeURIComponent(e.id) + '/logo',
           tem: !!e.tem_logo, marca: e.logo_em || '' },
@@ -3731,9 +3778,7 @@ async function areaDaEmpresa(t, empresa) {
     barra.appendChild(botao('editar empresa', 'mini', () => formularioDeEdicao(t, [
       { chave: 'nome', rotulo: 'Nome da empresa', valor: empresa.nome, max: 120 },
       { chave: 'id_novo', rotulo: 'Identificador (renomeável)', valor: empresa.id, max: 64 },
-      { chave: 'terra_url', rotulo: 'Endereço do lado terra (https://… — vazio = o da instalação)',
-        valor: empresa.terra_url || '', max: 200,
-        dica: 'vale para as embarcações desta empresa que não têm o próprio endereço' },
+      { chave: 'terra_id', tipo: 'selecao', rotulo: 'Lado terra padrão (lista)', valor: empresa.terra_id || '', opcoes: opcoesDeTerra(empresa.terra_id, true) },
       { chave: 'logo', tipo: 'imagem', rotulo: 'Logo da empresa',
         rota: '/api/clientes/' + encodeURIComponent(empresa.id) + '/logo',
         tem: !!empresa.tem_logo, marca: empresa.logo_em || '' },
@@ -3760,11 +3805,11 @@ async function areaDaEmpresa(t, empresa) {
     const imo = campo(linha, 'eb-imo', 'IMO (opcional)', '');
     /* O ENDERECO DO LADO TERRA (dono, 07/12/2026 — rodada 030): a nossa VPS, um servidor ou um NAS do
        cliente. Vazio = o endereco que a instalacao ja usa. E' ele que a CHAVE leva para o bordo (D3). */
-    const terra = campo(linha, 'eb-terra', 'Endereço do lado terra (https://… — vazio = a nossa VPS)', '');
+    const terra = campoDeSelecao(linha, 'eb-terra', 'Lado terra (lista)', opcoesDeTerra('', true), '');
     caixa.appendChild(botao('Cadastrar embarcação', 'marca', async () => {
       const r = await api('/api/embarcacoes', { method: 'POST',
         body: JSON.stringify({ id: id.value.trim(), cliente_id: empresa.id, nome: nome.value, imo: imo.value,
-                               terra_url: terra.value.trim() }) });
+                               terra_id: terra.value }) });
       await atualizar();
       mostrarRecado(r.ok ? 'embarcação cadastrada: ' + r.corpo.id : 'recusado: ' + JSON.stringify(r.corpo), !r.ok);
     }));
@@ -4212,8 +4257,7 @@ function cartaoCompletoDaEmbarcacao(emb) {
     acoesDoTopo.appendChild(botao('editar embarcação', 'sec', () => formularioDeEdicao(zonaDoForm, [
       { chave: 'nome', rotulo: 'Nome da embarcação', valor: emb.nome, max: 120 },
       { chave: 'id_novo', rotulo: 'Identificador (renomeável)', valor: emb.id, max: 64 },
-      { chave: 'terra_url', rotulo: 'Endereço do lado terra (https://… — vazio = o da instalação)',
-        valor: emb.terra_url || '', max: 200 },
+      { chave: 'terra_id', tipo: 'selecao', rotulo: 'Lado terra (lista)', valor: emb.terra_id || '', opcoes: opcoesDeTerra(emb.terra_id, true) },
       { chave: 'foto', tipo: 'imagem', rotulo: 'Foto da embarcação',
         rota: '/api/embarcacoes/' + encodeURIComponent(emb.id) + '/foto',
         tem: !!emb.tem_foto, marca: emb.foto_em || '' },
@@ -4511,10 +4555,10 @@ function cartaoCompletoDaEmbarcacao(emb) {
      de saúde usa ela para ACUSAR o app de captura velho (o dono, 26/11/2026). `cfgGrav` nasce dentro do
      bloco do admin, então aqui se lê de novo de A.teto — a fonte é a mesma. */
   secSaude.corpo.appendChild(painelDeSaude(emb, (A.teto || {})[emb.id] || { chaves: [], aplicadas: [] }));
-  if (emb.terra_url) {
-    secLicenca.corpo.appendChild(notaDe('Lado terra desta embarcação: ' + emb.terra_url
-      + ' — é este endereço que a chave leva para o PC de captura.'));
-  }
+  secLicenca.corpo.appendChild(notaDe('Lado terra desta embarcação: ' + rotuloDoTerra(emb.terra)
+    + ' — estado: ' + ((emb.terra && emb.terra.estado) || 'pendente')
+    + ' · caminho: ' + ((emb.terra && emb.terra.caminho) || 'pendente')
+    + '. A chave leva a identidade do terra; o endereço pendente se resolve no diretório.'));
   secLicenca.corpo.appendChild(fichaLicenca(emb));
   const cams = document.createElement('div'); cams.className = 'cartes-cameras';
   for (const c of emb.cameras) cams.appendChild(cartaoDaCamera(c, emb));
