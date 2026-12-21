@@ -505,18 +505,12 @@ def conferir_licenca_do_terra(origem: str = "127.0.0.1") -> dict:
 
 
 def token_da_embarcacao(chave: str, embarcacao_id: str) -> tuple[str, dict]:
-    """070 T006: o token que o admin copia carrega empresa+embarcacao+terra esperado.
-    Endereco pendente nao impede gerar: quem resolve depois e' o diretorio."""
+    """070 correcao 21/12/2026: o que o admin mostra/digita e' a chave CURTA (16).
+    Identidade (empresa/embarcacao/terra/endereco) resolve no servidor/diretorio,
+    nunca codificada na chave digitada."""
     with conexao() as c:
-        emb = c.execute("SELECT cliente_id FROM embarcacoes WHERE id=?",
-                        (embarcacao_id,)).fetchone()
         terra = terras_modulo.terra_da_embarcacao(c, embarcacao_id)
-    diretorio = (os.environ.get("LECSOR_DIRETORIO_URL")
-                 or os.environ.get("LECSOR_LADO_TERRA_API") or "").strip().rstrip("/")
-    token = licenca_modulo.gerar_token(
-        chave, (terra or {}).get("endereco", ""), embarcacao_id,
-        (emb["cliente_id"] if emb else ""), (terra or {}).get("id", ""), diretorio)
-    return token, (terra or {})
+    return licenca_modulo.normalizar(chave), (terra or {})
 
 
 def licenca_do_terra(dados: dict, contar: bool = True) -> tuple[int, dict]:
@@ -535,8 +529,12 @@ def licenca_do_terra(dados: dict, contar: bool = True) -> tuple[int, dict]:
                      "dica": "são 16 caracteres em 4 grupos — confira se copiou tudo"}
     nome_maquina = re.sub(r"[^a-zA-Z0-9_.\-]", "-", str(dados.get("maquina") or "").strip())[:80]
     with conexao() as c:
-        linha = c.execute("SELECT * FROM licencas WHERE chave=?", (chave,)).fetchone()
+        terras_modulo.garantir_schema(c)
+        linha = c.execute(
+            "SELECT * FROM licencas WHERE chave_hash=? OR (chave<>'' AND chave=?)",
+            (licenca_modulo.hash_chave(chave), chave)).fetchone()
     if not linha:
+        auditar(None, "licenca_recusada", f"pegada {licenca_modulo.pegada(chave)}", "")
         return 404, {"erro": "chave não encontrada",
                      "dica": "confira a chave com quem gerou; ela vale para uma embarcação específica"}
     st = licenca_modulo.estado(linha["validade_tipo"], linha["validade_em"], linha["status"], linha["motivo"])
@@ -581,7 +579,10 @@ def licenca_do_terra(dados: dict, contar: bool = True) -> tuple[int, dict]:
                          ON CONFLICT(licenca_id,maquina) DO UPDATE SET ultimo_em=datetime('now')""",
                       (linha["id"], nome_maquina))
         c.execute("UPDATE licencas SET ultimo_uso_em=? WHERE id=?", (em_iso(), linha["id"]))
-    licenca.update({"embarcacao_nome": (emb["nome"] if emb else ""),
+    licenca.update({"endereco": str((terra_da_emb or {}).get("endereco") or ""),
+                    "diretorio": (os.environ.get("LECSOR_DIRETORIO_URL")
+                                  or os.environ.get("LECSOR_LADO_TERRA_API") or "").strip().rstrip("/"),
+                    "embarcacao_nome": (emb["nome"] if emb else ""),
                     "cliente_id": (emb["cliente_id"] if emb else ""),
                     "cliente_nome": (emb["cliente_nome"] if emb else "") or "",
                     "maquinas": len(set(usadas) | ({nome_maquina} if nome_maquina else set()))})
@@ -9205,6 +9206,8 @@ class Handler(SimpleHTTPRequestHandler):
             "validade_tipo": lic.get("validade_tipo", "indeterminada"),
             "validade_em": lic.get("validade_em", ""), "status": lic.get("status", "ativa"),
             "motivo": lic.get("motivo", ""), "maquina": licenca_modulo.maquina(),
+            "terra_id": lic.get("terra_id", ""), "diretorio": lic.get("diretorio", ""),
+            "endereco": lic.get("endereco", ""),
             "ativada_em": em_iso(), "conferida_em": em_iso(), "origem": "terra"})
         auditar(None, "licenca_guardada_no_bordo",
                 f"{guardado.get('licenca_id','')} -> {guardado.get('embarcacao_id','')} "
@@ -9244,10 +9247,13 @@ class Handler(SimpleHTTPRequestHandler):
             st = licenca_modulo.estado(linha["validade_tipo"], linha["validade_em"],
                                        linha["status"], linha["motivo"])
             item = dict(linha)
-            item["chave"] = token_da_embarcacao(linha["chave"], linha["embarcacao_id"])[0]
+            item.pop("chave_hash", None)
+            item["chave"] = licenca_modulo.normalizar(linha["chave"]) if linha["chave"] else ""
             item.update(st)
-            item["chave_ultimos4"] = licenca_modulo.ultimos4(linha["chave"])
-            item["pega"] = licenca_modulo.pegada(linha["chave"])
+            item["chave_ultimos4"] = (linha["chave_ultimos4"] if "chave_ultimos4" in linha.keys()
+                                      and linha["chave_ultimos4"]
+                                      else licenca_modulo.ultimos4(linha["chave"]))
+            item["pega"] = licenca_modulo.pegada(linha["chave"]) if linha["chave"] else ""
             item["maquinas_usadas"] = usos.get(linha["id"], [])
             item["maquinas_em_uso"] = len(item["maquinas_usadas"])
             item["maquinas_livres"] = max(0, int(linha["maquinas_max"] or 1) - item["maquinas_em_uso"])
@@ -9279,14 +9285,18 @@ class Handler(SimpleHTTPRequestHandler):
             if not c.execute("SELECT 1 FROM embarcacoes WHERE id=?", (emb,)).fetchone():
                 return self._json(422, {"erro": "embarcacao_id inexistente",
                                         "dica": "cadastre a embarcação antes de gerar a licença"})
+            terras_modulo.garantir_schema(c)
             chave = licenca_modulo.gerar()
-            while c.execute("SELECT 1 FROM licencas WHERE chave=?", (chave,)).fetchone():
+            while c.execute("SELECT 1 FROM licencas WHERE chave_hash=?",
+                            (licenca_modulo.hash_chave(chave),)).fetchone():
                 chave = licenca_modulo.gerar()
             ident = "lic-" + secrets.token_hex(6)
-            c.execute("""INSERT INTO licencas (id,chave,embarcacao_id,validade_tipo,validade_em,
-                                               maquinas_max,status,motivo,criada_por,criada_em)
-                         VALUES (?,?,?,?,?,?,'ativa',?,?,?)""",
-                      (ident, chave, emb, tipo, quando, maquinas, str(d.get("motivo") or ""),
+            c.execute("""INSERT INTO licencas (id,chave,chave_hash,chave_ultimos4,embarcacao_id,
+                                               validade_tipo,validade_em,maquinas_max,status,motivo,
+                                               criada_por,criada_em)
+                         VALUES (?,?,?,?,?,?,?,?,'ativa',?,?,?)""",
+                      (ident, licenca_modulo.hash_chave(chave), licenca_modulo.hash_chave(chave), licenca_modulo.ultimos4(chave),
+                       emb, tipo, quando, maquinas, str(d.get("motivo") or ""),
                        (u["email"] if u else ""), em_iso()))
         auditar(u, "criar_licenca", f"{ident} -> {emb} ({licenca_modulo.pegada(chave)})",
                 self.client_address[0])
@@ -9301,8 +9311,7 @@ class Handler(SimpleHTTPRequestHandler):
                                 "terra_id": terra_obj.get("id", ""),
                                 "terra_estado": terra_obj.get("estado", "pendente"),
                                 "validade_tipo": tipo, "validade_em": quando, "maquinas_max": maquinas,
-                                "formato": ("chave com a identidade do terra dentro (070)"
-                                            if terra_obj else "XXXX-XXXX-XXXX-XXXX")})
+                                "formato": "XXXX-XXXX-XXXX-XXXX"})
 
     def _licenca_acao(self, u) -> None:
         """revogar / reativar / reemitir (chave nova) / atualizar (prazo e nº de PCs)."""
@@ -9331,11 +9340,15 @@ class Handler(SimpleHTTPRequestHandler):
             return self._json(200, {"ok": True, "id": ident, "status": "ativa"})
         if acao == "reemitir":
             with conexao() as c:
+                terras_modulo.garantir_schema(c)
                 chave = licenca_modulo.gerar()
-                while c.execute("SELECT 1 FROM licencas WHERE chave=?", (chave,)).fetchone():
+                while c.execute("SELECT 1 FROM licencas WHERE chave_hash=?",
+                                (licenca_modulo.hash_chave(chave),)).fetchone():
                     chave = licenca_modulo.gerar()
-                c.execute("""UPDATE licencas SET chave=?, status='ativa', motivo='', revogada_em='',
-                             alterada_em=? WHERE id=?""", (chave, em_iso(), ident))
+                c.execute("""UPDATE licencas SET chave=?, chave_hash=?, chave_ultimos4=?,
+                             status='ativa', motivo='', revogada_em='', alterada_em=? WHERE id=?""",
+                          (licenca_modulo.hash_chave(chave), licenca_modulo.hash_chave(chave), licenca_modulo.ultimos4(chave),
+                           em_iso(), ident))
                 c.execute("DELETE FROM licenca_usos WHERE licenca_id=?", (ident,))
             auditar(u, "reemitir_licenca", f"{ident} -> {linha['embarcacao_id']} "
                     f"(pegada nova {licenca_modulo.pegada(chave)})", self.client_address[0])

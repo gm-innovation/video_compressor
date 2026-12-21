@@ -33,7 +33,7 @@ from pathlib import Path
 
 # Alfabeto sem `I` e sem `O` (os dois que mais se confundem com 1 e 0 digitados a mao), e a
 # normalizacao troca as letras parecidas pelo digito: quem digitar `O` esta' querendo `0`.
-ALFABETO = "0123456789ABCDEFGHJKLMNPQRSTUVWXYZ"
+ALFABETO = "0123456789ABCDEFGHJKMNPQRSTUVWXYZ"  # sem 0/O, 1/I/L: nada ambiguo ao digitar
 TROCA = {"I": "1", "O": "0", "L": "1"}
 GRUPOS, POR_GRUPO = 4, 4
 TAMANHO = GRUPOS * POR_GRUPO          # 16 caracteres, 34^16 ~ 2^81: nao se adivinha por tentativa
@@ -58,9 +58,27 @@ def formatar(texto: str) -> str:
 
 
 def normalizar(texto: str) -> str:
-    """Chave canonica (com os tracos) ou `""` quando nao tem o tamanho certo."""
-    limpo = _limpo(texto)
+    """Chave canonica CURTA (XXXX-XXXX-XXXX-XXXX) ou `""`.
+
+    Aceita tambem o token longo legado `LECSOR1-...` ja emitido: extrai a chave curta
+    de dentro dele. A identidade NAO mora mais na chave digitada (070, correcao
+    21/12/2026): quem resolve empresa/embarcacao/terra e' o servidor/diretorio."""
+    bruto = str(texto or "").strip()
+    if bruto.startswith(PREFIXO + "-"):
+        return ler_token(bruto).get("chave", "")
+    limpo = _limpo(bruto)
     return formatar(limpo) if len(limpo) == TAMANHO else ""
+
+
+def extrair_chave(texto: str) -> str:
+    """A chave curta de um texto qualquer: curta digitada ou token longo legado."""
+    return normalizar(texto)
+
+
+def hash_chave(chave: str) -> str:
+    """Hash completo para guardar no servidor SEM a chave em claro."""
+    canonica = normalizar(chave)
+    return hashlib.sha256(canonica.encode("utf-8")).hexdigest() if canonica else ""
 
 
 def parece_chave(texto: str) -> bool:

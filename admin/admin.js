@@ -4558,7 +4558,7 @@ function cartaoCompletoDaEmbarcacao(emb) {
   secLicenca.corpo.appendChild(notaDe('Lado terra desta embarcação: ' + rotuloDoTerra(emb.terra)
     + ' — estado: ' + ((emb.terra && emb.terra.estado) || 'pendente')
     + ' · caminho: ' + ((emb.terra && emb.terra.caminho) || 'pendente')
-    + '. A chave leva a identidade do terra; o endereço pendente se resolve no diretório.'));
+    + '. A chave é curta (16 caracteres); a identidade se resolve no servidor e o endereço pendente no diretório.'));
   secLicenca.corpo.appendChild(fichaLicenca(emb));
   const cams = document.createElement('div'); cams.className = 'cartes-cameras';
   for (const c of emb.cameras) cams.appendChild(cartaoDaCamera(c, emb));
@@ -4617,7 +4617,7 @@ async function revelarChave(emb, caixa) {
   const r = await api('/api/licencas');
   const l = ((r.corpo && r.corpo.licencas) || []).find((x) => x.embarcacao_id === emb.id);
   if (l && l.chave) mostrarChave(emb.id, caixa, l.chave);
-  else mostrarRecado('não achei a chave desta embarcação (só o administrador vê a chave)', true);
+  else mostrarRecado('a chave guardada é só hash (termina em ' + ((l && l.chave_ultimos4) || '????') + ') — gere outra chave para ver uma nova', true);
 }
 
 function mostrarChave(embId, caixa, chave) {
@@ -4635,7 +4635,7 @@ function caixaDaChave(chave) {
     try { await navigator.clipboard.writeText(chave); mostrarRecado('chave copiada: ' + chave, false); }
     catch (e) { mostrarRecado('não consegui copiar — selecione a chave e copie na mão', true); }
   }));
-  d.appendChild(notaDe('Digite esta chave no aplicativo do PC de captura. Ela não circula por e-mail nem por chat.'));
+  d.appendChild(notaDe('Digite esta chave curta (16 caracteres) no aplicativo do PC de captura. Ela não circula por e-mail nem por chat.'));
   return d;
 }
 

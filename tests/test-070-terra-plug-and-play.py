@@ -150,7 +150,7 @@ c3.execute("INSERT INTO clientes (id,nome) VALUES ('emp','Emp')")
 ta = terras.criar(c3, "Terra A", "fisico")["terra"]
 tb = terras.criar(c3, "Terra B", "fisico", "https://b.exemplo")["terra"]
 c3.execute("INSERT INTO embarcacoes (id,cliente_id,nome,terra_id) VALUES ('emb-a','emp','A',?)", (ta["id"],))
-c3.execute("INSERT INTO licencas VALUES ('lic-a','emb-a','CHAVE-A')")
+c3.execute("INSERT INTO licencas (id,embarcacao_id,chave) VALUES ('lic-a','emb-a','CHAVE-A')")
 exigir(terras.resolver(c3, "CHAVE-A")["estado"] == "pendente",
        "T011 antes do anuncio, resolucao devolve pendente (nunca o terra B)")
 exigir(not terras.anunciar(c3, ta["id"], "credencial-errada", "https://a.exemplo")["ok"],
@@ -252,6 +252,58 @@ finally:
         proc4.wait(timeout=10)
     except Exception:  # noqa: BLE001
         proc4.kill()
+
+# Correcao 21/12/2026: chave CURTA digitavel (defeito visto pelo dono no admin)
+import re as _re
+for _ in range(50):
+    _k = licenca.gerar()
+    assert _re.fullmatch(r"[0-9A-HJ-KM-NP-Z]{4}(-[0-9A-HJ-KM-NP-Z]{4}){3}", _k), _k
+    assert not set(_k) & set("OIL"), _k
+exigir(True, "chave curta: 16 significativos XXXX-XXXX-XXXX-XXXX, sem 0/O 1/I/L ambiguos")
+_curta = licenca.gerar()
+_legado = licenca.gerar_token(_curta, "https://terra.exemplo", "emb-a", "emp-a", "terra-a", "http://vps.exemplo")
+exigir(len(_legado) > 60 and licenca.extrair_chave(_legado) == _curta,
+       "token longo legado LECSOR1- continua aceito e extrai a chave curta")
+
+codigo3 = (
+    "import os, api, terras, licenca\n"
+    "api.inicializar()\n"
+    "with api.conexao() as c:\n"
+    "    c.execute(\"INSERT INTO clientes (id,nome) VALUES ('emp','Emp')\")\n"
+    "    t = terras.criar(c, 'Fisico Curta', 'fisico')['terra']\n"
+    "    c.execute(\"INSERT INTO embarcacoes (id,cliente_id,nome,terra_id) VALUES ('emb','emp','PSV',?)\", (t['id'],))\n"
+    "    chave = licenca.gerar()\n"
+    "    c.execute(\"INSERT INTO licencas (id,chave,chave_hash,chave_ultimos4,embarcacao_id,validade_tipo,validade_em,maquinas_max,status) VALUES ('lic','',?,?,'emb','indeterminada','',2,'ativa')\", (licenca.hash_chave(chave), licenca.ultimos4(chave)))\n"
+    "    claro = c.execute(\"SELECT chave FROM licencas WHERE id='lic'\").fetchone()[0]\n"
+    "    assert claro == '', 'chave nao pode ficar em claro no servidor'\n"
+    "cod, corpo = api.licenca_do_terra({'chave': chave, 'maquina': 'pc-1'})\n"
+    "assert cod == 200 and corpo['licenca']['terra_id'] == t['id'], (cod, corpo)\n"
+    "assert corpo['licenca']['embarcacao_id'] == 'emb' and corpo['licenca']['cliente_id'] == 'emp'\n"
+    "legado = licenca.gerar_token(chave, '', 'emb', 'emp', t['id'], '')\n"
+    "cod, corpo = api.licenca_do_terra({'chave': licenca.extrair_chave(legado), 'maquina': 'pc-2'})\n"
+    "assert cod == 200, (cod, corpo)\n"
+    "cod, corpo = api.licenca_do_terra({'chave': licenca.gerar(), 'maquina': 'pc-x'})\n"
+    "assert cod == 404, (cod, corpo)\n"
+    "with api.conexao() as c:\n"
+    "    assert terras.resolver(c, chave)['estado'] == 'pendente'\n"
+    "    assert terras.anunciar(c, t['id'], t['credencial'], 'https://cliente.exemplo:8085', True)['ok']\n"
+    "    r = terras.resolver(c, legado)\n"
+    "    assert r['endereco'] == 'https://cliente.exemplo:8085' and r['caminho'] == 'direto (porta liberada)', r\n"
+    "    assert not terras.resolver(c, licenca.gerar())['ok']\n"
+    "    ev = [e[0] for e in c.execute('SELECT evento FROM diretorio_eventos')]\n"
+    "    assert 'resolucao_recusada' in ev, ev\n"
+    "print('chave-curta-ok')\n"
+)
+pasta3 = pathlib.Path(LONGE) / "api3"
+pasta3.mkdir(exist_ok=True)
+env3 = dict(os.environ, LECSOR_BANCO=str(pasta3 / "pipeline.db"))
+r3 = subprocess.run([sys.executable, "-c", codigo3], cwd=str(RAIZ / "ground"), env=env3,
+                    capture_output=True, text=True, timeout=120)
+exigir(r3.returncode == 0 and "chave-curta-ok" in r3.stdout,
+       "chave curta: ativacao+identidade do servidor, legado longo ativa/resolve, "
+       "pendente->anuncio->direto, errada recusada/auditada, hash sem claro "
+       + (r3.stderr[-400:] if r3.returncode else ""))
+
 
 print()
 if falhas:

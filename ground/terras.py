@@ -57,6 +57,23 @@ def garantir_schema(c: sqlite3.Connection) -> None:
         colunas = {r[1] for r in c.execute(f"PRAGMA table_info({tabela})")}
         if colunas and "terra_id" not in colunas:
             c.execute(f"ALTER TABLE {tabela} ADD COLUMN terra_id TEXT DEFAULT ''")
+    # 070 correcao 21/12/2026: a chave digitada e' CURTA (16) e guardada com HASH.
+    # Licenca antiga em claro e' convertida aqui (hash + ultimos4, claro apagado).
+    colunas = {r[1] for r in c.execute("PRAGMA table_info(licencas)")}
+    if colunas:
+        for nome in ("chave_hash", "chave_ultimos4"):
+            if nome not in colunas:
+                c.execute(f"ALTER TABLE licencas ADD COLUMN {nome} TEXT DEFAULT ''")
+        if "chave" in colunas:
+            import licenca as _licenca
+            for r in c.execute("SELECT id, chave FROM licencas WHERE chave<>''").fetchall():
+                if len(str(r[1])) == 64:
+                    continue
+                claro = _licenca.normalizar(str(r[1] or "")) or str(r[1] or "")
+                c.execute("UPDATE licencas SET chave_hash=?, chave_ultimos4=?, chave=? WHERE id=?",
+                          (hashlib.sha256(claro.encode("utf-8")).hexdigest(),
+                           claro.replace("-", "")[-4:],
+                           hashlib.sha256(claro.encode("utf-8")).hexdigest(), r[0]))
 
 
 def _publico(linha) -> dict:
@@ -273,8 +290,11 @@ def resolver(c: sqlite3.Connection, chave: str, em: str = "") -> dict:
     """T011: o bordo apresenta a chave e pergunta onde esta' o terra DELE. Responde so' o
     terra amarrado a'quela embarcacao, ou pendente — nunca o de outra."""
     garantir_schema(c)
-    lic = c.execute("SELECT embarcacao_id FROM licencas WHERE chave=?",
-                    (str(chave or "").strip(),)).fetchone()
+    import licenca as _licenca
+    bruto = _licenca.normalizar(chave) or str(chave or "").strip()
+    lic = c.execute(
+        "SELECT embarcacao_id FROM licencas WHERE chave_hash=? OR (chave<>'' AND chave=?)",
+        (hashlib.sha256(bruto.encode("utf-8")).hexdigest(), bruto)).fetchone()
     if not lic:
         registrar_evento(c, "resolucao_recusada", "", "", "chave desconhecida", em)
         return {"ok": False, "erro": "chave não encontrada"}
