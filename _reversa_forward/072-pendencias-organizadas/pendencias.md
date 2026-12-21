@@ -51,7 +51,7 @@ Prioridade = o que destrava aceite ou evita prova mentirosa. **P0** hoje; **P1**
 4. **P4** → ✅ feito (T008).
 5. **P6** → em curso: falta a primeira rodada do T018 fechar (e o T019 sai dela) e a prova de tela da 069 (T010/T013).
 6. **P7** → ✅ medido (T007; o bordo em 0.74.0 já registrado).
-7. **P8** → ✅ medido (P8: `ground/trilha*.py` não existe no repo nem na VPS).
+7. **P8** → ✅ **explicado 18/12/2026**: o motor da trilha da 067 (`trilha.py` 44.478 B, `hooks.py` 14.787 B, `ponte_api.py` 6.759 B, `rotas.py` 19.129 B) foi construído e commitado **dentro** de `_reversa_forward/067-.../` e **nunca foi movido para `ground/`** — mas o produto **já aponta para ele**: `ground/api.py:145` (`import atualizacao`), `:166` (`import ponte_api as ponte_trilha`) e `:174` (`import trilha as trilha_modulo`), e nenhum desses módulos existe em `ground/` (nem no pacote publicado em `desktop/dist`). Ou seja: não é "saiu sem o motor", é **motor órfão na pasta da rodada com a API do produto importando o nome** — o P0 da 067 é mover/ligar (ou remover a importação), e isso é decisão de escopo do dono.
 8. **P9** → só entra com a palavra do dono (Fase 3, P2).
 
 ## §4 — Regras que valem para tudo acima (verbatim do dono)
