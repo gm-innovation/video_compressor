@@ -32,3 +32,37 @@ Nota de gate: `.reversa/reversa-config.json` segue `allowLegacyEdits:false` com 
 7. Negativo: chave da embarcação A num terra com `LECSOR_TERRA_ID` de outro terra → 403 auditado.
 
 Pendências honestas: fases 5–6 (hole punching/túnel) fora deste bloco; conferência do relatório de migração (G1) e aceite de bancada são do Alexandre; allowedPaths do gate Reversa precisa ser atualizado por ele antes do merge; sem push (sem credencial) — commits locais na branch.
+
+---
+
+## Deploy no terra da VPS — 2026-12-21 (noite, Hermes)
+
+**Commit deployado:** `8708cc4` (merge do PR #4 na `main`). O conteudo saiu do COMMIT (`git show <sha>:<arquivo>`), nunca da arvore de trabalho.
+
+**Arquivos trocados em `/opt/pipeline/app`** (backup datado ao lado, sufixo `.antes-070`): `admin/admin.js`, `ground/api.py`, `ground/licenca.py`, `ground/terras.py` (novo) e `tests/test-070-terra-plug-and-play.py`. sha256 no destino, identico ao do commit:
+
+| arquivo | sha256 |
+|---|---|
+| admin/admin.js | 615969da12011876f1c8286ee4821be876cd2ba4a44a7497878e86ef5a934ac6 |
+| ground/api.py | 4902bf1782cac4845c532c843d8d65bd0b525525b86831ac000c14d67ed813da |
+| ground/licenca.py | b04e939d77d027fcdb2ee16ea56046f686862204127216ec745ca643278ed0d0 |
+| ground/terras.py | 52f2b98f950f195e246f9c8ff3cf4f8b54be10e00d12b50ba0f74acc34b50d3b |
+| tests/test-070-terra-plug-and-play.py | 06438bb2f33455423e28fc05c7e9c1c601aa6c6abe0dd15cd1c4eeb07ecaf47b |
+
+Ambiente e configuracao intocados (`ground/.env.local` segue com mtime de 13/11); `mediamtx` nao foi tocado.
+
+**Teste no servidor** (`cd /opt/pipeline/app && python3 tests/test-070-terra-plug-and-play.py`): **30 checagens OK, 0 FALHA, EXIT=0** (T001-T015: schema/migracao/API/arvore/identidade/diretorio/caminho direto/HTTP).
+
+**Servico:** `systemctl restart pipeline-api` em 2026-12-21 19:59:07 UTC; `is-active=active`; `GET /api/saude` = 200.
+
+**Prova do deploy (o que o SERVIDOR serve):**
+- `GET /admin/admin.js` = 324.597 bytes; campo antigo `vazio = o da nossa VPS` = **0**; `Lado terra (lista)` = 2; `Lados terra (lista)` = 1.
+- `GET /api/terras` = 401 `{"erro": "so operador/admin"}` (rota montada e guardada por sessao; rota inexistente devolve 404). A leitura autenticada fica para o login do Alexandre.
+
+**Relatorio de migracao** (`terras_migracao`, id=1, em 2026-12-21T19:59:07+00:00), gravado no boot contra o banco de producao `/opt/pipeline/app/db/pipeline.db`:
+- terra criado: `vps-principal` ("VPS principal", tipo `vps`, endereco `http://187.127.60.250:8085`, estado `ativo`, caminho `direto`);
+- empresas: `lecsor` e `armador-demo` (`terra_url_antes` = "") -> `vps-principal`;
+- embarcacoes: `bancada`, `psv-exemplo`, `teste-psv-2` e `teste-psv-3` (`terra_url_antes` = "") -> `vps-principal`, via `empresa`;
+- **nenhuma embarcacao mudou de destino**: as quatro ja apontavam para a instalacao (endereco vazio = nossa VPS) e agora apontam para ela de forma explicita.
+
+**Pendencias honestas:** fases 5-6 (hole punching/tunel) fora deste bloco; aceite de bancada (G1/G4) e a leitura autenticada de `/api/terras` sao do Alexandre; `allowedPaths` do gate Reversa segue como estava.
