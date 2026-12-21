@@ -43,3 +43,61 @@ Pendências honestas: fases 5–6 (hole punching/túnel) fora deste bloco; confe
 - Token longo LECSOR1- ja emitido continua ativando/resolvendo (extrai a curta).
 - Prova: test-070 (formato, ativacao curta, pendente->anuncio->direto, legado,
   errada recusada/auditada) + legados licenca ativacao/bordo/isola/nao-vaza verdes.
+
+---
+
+## Deploy no terra da VPS — 2026-12-21 (noite, Hermes)
+
+> Bloco reaplicado: este registro foi gravado no commit `56c0bf5` e o merge do PR #5 (`5a34c23`) nao o carregou para o arquivo; os fatos abaixo sao os medidos naquele deploy.
+
+**Commit deployado:** `8708cc4` (merge do PR #4 na `main`). O conteudo saiu do COMMIT (`git show <sha>:<arquivo>`), nunca da arvore de trabalho.
+
+**Arquivos trocados em `/opt/pipeline/app`** (backup datado ao lado, sufixo `.antes-070`): `admin/admin.js`, `ground/api.py`, `ground/licenca.py`, `ground/terras.py` (novo) e `tests/test-070-terra-plug-and-play.py`. sha256 no destino, identico ao do commit:
+
+| arquivo | sha256 |
+|---|---|
+| admin/admin.js | 615969da12011876f1c8286ee4821be876cd2ba4a44a7497878e86ef5a934ac6 |
+| ground/api.py | 4902bf1782cac4845c532c843d8d65bd0b525525b86831ac000c14d67ed813da |
+| ground/licenca.py | b04e939d77d027fcdb2ee16ea56046f686862204127216ec745ca643278ed0d0 |
+| ground/terras.py | 52f2b98f950f195e246f9c8ff3cf4f8b54be10e00d12b50ba0f74acc34b50d3b |
+| tests/test-070-terra-plug-and-play.py | 06438bb2f33455423e28fc05c7e9c1c601aa6c6abe0dd15cd1c4eeb07ecaf47b |
+
+Ambiente e configuracao intocados (`ground/.env.local` com mtime de 13/11); `mediamtx` nao foi tocado.
+
+**Teste no servidor:** `python3 tests/test-070-terra-plug-and-play.py` = **30 OK, 0 FALHA, EXIT=0** (T001-T015).
+
+**Servico:** `systemctl restart pipeline-api` em 2026-12-21 19:59:07 UTC; `is-active=active`; `GET /api/saude` = 200.
+
+**Prova do deploy (o que o SERVIDOR serve):** `GET /admin/admin.js` = 324.597 bytes; campo antigo `vazio = o da nossa VPS` = **0**; `Lado terra (lista)` = 2 e `Lados terra (lista)` = 1. `GET /api/terras` = 401 `{"erro": "so operador/admin"}` (rota montada e guardada por sessao; rota inexistente = 404).
+
+**Relatorio de migracao** (`terras_migracao`, id=1, em 2026-12-21T19:59:07+00:00), gravado no boot contra `/opt/pipeline/app/db/pipeline.db`: terra criado `vps-principal` ("VPS principal", tipo `vps`, endereco `http://187.127.60.250:8085`, estado `ativo`, caminho `direto`); empresas `lecsor` e `armador-demo` (`terra_url_antes` = "") -> `vps-principal`; embarcacoes `bancada`, `psv-exemplo`, `teste-psv-2` e `teste-psv-3` (`terra_url_antes` = "") -> `vps-principal`, via `empresa`. **Nenhuma embarcacao mudou de destino.**
+
+---
+
+## Deploy da correcao da chave curta — 2026-12-21 (noite, Hermes)
+
+**Commit deployado:** `5a34c23` (merge do PR #5, branch `feature/070-chave-curta`), extraido do COMMIT (`git show <sha>:<arquivo>`), nunca da arvore de trabalho.
+
+**Arquivos trocados em `/opt/pipeline/app`** (backup datado ao lado, sufixo `.antes-070b`), sha256 no destino identico ao do commit:
+
+| arquivo | sha256 |
+|---|---|
+| admin/admin.js | e5183dd8ae895f6addcb471836a4eb2a13c5b5cd796bc66e7d67ea83691c13b4 |
+| ground/api.py | 393d6b01dfaee9189c61661fbc79597377058bb77ddbd1bf91f477e1efeb172e |
+| ground/licenca.py | 47e8e34c284482280b21129cac08b8b46b8bba476d67a2c626261450ee7af4ab |
+| ground/terras.py | 6511d87e2a1070b7c615ec64fa5ff8e6fdf72c0fea6b4aa52e134bcd4e9f9fdf |
+| tests/test-070-terra-plug-and-play.py | 3e8097c11af02552369314ae0ba61965dd02419e4f078e985d4457f051ff6415 |
+| tests/test-licenca-de-ativacao.py | 45c51b8cfb4258cbbbbc606707dc54ee227b970e10e36887170e5407b1301f92 |
+| tests/test-licenca-nao-vaza.py | 00163363ad5c0d4f0eaa1af2d3e81732aca82c9739e9388f7d82f0ce31eccce7 |
+
+Ambiente e configuracao intocados (`ground/.env.local` com mtime de 13/11); `mediamtx` nao foi tocado; `python3 -m py_compile ground/api.py ground/licenca.py ground/terras.py` = OK antes de subir.
+
+**Testes no servidor** (`cd /opt/pipeline/app`): `tests/test-070-terra-plug-and-play.py` = **33 OK, 0 FALHA, EXIT=0** (T001-T015 + 3 checagens novas: chave curta de 16 significativos XXXX-XXXX-XXXX-XXXX sem 0/O 1/I/L ambiguos; token longo legado `LECSOR1-` aceito extraindo a curta; ativacao/resolucao com identidade no servidor e hash sem claro). `tests/test-licenca-de-ativacao.py` = EXIT=0 ("tudo passou"). `tests/test-licenca-nao-vaza.py` = EXIT=0 ("tudo passou").
+
+**Servico:** `systemctl restart pipeline-api` em 2026-12-21 20:23:53 UTC; `is-active=active`; `GET /api/saude` = 200 (loopback e IP publico); nenhum `Traceback`/`Error`/`Exception` no journal da subida.
+
+**Prova da correcao no que o SERVIDOR serve:** `GET /admin/admin.js` = 324.697 bytes; linha 4638 = "Digite esta chave curta (16 caracteres) no aplicativo do PC de captura"; linha 4620 = "a chave guardada e' so hash (termina em <ultimos4>) — gere outra chave para ver uma nova".
+
+**Conversao no boot (banco de producao `/opt/pipeline/app/db/pipeline.db`):** a tabela `licencas` ganhou `chave_hash` e `chave_ultimos4`; as 2 licencas existentes (embarcacoes `bancada` e `Bancada testes 2`) tiveram a chave em claro convertida para hash de 64 caracteres (ultimos4 `VR9U` e `UDY9`), mantendo status `ativa` e validade. Consequencia registrada: a chave em claro dessas duas licencas nao existe mais em lugar nenhum — o admin mostra so os ultimos4 e a reemissao gera uma nova.
+
+**Pendencias honestas:** fases 5-6 (hole punching/tunel) fora deste bloco; aceite de bancada (G1/G4) e a leitura autenticada de `/api/terras` sao do Alexandre.
