@@ -161,7 +161,8 @@ def main() -> int:
 
         print("\n== onde a chave PODE estar (por decisao do dono) ==")
         na_terra = valor(BANCO_TERRA, "SELECT chave FROM licencas WHERE id=?", criada["id"])
-        exigir(na_terra == nova, "o banco do lado terra guarda a chave vigente (o admin copia de novo)")
+        exigir(na_terra != nova and len(str(na_terra)) == 64,
+               "o banco do lado terra guarda so o HASH da chave vigente (070 chave curta)")
         guardado = json.loads(ARQ_LICENCA.read_text(encoding="utf-8")) if ARQ_LICENCA.exists() else {}
         exigir(guardado.get("chave") == nova, "o vinculo do PC de captura guarda a chave vigente")
         exigir(guardado.get("embarcacao_id") == EMB, "e traz a embarcacao (o vinculo que a chave faz)")
