@@ -27,6 +27,13 @@ instalador, isso já havia sido determinado na v0.77.0"*.
 3. Bump `0.78.0 → 0.79.0` (`VERSION`, `desktop/package.json`, `VERSOES_PUBLICADAS` + `NOTAS`).
 4. Build dos 4 artefatos e publicação da release **v0.79.0**; limpeza conferida **dentro** de cada pacote.
 
+## Defeito medido nesta rodada (achado no aceite de campo)
+
+| # | defeito | medição que o sustenta | estado |
+|---|---|---|---|
+| D1 | O `.exe` do terra subia e **não abria nenhuma janela** (dono, 22/12/2026: *"não está abrindo o app terra"*) | rodando o `LECSOR-Terra-0.79.0-x64.exe`: `UnhandledPromiseRejectionWarning: TypeError: Cannot read properties of undefined (reading 'titulo') at abrir (…\app.asar\main.js:300:40)`; o `main.js:131` faz `config.abrirAoIniciar = [SUPERFICIE]` e a superfície `terra` **não estava** no mapa `SUPERFICIES` (só `entrada`, `bordo`, `cliente`, `admin`, `bancada`) → `SUPERFICIES['terra']` = `undefined` | **fechado com prova** — `desktop/main.js` (entrada `terra`, rota `/entrada`), prova `tests/test-079-superficie-de-cada-instalador.py` (vermelho: 4 falhas com `faltando: ['terra']`; verde: "tudo passou"), commit `39d543f`; app abre a janela `LECSOR · entrar` em `http://187.127.60.250:8085/entrada` com 0 `TypeError` (CDP `:9224`) |
+| D1b | O mesmo defeito existia no instalador antigo do terra | `desktop/dist/terra/LECSOR-Terra-0.2.7/0.2.8-x64.exe` e a linha histórica do build (`git log -p -S'LECSOR-Terra"'` → `construir "LECSOR-Terra" terra terra terra 0`) | **fechado** no mesmo conserto — a superfície agora existe no mapa para qualquer build com papel `terra` |
+
 ## Aceite
 
 - `.exe` do terra existe, com o tamanho medido, e a árvore montada dele (`win-unpacked/resources/servidor`)
