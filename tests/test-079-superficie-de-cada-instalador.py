@@ -60,7 +60,10 @@ ok("terra" in no_mapa, "a superficie `terra` (a do instalador do lado terra) est
 t = re.search(r"^\s{2}terra:\s*\{[^}]*rota:\s*'([^']+)'", bloco.group(1), re.M)
 ok(bool(t), "a superficie `terra` declara uma rota")
 if t:
-    ok(t.group(1) == "/entrada", f"a superficie `terra` abre a ENTRADA (rota medida: {t.group(1)})")
+    # 073 Bloco B (22/12/2026): o app do lado terra NAO abre mais a entrada (e-mail/senha) nem pede IP —
+    # ele abre a TELA DA CHAVE. A entrada do terra passa a ser o painel desta maquina depois de ativada.
+    ok(t.group(1) == "/licenca",
+       f"a superficie `terra` abre a TELA DA CHAVE (rota medida: {t.group(1)})")
 
 # e o guard de verdade: a superficie do build nunca pode faltar no mapa
 faltando = {s for _n, s, _p, _i, _a in linhas_build} - no_mapa

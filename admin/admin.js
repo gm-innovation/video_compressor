@@ -617,7 +617,7 @@ function telaLicencas(t) {
     dData.appendChild(lData); dData.appendChild(data); linha.appendChild(dData);
     tipo.addEventListener('change', () => { data.disabled = tipo.value !== 'ate'; });
 
-    const maquinas = campo(linha, 'lic-maquinas', 'Quantos PCs usam esta licença', '1');
+    const maquinas = campo(linha, 'lic-maquinas', 'PCs com esta licença (registro, sem limite)', '1');
     maquinas.type = 'number'; maquinas.min = '1';
 
     caixa.appendChild(botao('Gerar chave', 'marca', async () => {
@@ -660,14 +660,14 @@ function cartaoLicenca(l) {
 
   const ficha = document.createElement('p'); ficha.className = 'nota';
   ficha.textContent = 'Validade: ' + (l.validade_tipo === 'ate' ? 'até ' + l.validade_em : 'indeterminada (sem prazo)')
-    + ' · estado: ' + (l.texto || l.estado) + ' · PCs: ' + l.maquinas_em_uso + '/' + l.maquinas_max + ' usados'
+    + ' · estado: ' + (l.texto || l.estado) + ' · PCs com esta licença: ' + l.maquinas_em_uso + ' (sem limite)'
     + (l.maquinas_usadas.length ? ' (' + l.maquinas_usadas.map((m) => m.maquina).join(', ') + ')' : '')
     + (l.ultimo_uso_em ? ' · último uso em ' + l.ultimo_uso_em : ' · ainda não foi usada')
     + (l.criada_por ? ' · criada por ' + l.criada_por : '');
   caixa.appendChild(ficha);
 
   const acoes = document.createElement('div'); acoes.className = 'linha-form';
-  acoes.appendChild(botao('prazo e nº de PCs', 'mini', () => editarLicenca(caixa, l)));
+  acoes.appendChild(botao('prazo e PCs (registro)', 'mini', () => editarLicenca(caixa, l)));
   if (l.status === 'revogada') acoes.appendChild(botao('reativar', 'mini', () => agirLicenca('reativar', l, {})));
   else acoes.appendChild(botao('revogar', 'mini', () => agirLicenca('revogar', l, { motivo: 'revogada pelo admin' })));
   acoes.appendChild(botao('gerar outra chave', 'mini', () => agirLicenca('reemitir', l, {})));
@@ -696,12 +696,12 @@ function editarLicenca(caixa, l) {
   data.disabled = tipo.value !== 'ate'; linha.appendChild(data);
   tipo.addEventListener('change', () => { data.disabled = tipo.value !== 'ate'; });
   const n = document.createElement('input'); n.type = 'number'; n.min = '1'; n.value = String(l.maquinas_max || 1);
-  n.title = 'quantos PCs podem usar esta licença'; linha.appendChild(n);
+  n.title = 'registro de quantos PCs usam esta licença (nao limita)'; linha.appendChild(n);
   f.appendChild(botao('salvar', 'mini', async () => {
     const r = await api('/api/licencas/' + l.id + '/atualizar', { method: 'POST',
       body: JSON.stringify({ validade_tipo: tipo.value, validade_em: data.value, maquinas_max: Number(n.value || 1) }) });
     await atualizar();
-    mostrarRecado(r.ok ? 'licença atualizada (prazo: ' + tipo.value + ' ' + data.value + ', PCs: ' + n.value + ')'
+    mostrarRecado(r.ok ? 'licença atualizada (prazo: ' + tipo.value + ' ' + data.value + '; PCs no registro: ' + n.value + ')'
       : 'recusado: ' + ((r.corpo && r.corpo.erro) || JSON.stringify(r.corpo)), !r.ok);
   }));
   caixa.appendChild(f);
@@ -4583,7 +4583,7 @@ function fichaLicenca(emb) {
   const l = emb.licenca || {};
   caixa.appendChild(notaDe(l.id
     ? ('Licença desta embarcação: ' + (l.validade_tipo === 'ate' ? 'até ' + l.validade_em : 'sem prazo')
-       + ' · ' + (l.status || '?') + ' · até ' + (l.maquinas_max || 1) + ' PC(s)'
+       + ' · ' + (l.status || '?') + ' · ' + (l.maquinas_em_uso || 0) + ' PC(s) com esta licença'
        + (l.ultimo_uso_em ? ' · último uso em ' + l.ultimo_uso_em : ' · ainda não usada'))
     : 'Sem licença para esta embarcação — o PC de captura só entra no sistema depois de digitar uma chave gerada aqui.'));
   if (A.usuario.papel !== 'admin') return caixa;
@@ -4598,7 +4598,7 @@ function fichaLicenca(emb) {
       if (r.ok && r.corpo.chave) { mostrarChave(emb.id, caixa, r.corpo.chave); } else { mostrarRecado('recusado: ' + JSON.stringify(r.corpo), true); }
       await atualizar();
     }));
-    acoes.appendChild(botao('prazo e nº de PCs', 'mini', () => editarLicenca(caixa, { id: l.id, validade_tipo: l.validade_tipo, validade_em: l.validade_em, maquinas_max: l.maquinas_max })));
+    acoes.appendChild(botao('prazo e PCs (registro)', 'mini', () => editarLicenca(caixa, { id: l.id, validade_tipo: l.validade_tipo, validade_em: l.validade_em, maquinas_max: l.maquinas_max })));
     if (l.status === 'revogada') acoes.appendChild(botao('reativar', 'mini', () => agirLicenca('reativar', l, {})));
     else acoes.appendChild(botao('revogar', 'mini', () => agirLicenca('revogar', l, { motivo: 'revogada pelo admin' })));
   }

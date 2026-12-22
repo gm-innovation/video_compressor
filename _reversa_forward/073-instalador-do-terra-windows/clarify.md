@@ -52,3 +52,15 @@ administração, hoje com login) e **`/app`** (cliente, hoje com login).
 
 Nenhuma outra aberta. As demais dúvidas do pedido (identidade, endereço, auditoria, troca de chave) têm resposta
 **medida** na tabela acima — o dono deu o desenho e o código já tem as peças; o que falta é ligar as peças.
+
+## RN-09 — a licença é da EMBARCAÇÃO, não por computador (dono, 22/12/2026)
+
+- **Decisão:** a chave pareia **todos os equipamentos daquela embarcação** com o mesmo terra. O limite de
+  computadores (`maquinas_max`) **deixa de barrar a ativação**; `licenca_usos` continua sendo o REGISTRO de quem
+  usa a chave (o admin vê os PCs, não um teto).
+- **O que NÃO muda:** a proteção por **identidade** — chave de outra embarcação, ou terra de outra identidade, é
+  recusada com erro escrito e auditada, e o isolamento da 070 segue intacto (C9).
+- **Onde dói hoje:** `ground/api.py:646` (`return 409, "esta licença já está no limite de computadores"`),
+  com `maquinas_max` nascendo 1 (`ground/api.py:9498`, `admin/admin.js:625`).
+- **Lacuna que deixou passar:** o Reversa do Bloco B não mediu a ativação com a chave JÁ em uso por outra ponta
+  da mesma embarcação — passa a ser caso obrigatório de prova (C8).

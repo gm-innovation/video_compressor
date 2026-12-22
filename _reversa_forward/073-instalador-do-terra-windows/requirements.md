@@ -34,6 +34,7 @@ apenas a chave da licença!"*.
 |---|---|---|---|
 | D1 | O `.exe` do terra subia e **não abria nenhuma janela** (dono, 22/12/2026: *"não está abrindo o app terra"*) | rodando o `LECSOR-Terra-0.79.0-x64.exe`: `UnhandledPromiseRejectionWarning: TypeError: Cannot read properties of undefined (reading 'titulo') at abrir (…\app.asar\main.js:300:40)`; o `main.js:131` faz `config.abrirAoIniciar = [SUPERFICIE]` e a superfície `terra` **não estava** no mapa `SUPERFICIES` → `SUPERFICIES['terra']` = `undefined` | **fechado com prova** — `desktop/main.js` (entrada `terra`, rota `/entrada`), prova `tests/test-079-superficie-de-cada-instalador.py` (vermelho: 4 falhas com `faltando: ['terra']`; verde: "tudo passou"), commit `39d543f`; app abre a janela `LECSOR · entrar` em `http://187.127.60.250:8085/entrada` com 0 `TypeError` (medido por CDP) |
 | D1b | O mesmo defeito existia no instalador antigo do terra | `desktop/dist/terra/LECSOR-Terra-0.2.7/0.2.8-x64.exe` e a linha histórica do build | **fechado** no mesmo conserto |
+| D3 | **A MESMA chave que ativa o bordo é recusada no terra com "esta licença já está no limite de computadores"** (dono, 22/12/2026, verbatim: *"Gerei a chave da licença e inseri no app bordo e no app terra, em mais lugar nenhum. No bordo funcionou. No terra surgiu: 'esta licença já está no limite de computadores'"*) | medido no código: `ground/api.py:646` — `if contar and nome_maquina and nome_maquina not in usadas and len(usadas) >= int(linha["maquinas_max"] or 1): return 409, {"erro": "esta licença já está no limite de computadores", ...}`; `maquinas_max` nasce **1** (`ground/api.py:9498`, `admin/admin.js:625`) e o bordo, ao ativar, grava o nome da máquina em `licenca_usos` → a segunda ponta da MESMA embarcação bate no teto. A regra antiga está declarada em `ground/licenca.py:8` ("quantos PCs por licenca -> AJUSTAVEL (`maquinas_max` e' campo da licenca, por EMBARCACAO)") | **aberto nesta rodada** (D3) |
 | **D2** | **O app do terra abre pedindo e-mail e senha e, no menu, pede o endereço IP — o dono exige que ele receba SÓ a chave da licença** (dono, 22/12/2026, no Servidor 2: *"o app terra está abrindo pedindo email e senha, quando seleciono modo terra no menu superior, ele pede o endereço ip, mas ele deveria receber apenas a chave da licença!"*) | medido ao vivo: a janela do app do terra carrega `http://187.127.60.250:8085/entrada` (login); o papel `terra` não tem `capturaLocal`/`servidorLocal.ligado` (`desktop/papeis.json`), então `precisaDeLicenca` nunca é ligado (`desktop/main.js` `definirEnderecoDaEntrada()`) e a entrada é `config.base` (`desktop/configuracao.js:114`); o pedido de IP é `pedirTexto('Endereco do lado terra', ...)` (`desktop/main.js:501`/`:517`) | **aberto** — é o escopo do pedido 2 (abaixo) |
 
 ## O que esta rodada entrega (escopo aprovado — inteiro, sem fatia)
@@ -64,6 +65,13 @@ apenas a chave da licença!"*.
     resolvido é **pendente explícito**, nunca um endereço "escolhido sozinho" (`ground/licenca.py:556`
     `resolver_terra` + `conferir_terra_esperado`).
 
+
+### D3 — a licença é da EMBARCAÇÃO, não por computador (dono, 22/12/2026)
+
+Verbatim do dono: *"1. Só utilizei no app de bordo, teria que aceitar no terra. 2. Se houver mais de um equipamento em uma embarcação, ela vai ter que parear com o mesmo terra, ou seja, a licença pode ser utilizada por mais computadores."* e *"a licença é da embarcação, não por computador. Bordo e terra são pontas do mesmo sistema e a mesma chave pareia todos os equipamentos daquela embarcação com o mesmo terra."*
+
+Entrega: **remover o limite de computadores da ativação** (`ground/api.py:646`) e deixar claro no admin que aquilo é **registro de uso**, não teto. A proteção continua sendo por IDENTIDADE: chave de outra embarcação ou terra de outra identidade é recusada com erro escrito e auditada, e o isolamento da 070 fica intacto.
+
 ## Aceite
 
 **Bloco A (medição minha, já feita):** o `.exe` do terra existe com o tamanho medido e a árvore montada dele
@@ -81,6 +89,8 @@ apenas a chave da licença!"*.
 | C5 | Trocar chave com chave errada | chave atual **intacta** (hash do `licenca.json` idêntico) e **0** derrubada de serviço |
 | C6 | Prova automatizada | todos os casos acima verdes numa prova nova, vermelha antes do fix |
 | C7 | Pacotes | `LECSOR-Terra-<nova versão>-x64.exe` + zip + tar.gz, **0** proibidos dentro do pacote, publicados no GitHub |
+| C8 | **A MESMA chave ativando bordo + terra + um segundo equipamento da mesma embarcação** | **3 de 3 ativam**, sem nenhuma mensagem de limite; `licenca_usos` registra as máquinas (registro, não porteiro) |
+| C9 | **Chave de OUTRA embarcação** | continua **recusada** com erro escrito e auditada; a chave atual fica intacta |
 
 **Aceite final (não é prova minha):** a **tela real do Servidor 2 na mão do dono** — instalar, digitar **só a
 chave**, conectar. Teste verde sozinho **não** fecha a rodada.
@@ -111,3 +121,7 @@ chave**, conectar. Teste verde sozinho **não** fecha a rodada.
 
 Nenhuma aberta. O desenho fechou: o dono deu o pedido (só a chave), o desenho (identidade + anúncio do
 endereço) e a tela do painel (`/admin` local).
+
+### Sessão 2026-12-22 (2) — D3 no aceite de campo
+
+O dono mediu o defeito **D3** na própria tela: a mesma chave do bordo recusada no terra por limite de computadores. A causa é uma regra de produto ANTERIOR a esta rodada (`maquinas_max`, teto por licença, nasce 1) que o escopo do Bloco B não encostou — nem o Reversa nem as provas cobriam ativar a MESMA chave em duas pontas da mesma embarcação. Fica registrado como lacuna de requisito: **toda ativação passa a ser provada com a chave já em uso por outra ponta da mesma embarcação** (C8).

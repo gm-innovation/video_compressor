@@ -5,7 +5,11 @@ licenca e assim fazer a conexao com a empresa e embarcacao cadastradas, e a lice
 configuravel por tempo ou indeterminado"*.
 
 Decisoes do dono (19/11/2026), todas registradas aqui porque mandam no desenho:
-  * quantos PCs por licenca -> **AJUSTAVEL** (`maquinas_max` e' campo da licenca, por EMBARCACAO);
+  * quantos PCs por licenca -> **NAO EXISTE LIMITE POR COMPUTADOR** (dono, 22/12/2026, verbatim: *"a licença e'
+    da embarcação, não por computador. Bordo e terra são pontas do mesmo sistema e a mesma chave pareia todos os
+    equipamentos daquela embarcação com o mesmo terra"*). A mesma chave ativa bordo, terra e quantos PCs a
+    embarcação tiver; `maquinas_max` no admin virou REGISTRO de uso, nunca porteiro — aqui morava o `409` do
+    limite de computadores;
   * sem internet por dias   -> **MANTEM TUDO NORMALMENTE**: nao existe corte por falta de rede. O
     corte acontece por VENCIMENTO ou REVOGACAO, e so' quando o app consegue falar com o lado terra
     (sem rede ele nem descobre que venceu — e nao para);

@@ -228,7 +228,7 @@
       "note": "PAUSADA em 18/12/2026 para abrir a 069 a pedido do dono. Aberta: T018 (aceite de campo do monitoramento em tempo real, <= 2 ciclos = <= 20 s) \u2014 depende de ele atualizar o app de bordo com o release 0.75.0 (publicado em 18/12/2026, id 487851940). T017 (branch/PR) fechado: PR #2 mergeado em b39c67d e deploy do lado terra feito na VPS."
     }
   ],
-  "note": "073 \u2014 BLOCO A FECHADO (instalador do terra no Windows, release v0.79.0 id 492845930, conserto do D1 com prova, commit 39d543f). BLOCO B: NUCLEO PRONTO E NO MAIN (`4296d18`) — T015..T019 feitos depois da prova vermelha (T014) e provados por DUAS provas verdes: a estatica tests/test-080-o-terra-so-a-chave.py e a de RUNTIME tests/test-080-o-terra-ativa-com-a-chave.py (23 checagens, servidor real, papel terra: chave invalida -> 404 e 0 bytes gravados; chave valida -> identidade guardada + anuncio do proprio endereco; chave de OUTRA identidade por /ativar e por /trocar -> 403 com a licenca intacta; painel desta maquina abre sem credencial (RN-07); remoto segue 401 (RN-08)). C6 MEDIDO: com o nucleo em stash a prova de runtime falha (RC=1, 5 FALHA). ESTAGIO AGORA = CHECKPOINT T020: o dono ve a tela de ativacao (so a chave) e o painel abrindo ANTES de empacotar; depois vem T021 (regressao) e T023 (bump 0.80.0). Aceite final na tela do Servidor 2 (T026).",
+  "note": "073 \u2014 BLOCO A FECHADO (instalador do terra, release v0.79.0 id 492845930, conserto do D1, commit 39d543f). BLOCO B: nucleo no main (4296d18, docs f4d1561, bump 397a8d0) e a release v0.80.0 publicada (id 492952203, 4 assets uploaded, terra exe sha256 c34631e8...), provas estatica e de runtime verdes e C6 medido. D3 (dono, 22/12/2026, no aceite de campo): a MESMA chave do bordo foi recusada no terra com a mensagem \"esta licenca ja esta no limite de computadores\" (ground/api.py:646, maquinas_max nasce 1). Reversa do D3 feita ANTES do codigo: D3 no requirements.md, RN-09 no clarify.md, aceite C8 (mesma chave ativando bordo + terra + segundo equipamento da mesma embarcacao, sem erro de limite) e C9 (chave de outra embarcacao segue recusada). Prova vermelha medida (tests/test-080-a-licenca-e-da-embarcacao.py, RC=1 reproduzindo a mensagem do dono) e VERDE depois do conserto (3 maquinas ativadas com a mesma chave, registro em licenca_usos, outra embarcacao 403). Rodada agora: 0.81.0 (bump + pacotes + release). Aceite final na tela do dono.",
   "hermes-plan": ".hermes/plans/2026-12-22-terra-so-a-chave-da-licenca.md",
   "closed-features": [
     {
@@ -484,7 +484,7 @@
   },
   "bloco-b": {
     "pedido": "app terra pede SO a chave da licenca",
-    "estagio": "checkpoint T020 (nucleo pronto no main=4296d18, 22/12/2026)",
+    "estagio": "D3 em conserto (reversa + prova vermelha + codigo feitos; falta bump/release 0.81.0 e o aceite do dono)",
     "checkpoint": "T013 cumprido; T015..T019 cumpridos e provados; AGUARDA O DONO no T020 (nucleo antes de empacotar); depois T021 (regressao) e T023 (bump 0.80.0)",
     "round": "0.80.0",
     "defeito": "D2 - superficie terra abre /entrada; papel terra sem capturaLocal liga /licenca; menu pede IP (main.js:501/:517)",

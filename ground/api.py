@@ -643,14 +643,15 @@ def licenca_do_terra(dados: dict, contar: bool = True) -> tuple[int, dict]:
                            WHERE e.id=?""", (linha["embarcacao_id"],)).fetchone()
         usadas = [r["maquina"] for r in c.execute("SELECT maquina FROM licenca_usos WHERE licenca_id=?",
                                                   (linha["id"],)).fetchall()]
-        if contar and nome_maquina and nome_maquina not in usadas and len(usadas) >= int(linha["maquinas_max"] or 1):
-            return 409, {"ok": False, "erro": "esta licença já está no limite de computadores",
-                         "maquinas_max": int(linha["maquinas_max"] or 1), "maquinas": usadas,
-                         "dica": "peça ao admin para aumentar o limite desta licença, ou use outra chave"}
         if nome_maquina and (contar or nome_maquina in usadas):
             c.execute("""INSERT INTO licenca_usos (licenca_id,maquina) VALUES (?,?)
                          ON CONFLICT(licenca_id,maquina) DO UPDATE SET ultimo_em=datetime('now')""",
                       (linha["id"], nome_maquina))
+        # 073 D3 (dono, 22/12/2026, verbatim: "a licença é da embarcação, não por computador. Bordo e terra são
+        # pontas do mesmo sistema e a mesma chave pareia todos os equipamentos daquela embarcação com o mesmo
+        # terra"): NAO existe porta de computadores na ativacao — aqui morava o `409 "esta licença já está no
+        # limite de computadores"`. `licenca_usos` continua sendo o REGISTRO de quem usa a chave (o admin ve os
+        # PCs), nao um teto. A protecao e' por IDENTIDADE, acima.
         c.execute("UPDATE licencas SET ultimo_uso_em=? WHERE id=?", (em_iso(), linha["id"]))
     licenca.update({"endereco": str((terra_da_emb or {}).get("endereco") or ""),
                     "diretorio": (os.environ.get("LECSOR_DIRETORIO_URL")
@@ -9473,7 +9474,8 @@ class Handler(SimpleHTTPRequestHandler):
             item["pega"] = licenca_modulo.pegada(linha["chave"]) if linha["chave"] else ""
             item["maquinas_usadas"] = usos.get(linha["id"], [])
             item["maquinas_em_uso"] = len(item["maquinas_usadas"])
-            item["maquinas_livres"] = max(0, int(linha["maquinas_max"] or 1) - item["maquinas_em_uso"])
+            # 073 D3: `maquinas_livres` saiu — a licenca e' da EMBARCACAO e nao tem teto de PCs. Fica so' o
+            # REGISTRO (`maquinas_em_uso`, com os nomes em `maquinas_usadas`).
             saida.append(item)
         return saida
 

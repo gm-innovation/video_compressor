@@ -119,4 +119,21 @@
 
 | total | `[//]` | maior cadeia de dependência |
 |---|---|---|
+
+## Bloco B, defeito D3 — a licença é da embarcação (aberto 22/12/2026, no aceite de campo)
+
+- [ ] **T027** `[//]` — **Reversa do D3** (FEITO na abertura): defeito registrado no `requirements.md`, escopo e
+  aceite ajustados (**C8** = a mesma chave ativando bordo + terra + um segundo equipamento da mesma embarcação,
+  sem erro de limite; **C9** = chave de outra embarcação continua recusada) e **RN-09** no `clarify.md`.
+- [ ] **T028** `[//]` — **Prova VERMELHA** nova (`tests/test-080-a-licenca-e-da-embarcacao.py`) reproduzindo a
+  mensagem *"esta licença já está no limite de computadores"* com a chave já usada pelo bordo. Depende de **T027**.
+- [ ] **T029** `[//]` — **Código**: remover o porteiro de computadores na ativação (`ground/api.py:646`) mantendo o
+  REGISTRO em `licenca_usos`; ajustar o que mentiria depois disso (`maquinas_livres` em `ground/api.py:9476` e os
+  rótulos do admin). A identidade (**C9**) fica intacta. Depende de **T028**.
+- [ ] **T030** — **Prova VERDE** (T028 verde) + as duas provas do Bloco B seguem verdes; regressão da área.
+- [ ] **T031** — Commit no `main` (commit sozinho, push sozinho) + **bump 0.81.0** + pacotes (`LECSOR-Terra-0.81.0-x64.exe`,
+  zip, tar.gz) com a limpeza conferida **dentro** do pacote + release no GitHub.
+- [ ] **T032** — **ACEITE (dono)** na tela: mesma chave no bordo, no terra e num segundo equipamento da mesma
+  embarcação, sem erro de limite.
+
 | 26 | 10 | T012 → T013 → T014 → T015 → T016/T017 → T018/T019 → T020 → T021 → T022 → T023 → T024/T025 → T026 |
