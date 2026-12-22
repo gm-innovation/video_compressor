@@ -62,8 +62,9 @@ ok(sinal, "o papel `terra` declara que exige licenca (precisaDeLicenca/licencaLo
 # e o main.js tem de CONSULTAR esse sinal para escolher a entrada
 ok("precisaDeLicenca" in (RAIZ / "desktop" / "configuracao.js").read_text(encoding="utf-8"),
    "o configuracao.js propaga o sinal de licenca do papel para o config resolvido")
-ok(re.search(r"rota:\s*'/admin'", MAIN) is not None,
-   "existe a rota do painel (/admin) para abrir depois de ativado")
+ok(re.search(r"rota:\s*'/terra'|'/terra'", MAIN) is not None,
+   "a entrada do terra ATIVADO e' o FRONT DO TERRA (/terra) — 073 D7 (dono, 22/12/2026); o /admin "
+   "continua como painel de operacao")
 
 # ---------------------------------------------------------------------------------------------
 # (b) o caminho de ativacao do terra nao pode ter e-mail, senha nem endereco IP

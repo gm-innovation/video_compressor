@@ -283,11 +283,13 @@ function urlDe(nome) {
   if (nome === 'entrada' && baseLocalDaCaptura && ehMaquinaDeCaptura()) {
     return baseLocalDaCaptura.replace(/\/$/, '') + '/bordo';
   }
-  // O TERRA (073, Bloco B — RN-07): ativado, a entrada e' o PAINEL DO TERRA desta maquina (`/admin`,
-  // com a sessao local dispensada pelo proprio servidor — dono, 22/12/2026: "/admin na propria maquina
-  // com sessao local dispensada, nao /app"). Nunca o login da VPS: o app do terra nao pede credencial.
+  // O TERRA (073 D7, dono, 22/12/2026: "precisamos desse front proprio do terra, ate' mesmo porque nao
+  // faz sentido abrir o admin, dessa forma eu nem tenho como saber se esta' funcionando corretamente,
+  // se esta' se comunicando com a embarcacao correta"): ativado, a entrada e' o FRONT DO TERRA desta
+  // maquina (`/terra`, servido pelo proprio servidor local, com a sessao local dispensada). O `/admin`
+  // continua existindo como painel de operacao. Nunca o login da VPS: o app do terra nao pede credencial.
   if (nome === 'entrada' && config.precisaDeLicenca && baseLocalDaCaptura) {
-    return baseLocalDaCaptura.replace(/\/$/, '') + '/admin';
+    return baseLocalDaCaptura.replace(/\/$/, '') + '/terra';
   }
   return raiz.replace(/\/$/, '') + SUPERFICIES[nome].rota;
 }

@@ -1,0 +1,718 @@
+{
+ "gerado_em": "2026-12-22T13:33:49-0300",
+ "rotas": {
+  "/api/licenca": {
+   "http": 200,
+   "corpo": {
+    "tem": true,
+    "ativada": true,
+    "chave": "ABCD-EFGH-1JK1-MN0P",
+    "chave_ultimos4": "MN0P",
+    "embarcacao_id": "emb-a",
+    "embarcacao_nome": "",
+    "cliente_id": "",
+    "cliente_nome": "",
+    "validade_tipo": "indeterminada",
+    "validade_em": "",
+    "endereco": "http://10.9.9.9:8813",
+    "terra_id": "terra-do-osv-exemplo-i",
+    "diretorio": "",
+    "maquina": "Engenharia01-e4b018b7",
+    "ativada_em": "",
+    "origem": "terra",
+    "estado": "ativa",
+    "bloqueada": false,
+    "dias_para_vencer": null,
+    "texto": "licença sem prazo (indeterminada)",
+    "sem_rede": true,
+    "nota": "sem falar com o lado terra agora — a captura segue normal (quem corta é vencimento ou revogação, não a falta de rede)",
+    "painel": "/admin"
+   }
+  },
+  "/api/saude": {
+   "http": 200,
+   "corpo": {
+    "ok": true,
+    "banco": "C:\\Users\\ENGENH~1\\AppData\\Local\\Temp\\t055-i537pttt\\lado-terra.db",
+    "python": "3.14.7",
+    "versao": "0.84.0",
+    "anuncio": {
+     "de_pe": false,
+     "faltando": [
+      "endereço do lado terra",
+      "token de ingestão",
+      "embarcação"
+     ],
+     "token": false,
+     "lado_terra": "",
+     "embarcacao": "",
+     "ultimo": "2026-12-22T13:33:55-0300",
+     "tentativas": {
+      "cam-01": {
+       "ok": false,
+       "motivo": "sem lado terra ou sem LECSOR_TOKEN_INGESTAO",
+       "em": "2026-12-22T13:33:29-0300"
+      },
+      "cam-02": {
+       "ok": false,
+       "motivo": "sem lado terra ou sem LECSOR_TOKEN_INGESTAO",
+       "em": "2026-12-22T13:33:29-0300"
+      },
+      "cam-a": {
+       "ok": false,
+       "motivo": "sem lado terra ou sem LECSOR_TOKEN_INGESTAO",
+       "em": "2026-12-22T13:17:35-0300"
+      },
+      "cam-b": {
+       "ok": false,
+       "motivo": "sem lado terra ou sem LECSOR_TOKEN_INGESTAO",
+       "em": "2026-12-22T13:17:35-0300"
+      },
+      "cam-device-pnp-usb-vid-0408-pid-403d-mi-00-7-210": {
+       "ok": false,
+       "motivo": "sem lado terra ou sem LECSOR_TOKEN_INGESTAO",
+       "em": "2026-12-22T13:33:55-0300"
+      },
+      "vivo-standby-1901": {
+       "ok": false,
+       "motivo": "sem lado terra ou sem LECSOR_TOKEN_INGESTAO",
+       "em": "2026-12-22T13:18:15-0300"
+      },
+      "radar-01": {
+       "ok": false,
+       "motivo": "camera sem fluxo_id",
+       "em": "2026-12-22T13:33:29-0300"
+      },
+      "equip-ocm-01": {
+       "ok": false,
+       "motivo": "sem lado terra ou sem LECSOR_TOKEN_INGESTAO",
+       "em": "2026-12-22T13:18:57-0300"
+      },
+      "sens-iv-01": {
+       "ok": false,
+       "motivo": "sem lado terra ou sem LECSOR_TOKEN_INGESTAO",
+       "em": "2026-12-22T13:18:57-0300"
+      },
+      "cam-device-pnp-usb-vid-0408-pid-4035-02-65e8773d": {
+       "ok": false,
+       "motivo": "sem lado terra ou sem LECSOR_TOKEN_INGESTAO",
+       "em": "2026-12-22T13:22:23-0300"
+      },
+      "cam-device-pnp-usb-vid-1bcf-pid-2c99-01-65e8773d": {
+       "ok": false,
+       "motivo": "sem lado terra ou sem LECSOR_TOKEN_INGESTAO",
+       "em": "2026-12-22T13:22:23-0300"
+      }
+     },
+     "sou_o_lado_terra": false,
+     "papel": "esta máquina envia o cadastro para o lado terra",
+     "onde": "C:\\Users\\EngenhariaGoogleMari\\lecsor-pipeline-video\\ground\\.repasse\\estado.json"
+    },
+    "supabase": {
+     "configurado": false,
+     "motivo": "sem LECSOR_SUPABASE_URL / LECSOR_SUPABASE_SERVICE_KEY nesta instalacao"
+    }
+   }
+  },
+  "/api/sistema": {
+   "http": 200,
+   "corpo": {
+    "sistema": {
+     "api": "Fase 4",
+     "banco": "C:\\Users\\ENGENH~1\\AppData\\Local\\Temp\\t055-i537pttt\\lado-terra.db",
+     "python": "3.14.7",
+     "iniciado_em": "2026-12-22T16:33:49+00:00",
+     "uptime_s": 9,
+     "mediamtx": true,
+     "chave_analytics_configurada": false,
+     "retencao_dias": "nao definida",
+     "contagens": {
+      "usuarios": 1,
+      "clientes": 3,
+      "embarcacoes": 3,
+      "cameras": 5,
+      "sessoes": 0,
+      "medicoes": 3,
+      "decisoes": 0,
+      "evidencias": 3,
+      "documentos": 3,
+      "analytics_eventos": 0,
+      "analytics_contagens": 0,
+      "auditoria_acesso": 2
+     }
+    }
+   }
+  },
+  "/api/bordo/serie?pontos=3": {
+   "http": 200,
+   "corpo": {
+    "ok": true,
+    "pontos": [
+     {
+      "t": "2026-12-22T12:54:21-03:00",
+      "cpu": 4.8,
+      "mem": 86.5,
+      "disco": 80.1,
+      "disco_livre_gb": 101.8,
+      "disco_nome": "hd do radar",
+      "rede_mbps": 0.0,
+      "rede_env_mb": 6350.15,
+      "rede_rec_mb": 1763.8,
+      "up_s": 535047
+     },
+     {
+      "t": "2026-12-22T12:54:23-03:00",
+      "cpu": 3.3,
+      "mem": 86.3,
+      "disco": 80.1,
+      "disco_livre_gb": 101.8,
+      "disco_nome": "hd do radar",
+      "rede_mbps": 0.0,
+      "rede_env_mb": 6350.15,
+      "rede_rec_mb": 1763.81,
+      "up_s": 535049
+     },
+     {
+      "t": "2026-12-22T12:54:27-03:00",
+      "cpu": 13.8,
+      "mem": 85.8,
+      "disco": 80.1,
+      "disco_livre_gb": 101.8,
+      "disco_nome": "hd do radar",
+      "rede_mbps": 0.0,
+      "rede_env_mb": 6350.15,
+      "rede_rec_mb": 1763.84,
+      "up_s": 535053
+     }
+    ],
+    "limite": 3,
+    "motivo": "",
+    "origem": "anel local",
+    "embarcacao_id": ""
+   }
+  },
+  "/api/frota-resumo?embarcacao=emb-a": {
+   "http": 200,
+   "corpo": {
+    "agora": "2026-12-22T16:33:58+00:00",
+    "nivel": "embarcacao",
+    "escopo": {
+     "empresa_id": "",
+     "empresa_nome": "Armador Exemplo",
+     "embarcacao_id": "emb-a",
+     "embarcacao_nome": "OSV Exemplo I"
+    },
+    "kpis": {
+     "embarcacoes": 1,
+     "cameras": 3,
+     "cameras_no_ar": 0,
+     "bordo_reportando": 1,
+     "fluxos_no_ar": 0,
+     "alertas": 4,
+     "ok": 0,
+     "atencao": 0,
+     "problema": 1
+    },
+    "embarcacoes": [
+     {
+      "id": "emb-a",
+      "nome": "OSV Exemplo I",
+      "empresa": "Armador Exemplo",
+      "estado_da_embarcacao": "ativa",
+      "estado": "problema",
+      "em": "2026-12-22T14:26:00+00:00",
+      "maquina": "PC-DO-BORDO",
+      "versao_app": "0.84.0",
+      "cpu_pct": 42.5,
+      "memoria_pct": 63.1,
+      "hd_radar_usado_pct": 75.0,
+      "hd_radar_livre_gb": 128.0,
+      "hd_radar_total_gb": 512.0,
+      "hd_escolha_cota_gb": null,
+      "hd_escolha_origem": "padrao",
+      "disco_nome": "hd do radar",
+      "disco_livre_gb": 128.0,
+      "disco_total_gb": 512.0,
+      "disco_usado_pct": 75.0,
+      "discos": [
+       {
+        "nome": "hd do radar",
+        "usado_pct": 75.0,
+        "livre_gb": 128.0,
+        "total_gb": 512.0,
+        "caminho": "D:\\",
+        "gravando": true,
+        "cota_gb": null,
+        "origem_da_escolha": "padrao",
+        "blocos": 33,
+        "bytes": null
+       }
+      ],
+      "rede_envio_mbps": null,
+      "rede_recebimento_mbps": null,
+      "rede_taxa_mbps": null,
+      "nao_medido": {},
+      "cameras": 3,
+      "no_ar": 0,
+      "achadas_pela_varredura": 1,
+      "individual": [],
+      "envios_mortos": 0,
+      "disponibilidade": {
+       "dias": [
+        {
+         "dia": "2026-12-16",
+         "retratos": 0,
+         "problema": 0,
+         "alerta": 0,
+         "ok": 0
+        },
+        {
+         "dia": "2026-12-17",
+         "retratos": 0,
+         "problema": 0,
+         "alerta": 0,
+         "ok": 0
+        },
+        {
+         "dia": "2026-12-18",
+         "retratos": 0,
+         "problema": 0,
+         "alerta": 0,
+         "ok": 0
+        },
+        {
+         "dia": "2026-12-19",
+         "retratos": 0,
+         "problema": 0,
+         "alerta": 0,
+         "ok": 0
+        },
+        {
+         "dia": "2026-12-20",
+         "retratos": 0,
+         "problema": 0,
+         "alerta": 0,
+         "ok": 0
+        },
+        {
+         "dia": "2026-12-21",
+         "retratos": 0,
+         "problema": 0,
+         "alerta": 0,
+         "ok": 0
+        },
+        {
+         "dia": "2026-12-22",
+         "retratos": 1,
+         "problema": 1,
+         "alerta": 0,
+         "ok": 0
+        }
+       ],
+       "janela_dias": 7,
+       "dias_com_retrato": 1,
+       "cobertura_pct": 14,
+       "incidentes": 1,
+       "retratos": 1
+      },
+      "gravando_a_bordo": 2,
+      "gravacao_medida": true,
+      "causas": {
+       "sistema": 3,
+       "equipamento": 0,
+       "internet": 1
+      }
+     }
+    ],
+    "alertas": [
+     {
+      "embarcacao_id": "emb-a",
+      "embarcacao": "OSV Exemplo I",
+      "empresa": "Armador Exemplo",
+      "sinal": "mudo_s",
+      "estado": "problema",
+      "valor": 7678,
+      "unidade": "s sem reportar",
+      "causa": "internet",
+      "o_que_fazer": "o computador de captura parou de reportar: confira o app aberto, a energia e a conexão; nada de sair da sala sem olhar isso",
+      "em": "2026-12-22T14:26:00+00:00"
+     },
+     {
+      "embarcacao_id": "emb-a",
+      "embarcacao": "OSV Exemplo I",
+      "empresa": "Armador Exemplo",
+      "sinal": "agente",
+      "estado": "problema",
+      "valor": false,
+      "unidade": "",
+      "causa": "sistema",
+      "o_que_fazer": "o laço de captura não está rodando (sem sinal): abra o app de captura nesta máquina",
+      "em": "2026-12-22T14:26:00+00:00"
+     },
+     {
+      "embarcacao_id": "emb-a",
+      "embarcacao": "OSV Exemplo I",
+      "empresa": "Armador Exemplo",
+      "sinal": "mediamtx",
+      "estado": "atencao",
+      "valor": false,
+      "unidade": "",
+      "causa": "sistema",
+      "o_que_fazer": "o mediamtx não respondeu: sem ele o vídeo não sai do bordo — reinicie o serviço",
+      "em": "2026-12-22T14:26:00+00:00"
+     },
+     {
+      "embarcacao_id": "emb-a",
+      "embarcacao": "OSV Exemplo I",
+      "empresa": "Armador Exemplo",
+      "sinal": "erros_24h",
+      "estado": "atencao",
+      "valor": null,
+      "unidade": "erros nas ultimas 24 h",
+      "causa": "sistema",
+      "o_que_fazer": "não consegui ler o banco do bordo",
+      "em": "2026-12-22T14:26:00+00:00"
+     }
+    ],
+    "empresas": [],
+    "cameras": [
+     {
+      "id": "cam-device-pnp-usb-vid-0408-pid-403d-mi-00-7-210",
+      "rotulo": "ACER HD User Facing",
+      "fluxo_id": "cam-device-pnp-usb-vid-0408-pid-403d-mi-00-7-210",
+      "no_ar": false,
+      "ativo": true,
+      "tipo": "camera",
+      "estado": "sem retorno",
+      "motivo": ""
+     },
+     {
+      "id": "cam-01",
+      "rotulo": "Camera 1 - proa",
+      "fluxo_id": "cam-01",
+      "no_ar": false,
+      "ativo": true,
+      "tipo": "camera",
+      "estado": "no_ar",
+      "motivo": ""
+     },
+     {
+      "id": "cam-02",
+      "rotulo": "Camera 2 - popa",
+      "fluxo_id": "cam-02",
+      "no_ar": false,
+      "ativo": true,
+      "tipo": "camera",
+      "estado": "no_ar",
+      "motivo": ""
+     }
+    ],
+    "conexoes": {
+     "ultimo_retrato_em": "2026-12-22T14:26:00+00:00",
+     "ultima_ingestao_em": "",
+     "fluxos_no_ar": 0
+    },
+    "auto_correcoes": {
+     "medido": true,
+     "escopo": "envio",
+     "janela_dias": 7,
+     "caiu": 0,
+     "corrigidas": 0,
+     "hoje": 0,
+     "pct": null,
+     "por_dia": []
+    }
+   }
+  },
+  "/api/saude-do-bordo?embarcacao_id=emb-a": {
+   "http": 200,
+   "corpo": {
+    "embarcacao_id": "emb-a",
+    "atual": {
+     "estado": "problema",
+     "pior": "problema",
+     "sinais": [
+      {
+       "sinal": "mudo_s",
+       "valor": 7678,
+       "estado": "problema",
+       "limiar": "atenção a partir de 60 / problema a partir de 180 s sem reportar",
+       "unidade": "s sem reportar",
+       "causa": "internet",
+       "o_que_fazer": "o computador de captura parou de reportar: confira o app aberto, a energia e a conexão; nada de sair da sala sem olhar isso"
+      },
+      {
+       "sinal": "cpu_pct",
+       "valor": 42.5,
+       "estado": "ok",
+       "limiar": "atenção a partir de 75 / problema a partir de 90 %",
+       "unidade": "%",
+       "causa": "equipamento",
+       "o_que_fazer": "ok"
+      },
+      {
+       "sinal": "memoria_pct",
+       "valor": 63.1,
+       "estado": "ok",
+       "limiar": "atenção a partir de 80 / problema a partir de 92 %",
+       "unidade": "%",
+       "causa": "equipamento",
+       "o_que_fazer": "ok"
+      },
+      {
+       "sinal": "disco_pct",
+       "valor": 75.0,
+       "estado": "ok",
+       "limiar": "atenção a partir de 88 / problema a partir de 95 % usado",
+       "unidade": "% usado",
+       "causa": "equipamento",
+       "o_que_fazer": "hd do radar: livre 128.0 GB · anel: 33 bloco(s), mais antigo em 2026-12-20T09:10:00+00:00"
+      },
+      {
+       "sinal": "ffmpeg",
+       "valor": true,
+       "estado": "ok",
+       "limiar": "sinal binário: precisa estar ativo",
+       "unidade": "",
+       "causa": "sistema",
+       "o_que_fazer": "ffmpeg version 7.1"
+      },
+      {
+       "sinal": "agente",
+       "valor": false,
+       "estado": "problema",
+       "limiar": "sinal binário: precisa estar ativo",
+       "unidade": "",
+       "causa": "sistema",
+       "o_que_fazer": "o laço de captura não está rodando (sem sinal): abra o app de captura nesta máquina"
+      },
+      {
+       "sinal": "mediamtx",
+       "valor": false,
+       "estado": "atencao",
+       "limiar": "sinal binário: precisa estar ativo",
+       "unidade": "",
+       "causa": "sistema",
+       "o_que_fazer": "o mediamtx não respondeu: sem ele o vídeo não sai do bordo — reinicie o serviço"
+      },
+      {
+       "sinal": "erros_24h",
+       "valor": null,
+       "estado": "atencao",
+       "limiar": "atenção a partir de 20 / problema a partir de 100 erros nas ultimas 24 h",
+       "unidade": "erros nas ultimas 24 h",
+       "causa": "sistema",
+       "o_que_fazer": "não consegui ler o banco do bordo"
+      }
+     ],
+     "recebido_em": "2026-12-22T14:26:00+00:00",
+     "maquina": "PC-DO-BORDO",
+     "versao_app": "0.84.0",
+     "retrato": {
+      "cpu_pct": 42.5,
+      "memoria_pct": 63.1,
+      "uptime_s": 18400,
+      "discos": [
+       {
+        "nome": "hd do radar",
+        "caminho": "D:\\",
+        "total_gb": 512.0,
+        "livre_gb": 128.0,
+        "usado_pct": 75.0,
+        "pasta": "D:\\lecsor\\hd",
+        "blocos": 33,
+        "mais_antigo": "2026-12-20T09:10:00+00:00",
+        "cota_gb": null,
+        "origem_da_escolha": "padrao",
+        "gravando": true
+       }
+      ],
+      "ffmpeg": {
+       "presente": true,
+       "versao": "ffmpeg version 7.1"
+      },
+      "agente": {
+       "vivo": true,
+       "desde": "2026-12-22T09:12:00+00:00"
+      },
+      "rede": {
+       "enviado_mbps": 8.4,
+       "recebido_mbps": 1.2,
+       "taxa_mbps": 9.6
+      }
+     }
+    },
+    "serie": [
+     {
+      "recebido_em": "2026-12-22T14:26:00+00:00",
+      "maquina": "PC-DO-BORDO"
+     }
+    ],
+    "cortes": []
+   }
+  },
+  "/api/cameras?embarcacao=emb-a": {
+   "http": 200,
+   "corpo": {
+    "cameras": [
+     {
+      "id": "cam-01",
+      "rotulo": "Camera 1 - proa",
+      "embarcacao_id": "emb-a",
+      "tipo": "camera",
+      "local": "",
+      "no_ar": false,
+      "motivo": "o bordo diz que a câmera está no ar, mas o fluxo não chegou ao terra",
+      "tracks": [],
+      "leitores": 0,
+      "encoder": {
+       "codec": "libx264",
+       "bitrate": "1500k",
+       "resolucao": "1280x720",
+       "fps": 30
+      }
+     },
+     {
+      "id": "cam-02",
+      "rotulo": "Camera 2 - popa",
+      "embarcacao_id": "emb-a",
+      "tipo": "camera",
+      "local": "",
+      "no_ar": false,
+      "motivo": "o bordo diz que a câmera está no ar, mas o fluxo não chegou ao terra",
+      "tracks": [],
+      "leitores": 0,
+      "encoder": {
+       "codec": "libx264",
+       "bitrate": "800k",
+       "resolucao": "1280x720",
+       "fps": 30
+      }
+     },
+     {
+      "id": "cam-device-pnp-usb-vid-0408-pid-403d-mi-00-7-210",
+      "rotulo": "ACER HD User Facing",
+      "embarcacao_id": "emb-a",
+      "tipo": "camera",
+      "local": "",
+      "no_ar": false,
+      "motivo": "nenhum envio registrado para esta câmera",
+      "tracks": [],
+      "leitores": 0,
+      "encoder": {}
+     }
+    ]
+   }
+  },
+  "/api/embarcacoes/radar?embarcacao_id=emb-a": {
+   "http": 200,
+   "corpo": {
+    "radar": {
+     "embarcacao_id": "emb-a",
+     "fonte": "",
+     "modo": "ppi",
+     "taxa": "30fps",
+     "alvo": ""
+    },
+    "embarcacoes": [
+     {
+      "id": "bancada",
+      "nome": "Bancada de testes (propria)"
+     },
+     {
+      "id": "emb-a",
+      "nome": "OSV Exemplo I"
+     },
+     {
+      "id": "psv-exemplo",
+      "nome": "PSV Exemplo (demo)"
+     }
+    ],
+    "modos": [
+     "ppi",
+     "cru"
+    ],
+    "taxas": [
+     "30fps",
+     "volta"
+    ],
+    "alvos": [
+     "3000k",
+     "2500k",
+     "2000k",
+     "1500k",
+     "1200k",
+     "1000k",
+     "800k",
+     "500k",
+     "300k"
+    ]
+   }
+  },
+  "/api/terras": {
+   "http": 200,
+   "corpo": {
+    "terras": [
+     {
+      "id": "terra-do-osv-exemplo-i",
+      "nome": "Terra do OSV Exemplo I",
+      "tipo": "fisico",
+      "endereco": "",
+      "estado": "pendente",
+      "porta_liberada": false,
+      "caminho": "pendente",
+      "criado_em": "",
+      "anunciado_em": "",
+      "endereco_pendente": true
+     }
+    ],
+    "migracao": {}
+   }
+  },
+  "/api/vinculos": {
+   "http": 200,
+   "corpo": {
+    "vinculos": []
+   }
+  },
+  "/api/atualizacoes": {
+   "http": 200,
+   "corpo": {
+    "trilha": [],
+    "corrente": {
+     "ok": true,
+     "quebras": [],
+     "eventos": 0
+    }
+   }
+  },
+  "/api/auditoria": {
+   "http": 200,
+   "corpo": {
+    "auditoria": [
+     {
+      "id": 2,
+      "usuario_id": null,
+      "email": "",
+      "acao": "varredura_do_bordo",
+      "alvo": "emb-a: +cam-device-pnp-usb-vid-0408-pid-403d-mi-00-7-210 ~-",
+      "em": "2026-12-22 16:33:55",
+      "ip": "",
+      "usuario_nome": null
+     },
+     {
+      "id": 1,
+      "usuario_id": null,
+      "email": "",
+      "acao": "sessao_local_do_terra",
+      "alvo": "local@esta-maquina",
+      "em": "2026-12-22 16:33:50",
+      "ip": "127.0.0.1",
+      "usuario_nome": null
+     }
+    ]
+   }
+  }
+ },
+ "terra_id": "terra-do-osv-exemplo-i"
+}

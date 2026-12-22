@@ -83,7 +83,12 @@ ROTAS_CAPTURA_LOCAIS = ("/api/entrar", "/api/eu", "/api/sair", "/api/cameras",
                         # DETALHE da camera: e' o cadastro DESTA maquina (com o endereco, que so' existe
                         # aqui). Sem esta entrada o painel do bordo (que mostra as cameras de rede)
                         # encaminhava o pedido ao lado terra e a tela vinha vazia/502.
-                        "/api/cameras/detalhe")
+                        "/api/cameras/detalhe",
+                        # O FRONT PROPRIO DO TERRA (073 D7, dono, 22/12/2026): a tela inicial do papel
+                        # terra e' servida por ESTE servidor, na propria maquina — nao e' mais o `/admin`.
+                        # Sao locais de proposito: quem monta os seis blocos e' `api._dados_do_terra`,
+                        # lendo daqui (ou do lado terra, quando ha' um configurado).
+                        "/terra", "/terra/dados")
 ORIGENS_CAPTURA_PADRAO = ("http://187.127.60.250:8085", "http://127.0.0.1:8085",
                           "http://127.0.0.1:8765", "http://localhost:8765")
 
@@ -5610,6 +5615,14 @@ class Handler(SimpleHTTPRequestHandler):
             return self._estado_da_licenca()
         if rota == "/bordo":
             return self._pagina_do_bordo()
+        if rota == "/terra":
+            # O FRONT PROPRIO DO TERRA (073 D7, dono, 22/12/2026): a tela inicial do papel terra,
+            # servida por ESTE servidor na propria maquina. Nao e' o /admin: o /admin continua sendo
+            # o painel de operacao (quem ve' a frota inteira), e esta tela prova UMA coisa — que este
+            # terra e' o terra daquela embarcacao e que ele esta' falando com o bordo dela.
+            return self._pagina_do_terra()
+        if rota == "/terra/dados":
+            return self._dados_do_terra()
         if rota == "/api/bordo/serie":
             # A SERIE da saude — o que o dashboard de verdade desenha (dono, 24/11/2026: "preciso de um
             # dashboard real no pc de captura ... so' tem um monte de cards"). Duas origens, na ordem:
@@ -6360,9 +6373,10 @@ class Handler(SimpleHTTPRequestHandler):
                     # A tabela `ingestoes` DESTE lado tem so' os testes locais do terra — e um deles
                     # ("esta maquina nao e' a de captura") ia para a tela do CLIENTE como se fosse
                     # defeito do bordo (medido 11/12/2026: `ingestoes` 207, atualizado 10:54).
-                    eb = c.execute("""SELECT estado, motivo FROM estado_bordo
-                                      WHERE camera_id=? ORDER BY atualizado_em DESC LIMIT 1""",
-                                   (cam["fluxo_id"],)).fetchone()
+                    eb = c.execute("""SELECT estado, motivo, gravando, gravando_medido, atualizado_em
+                                       FROM estado_bordo
+                                       WHERE camera_id=? ORDER BY atualizado_em DESC LIMIT 1""",
+                                    (cam["fluxo_id"],)).fetchone()
                     ult = c.execute("""SELECT estado, erro, atualizado_em FROM ingestoes
                                        WHERE fluxo_id=? ORDER BY id DESC LIMIT 1""", (cam["fluxo_id"],)).fetchone()
                     motivo = ""
@@ -6389,7 +6403,14 @@ class Handler(SimpleHTTPRequestHandler):
                     saida.append({"id": cam["id"], "rotulo": cam["rotulo"], "embarcacao_id": cam["embarcacao_id"],
                                   "tipo": tipo_da_camera(cam),
                                   "local": cam["local"], "no_ar": no_ar, "motivo": motivo, "tracks": p.get("tracks", []),
-                                  "leitores": len(p.get("readers", [])), "encoder": perfil_encoder(cam["fluxo_id"])})
+                                  "leitores": len(p.get("readers", [])), "encoder": perfil_encoder(cam["fluxo_id"]),
+                                  # 073 D7/T060 (dono, 22/12/2026): o front do terra precisa separar o que
+                                  # e' do BORDO do que o terra MEDE. `gravando`/`gravando_medido` sao a
+                                  # ULTIMA DECLARACAO do bordo e `declarado_em` e' QUANDO ela foi feita:
+                                  # sem o bordo, a tela diz "ultimo retrato <hora>", nunca "gravando agora".
+                                  "gravando": (None if eb is None else bool(eb["gravando"])),
+                                  "gravando_medido": (None if eb is None else bool(eb["gravando_medido"])),
+                                  "declarado_em": (eb["atualizado_em"] if eb is not None else "")})
                 # O fluxo que CHEGA no lado terra nao tinha como aparecer: so' linha cadastrada era
                 # listada, e o bordo nao escreve no banco daqui. Para operador/admin, mostra tambem
                 # o caminho VIVO do mediamtx sem cadastro — e' o caso do PC de captura que subiu e
@@ -8933,12 +8954,13 @@ class Handler(SimpleHTTPRequestHandler):
         """O que ESTA maquina tem guardado (a rota local `/api/licenca`).
 
         073 Bloco B: leva tambem `painel` — a tela da chave, depois de ativada, manda o tecnico para o
-        painel DESTE papel (`/admin` no lado terra, `/bordo` no PC de captura). O endereco sai daqui, do
-        servidor, para a tela nao ter de adivinhar quem ela e'.
+        painel DESTE papel (073 D7, dono, 22/12/2026: o papel TERRA vai para o FRONT PROPRIO do terra —
+        `/terra` — e nao mais para o `/admin`, que segue sendo o painel de operacao; o PC de captura vai
+        para `/bordo`). O endereco sai daqui, do servidor, para a tela nao ter de adivinhar quem ela e'.
         """
         corpo = conferir_licenca_do_terra(self.client_address[0])
         if isinstance(corpo, dict):
-            corpo["painel"] = "/admin" if sou_o_lado_terra() else "/bordo"
+            corpo["painel"] = "/terra" if sou_o_lado_terra() else "/bordo"
         return self._json(200, corpo, {"Cache-Control": "no-store"})
 
     # ---- PAINEL DO BORDO (dono, 23/11/2026) ------------------------------------------------------
@@ -8969,6 +8991,88 @@ class Handler(SimpleHTTPRequestHandler):
 
     def _estado_do_bordo(self) -> None:
         return self._json(200, self._resumo_do_bordo(), {"Cache-Control": "no-store"})
+
+    # ---------------------------------------------------------------------------------------------
+    # O FRONT PROPRIO DO TERRA (073 D7)
+    # ---------------------------------------------------------------------------------------------
+    def _pagina_do_terra(self) -> None:
+        """A tela inicial do papel TERRA, servida por esta maquina (mesmo desenho da tela da chave).
+
+        O HTML vem de `ground/front_do_terra.py`, junto com o contrato dos seis blocos — a tela nao tem
+        numero nenhum escrito nela: ela busca `/terra/dados` e desenha o que o servidor mediu.
+        """
+        try:
+            import front_do_terra
+            corpo = front_do_terra.PAGINA.encode("utf-8")
+        except Exception as e:  # noqa: BLE001
+            corpo = ("<!doctype html><meta charset=\"utf-8\"><title>Terra</title>"
+                     "<h1>Terra</h1><p>O front do terra nao veio neste pacote "
+                     f"({type(e).__name__}).</p>").encode("utf-8")
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(corpo)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(corpo)
+
+    def _dados_do_terra(self) -> None:
+        """Os SEIS blocos do front, montados do que o servidor MEDE (nenhum campo inventado, RN-14)."""
+        try:
+            import front_do_terra
+            corpo = front_do_terra.montar_dados(self._buscar_do_lado_terra)
+        except Exception as e:  # noqa: BLE001
+            return self._json(500, {"erro": f"nao consegui montar o estado do terra "
+                                            f"({type(e).__name__}: {e})"})
+        return self._json(200, corpo, {"Cache-Control": "no-store"})
+
+    def _buscar_do_lado_terra(self, rota: str):
+        """Le' UMA rota para o front do terra. DUAS origens, de proposito:
+
+          * as rotas que descrevem ESTA maquina (`/api/licenca`, `/api/saude`, `/api/sistema`,
+            `/api/bordo/serie` — identidade, versao, saude, anel local) sao lidas AQUI, do proprio
+            servidor: sao o que ESTE terra mede de si mesmo. Buscar isto no lado terra daria a identidade
+            do lado terra, nao a desta instalacao (medido na bancada em 22/12/2026: sem esta separacao a
+            tela dizia "sem licenca" numa instalacao ativada);
+          * o resto (frota, bordo, cameras, radar, terras, vinculos, auditoria, atualizacoes) vem do LADO
+            TERRA configurado — ou, quando nao ha' um, desta propria instalacao.
+
+        Sempre por HTTP com a PROVA local (D5), para o lado terra dispensar a sessao de quem esta' sentado
+        nesta maquina. Devolve `{}` quando a rota nao responde: a tela escreve "nao medido", nunca inventa.
+        """
+        import http.client
+        daqui = f"http://127.0.0.1:{self.server.server_port}"
+        propria = any(rota == r or rota.startswith(r + "?") or rota.startswith(r + "/")
+                      for r in ("/api/licenca", "/api/saude", "/api/sistema", "/api/bordo/serie"))
+        base = daqui if propria else (self._base_do_lado_terra() or daqui)
+        alvo = urlparse(base)
+        if not alvo.hostname:
+            return {}
+        cab = {"Host": alvo.netloc, "X-LECSOR-Ponte": socket.gethostname(), "Accept": "application/json",
+               "Accept-Encoding": "identity"}
+        if self._local():
+            try:
+                chave = str((licenca_modulo.ler() or {}).get("chave") or "").strip()
+                if chave:
+                    cab["X-LECSOR-Terra-Local"] = chave
+            except Exception:  # noqa: BLE001
+                pass
+        cn = None
+        try:
+            cn = http.client.HTTPConnection(alvo.hostname, alvo.port or 80, timeout=20)
+            cn.request("GET", rota, headers=cab)
+            r = cn.getresponse()
+            texto = r.read()
+            if r.status != 200:
+                return {}
+            return json.loads(texto or b"{}")
+        except Exception:  # noqa: BLE001
+            return {}
+        finally:
+            if cn is not None:
+                try:
+                    cn.close()
+                except Exception:  # noqa: BLE001
+                    pass
 
     @staticmethod
     def _ler_json_do_bordo(caminho: Path):
