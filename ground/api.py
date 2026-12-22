@@ -4858,7 +4858,15 @@ class Handler(SimpleHTTPRequestHandler):
         que mantem o acesso REMOTO pedindo login.
         """
         prova = (self.headers.get("X-LECSOR-Terra-Local") or "").strip()
-        if not prova or not sou_o_lado_terra():
+        if not prova:
+            return None
+        if not sou_o_lado_terra():
+            # 073 D6 (dono, 22/12/2026): a PROVA chegou, mas este lado nao se declara terra — falta
+            # `LECSOR_PAPEL=terra` no ambiente do servico (o unit do lado terra). Antes isto era um 401
+            # MUDO, sem linha na auditoria, e foi assim que o defeito sobreviveu ao D5: em campo a prova
+            # chegava, era descartada aqui e a tela pedia sessao de novo. Agora deixa rastro.
+            auditar(None, "prova_local_ignorada",
+                    "prova de terra local chegou mas LECSOR_PAPEL!=terra", self.client_address[0])
             return None
         try:
             chave = licenca_modulo.normalizar(prova)

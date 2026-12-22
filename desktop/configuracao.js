@@ -33,6 +33,11 @@ function ehLoopback(endereco) {
 function resolver(PADRAO, PAPEIS, PAPEL, doUsuario) {
   const papel = PAPEIS[PAPEL] || {};
   const fabrica = {
+    // 073 D6 (dono, 22/12/2026): o PAPEL viaja no config — `desktop/servidor.js` `amb()` so' exporta
+    // `LECSOR_PAPEL` quando ele existe aqui. Sem esta linha o servidor local do terra subia SEM papel,
+    // `sou_o_lado_terra()` (`ground/api.py:366`) dava False e o painel desta maquina respondia 401
+    // ("a sessão desta máquina não está ativa") mesmo com a chave ativada.
+    papel: PAPEL,
     base: papel.base || PADRAO.base,
     destinoSrt: papel.destinoSrt || '',
     // 6) O PACOTE UNICO abre a tela de ENTRADA (`papeis.json` -> unico): o papel define quais telas

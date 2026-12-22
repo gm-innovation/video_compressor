@@ -1,0 +1,24 @@
+[Unit]
+Description=Pipeline de video LECSOR - API e fronts (lado terra na VPS)
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/pipeline/app
+EnvironmentFile=-/opt/pipeline/app/ground/.env.local
+Environment=LECSOR_SRT_HOST=127.0.0.1
+Environment=LECSOR_SRT_PORT=8890
+Environment=LECSOR_BIND=0.0.0.0
+# 073 D6 (dono, 22/12/2026): o lado terra PRECISA se declarar. `sou_o_lado_terra()`
+# (`ground/api.py:366`) le' `LECSOR_PAPEL`; sem isto o servidor da VPS nao dispensava a sessao local do
+# terra, descartava a prova `X-LECSOR-Terra-Local` em silencio e o painel de campo pedia login de novo.
+Environment=LECSOR_PAPEL=terra
+ExecStart=/bin/bash -lc 'exec python3 ground/api.py 8085'
+Restart=always
+RestartSec=3
+StandardOutput=append:/var/log/pipeline-api.log
+StandardError=append:/var/log/pipeline-api.log
+
+[Install]
+WantedBy=multi-user.target
