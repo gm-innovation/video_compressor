@@ -34,7 +34,8 @@ apenas a chave da licença!"*.
 |---|---|---|---|
 | D1 | O `.exe` do terra subia e **não abria nenhuma janela** (dono, 22/12/2026: *"não está abrindo o app terra"*) | rodando o `LECSOR-Terra-0.79.0-x64.exe`: `UnhandledPromiseRejectionWarning: TypeError: Cannot read properties of undefined (reading 'titulo') at abrir (…\app.asar\main.js:300:40)`; o `main.js:131` faz `config.abrirAoIniciar = [SUPERFICIE]` e a superfície `terra` **não estava** no mapa `SUPERFICIES` → `SUPERFICIES['terra']` = `undefined` | **fechado com prova** — `desktop/main.js` (entrada `terra`, rota `/entrada`), prova `tests/test-079-superficie-de-cada-instalador.py` (vermelho: 4 falhas com `faltando: ['terra']`; verde: "tudo passou"), commit `39d543f`; app abre a janela `LECSOR · entrar` em `http://187.127.60.250:8085/entrada` com 0 `TypeError` (medido por CDP) |
 | D1b | O mesmo defeito existia no instalador antigo do terra | `desktop/dist/terra/LECSOR-Terra-0.2.7/0.2.8-x64.exe` e a linha histórica do build | **fechado** no mesmo conserto |
-| D3 | **A MESMA chave que ativa o bordo é recusada no terra com "esta licença já está no limite de computadores"** (dono, 22/12/2026, verbatim: *"Gerei a chave da licença e inseri no app bordo e no app terra, em mais lugar nenhum. No bordo funcionou. No terra surgiu: 'esta licença já está no limite de computadores'"*) | medido no código: `ground/api.py:646` — `if contar and nome_maquina and nome_maquina not in usadas and len(usadas) >= int(linha["maquinas_max"] or 1): return 409, {"erro": "esta licença já está no limite de computadores", ...}`; `maquinas_max` nasce **1** (`ground/api.py:9498`, `admin/admin.js:625`) e o bordo, ao ativar, grava o nome da máquina em `licenca_usos` → a segunda ponta da MESMA embarcação bate no teto. A regra antiga está declarada em `ground/licenca.py:8` ("quantos PCs por licenca -> AJUSTAVEL (`maquinas_max` e' campo da licenca, por EMBARCACAO)") | **aberto nesta rodada** (D3) |
+| D3 | **A MESMA chave que ativa o bordo é recusada no terra com "esta licença já está no limite de computadores"** (dono, 22/12/2026, verbatim: *"Gerei a chave da licença e inseri no app bordo e no app terra, em mais lugar nenhum. No bordo funcionou. No terra surgiu: 'esta licença já está no limite de computadores'"*) | medido no código: `ground/api.py:646` — `if contar and nome_maquina and nome_maquina not in usadas and len(usadas) >= int(linha["maquinas_max"] or 1): return 409, {"erro": "esta licença já está no limite de computadores", ...}`; `maquinas_max` nasce **1** (`ground/api.py:9498`, `admin/admin.js:625`) e o bordo, ao ativar, grava o nome da máquina em `licenca_usos` → a segunda ponta da MESMA embarcação bate no teto. A regra antiga está declarada em `ground/licenca.py:8` ("quantos PCs por licenca -> AJUSTAVEL (`maquinas_max` e' campo da licenca, por EMBARCACAO)") | **fechado com prova** — porteiro removido (`ground/api.py`, commit `df555ad`), prova `tests/test-080-a-licenca-e-da-embarcacao.py` (vermelha reproduzindo a mensagem do dono → verde), release **v0.81.0** (id `492997641`) e deploy no **lado terra** (D3b) |
+| D3b | **O dono continuou vendo "limite de computadores" DEPOIS do conserto entrar no `main`** — o conserto não estava na ponta que IMPÕE o limite (dono, 22/12/2026, verbatim: *"mesmo erro, ainda está acusando limite de computadores"*) | medido ao vivo no lado terra: `ssh root@187.127.60.250` → `cat /opt/pipeline/app/VERSION` = **0.70.0** e `grep -n "limite de computadores" ground/api.py` = **linha 574** com o `return 409` vivo (o `main` estava corrigido, a VPS não). Deploy feito em 22/12 (backup `/opt/pipeline/app/.antes-081/antes-081-1450.tgz`), serviço reiniciado (`active`, `/api/saude`=200) e **prova live**: `POST /api/licenca/ativar` com chave inexistente de **duas máquinas diferentes** → `404 "chave não encontrada"` nas duas, **nunca 409** | **fechado** |
 | **D2** | **O app do terra abre pedindo e-mail e senha e, no menu, pede o endereço IP — o dono exige que ele receba SÓ a chave da licença** (dono, 22/12/2026, no Servidor 2: *"o app terra está abrindo pedindo email e senha, quando seleciono modo terra no menu superior, ele pede o endereço ip, mas ele deveria receber apenas a chave da licença!"*) | medido ao vivo: a janela do app do terra carrega `http://187.127.60.250:8085/entrada` (login); o papel `terra` não tem `capturaLocal`/`servidorLocal.ligado` (`desktop/papeis.json`), então `precisaDeLicenca` nunca é ligado (`desktop/main.js` `definirEnderecoDaEntrada()`) e a entrada é `config.base` (`desktop/configuracao.js:114`); o pedido de IP é `pedirTexto('Endereco do lado terra', ...)` (`desktop/main.js:501`/`:517`) | **aberto** — é o escopo do pedido 2 (abaixo) |
 
 ## O que esta rodada entrega (escopo aprovado — inteiro, sem fatia)
@@ -72,6 +73,17 @@ Verbatim do dono: *"1. Só utilizei no app de bordo, teria que aceitar no terra.
 
 Entrega: **remover o limite de computadores da ativação** (`ground/api.py:646`) e deixar claro no admin que aquilo é **registro de uso**, não teto. A proteção continua sendo por IDENTIDADE: chave de outra embarcação ou terra de outra identidade é recusada com erro escrito e auditada, e o isolamento da 070 fica intacto.
 
+### D4 — os apps identificam SEMPRE qual é a versão do app (dono, 22/12/2026)
+
+Verbatim do dono: *"nos apps precisa ser identificado sempre qual a versão do app"*. Medido no código: o motor já sabe
+a versão (`ground/api.py:1933` `versao_do_app()` — `LECSOR_VERSAO_APP`, depois `VERSION`, depois `desktop/package.json`;
+`desktop/main.js:601` já publica `app.getVersion()`), e o bordo já mostra (`bordo/index.html:618` "App deste PC"), mas
+**o terra não mostra em lugar nenhum**: a tela da chave (`licenca/index.html`) não tem versão, o `/api/saude` não
+devolve versão e o título da janela (`desktop/main.js:328`) não carrega o número.
+
+Entrega: **a versão aparece na cara do app** — tela da chave, admin do terra, título da janela de cada superfície e
+`/api/saude` com campo `versao`. Sem versão informada a tela diz **"versão não informada"** (nunca inventa).
+
 ## Aceite
 
 **Bloco A (medição minha, já feita):** o `.exe` do terra existe com o tamanho medido e a árvore montada dele
@@ -91,6 +103,7 @@ Entrega: **remover o limite de computadores da ativação** (`ground/api.py:646`
 | C7 | Pacotes | `LECSOR-Terra-<nova versão>-x64.exe` + zip + tar.gz, **0** proibidos dentro do pacote, publicados no GitHub |
 | C8 | **A MESMA chave ativando bordo + terra + um segundo equipamento da mesma embarcação** | **3 de 3 ativam**, sem nenhuma mensagem de limite; `licenca_usos` registra as máquinas (registro, não porteiro) |
 | C9 | **Chave de OUTRA embarcação** | continua **recusada** com erro escrito e auditada; a chave atual fica intacta |
+| C10 | **A versão do app aparece nos apps** (dono, 22/12/2026) | bordo **e** terra, sempre: tela da chave, admin e título da janela com o número; `/api/saude` devolve `versao`; sem o número a tela escreve **"versão não informada"** |
 
 **Aceite final (não é prova minha):** a **tela real do Servidor 2 na mão do dono** — instalar, digitar **só a
 chave**, conectar. Teste verde sozinho **não** fecha a rodada.

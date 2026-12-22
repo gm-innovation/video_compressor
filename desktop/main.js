@@ -324,8 +324,13 @@ ${dica}
 function abrir(nome) {
   if (janelas.has(nome) && !janelas.get(nome).isDestroyed()) { janelas.get(nome).focus(); return janelas.get(nome); }
   const s = SUPERFICIES[nome];
+  // VERSAO NO TITULO DA JANELA (073 D4, dono, 22/12/2026: "nos apps precisa ser identificado sempre qual a
+  // versao do app"): a janela diz com que versao esta rodando; sem numero, o titulo fica como era.
+  let versaoDaJanela = '';
+  try { versaoDaJanela = String(app.getVersion() || '').trim(); } catch (e) { /* sem versao nao quebra nada */ }
+  const tituloDaJanela = versaoDaJanela ? (s.titulo + ' · v' + versaoDaJanela) : s.titulo;
   const janela = new BrowserWindow({
-    width: 1440, height: 900, title: s.titulo, backgroundColor: '#0b1220', fullscreen: config.modoQuiosque,
+    width: 1440, height: 900, title: tituloDaJanela, backgroundColor: '#0b1220', fullscreen: config.modoQuiosque,
     webPreferences: {
       partition: s.particao,
       contextIsolation: true,          // o preload roda isolado do site

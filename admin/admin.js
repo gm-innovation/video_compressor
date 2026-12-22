@@ -5232,4 +5232,18 @@ function relogio() { const d = new Date(); const p = (n) => String(n).padStart(2
 setInterval(relogio, 1000); relogio();
 abrir();
 
-
+// VERSAO DO APP (073 D4, dono, 22/12/2026: "nos apps precisa ser identificado sempre qual a versao do app").
+// O numero vem de `/api/saude` (campo `versao`, do `versao_do_app()` do motor); sem numero a tela escreve
+// "versao nao informada" — o silencio de um app velho e' o defeito, nao um "esta em dia".
+(async function versaoDoApp() {
+  const alvo = document.getElementById('versao-app');
+  if (!alvo) return;
+  try {
+    const r = await fetch('/api/saude', { cache: 'no-store' });
+    const j = await r.json();
+    const v = String((j && j.versao) || '').trim();
+    alvo.textContent = v ? ('app v' + v) : 'versão não informada';
+  } catch (e) {
+    alvo.textContent = 'versão não informada';
+  }
+})();

@@ -71,8 +71,10 @@
   </form>
 
   <div class="aviso" id="aviso"></div>
+  <!-- VERSAO DO APP (073 D4, dono, 22/12/2026: "nos apps precisa ser identificado sempre qual a versao
+       do app"): o numero vem de `/api/saude` e, sem numero, a tela diz que nao sabe — nunca "esta em dia". -->
   <div class="pe"><a href="/entrada" style="color:#7d8cab">voltar para a entrada</a> ·
-    versão da licença: ativação pelo lado terra</div>
+    <span id="versao-app">versão não informada</span></div>
 </div>
 
 <script>
@@ -235,7 +237,22 @@
     }
   });
 
+  // A versao deste app (073 D4): sem o numero a tela NAO inventa — escreve "versao nao informada".
+  const versaoDoApp = async () => {
+    const alvo = $('versao-app');
+    if (!alvo) return;
+    try {
+      const r = await fetch('/api/saude', { cache: 'no-store' });
+      const j = await r.json().catch(() => ({}));
+      const v = String((j && j.versao) || '').trim();
+      alvo.textContent = v ? ('app v' + v) : 'versão não informada';
+    } catch (e) {
+      alvo.textContent = 'versão não informada';
+    }
+  };
+
   estado();
+  versaoDoApp();
 })();
 </script>
 </body>

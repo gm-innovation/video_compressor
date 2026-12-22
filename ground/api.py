@@ -5292,7 +5292,10 @@ class Handler(SimpleHTTPRequestHandler):
                 banco_nuvem = supabase_escrita.diagnostico()
             except Exception as e:  # noqa: BLE001
                 banco_nuvem = {"configurado": False, "motivo": f"{type(e).__name__}: {e}"}
+            # `versao` (073 D4, dono, 22/12/2026: "nos apps precisa ser identificado sempre qual a versao
+            # do app") — a tela do app le daqui e, sem numero, escreve "versao nao informada" (nunca chuta).
             return self._json(200, {"ok": True, "banco": str(BANCO), "python": sys.version.split()[0],
+                                    "versao": versao_do_app(),
                                     "anuncio": anuncio, "supabase": banco_nuvem},
                               {"Cache-Control": "no-store"})
         if rota == "/api/publicacao":

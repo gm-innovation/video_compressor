@@ -64,3 +64,14 @@ Nenhuma outra aberta. As demais dúvidas do pedido (identidade, endereço, audit
   com `maquinas_max` nascendo 1 (`ground/api.py:9498`, `admin/admin.js:625`).
 - **Lacuna que deixou passar:** o Reversa do Bloco B não mediu a ativação com a chave JÁ em uso por outra ponta
   da mesma embarcação — passa a ser caso obrigatório de prova (C8).
+
+## RN-10 — o app diz SEMPRE a sua versão (dono, 22/12/2026)
+
+- **Decisão:** toda superfície do app (bordo e terra) identifica a versão com que está rodando — na tela e no título da
+  janela — e `/api/saude` devolve o campo `versao`. A pergunta "sua tela é velha ou nova?" tem de ser respondível sem
+  abrir pacote, porque em 26/11/2026 o dono viu "gravação contínua: publicada LIGADA" com um bordo 0.25.0 que não
+  gravava, e nada na tela dizia que o app era velho.
+- **Fonte da verdade:** `versao_do_app()` (ambiente → `VERSION` → `package.json`), que **nunca chuta**: sem número, a
+  tela escreve **"versão não informada"** — o silêncio é o defeito, não um "em dia".
+- **Onde falta hoje:** `licenca/index.html` (tela da chave), `admin/index.html` (admin do lado terra) e o título das
+  janelas (`desktop/main.js:328`).

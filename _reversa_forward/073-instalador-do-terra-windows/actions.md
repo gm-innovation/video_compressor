@@ -122,18 +122,30 @@
 
 ## Bloco B, defeito D3 — a licença é da embarcação (aberto 22/12/2026, no aceite de campo)
 
-- [ ] **T027** `[//]` — **Reversa do D3** (FEITO na abertura): defeito registrado no `requirements.md`, escopo e
+- [X] **T027** `[//]` — **Reversa do D3** (FEITO na abertura): defeito registrado no `requirements.md`, escopo e
   aceite ajustados (**C8** = a mesma chave ativando bordo + terra + um segundo equipamento da mesma embarcação,
   sem erro de limite; **C9** = chave de outra embarcação continua recusada) e **RN-09** no `clarify.md`.
-- [ ] **T028** `[//]` — **Prova VERMELHA** nova (`tests/test-080-a-licenca-e-da-embarcacao.py`) reproduzindo a
+- [X] **T028** `[//]` — **Prova VERMELHA** nova (`tests/test-080-a-licenca-e-da-embarcacao.py`) reproduzindo a
   mensagem *"esta licença já está no limite de computadores"* com a chave já usada pelo bordo. Depende de **T027**.
-- [ ] **T029** `[//]` — **Código**: remover o porteiro de computadores na ativação (`ground/api.py:646`) mantendo o
+- [X] **T029** `[//]` — **Código**: remover o porteiro de computadores na ativação (`ground/api.py:646`) mantendo o
   REGISTRO em `licenca_usos`; ajustar o que mentiria depois disso (`maquinas_livres` em `ground/api.py:9476` e os
   rótulos do admin). A identidade (**C9**) fica intacta. Depende de **T028**.
-- [ ] **T030** — **Prova VERDE** (T028 verde) + as duas provas do Bloco B seguem verdes; regressão da área.
-- [ ] **T031** — Commit no `main` (commit sozinho, push sozinho) + **bump 0.81.0** + pacotes (`LECSOR-Terra-0.81.0-x64.exe`,
+- [X] **T030** — **Prova VERDE** (T028 verde) + as duas provas do Bloco B seguem verdes; regressão da área.
+- [X] **T031** — Commit no `main` (commit sozinho, push sozinho) + **bump 0.81.0** + pacotes (`LECSOR-Terra-0.81.0-x64.exe`,
   zip, tar.gz) com a limpeza conferida **dentro** do pacote + release no GitHub.
-- [ ] **T032** — **ACEITE (dono)** na tela: mesma chave no bordo, no terra e num segundo equipamento da mesma
+- [X] **T032** — **DEPLOY no LADO TERRA (D3b)** feito em 22/12: `main` → `/opt/pipeline/app` (backup
+  `.antes-081/antes-081-1450.tgz`), `pipeline-api` reiniciado (`active`, `/api/saude`=200), `grep` sem o `409` e prova
+  live com duas máquinas → `404 "chave não encontrada"`.
+- [ ] **T033** — **ACEITE (dono)** na tela: mesma chave no bordo, no terra e num segundo equipamento da mesma
   embarcação, sem erro de limite.
+- [X] **T034** — **Reversa do D4** (versão do app): defeito registrado no `requirements.md` (D4), no `clarify.md`
+  (**RN-10**) e aceite **C10**.
+- [X] **T035** — **Prova VERMELHA** nova (`tests/test-080-a-versao-aparece-nos-apps.py`): a versão tem de aparecer na
+  tela da chave, no admin e no título da janela, e `/api/saude` tem de devolver `versao`.
+- [X] **T036** — **Código**: `/api/saude` com `versao`, selo de versão em `licenca/index.html` e `admin/index.html`,
+  título da janela com o número (`desktop/main.js`).
+- [X] **T037** — **Prova VERDE** (T035 verde) + as provas da licença seguem verdes.
+- [ ] **T038** — **Commit no `main`** (commit sozinho, push sozinho) + **bump 0.82.0** + pacotes com a limpeza
+  conferida **dentro** do pacote + release no GitHub (rodada testável do dono).
 
 | 26 | 10 | T012 → T013 → T014 → T015 → T016/T017 → T018/T019 → T020 → T021 → T022 → T023 → T024/T025 → T026 |
