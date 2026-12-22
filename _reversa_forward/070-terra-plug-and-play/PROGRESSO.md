@@ -101,3 +101,21 @@ Ambiente e configuracao intocados (`ground/.env.local` com mtime de 13/11); `med
 **Conversao no boot (banco de producao `/opt/pipeline/app/db/pipeline.db`):** a tabela `licencas` ganhou `chave_hash` e `chave_ultimos4`; as 2 licencas existentes (embarcacoes `bancada` e `Bancada testes 2`) tiveram a chave em claro convertida para hash de 64 caracteres (ultimos4 `VR9U` e `UDY9`), mantendo status `ativa` e validade. Consequencia registrada: a chave em claro dessas duas licencas nao existe mais em lugar nenhum — o admin mostra so os ultimos4 e a reemissao gera uma nova.
 
 **Pendencias honestas:** fases 5-6 (hole punching/tunel) fora deste bloco; aceite de bancada (G1/G4) e a leitura autenticada de `/api/terras` sao do Alexandre.
+
+## Correcao 22/12/2026: chave recuperavel, a mesma no bordo e no terra
+
+Defeito visto pelo dono: admin mostrava "a chave guardada e so hash - gere outra chave"
+repetido 4x. Regra do dono: nao gerar outra; a chave do terra e a MESMA do bordo.
+Hash sozinho quebrava a decisao de 19/11 (admin ve e copia a chave inteira).
+
+- Coluna `chave_cifrada`: chave curta guardada cifrada no servidor (encrypt-then-MAC
+  HMAC-SHA256, stdlib apenas; segredo em `LECSOR_SEGREDO` ou `segredo.key` 0600 ao
+  lado do banco). Busca continua por hash; token longo legado continua aceito.
+- API do painel decifra e devolve a MESMA chave sempre; gerar outra so no reemitir
+  explicito. `chave_hash`/`chave_cifrada` nunca saem na lista.
+- Migracao: licenca antiga em claro vira hash + cifrada (recuperavel). Licenca que ja
+  era so hash (ex.: termina em 194S) e irrecuperavel: mensagem unica no admin pedindo
+  gerar uma nova UMA vez; depois permanente.
+- Admin: `mostrarRecado` deduplica recado identico (nao empilha a cada clique).
+- Testes: 070 com 35 checagens verdes (mesma chave lida de volta e ativando o bordo,
+  migracao, so-hash sinalizado, dedupe); licenca-de-ativacao e licenca-do-bordo verdes.

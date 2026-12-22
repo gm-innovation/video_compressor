@@ -9232,6 +9232,7 @@ class Handler(SimpleHTTPRequestHandler):
         """A lista do painel do admin. Traz a CHAVE INTEIRA (decisao do dono de 19/11/2026: "sim, o
         admin pode ver e copiar") — por isso ela e' recuperavel no banco, e nunca vai para log."""
         with conexao() as c:
+            terras_modulo.garantir_schema(c)
             linhas = c.execute("""SELECT l.*, e.nome AS embarcacao_nome, e.cliente_id AS cliente_id,
                                          cl.nome AS cliente_nome
                                   FROM licencas l
@@ -9248,7 +9249,12 @@ class Handler(SimpleHTTPRequestHandler):
                                        linha["status"], linha["motivo"])
             item = dict(linha)
             item.pop("chave_hash", None)
-            item["chave"] = licenca_modulo.normalizar(linha["chave"]) if linha["chave"] else ""
+            cifrada = linha["chave_cifrada"] if "chave_cifrada" in linha.keys() else ""
+            item.pop("chave_cifrada", None)
+            # A MESMA chave, sempre (dono 22/12/2026): decifra a guardada; nunca gera outra.
+            item["chave"] = (licenca_modulo.decifrar_chave(cifrada)
+                             or licenca_modulo.normalizar(linha["chave"]))
+            item["chave_recuperavel"] = bool(item["chave"])
             item.update(st)
             item["chave_ultimos4"] = (linha["chave_ultimos4"] if "chave_ultimos4" in linha.keys()
                                       and linha["chave_ultimos4"]
@@ -9291,11 +9297,11 @@ class Handler(SimpleHTTPRequestHandler):
                             (licenca_modulo.hash_chave(chave),)).fetchone():
                 chave = licenca_modulo.gerar()
             ident = "lic-" + secrets.token_hex(6)
-            c.execute("""INSERT INTO licencas (id,chave,chave_hash,chave_ultimos4,embarcacao_id,
+            c.execute("""INSERT INTO licencas (id,chave,chave_hash,chave_ultimos4,chave_cifrada,embarcacao_id,
                                                validade_tipo,validade_em,maquinas_max,status,motivo,
                                                criada_por,criada_em)
-                         VALUES (?,?,?,?,?,?,?,?,'ativa',?,?,?)""",
-                      (ident, licenca_modulo.hash_chave(chave), licenca_modulo.hash_chave(chave), licenca_modulo.ultimos4(chave),
+                         VALUES (?,?,?,?,?,?,?,?,?,'ativa',?,?,?)""",
+                      (ident, licenca_modulo.hash_chave(chave), licenca_modulo.hash_chave(chave), licenca_modulo.ultimos4(chave), licenca_modulo.cifrar_chave(chave),
                        emb, tipo, quando, maquinas, str(d.get("motivo") or ""),
                        (u["email"] if u else ""), em_iso()))
         auditar(u, "criar_licenca", f"{ident} -> {emb} ({licenca_modulo.pegada(chave)})",
@@ -9345,9 +9351,9 @@ class Handler(SimpleHTTPRequestHandler):
                 while c.execute("SELECT 1 FROM licencas WHERE chave_hash=?",
                                 (licenca_modulo.hash_chave(chave),)).fetchone():
                     chave = licenca_modulo.gerar()
-                c.execute("""UPDATE licencas SET chave=?, chave_hash=?, chave_ultimos4=?,
+                c.execute("""UPDATE licencas SET chave=?, chave_hash=?, chave_ultimos4=?, chave_cifrada=?,
                              status='ativa', motivo='', revogada_em='', alterada_em=? WHERE id=?""",
-                          (licenca_modulo.hash_chave(chave), licenca_modulo.hash_chave(chave), licenca_modulo.ultimos4(chave),
+                          (licenca_modulo.hash_chave(chave), licenca_modulo.hash_chave(chave), licenca_modulo.ultimos4(chave), licenca_modulo.cifrar_chave(chave),
                            em_iso(), ident))
                 c.execute("DELETE FROM licenca_usos WHERE licenca_id=?", (ident,))
             auditar(u, "reemitir_licenca", f"{ident} -> {linha['embarcacao_id']} "

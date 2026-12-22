@@ -177,7 +177,7 @@ def main() -> int:
         item = next((x for x in (lista.get("licencas") or []) if x["id"] == ident), None)
         exigir(item is not None, "a licenca criada aparece na lista")
         if item:
-            exigir(item["chave"] == "" and "chave_hash" not in item, "a lista NAO traz a chave (so hash no servidor, 070 chave curta)")
+            exigir(item["chave"] == chave and "chave_hash" not in item and "chave_cifrada" not in item, "a lista traz a MESMA chave (cifrada no servidor, dono 22/12/2026)")
             exigir(item["chave_ultimos4"] == chave.replace("-", "")[-4:], "os 4 ultimos tambem vem")
             exigir(item["embarcacao_nome"] == "Embarcacao Teste" and item["cliente_nome"] == "Armador Teste",
                    "a lista diz a embarcacao e a empresa (o vinculo que a chave faz)")

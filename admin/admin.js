@@ -277,6 +277,10 @@ function botao(texto, classe, aoClicar) {
    por isso ele e inserido DEPOIS do redesenho, no topo da area da tela. */
 function mostrarRecado(texto, erro, senha) {
   const tela = $('tela');
+  /* Dedupe (dono 22/12/2026): o mesmo recado nao se empilha a cada clique/redesenho. */
+  for (const antigo of tela.querySelectorAll('.recado')) {
+    if (antigo.textContent === texto) return;
+  }
   const d = recado(texto, erro);
   tela.insertBefore(d, tela.firstChild);
   if (senha) {
@@ -4617,7 +4621,7 @@ async function revelarChave(emb, caixa) {
   const r = await api('/api/licencas');
   const l = ((r.corpo && r.corpo.licencas) || []).find((x) => x.embarcacao_id === emb.id);
   if (l && l.chave) mostrarChave(emb.id, caixa, l.chave);
-  else mostrarRecado('a chave guardada é só hash (termina em ' + ((l && l.chave_ultimos4) || '????') + ') — gere outra chave para ver uma nova', true);
+  else mostrarRecado('esta chave antiga (termina em ' + ((l && l.chave_ultimos4) || '????') + ') foi guardada só como hash e não é recuperável: gere uma nova UMA única vez; a nova fica permanente e é a mesma no bordo e no terra', true);
 }
 
 function mostrarChave(embId, caixa, chave) {

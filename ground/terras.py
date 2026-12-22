@@ -57,11 +57,14 @@ def garantir_schema(c: sqlite3.Connection) -> None:
         colunas = {r[1] for r in c.execute(f"PRAGMA table_info({tabela})")}
         if colunas and "terra_id" not in colunas:
             c.execute(f"ALTER TABLE {tabela} ADD COLUMN terra_id TEXT DEFAULT ''")
-    # 070 correcao 21/12/2026: a chave digitada e' CURTA (16) e guardada com HASH.
-    # Licenca antiga em claro e' convertida aqui (hash + ultimos4, claro apagado).
+    # 070 correcao 21/12/2026: a chave digitada e' CURTA (16), busca por HASH.
+    # Correcao 22/12/2026 (dono): a chave do terra e' a MESMA do bordo e nao se gera outra
+    # para ver: ela fica tambem CIFRADA (chave_cifrada) e o admin a revela sempre igual.
+    # Licenca antiga em claro vira hash + cifrada; a que ja era so' hash fica sem cifrada
+    # (irrecuperavel uma unica vez: gerar uma nova uma vez, depois permanente).
     colunas = {r[1] for r in c.execute("PRAGMA table_info(licencas)")}
     if colunas:
-        for nome in ("chave_hash", "chave_ultimos4"):
+        for nome in ("chave_hash", "chave_ultimos4", "chave_cifrada"):
             if nome not in colunas:
                 c.execute(f"ALTER TABLE licencas ADD COLUMN {nome} TEXT DEFAULT ''")
         if "chave" in colunas:
@@ -70,9 +73,10 @@ def garantir_schema(c: sqlite3.Connection) -> None:
                 if len(str(r[1])) == 64:
                     continue
                 claro = _licenca.normalizar(str(r[1] or "")) or str(r[1] or "")
-                c.execute("UPDATE licencas SET chave_hash=?, chave_ultimos4=?, chave=? WHERE id=?",
+                c.execute("UPDATE licencas SET chave_hash=?, chave_ultimos4=?, chave_cifrada=?, chave=? WHERE id=?",
                           (hashlib.sha256(claro.encode("utf-8")).hexdigest(),
                            claro.replace("-", "")[-4:],
+                           _licenca.cifrar_chave(claro),
                            hashlib.sha256(claro.encode("utf-8")).hexdigest(), r[0]))
 
 

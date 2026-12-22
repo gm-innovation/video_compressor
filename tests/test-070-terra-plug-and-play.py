@@ -305,6 +305,54 @@ exigir(r3.returncode == 0 and "chave-curta-ok" in r3.stdout,
        + (r3.stderr[-400:] if r3.returncode else ""))
 
 
+# Correcao 22/12/2026: chave RECUPERAVEL, a MESMA no bordo e no terra (dono).
+codigo4 = (
+    "import os, sqlite3, licenca, terras, api\n"
+    "chave = licenca.gerar()\n"
+    "cifrada = licenca.cifrar_chave(chave)\n"
+    "assert cifrada and chave not in cifrada and licenca.decifrar_chave(cifrada) == chave\n"
+    "assert licenca.decifrar_chave(cifrada[:-2] + 'AA') == '', 'adulterada tem que falhar'\n"
+    "with api.conexao() as c:\n"
+    "    c.execute(\"CREATE TABLE IF NOT EXISTS clientes (id TEXT PRIMARY KEY, nome TEXT)\")\n"
+    "    c.execute(\"CREATE TABLE IF NOT EXISTS embarcacoes (id TEXT PRIMARY KEY, nome TEXT, cliente_id TEXT)\")\n"
+    "    c.execute(\"CREATE TABLE IF NOT EXISTS licencas (id TEXT PRIMARY KEY, chave TEXT, embarcacao_id TEXT, validade_tipo TEXT, validade_em TEXT, maquinas_max INTEGER, status TEXT, motivo TEXT, criada_em TEXT)\")\n"
+    "    c.execute(\"CREATE TABLE IF NOT EXISTS licenca_usos (licenca_id TEXT, maquina TEXT, primeiro_em TEXT, ultimo_em TEXT)\")\n"
+    "    c.execute(\"INSERT OR IGNORE INTO clientes (id,nome) VALUES ('cli','Cliente')\")\n"
+    "    c.execute(\"INSERT INTO embarcacoes (id,nome,cliente_id) VALUES ('emb','Notebook','cli')\")\n"
+    "    antiga = licenca.gerar()\n"
+    "    c.execute(\"INSERT INTO licencas (id,chave,embarcacao_id,validade_tipo,validade_em,maquinas_max,status,motivo,criada_em) VALUES ('lic-antiga',?,'emb','indeterminada','',1,'ativa','','2026-12-22')\", (antiga,))\n"
+    "    terras.garantir_schema(c)\n"
+    "    linha = c.execute(\"SELECT chave_cifrada FROM licencas WHERE id='lic-antiga'\").fetchone()\n"
+    "    assert licenca.decifrar_chave(linha[0]) == antiga, 'migracao: claro antigo vira cifrada recuperavel'\n"
+    "    so_hash = licenca.gerar()\n"
+    "    c.execute(\"INSERT INTO licencas (id,chave,chave_hash,chave_ultimos4,chave_cifrada,embarcacao_id,validade_tipo,validade_em,maquinas_max,status,motivo,criada_em) VALUES ('lic-hash',?,?,?,'','emb','indeterminada','',1,'ativa','','2026-12-22')\", (licenca.hash_chave(so_hash), licenca.hash_chave(so_hash), licenca.ultimos4(so_hash)))\n"
+    "    c.commit()\n"
+    "class Falso: pass\n"
+    "lista = api.Handler._licencas_do_painel(Falso())\n"
+    "por_id = {i['id']: i for i in lista}\n"
+    "assert por_id['lic-antiga']['chave'] == antiga and por_id['lic-antiga']['chave_recuperavel']\n"
+    "assert por_id['lic-hash']['chave'] == '' and not por_id['lic-hash']['chave_recuperavel']\n"
+    "assert 'chave_cifrada' not in por_id['lic-antiga'] and 'chave_hash' not in por_id['lic-antiga']\n"
+    "cod, corpo = api.licenca_do_terra({'chave': por_id['lic-antiga']['chave'], 'maquina': 'pc-bordo'})\n"
+    "assert cod == 200 and corpo['licenca']['embarcacao_id'] == 'emb', (cod, corpo)\n"
+    "print('chave-recuperavel-ok')\n"
+)
+pasta4 = pathlib.Path(LONGE) / "api4"
+pasta4.mkdir(exist_ok=True)
+env4 = dict(os.environ, LECSOR_BANCO=str(pasta4 / "pipeline.db"),
+            LECSOR_LICENCA=str(pasta4 / "licenca.json"), LECSOR_SEGREDO="segredo-de-teste-070")
+r4 = subprocess.run([sys.executable, "-c", codigo4], cwd=str(RAIZ / "ground"), env=env4,
+                    capture_output=True, text=True, timeout=120)
+exigir(r4.returncode == 0 and "chave-recuperavel-ok" in r4.stdout,
+       "chave recuperavel: mesma chave lida de volta pela API e ativa o bordo, "
+       "migracao do claro antigo, so-hash irrecuperavel sinalizado "
+       + (r4.stderr[-400:] if r4.returncode else ""))
+_admin = (RAIZ / "admin" / "admin.js").read_text(encoding="utf-8")
+exigir("antigo.textContent === texto" in _admin and "UMA única vez" in _admin
+       and "gere outra chave para ver uma nova" not in _admin,
+       "admin: recado deduplicado e mensagem unica do legado so-hash")
+
+
 print()
 if falhas:
     print(f"RESULTADO: {len(falhas)} falha(s)")
