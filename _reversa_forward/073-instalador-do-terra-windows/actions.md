@@ -425,3 +425,42 @@
 - **T064/T065** — os textos em linguagem humana ja' estao no bloco 4 do front; o runbook do vault ainda
   nao foi escrito.
 - **T066 (ACEITE do dono)** — instalar no Servidor 2 e olhar a tela: e' o unico aceite que vale.
+
+
+## Pedido 4 (D8) — o terra anuncia ONDE ESCUTA, com token e com o servidor central certo — acoes T068..T076
+
+Fases (P0 primeiro). Prova vermelha medida em 22/12/2026: `tests/test-081-o-terra-anuncia-onde-escuta.py`
+— **8 falhas** (anuncio `10.10.100.59:8085` com a API escutando em `59975`; `ConnectionRefusedError` no
+endereco anunciado; token de ingestao vazio; `anuncio.de_pe=false`; `identidade.servidor_central` ausente;
+bordo nao entrega — HTTP 0; front `nunca_visto`).
+
+### Fase 1 — Prova (P0)
+- [x] **T068** — `tests/test-081-o-terra-anuncia-onde-escuta.py` escrito e rodado: **vermelho, 8 falhas**,
+  reproduzindo a abertura REAL do app (porta por argumento + `LECSOR_PORTA_LOCAL`, sem `LECSOR_PORTA_API`).
+  Prova vermelha por `arquivo:linha` da causa: `ground/api.py:9843` (porta por argv) x `ground/api.py:416`
+  (`LECSOR_PORTA_API or 8085` no anuncio).
+
+### Fase 2 — Endereco anunciado = onde escuta (P0)
+- [ ] **T069** — o endereco anunciado usa a PORTA EFETIVA do servidor (a mesma do bind), nunca o padrao 8085:
+  `endereco_anunciavel()` passa a receber a porta real do boot.
+- [ ] **T070** — a API do terra escuta no endereco/porta anunciados (bind de rede quando o papel e' terra);
+  prova: conexao TCP + `GET /api/saude` no endereco anunciado.
+- [ ] **T071** — o anuncio so' entra no diretorio quando o auto-teste de escuta passa; se nao passa, a tela
+  diz "nao anunciado" com o motivo (nunca anuncia o que nao atende).
+
+### Fase 3 — Token na ativacao (P0)
+- [ ] **T072** — a ativacao pela chave devolve/provisiona o `LECSOR_TOKEN_INGESTAO` (sem passo manual no
+  `ambiente.json`); o token fica no pacote/ambiente da maquina a partir da ativacao.
+- [ ] **T073** — sem token, a ativacao NAO parece completa: `anuncio.de_pe=false` com `faltando` nomeando o
+  token e o que fazer na tela.
+
+### Fase 4 — Servidor central (P0)
+- [ ] **T074** — "Servidor central" na tela/contrato = `diretorio` (VPS/lado terra) de `/api/licenca`;
+  `identidade.servidor_central` no contrato do front; o IP local sai do bloco de conexao (anuncio), nao do
+  central.
+
+### Fase 5 — Aceite e release (P0/P1)
+- [ ] **T075** — prova verde: `test-081` + `test-080-o-front-do-terra` + as 7 provas de 073, todas `rc=0`.
+- [ ] **T076** — build, verificacao DENTRO do pacote, commit no `main`, **release so' depois** (RN-23) e
+  aceite do dono: bordo Notebook pareia com servidor-2 -> front BORDO CONECTADO com ultimo sinal e cameras
+  medidas.

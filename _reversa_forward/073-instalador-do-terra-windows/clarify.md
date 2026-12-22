@@ -167,3 +167,28 @@ Nenhuma outra aberta. As demais dúvidas do pedido (identidade, endereço, audit
   ("75% usado · 128 GB livre"), e o texto do painel diz o usado **e** o total ("384 GB em uso de 512 GB"). Nada de
   barra sem rotulo nem de dois sentidos possiveis.
 
+
+
+## RN-20 — o terra anuncia o endereco onde ELE escuta, nao o que esta escrito no ambiente (medido, dono, 22/12/2026)
+
+O anuncio e' o endereco que o bordo vai usar para entregar. Se a API escuta na 8765 e o anuncio diz 8085
+(padrao de `LECSOR_PORTA_API`), o bordo entrega no vazio: "BORDO NUNCA VISTO". A porta anunciada tem de ser a
+porta EFETIVA do servidor (o argumento com que o app abriu) e o endereco anunciado tem de atender de verdade
+— inclusive no bind (a API nao pode escutar so' em `127.0.0.1` quando anuncia um IP de rede).
+
+## RN-21 — o token de ingestao e' parte da ATIVACAO, nao de um passo manual (dono, 22/12/2026)
+
+Quem ativa com a chave recebe o token que o bordo vai usar para entregar. Nada de `ambiente.json` editado a
+mao como pre-requisito escondido, e nada de ativacao que responde `ok` com `anuncio.de_pe=false`: se falta
+token, a tela diz que a ativacao esta' INCOMPLETA e o que fazer. (Ver D2/Bloco B: ativacao nao pede nada alem
+da chave — provisionar o token nao pode reintroduzir pergunta.)
+
+## RN-22 — "Servidor central" e' o DIRETORIO, nunca o IP local (dono, 22/12/2026)
+
+Na tela do terra, "Servidor central" e' a VPS/diretorio (`licenca.json:diretorio`). O IP local com a porta
+local e' o "Endereco anunciado" (bloco de conexao) — dois papeis, dois campos, sem trocar um pelo outro.
+
+## RN-23 — release so' DEPOIS de validar (dono, 22/12/2026)
+
+Nada de publicar release enquanto a prova da rodada ainda vai mudar: o dono instala e o app muda debaixo
+dele. Ordem: codigo -> prova verde -> commit no `main` -> build -> release -> deploy.

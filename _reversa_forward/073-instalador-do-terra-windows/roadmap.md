@@ -239,3 +239,12 @@ de admin/cliente/observador).
 5. Commit no `main` **antes** do deploy; deploy do lado terra na VPS a partir do `main`; `/api/saude` = 200.
 6. Release publicada com os pacotes limpos e conferidos; **a rodada só fecha com o aceite do dono na tela do
    Servidor 2** — teste verde sozinho não fecha.
+
+
+## Pedido 4 (D8) — o terra anuncia onde escuta, com token, com o servidor central certo (aberto 22/12/2026)
+
+Ordem de execucao (P0 -> P1) e criterio de pronto: a prova `tests/test-081-o-terra-anuncia-onde-escuta.py`
+sai do vermelho (8 falhas medidas: anuncio em `:8085` sem escuta, sem token, sem `servidor_central`, bordo
+sem entrega) para verde; depois as 7 provas de 073 + `test-080-o-front-do-terra` seguem verdes; release
+so' DEPOIS, com o aceite do dono na tela (bordo Notebook pareado com servidor-2, front BORDO CONECTADO e
+cameras com estado medido).

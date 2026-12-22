@@ -259,3 +259,55 @@ endereço) e a tela do painel (`/admin` local).
 ### Sessão 2026-12-22 (2) — D3 no aceite de campo
 
 O dono mediu o defeito **D3** na própria tela: a mesma chave do bordo recusada no terra por limite de computadores. A causa é uma regra de produto ANTERIOR a esta rodada (`maquinas_max`, teto por licença, nasce 1) que o escopo do Bloco B não encostou — nem o Reversa nem as provas cobriam ativar a MESMA chave em duas pontas da mesma embarcação. Fica registrado como lacuna de requisito: **toda ativação passa a ser provada com a chave já em uso por outra ponta da mesma embarcação** (C8).
+
+
+### D8 — o terra anuncia ONDE ESCUTA, com token e com o servidor central certo (dono, 22/12/2026 — Pedido 4)
+
+Defeito medido pelo dono no PC do terra (`DESKTOP-83326N1`), verbatim:
+
+> "Front v0.85.0 aberto, identidade Notebook/servidor-2 correta, mas BORDO NUNCA VISTO. Medição por SSH na
+> máquina: LECSOR-Terra rodando, mediamtx de pe (8554/8888/8889/9997); API do terra escuta so em
+> 127.0.0.1:8765; endereco anunciado no diretorio http://10.10.100.63:8085, mas nada escuta na 8085; tela
+> declara 'Anuncio de pe: nao - falta token de ingestao'; 'Servidor central' mostra o IP local 10.10.100.63,
+> quando central e' a VPS/diretorio."
+
+Correccao exigida (verbatim, numerada pelo dono):
+
+> "1. Terra anuncia somente endereco onde realmente atende; API do terra acessivel no endereco/porta
+> anunciados para o bordo entregar.
+> 2. Token de ingestao provisionado na ativacao pela chave, sem passo manual escondido. Se faltar,
+> ativacao nao pode parecer completa.
+> 3. Servidor central correto (VPS/diretorio) na tela e na configuracao.
+> 4. Aceite: bordo Notebook pareia com servidor-2, front muda para BORDO CONECTADO com ultimo sinal,
+> cameras com estado medido. Prova vermelha reproduzindo anuncio sem escuta, verde depois. Release so
+> depois de validado."
+
+**Causa medida no codigo (nao presumida)** — `ground/api.py`:
+
+- `principal()` le a porta do **argumento** (`porta = next((int(a) for a in args if a.isdigit()), 8765)`,
+  `api.py:9843`) e o app abre o servidor exatamente assim (`desktop/servidor.js:218` passa
+  `config.servidorLocal.portaApi` como argv; `:248` exporta so' `LECSOR_PORTA_LOCAL`).
+- `endereco_anunciavel()` (`api.py:405`) monta o endereco com `os.environ.get("LECSOR_PORTA_API") or 8085`
+  (`api.py:416`) — **argumento nao entra no ambiente**: o terra escuta na 8765 e **anuncia 8085**, onde
+  ninguem escuta. E' o "anuncio sem escuta" medido na tela.
+- `LECSOR_BIND`/escuta: a API sobe em loopback por padrao; o bordo nao alcanca `127.0.0.1`.
+- Token: `ambiente.json` do pacote traz `LECSOR_TOKEN_INGESTAO` (passo manual de instalacao) e a ativacao
+  pela chave **nao** provisiona nada — a tela fica `anuncio.de_pe=false` com `faltando=['token de ingestão']`
+  **depois** de a ativacao responder `ok`.
+- `front_do_terra.py:341` imprime como **"Servidor central"** o campo `identidade.endereco_do_lado_terra`,
+  que vem de `/api/licenca` **local** = o proprio endereco do terra (`licenca.json:endereco`), nunca o
+  diretorio (`licenca.json:diretorio`, a VPS).
+
+Aceite (novos):
+
+- **C31** — o endereco anunciado e' um endereco onde ESTE terra realmente escuta: a porta anunciada e' a
+  mesma em que a API atende e uma conexao TCP em `host:porta` anunciados responde `/api/saude` 200.
+- **C32** — a ativacao pela chave provisiona o token de ingestao (a resposta da ativacao o entrega, sem
+  passo manual escondido); sem token, `anuncio.de_pe=false` com o motivo nomeado — a ativacao nao parece
+  completa.
+- **C33** — a tela e o contrato trazem o **servidor central** = endereco do **diretorio/lado terra**, nunca
+  o IP local desta maquina.
+- **C34** — o bordo entrega a saude no endereco anunciado (POST `/api/saude-do-bordo` com o token) e o front
+  muda para **BORDO CONECTADO** com ultimo sinal; as cameras aparecem com estado medido.
+- **C35** — prova vermelha ANTES (`tests/test-081-o-terra-anuncia-onde-escuta.py`) reproduzindo o anuncio sem
+  escuta e o token ausente; verde depois; release so' com a prova verde.
