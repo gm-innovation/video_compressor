@@ -169,3 +169,17 @@
 - [X] **T045** — **Deploy no LADO TERRA** (`/opt/pipeline/app`) com a versao nova + prova ao vivo.
 - [ ] **T046** — **ACEITE (dono)** no Servidor 2: ativar com a chave e abrir admin, dashboard e area do cliente sem
   login e sem erro; acesso remoto continua pedindo login.
+
+- [X] **T047** — **Reversa do D6** (FEITO): defeito registrado com as medicoes do lado terra (sem linha
+  `sessao_local_*` na auditoria = a prova nao chegou; terra `servidor-2` anunciado em `10.10.100.63:8085`; porta local
+  do pacote 8765), hipotese a confirmar em campo e aceite **C14/C15** + **RN-12**.
+- [X] **T048** — **Medicao em campo**: conferir `http://127.0.0.1:8765/api/saude` (versao e se
+  responde) e qual endereco a janela do app esta abrindo; so' entao fechar a causa.
+- [X] **T049** — **Prova VERMELHA** nova: o painel do papel `terra` NUNCA cai para o lado terra e a espera pelo
+  servidor local e' maior/persistente (`desktop/main.js`), com tela de erro explicita quando ele nao sobe.
+- [X] **T050** — **Codigo**: `urlDe()`/entrada do `terra` sempre no servidor local; espera maior; pagina de erro
+  honesta. Depende de **T049**.
+- [X] **T051** — **Prova VERDE** (T049 verde) + provas do D5/D4/D3 verdes + **deploy do lado terra** com prova ao
+  vivo (`auditoria_acesso` com `sessao_local_do_terra`).
+- [ ] **T052** — **Commit no `main`** + **bump** + pacotes conferidos dentro do pacote + release no GitHub.
+- [ ] **T053** — **ACEITE (dono)** no Servidor 2: abrir o painel e o dashboard sem login e sem erro.

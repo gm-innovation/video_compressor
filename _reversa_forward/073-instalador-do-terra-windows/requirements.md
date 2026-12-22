@@ -105,6 +105,51 @@ mostra o JSON cru (`admin/admin.js:3112` e `:3652` fazem `JSON.stringify(r.corpo
 nunca vaza JSON cru na tela: mensagem humana e caminho claro; (4) aceite: ativar com a chave no Servidor 2 e abrir
 admin, dashboard e area do cliente sem nenhum login e sem erro, com o acesso remoto ainda pedindo login.
 
+### D6 — em campo o painel do terra continua 401: a PROVA LOCAL nao chega ao lado terra (dono, 22/12/2026)
+
+Verbatim do dono: *"agora os erros são os seguintes: 'não consegui ler o dashboard a sessão desta máquina não está
+ativa - clique em "entrar"...' e 'não consegui ler a área do cliente: a sessão desta máquina não está ativa...'
+chame o reversa pra ajudar a resolver isso"*. Ou seja: a mensagem humana do **D5 chegou a tela** (a pagina veio de um
+servidor 0.83.0) mas a **dispensa nao aconteceu** no lado terra.
+
+**Medido no lado terra (VPS, `187.127.60.250`, 22/12/2026):**
+- `auditoria_acesso` **nao tem nenhuma** linha `sessao_local_do_terra` nem `sessao_local_recusada` — a prova
+  `X-LECSOR-Terra-Local` **nao chegou** (so' o servidor LOCAL da maquina do terra a envia, e so' em pedido de
+  loopback). Sem prova, o lado terra responde 401 — que e' o que a tela mostrou.
+- A tabela `terras` mostra o terra desta instalacao anunciado: **`servidor-2`**, endereco
+  `http://10.10.100.63:8085`, `estado='anunciado'`, `anunciado_em=2026-12-22T15:07:50`.
+- `licenca_ativada lic-be16a59b23eb -> Bancada testes 2` no mesmo instante: a ativacao pela chave aconteceu.
+- O papel `terra` do pacote manda o servidor local subir em **127.0.0.1:8765** (`desktop/papeis.json`
+  `servidorLocal.portaApi`, `desktop/servidor.js:218`), enquanto o terra anunciou-se em **:8085** — divergencia a
+  medir em campo.
+- No codigo, as superficies do terra caem para o **lado terra** quando o servidor local nao respondeu a tempo
+  (`desktop/main.js` `urlDe()`: `raiz = baseLocalDaCaptura || (nome==='entrada' ? baseDaEntrada() : config.base)`;
+  `esperarServidorLocal()` desiste depois de 12 tentativas de 1 s e zera `baseLocalDaCaptura`).
+
+**CAUSA MEDIDA (fim da hipotese):** `sou_o_lado_terra()` (`ground/api.py:366`) le' `LECSOR_PAPEL`, e ele **nunca
+chegava a nenhuma das duas pontas**:
+1. **app/cliente** — `desktop/configuracao.js:35` montava o config de fabrica **sem** campo `papel`, e
+   `desktop/servidor.js:113` (`if (papel) saida.LECSOR_PAPEL = papel; else delete saida.LECSOR_PAPEL`) **apagava**
+   a variavel -> o servidor LOCAL do terra subia sem papel; `_sessao()` (`ground/api.py:4889`) exigia
+   `self._local() and sou_o_lado_terra()` -> nunca dispensava -> **401 "entre no sistema" na propria maquina**.
+2. **lado terra (VPS)** — o unit `/etc/systemd/system/pipeline-api.service` nao declarava `LECSOR_PAPEL=terra`
+   (medido: `systemctl show -p Environment` mostrava so' SRT/bind) -> a prova que a ponte mandava era descartada
+   em silencio (`_usuario_da_prova_local`, `ground/api.py:4861`, voltava None ANTES de auditar): **401 mudo, sem
+   rastro**. A diag instrumentada registrou `prova=True` em `/api/licencas` vindo de IP publico: a prova chegava.
+
+**Por que o D5 passou verde nos testes e falhou em campo:** todas as provas subiam os servidores com
+`LECSOR_PAPEL=terra` no ambiente (`tests/test-080-o-admin-do-terra-nao-pede-login.py:108/128`), config que o
+pacote real nunca produzia — a prova media o codigo, nao o AMBIENTE que o app entrega.
+
+**Conserto (D6):** o papel viaja no config (`papel: PAPEL` em `configuracao.js`) e o unit do lado terra
+(`deploy/vps/pipeline-api.service`, agora versionado) declara `LECSOR_PAPEL=terra`; prova descartada por papel
+ausente passa a auditar `prova_local_ignorada` (fim do 401 mudo).
+
+**Correcao a entrar (Reversa antes do codigo):** o painel do papel `terra` tem de ser servido **SEMPRE** pelo
+servidor LOCAL da propria maquina (nunca cair para o lado terra), com espera maior pela subida do servidor e pagina
+de erro explicita quando ele nao subir; e a prova local tem de acompanhar o pedido. So' entao a dispensa do **D5**
+vale em campo.
+
 ## Aceite
 
 **Bloco A (medição minha, já feita):** o `.exe` do terra existe com o tamanho medido e a árvore montada dele
@@ -128,6 +173,8 @@ admin, dashboard e area do cliente sem nenhum login e sem erro, com o acesso rem
 | C11 | **O painel do terra abre sem login na propia maquina (D5)** | `/admin`, o dashboard (`/api/frota-resumo`) e a area do cliente (`/api/empresas`) respondem **sem sessao de usuario** quando o pedido chega pela ponte LOCAL desta maquina; a prova e' a chave da licenca desta instalacao |
 | C12 | **Acesso REMOTO continua exigindo login (D5)** | pedido sem a prova local (de outra maquina, sem sessao) responde **401** nas mesmas rotas |
 | C13 | **Nenhum JSON cru de autenticacao na tela (D5)** | erro 401/403 na tela vira mensagem humana + caminho para entrar (nunca `{"erro":"entre no sistema"}` cru) |
+| C14 | **O painel do terra no campo abre sem login (D6)** | no Servidor 2, o painel e' servido pelo servidor LOCAL desta maquina (`127.0.0.1:8765`) e a prova `X-LECSOR-Terra-Local` chega ao lado terra: `auditoria_acesso` registra `sessao_local_do_terra` e dashboard/area do cliente respondem **200** |
+| C15 | **O painel nunca cai para o lado terra (D6)** | com o servidor local fora do ar a tela mostra erro explicito ("o servidor desta maquina nao subiu"), **nunca** o login/painel do lado terra |
 
 **Aceite final (não é prova minha):** a **tela real do Servidor 2 na mão do dono** — instalar, digitar **só a
 chave**, conectar. Teste verde sozinho **não** fecha a rodada.

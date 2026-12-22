@@ -87,3 +87,19 @@ Nenhuma outra aberta. As demais dúvidas do pedido (identidade, endereço, audit
   protecao por identidade (RN-09) ficam intactos.
 - **Regra de tela:** erro de autenticacao NUNCA aparece como JSON cru — mensagem humana e o caminho para entrar
   (dono: *"erro de autenticação nunca vaza como JSON cru"*).
+
+## RN-12 — em campo, o painel do terra tem de vir do SERVIDOR LOCAL da maquina (dono, 22/12/2026)
+
+- **Decisao:** o painel do papel `terra` e' sempre servido pelo servidor LOCAL da propria maquina (127.0.0.1:8765).
+  Nao existe caminho em que ele caia para o lado terra: quem tem a prova local e' o servidor local, e sem ele a
+  dispensa (RN-11) nao acontece — foi o que o dono viu em campo (401 na tela, com a mensagem humana nova).
+- **Quando o servidor local nao subir:** tela de erro explicita dizendo que o servidor DESTA maquina nao subiu (com o
+  endereco tentado), nunca o login/painel do lado terra — cair para o lado terra e' o defeito, nao o remedio.
+- **Espelho em campo:** a prova de que a dispensa funcionou e' `auditoria_acesso` no lado terra registrar
+  `sessao_local_do_terra` com o IP da maquina do terra; a ausencia dessa linha = a prova nao chegou.
+- **RN-12b (medido, 22/12/2026):** o papel do terra e' um **fato de ambiente** que precisa chegar as duas pontas —
+  `LECSOR_PAPEL=terra` no ambiente do **servidor local** (vem do `config.papel` resolvido, `configuracao.js`) e no
+  do **lado terra** (unit do servico). Prova que monta o ambiente a mao (`LECSOR_PAPEL=terra` no `env=`) nao mede o
+  pacote: e' exatamente onde o D5 passou verde e o campo falhou. Toda prova de papel deve usar o `amb()` real.
+- **RN-12c:** quando a prova local for descartada por papel ausente, o lado terra **audita**
+  (`prova_local_ignorada`) — nunca 401 mudo.
