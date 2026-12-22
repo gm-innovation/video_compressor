@@ -84,6 +84,27 @@ devolve versão e o título da janela (`desktop/main.js:328`) não carrega o nú
 Entrega: **a versão aparece na cara do app** — tela da chave, admin do terra, título da janela de cada superfície e
 `/api/saude` com campo `versao`. Sem versão informada a tela diz **"versão não informada"** (nunca inventa).
 
+### D5 — o painel do terra abre em erro: dashboard e area do cliente pedem login (dono, 22/12/2026)
+
+Verbatim do dono: *"No app terra abriu a área do admin com os erros: "não consegui ler o dashboard:
+(\"erro\":\"entre no sistema\")" e "não consegui ler a área do cliente: (\"erro\":\"entre no sistema\")". Causa: a D1
+aprovada (painel do terra = /admin na própria máquina com sessão local dispensada) ainda não está implementada na
+versão instalada. O terra ativou com a chave, mas dashboard e área do cliente exigem login."*
+
+**Medido no codigo (arquivo:linha):** a dispensa local existe (`ground/api.py:4851` `_sessao()` cria
+`usuario_local_do_terra()` quando `self._local() and sou_o_lado_terra()`), mas o servidor LOCAL do terra **encaminha**
+tudo o que nao e' rota de captura para o lado terra (`ground/api.py:5273` → `_encaminhar`, `:5193`), e as duas rotas
+que a tela chama nao tem dispensa nenhuma no lado que responde: `/api/empresas` (`ground/api.py:6221` exige sessao de
+`PAPEL_ADMIN`/observador) e `/api/frota-resumo` (`ground/api.py:6269` exige `PAPEL_ADMIN`). Chegando pela ponte, o
+lado terra ve o IP da maquina do terra — nao o loopback — e responde `401 {"erro": "entre no sistema"}`. E a tela
+mostra o JSON cru (`admin/admin.js:3112` e `:3652` fazem `JSON.stringify(r.corpo)`).
+
+**Correcao exigida (dono, verbatim):** (1) sessao local dispensada DE VERDADE no `/admin` da propria maquina
+(`self._local()`), cobrindo dashboard e area do cliente, sem pedir e-mail/senha a quem acabou de ativar com a chave;
+(2) login remoto inalterado — a dispensa vale so' para o acesso local da maquina do terra; (3) erro de autenticacao
+nunca vaza JSON cru na tela: mensagem humana e caminho claro; (4) aceite: ativar com a chave no Servidor 2 e abrir
+admin, dashboard e area do cliente sem nenhum login e sem erro, com o acesso remoto ainda pedindo login.
+
 ## Aceite
 
 **Bloco A (medição minha, já feita):** o `.exe` do terra existe com o tamanho medido e a árvore montada dele
@@ -104,6 +125,9 @@ Entrega: **a versão aparece na cara do app** — tela da chave, admin do terra,
 | C8 | **A MESMA chave ativando bordo + terra + um segundo equipamento da mesma embarcação** | **3 de 3 ativam**, sem nenhuma mensagem de limite; `licenca_usos` registra as máquinas (registro, não porteiro) |
 | C9 | **Chave de OUTRA embarcação** | continua **recusada** com erro escrito e auditada; a chave atual fica intacta |
 | C10 | **A versão do app aparece nos apps** (dono, 22/12/2026) | bordo **e** terra, sempre: tela da chave, admin e título da janela com o número; `/api/saude` devolve `versao`; sem o número a tela escreve **"versão não informada"** |
+| C11 | **O painel do terra abre sem login na propia maquina (D5)** | `/admin`, o dashboard (`/api/frota-resumo`) e a area do cliente (`/api/empresas`) respondem **sem sessao de usuario** quando o pedido chega pela ponte LOCAL desta maquina; a prova e' a chave da licenca desta instalacao |
+| C12 | **Acesso REMOTO continua exigindo login (D5)** | pedido sem a prova local (de outra maquina, sem sessao) responde **401** nas mesmas rotas |
+| C13 | **Nenhum JSON cru de autenticacao na tela (D5)** | erro 401/403 na tela vira mensagem humana + caminho para entrar (nunca `{"erro":"entre no sistema"}` cru) |
 
 **Aceite final (não é prova minha):** a **tela real do Servidor 2 na mão do dono** — instalar, digitar **só a
 chave**, conectar. Teste verde sozinho **não** fecha a rodada.

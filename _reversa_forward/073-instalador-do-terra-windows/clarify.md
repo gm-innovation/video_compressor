@@ -75,3 +75,15 @@ Nenhuma outra aberta. As demais dúvidas do pedido (identidade, endereço, audit
   tela escreve **"versão não informada"** — o silêncio é o defeito, não um "em dia".
 - **Onde falta hoje:** `licenca/index.html` (tela da chave), `admin/index.html` (admin do lado terra) e o título das
   janelas (`desktop/main.js:328`).
+
+## RN-11 — o painel do TERRA abre sem login NA PROPRIA MAQUINA (dono, 22/12/2026)
+
+- **Decisao:** quem acabou de ativar com a chave abre `/admin`, o dashboard e a area do cliente **sem digitar
+  e-mail/senha** — a dispensa e' da MAQUINA do terra e vale para o pedido que sai dela.
+- **Como se prova que o pedido e' da maquina:** o servidor LOCAL do terra encaminha ao lado terra com a **chave da
+  licenca desta instalacao** (a mesma que ativou) e o lado terra confere a chave antes de dispensar. Sem a prova, a
+  regra de sempre: sessao de usuario.
+- **O que NAO muda:** o acesso REMOTO (outra maquina, sem sessao) continua exigindo login; o isolamento da 070 e a
+  protecao por identidade (RN-09) ficam intactos.
+- **Regra de tela:** erro de autenticacao NUNCA aparece como JSON cru — mensagem humana e o caminho para entrar
+  (dono: *"erro de autenticação nunca vaza como JSON cru"*).

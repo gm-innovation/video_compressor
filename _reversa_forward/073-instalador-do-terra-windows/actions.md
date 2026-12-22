@@ -152,3 +152,20 @@
   **Lado terra re-deployado em 0.82.0** (`VERSION` 0.82.0, `/api/saude.versao` = "0.82.0", serviço `active`).
 
 | 26 | 10 | T012 → T013 → T014 → T015 → T016/T017 → T018/T019 → T020 → T021 → T022 → T023 → T024/T025 → T026 |
+
+- [X] **T039** — **Reversa do D5** (FEITO na abertura): defeito registrado no `requirements.md` (D5, com as linhas
+  medidas), no `clarify.md` (**RN-11**) e aceite **C11/C12/C13**.
+- [X] **T040** — **Prova VERMELHA** nova (`tests/test-080-o-admin-do-terra-nao-pede-login.py`): dois servidores de
+  verdade (o LOCAL do terra encaminhando ao lado terra) — hoje `/api/empresas` e `/api/frota-resumo` respondem 401
+  pela ponte. Depende de **T039**.
+- [X] **T041** — **Codigo**: a ponte local apresenta a chave desta instalacao (`X-LECSOR-Terra-Local`) e o lado terra
+  dispensa a sessao para essa maquina (`_sessao()`), com `/api/empresas` e `/api/frota-resumo` aceitando a dispensa;
+  auditoria do caso. Depende de **T040**.
+- [X] **T042** — **Tela**: erro de autenticacao vira mensagem humana + caminho para entrar (`admin/admin.js`), nunca
+  `JSON.stringify` do corpo cru.
+- [ ] **T043** — **Prova VERDE** (T040 verde) + as provas da licenca e da versao seguem verdes.
+- [ ] **T044** — **Commit no `main`** (commit sozinho, push sozinho) + **bump 0.83.0** + pacotes conferidos **dentro**
+  do pacote + release no GitHub.
+- [ ] **T045** — **Deploy no LADO TERRA** (`/opt/pipeline/app`) com a versao nova + prova ao vivo.
+- [ ] **T046** — **ACEITE (dono)** no Servidor 2: ativar com a chave e abrir admin, dashboard e area do cliente sem
+  login e sem erro; acesso remoto continua pedindo login.

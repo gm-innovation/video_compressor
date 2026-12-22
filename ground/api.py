@@ -4848,12 +4848,44 @@ class Handler(SimpleHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(b)
 
+    def _usuario_da_prova_local(self):
+        """O pedido veio pela PONTE da propria maquina do terra? (073 D5, RN-11 — dono, 22/12/2026)
+
+        O servidor LOCAL do terra encaminha ao lado terra com a CHAVE da licenca desta instalacao
+        (`X-LECSOR-Terra-Local`). A chave E' a prova daquela maquina (a mesma que ativou — 073 Bloco B): se ela
+        for uma licenca ATIVA, a sessao local e' dispensada e o painel/dashboard/area do cliente abrem sem
+        e-mail nem senha. Sem a prova (ou com chave invalida) vale a regra de sempre: sessao de usuario — e' o
+        que mantem o acesso REMOTO pedindo login.
+        """
+        prova = (self.headers.get("X-LECSOR-Terra-Local") or "").strip()
+        if not prova or not sou_o_lado_terra():
+            return None
+        try:
+            chave = licenca_modulo.normalizar(prova)
+            if not chave:
+                return None
+            with conexao() as c:
+                linha = c.execute("SELECT id FROM licencas WHERE chave_hash=? AND status='ativa'",
+                                  (hashlib.sha256(chave.encode()).hexdigest(),)).fetchone()
+            if not linha:
+                auditar(None, "sessao_local_recusada", "prova de terra local invalida", self.client_address[0])
+                return None
+            u = usuario_local_do_terra()
+            if u is not None:
+                auditar(None, "sessao_local_do_terra", f"{EMAIL_LOCAL_DO_TERRA} (pela ponte local)",
+                        self.client_address[0])
+            return u
+        except Exception:  # noqa: BLE001
+            return None
+
     def _sessao(self):
         token = None
         if "Cookie" in self.headers:
             ck = SimpleCookie(self.headers["Cookie"])
             token = ck["sessao"].value if "sessao" in ck else None
         u = usuario_da_sessao(token)
+        if u is None:
+            u = self._usuario_da_prova_local()
         if u is None and self._local() and sou_o_lado_terra():
             # 073 Bloco B (RN-07 — dono, 22/12/2026: "/admin na propria maquina com sessao local
             # dispensada, nao /app. Login de acesso remoto inalterado"): o painel do TERRA abre nesta
@@ -5203,6 +5235,16 @@ class Handler(SimpleHTTPRequestHandler):
         # `X-LECSOR-Ponte` diz ao lado terra que quem fala e' o servidor local DESTA maquina de captura.
         # Sem compressao no pedido: o corpo da resposta e' repassado byte a byte.
         cab = {"Host": alvo.netloc, "X-LECSOR-Ponte": socket.gethostname(), "Accept-Encoding": "identity"}
+        # 073 D5/RN-11 (dono, 22/12/2026): o pedido que NASCEU nesta maquina (loopback) leva a PROVA de que
+        # quem fala e' o terra DESTA instalacao — a chave da licenca. O lado terra so' dispensa a sessao com
+        # essa prova (`_usuario_da_prova_local`); pedido de outra maquina continua exigindo login.
+        if self._local():
+            try:
+                chave_desta = str((licenca_modulo.ler() or {}).get("chave") or "").strip()
+                if chave_desta:
+                    cab["X-LECSOR-Terra-Local"] = chave_desta
+            except Exception:  # noqa: BLE001
+                pass
         for k in ("Cookie", "Authorization", "Content-Type", "Accept", "Range", "User-Agent",
                   "If-None-Match", "If-Modified-Since"):
             v = self.headers.get(k)

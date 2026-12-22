@@ -210,6 +210,19 @@ async function atualizarDoRelogio() {
 
 /* Feedback do botao "Atualizar": antes ele repintava so quando algo mudava e nao dizia nada, e quem
    clicava com os mesmos dados nao via reacao nenhuma ("o botao esta surdo, mudo ou cego"). */
+// ERRO NA TELA NUNCA VIRA JSON CRU (073 D5/RN-11 — dono, 22/12/2026: "erro de autenticação nunca vaza como
+// JSON cru na tela: mensagem humana e caminho claro"). 401/403 ganham o caminho (entrar de novo); o resto
+// mostra o motivo que o servidor escreveu (erro/motivo/dica), sem despejar o corpo.
+function motivoDoErro(r) {
+  const c = (r && r.corpo) || {};
+  const nuncaEntrou = (r && r.status === 401) || String(c.erro || '') === 'entre no sistema';
+  if (nuncaEntrou) {
+    return 'a sessão desta máquina não está ativa — clique em "entrar" para se identificar de novo';
+  }
+  if (r && r.status === 403) return String(c.erro || 'seu usuário não pode fazer isto');
+  return String(c.erro || c.motivo || c.dica || 'não consegui concluir agora');
+}
+
 function statusAtualizar(t) { const e = $('status-atualizar'); if (e) e.textContent = t; }
 function agora() { const d = new Date(); const p = (n) => String(n).padStart(2, '0'); return p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds()); }
 
@@ -475,7 +488,7 @@ function telaMedicoes(t) {
     const r = await api('/api/medicoes', { method: 'POST', body: JSON.stringify({ valor: v.value, fonte: f.value, data: dt_.value,
       hardware_versao: hw.value, comando: cmd.value, fase_id: 'fase-1a' }) });
     await atualizar();
-    mostrarRecado(r.ok ? 'medição gravada (id ' + r.corpo.id + ')' : 'recusada: ' + JSON.stringify(r.corpo), !r.ok);
+    mostrarRecado(r.ok ? 'medição gravada (id ' + r.corpo.id + ')' : 'recusada: ' + motivoDoErro(r), !r.ok);
   }));
   t.appendChild(caixa);
   t.appendChild(tabela([{ rotulo: 'Valor', campo: 'valor' }, { rotulo: 'Fonte', campo: 'fonte' }, { rotulo: 'Data', campo: 'data' },
@@ -493,7 +506,7 @@ function telaDecisoes(t) {
   caixa.appendChild(botao('Registrar decisão', 'marca', async () => {
     const r = await api('/api/decisoes', { method: 'POST', body: JSON.stringify({ titulo: ti.value, data: da.value, texto: tx.value }) });
     await atualizar();
-    mostrarRecado(r.ok ? 'decisão registrada (id ' + r.corpo.id + ')' : 'recusada: ' + JSON.stringify(r.corpo), !r.ok);
+    mostrarRecado(r.ok ? 'decisão registrada (id ' + r.corpo.id + ')' : 'recusada: ' + motivoDoErro(r), !r.ok);
   }));
   t.appendChild(caixa);
   t.appendChild(tabela([{ rotulo: 'Data', campo: 'data' }, { rotulo: 'Título', campo: 'titulo' },
@@ -523,7 +536,7 @@ function telaClientes(t) {
     caixa.appendChild(botao('Cadastrar cliente', 'marca', async () => {
       const r = await api('/api/clientes', { method: 'POST', body: JSON.stringify({ id: id.value.trim(), nome: nome.value }) });
       await atualizar();
-      mostrarRecado(r.ok ? 'cliente cadastrado: ' + r.corpo.id : 'recusado: ' + JSON.stringify(r.corpo), !r.ok);
+      mostrarRecado(r.ok ? 'cliente cadastrado: ' + r.corpo.id : 'recusado: ' + motivoDoErro(r), !r.ok);
     }));
     t.appendChild(caixa);
   }
@@ -558,7 +571,7 @@ function telaEmbarcacoes(t) {
     caixa.appendChild(botao('Cadastrar embarcação', 'marca', async () => {
       const r = await api('/api/embarcacoes', { method: 'POST', body: JSON.stringify({ id: id.value.trim(), cliente_id: cli.value.trim(), nome: nome.value, imo: imo.value }) });
       await atualizar();
-      mostrarRecado(r.ok ? 'embarcação cadastrada: ' + r.corpo.id : 'recusado: ' + JSON.stringify(r.corpo), !r.ok);
+      mostrarRecado(r.ok ? 'embarcação cadastrada: ' + r.corpo.id : 'recusado: ' + motivoDoErro(r), !r.ok);
     }));
     t.appendChild(caixa);
   }
@@ -627,7 +640,7 @@ function telaLicencas(t) {
       await atualizar();
       if (r.ok) mostrarRecado('licença criada para ' + r.corpo.embarcacao_id + ' — chave: ' + r.corpo.chave
         + ' (digite esta chave no computador de captura)', false);
-      else mostrarRecado('recusado: ' + ((r.corpo && r.corpo.erro) || JSON.stringify(r.corpo)), true);
+      else mostrarRecado('recusado: ' + ((r.corpo && r.corpo.erro) || motivoDoErro(r)), true);
     }));
     t.appendChild(caixa);
   }
@@ -679,7 +692,7 @@ async function agirLicenca(acao, l, corpo) {
   const r = await api('/api/licencas/' + l.id + '/' + acao, { method: 'POST', body: JSON.stringify(corpo || {}) });
   await atualizar();
   const nova = (r.corpo && r.corpo.chave) ? (' — chave nova: ' + r.corpo.chave) : '';
-  mostrarRecado(acao + ': ' + (r.ok ? 'ok' + nova : ((r.corpo && r.corpo.erro) || JSON.stringify(r.corpo))), !r.ok);
+  mostrarRecado(acao + ': ' + (r.ok ? 'ok' + nova : ((r.corpo && r.corpo.erro) || motivoDoErro(r))), !r.ok);
 }
 
 function editarLicenca(caixa, l) {
@@ -702,7 +715,7 @@ function editarLicenca(caixa, l) {
       body: JSON.stringify({ validade_tipo: tipo.value, validade_em: data.value, maquinas_max: Number(n.value || 1) }) });
     await atualizar();
     mostrarRecado(r.ok ? 'licença atualizada (prazo: ' + tipo.value + ' ' + data.value + '; PCs no registro: ' + n.value + ')'
-      : 'recusado: ' + ((r.corpo && r.corpo.erro) || JSON.stringify(r.corpo)), !r.ok);
+      : 'recusado: ' + ((r.corpo && r.corpo.erro) || motivoDoErro(r)), !r.ok);
   }));
   caixa.appendChild(f);
 }
@@ -871,7 +884,7 @@ function telaCameras(t) {
         cx.appendChild(botao(l.ativo ? 'desativar' : 'ativar', 'mini', async () => {
           if (l.ativo && !confirm('Desativar "' + l.rotulo + '"? Ela sai da tela do cliente; o histórico fica guardado.')) return;
           const r = await api('/api/cameras/' + encodeURIComponent(l.id) + '/ativo', { method: 'POST', body: JSON.stringify({ ativo: !l.ativo }) });
-          mostrarRecado(r.ok ? (l.ativo ? 'câmera desativada — o cliente não vê mais' : 'câmera ativada de novo') : 'recusado: ' + JSON.stringify(r.corpo), !r.ok);
+          mostrarRecado(r.ok ? (l.ativo ? 'câmera desativada — o cliente não vê mais' : 'câmera ativada de novo') : 'recusado: ' + motivoDoErro(r), !r.ok);
           if (r.ok) { A.camerasInterno = null; await atualizar(); }
         }));
         /* Editar EM OPERAÇÃO: muda só o RÓTULO. O endereço (IP/porta/canal) NÃO é editável aqui — o
@@ -1027,7 +1040,7 @@ function telaTempoReal(t) {
           const r = await api('/api/qualidade/medir', { method: 'POST', body: JSON.stringify({ fluxo: l.fluxo }) });
           dizer(r.ok
             ? 'qualidade medida em ' + l.fluxo + ': SSIM ' + Number(r.corpo.ssim).toLocaleString('pt-BR', { minimumFractionDigits: 4, maximumFractionDigits: 4 }) + ' (' + r.corpo.segundos + ' s de amostra)'
-            : 'não deu para medir: ' + ((r.corpo && r.corpo.erro) || JSON.stringify(r.corpo)));
+            : 'não deu para medir: ' + ((r.corpo && r.corpo.erro) || motivoDoErro(r)));
           carregar();
         }) }
     ], linhas, 'nenhum fluxo no ar agora: publique um vídeo em "Enviar vídeo"'));
@@ -1210,7 +1223,7 @@ function telaUsuarios(t) {
       avisoFlutuante('Usuário criado: ' + r.corpo.email + ' (' + papelInfo(papel.value).rotulo + ')'
         + (ruim ? ' — MAS a credencial não subiu para o Supabase (' + r.corpo.supabase
                   + '): use "redefinir senha" quando a rede voltar.' : ''), !!ruim, r.corpo.senha_inicial);
-    } else avisoFlutuante('recusado: ' + JSON.stringify(r.corpo), true);
+    } else avisoFlutuante('recusado: ' + motivoDoErro(r), true);
   }));
   // A credencial do login é a do Supabase: quem não tem lá não entra, mesmo com senha local.
   acoes.appendChild(botao('verificar credenciais no Supabase', 'mini', async () => {
@@ -1307,7 +1320,7 @@ function montarTabelaUsuarios(alvo) {
         { method: 'POST', body: JSON.stringify({ ativo: !l.ativo }) });
       await atualizar();
       if (!r.ok) avisoFlutuante('não deu para ' + (l.ativo ? 'desativar' : 'ativar') + ' ' + l.email + ': '
-        + JSON.stringify(r.corpo), true);
+        + motivoDoErro(r), true);
       else avisoFlutuante((l.ativo ? 'Usuário DESATIVADO' : 'Usuário ATIVADO') + ': ' + l.email
         + (l.ativo ? ' — a sessão dele cai na hora.' : ' — já pode entrar.'), false);
     }));
@@ -1316,7 +1329,7 @@ function montarTabelaUsuarios(alvo) {
         { method: 'POST', body: JSON.stringify({}) });
       await atualizar();                       /* PRIMEIRO o redesenho (ele limpa o topo da tela)... */
       if (!r.ok) { avisoFlutuante('não deu para redefinir a senha de ' + l.email + ': '
-        + JSON.stringify(r.corpo), true); return; }
+        + motivoDoErro(r), true); return; }
       const ruim = String(r.corpo.supabase || '').startsWith('falhou') || r.corpo.supabase === 'sem_chave_servico';
       avisoFlutuante(ruim
         ? 'Senha nova de ' + r.corpo.email + ' criada, MAS ela não subiu para o Supabase ('
@@ -1527,12 +1540,12 @@ function telaMarcas(t) {
                 a: num('mk-za'), segundos: num('mk-zs') }] };
     const r = await api('/api/analytics/marcas', { method: 'POST', body: JSON.stringify(corpo) });
     await carregar();
-    mostrarRecado(r.ok ? `marcas gravadas em ${sel.value} (o agente lê ao iniciar)` : 'recusado: ' + JSON.stringify(r.corpo), !r.ok);
+    mostrarRecado(r.ok ? `marcas gravadas em ${sel.value} (o agente lê ao iniciar)` : 'recusado: ' + motivoDoErro(r), !r.ok);
   }));
   botoes.appendChild(botao('Limpar marca', '', async () => {
     const r = await api('/api/analytics/marcas', { method: 'POST', body: JSON.stringify({ camera_id: sel.value, linha: null, zonas: [] }) });
     await carregar();
-    mostrarRecado(r.ok ? 'marca removida' : 'recusado: ' + JSON.stringify(r.corpo), !r.ok);
+    mostrarRecado(r.ok ? 'marca removida' : 'recusado: ' + motivoDoErro(r), !r.ok);
   }));
   caixa.appendChild(botoes);
   t.appendChild(caixa);
@@ -3109,7 +3122,7 @@ function linkTrilha(texto, aoClicar) {
 
 async function telaFrota(t) {
   const r = await api(urlFrota());
-  if (!r.ok) { t.appendChild(recado('não consegui ler o dashboard: ' + JSON.stringify(r.corpo), true)); return; }
+  if (!r.ok) { t.appendChild(recado('não consegui ler o dashboard: ' + motivoDoErro(r), true)); return; }
   const d = r.corpo || {};
   const nivel = d.nivel || 'frota';
   const F = { refs: {}, linhas: [], nivel: nivel, escopo: d.escopo || {} };
@@ -3487,7 +3500,7 @@ function barrasDosDias(porDia) {
 
 async function telaSaudeDoBordo(t) {
   const r = await api('/api/saude-do-bordo');
-  if (!r.ok) { t.appendChild(recado('não consegui ler a saúde do bordo: ' + JSON.stringify(r.corpo), true)); return; }
+  if (!r.ok) { t.appendChild(recado('não consegui ler a saúde do bordo: ' + motivoDoErro(r), true)); return; }
   const lista = (r.corpo && r.corpo.embarcacoes) || [];
   if (!lista.length) { t.appendChild(recado('nenhuma embarcação cadastrada ainda', true)); return; }
   lista.forEach((e) => {
@@ -3640,7 +3653,7 @@ function campoDeImagem(pai, c) {
       if (!window.confirm('Tirar a imagem agora? Some para o cliente na hora.')) return;
       const r = await enviarImagem(c.rota, null);
       if (r.ok) { await atualizar(); mostrarRecado('imagem tirada'); }
-      else mostrarRecado('nao consegui tirar: ' + ((r.corpo && r.corpo.erro) || JSON.stringify(r.corpo)), true);
+      else mostrarRecado('nao consegui tirar: ' + ((r.corpo && r.corpo.erro) || motivoDoErro(r)), true);
     }));
   }
   pai.appendChild(d);
@@ -3649,7 +3662,7 @@ function campoDeImagem(pai, c) {
 
 async function telaEmpresas(t) {
   const r = await api('/api/empresas');
-  if (!r.ok) { t.appendChild(recado('não consegui ler a área do cliente: ' + JSON.stringify(r.corpo), true)); return; }
+  if (!r.ok) { t.appendChild(recado('não consegui ler a área do cliente: ' + motivoDoErro(r), true)); return; }
   A.arvore = r.corpo || { empresas: [], embarcacoes_sem_empresa: [] };
   const empresas = A.arvore.empresas || [];
   const escolhida = empresas.find((e) => e.id === A.empresaId);
@@ -3688,7 +3701,7 @@ function areaDasEmpresas(t, empresas, semEmpresa) {
       const r = await api('/api/clientes', { method: 'POST', body: JSON.stringify({ id: id.value.trim(), nome: nome.value, terra_id: terra.value }) });
       if (r.ok) { A.empresaId = id.value.trim(); A.embarcacaoId = null; }
       await atualizar();
-      mostrarRecado(r.ok ? 'empresa cadastrada: ' + r.corpo.id : 'recusado: ' + JSON.stringify(r.corpo), !r.ok);
+      mostrarRecado(r.ok ? 'empresa cadastrada: ' + r.corpo.id : 'recusado: ' + motivoDoErro(r), !r.ok);
     }));
     t.appendChild(caixa);
   }
@@ -3714,7 +3727,7 @@ function areaDasEmpresas(t, empresas, semEmpresa) {
       const r = await api('/api/terras', { method: 'POST', body: JSON.stringify({ nome: nomeT.value, tipo: tipoT.value, endereco: endT.value.trim(), porta_liberada: !!portaT.value }) });
       await atualizar();
       mostrarRecado(r.ok ? ('terra cadastrado: ' + r.corpo.terra.nome + ' — credencial (guarde, aparece uma vez): ' + r.corpo.terra.credencial)
-        : 'recusado: ' + JSON.stringify(r.corpo), !r.ok);
+        : 'recusado: ' + motivoDoErro(r), !r.ok);
     }));
     t.appendChild(caixaTerras);
   }
@@ -3757,7 +3770,7 @@ function areaDasEmpresas(t, empresas, semEmpresa) {
         await atualizar();
         mostrarRecado(r.ok ? ('empresa atualizada: ' + ((r.corpo && r.corpo.id) || e.id) +
           (((r.corpo || {}).mudou || []).length ? ' (' + r.corpo.mudou.join(', ') + ')' : ' (nada a mudar)'))
-          : 'recusado: ' + ((r.corpo && r.corpo.erro) || JSON.stringify(r.corpo)), !r.ok);
+          : 'recusado: ' + ((r.corpo && r.corpo.erro) || motivoDoErro(r)), !r.ok);
       })));
     }
     caixa.appendChild(acoes);
@@ -3792,7 +3805,7 @@ async function areaDaEmpresa(t, empresa) {
       if (r.ok && r.corpo && r.corpo.id) { A.empresaId = r.corpo.id; A.embarcacaoId = null; }
       await atualizar();
       mostrarRecado(r.ok ? ('empresa atualizada: ' + ((r.corpo && r.corpo.id) || empresa.id))
-        : 'recusado: ' + ((r.corpo && r.corpo.erro) || JSON.stringify(r.corpo)), !r.ok);
+        : 'recusado: ' + ((r.corpo && r.corpo.erro) || motivoDoErro(r)), !r.ok);
     })));
   }
   t.appendChild(barra);
@@ -3815,7 +3828,7 @@ async function areaDaEmpresa(t, empresa) {
         body: JSON.stringify({ id: id.value.trim(), cliente_id: empresa.id, nome: nome.value, imo: imo.value,
                                terra_id: terra.value }) });
       await atualizar();
-      mostrarRecado(r.ok ? 'embarcação cadastrada: ' + r.corpo.id : 'recusado: ' + JSON.stringify(r.corpo), !r.ok);
+      mostrarRecado(r.ok ? 'embarcação cadastrada: ' + r.corpo.id : 'recusado: ' + motivoDoErro(r), !r.ok);
     }));
     t.appendChild(caixa);
   }
@@ -3965,7 +3978,7 @@ async function abrirJsonDoBordo(emb) {
   };
   const atual = (r.ok && r.corpo && r.corpo.atual) || {};
   if (!r.ok) {
-    dlg.appendChild(notaDe('não consegui ler o retrato do bordo: ' + JSON.stringify(r.corpo)));
+    dlg.appendChild(notaDe('não consegui ler o retrato do bordo: ' + motivoDoErro(r)));
   } else if (atual.retrato === null || atual.retrato === undefined || atual.retrato === '') {
     dlg.appendChild(notaDe('este PC de captura ainda não enviou nenhum retrato (nada medido) — '
       + 'por isso não há JSON para mostrar.'));
@@ -4270,7 +4283,7 @@ function cartaoCompletoDaEmbarcacao(emb) {
                           { method: 'POST', body: JSON.stringify(corpo) });
       await atualizar();
       mostrarRecado(r.ok ? ('embarcação atualizada: ' + ((r.corpo && r.corpo.id) || emb.id))
-        : 'recusado: ' + ((r.corpo && r.corpo.erro) || JSON.stringify(r.corpo)), !r.ok);
+        : 'recusado: ' + ((r.corpo && r.corpo.erro) || motivoDoErro(r)), !r.ok);
     })));
     /* O TETO DE TRANSMISSÃO SAIU DAQUI (dono, 09/12/2026: "isso precisa ser definido por câmera, não
        por embarcação e nem por empresa"). O campo agora vive no CARTÃO DE CADA CÂMERA — a mesma chave
@@ -4293,7 +4306,7 @@ function cartaoCompletoDaEmbarcacao(emb) {
         embarcacao_id: emb.id, camera_id: '', chave: 'varrer', valor: '' }) });
       await refazerCartaoDaEmbarcacao(emb.id);
       mostrarRecado(r.ok ? ('varredura pedida ao PC de captura (v' + (((r.corpo || {}).versao) || '?')
-        + '): ele inclui só as câmeras que faltam') : 'recusado: ' + JSON.stringify(r.corpo), !r.ok);
+        + '): ele inclui só as câmeras que faltam') : 'recusado: ' + motivoDoErro(r), !r.ok);
     });
     btVarrer.className = 'acao sec';
     /* O que o botão faz, nas palavras do dono — para ninguém achar que ele "remonta" a configuração. */
@@ -4323,7 +4336,7 @@ function cartaoCompletoDaEmbarcacao(emb) {
         await refazerCartaoDaEmbarcacao(emb.id);
         mostrarRecado(r.ok ? ((gravLigada ? 'desligamento' : 'ligação') + ' da gravação contínua publicado (v'
           + (((r.corpo || {}).versao) || '?') + '): o bordo aplica no HD dele')
-          : 'recusado: ' + ((r.corpo && r.corpo.erro) || JSON.stringify(r.corpo)), !r.ok);
+          : 'recusado: ' + ((r.corpo && r.corpo.erro) || motivoDoErro(r)), !r.ok);
       });
     btGrav.title = 'o radar grava o tempo todo no HD do PC de captura; quando o disco enche, o bloco mais antigo sai';
     if (desejaGrav && gravLigada) btGrav.className = 'acao perigo';
@@ -4595,7 +4608,7 @@ function fichaLicenca(emb) {
     acoes.appendChild(botao('gerar outra chave', 'mini', async () => {
       if (!confirm('Gerar OUTRA chave para ' + emb.nome + '? A anterior deixa de valer.')) return;
       const r = await api('/api/licencas/' + l.id + '/reemitir', { method: 'POST', body: JSON.stringify({}) });
-      if (r.ok && r.corpo.chave) { mostrarChave(emb.id, caixa, r.corpo.chave); } else { mostrarRecado('recusado: ' + JSON.stringify(r.corpo), true); }
+      if (r.ok && r.corpo.chave) { mostrarChave(emb.id, caixa, r.corpo.chave); } else { mostrarRecado('recusado: ' + motivoDoErro(r), true); }
       await atualizar();
     }));
     acoes.appendChild(botao('prazo e PCs (registro)', 'mini', () => editarLicenca(caixa, { id: l.id, validade_tipo: l.validade_tipo, validade_em: l.validade_em, maquinas_max: l.maquinas_max })));
@@ -4613,7 +4626,7 @@ async function gerarChave(emb, caixa) {
   const r = await api('/api/licencas', { method: 'POST', body: JSON.stringify({ embarcacao_id: emb.id,
     validade_tipo: 'indeterminada', validade_em: '', maquinas_max: 1 }) });
   if (r.ok && r.corpo.chave) { mostrarChave(emb.id, caixa, r.corpo.chave); }
-  else { mostrarRecado('recusado: ' + ((r.corpo && r.corpo.erro) || JSON.stringify(r.corpo)), true); }
+  else { mostrarRecado('recusado: ' + ((r.corpo && r.corpo.erro) || motivoDoErro(r)), true); }
   await atualizar();
 }
 
@@ -4753,7 +4766,7 @@ function cartaoDaCamera(c, emb) {
     // usuario (a rolagem, os outros cartoes) nao pode ser remontada por baixo dele.
     await refazerCartao(c.id);
     if (r.ok) mostrarRecado('nome salvo e publicado para o PC de captura: ' + r.corpo.rotulo, false);
-    else mostrarRecado('recusado: ' + ((r.corpo && r.corpo.erro) || JSON.stringify(r.corpo)), true);
+    else mostrarRecado('recusado: ' + ((r.corpo && r.corpo.erro) || motivoDoErro(r)), true);
   }));
   sum.appendChild(topo);
 
@@ -4806,7 +4819,7 @@ function cartaoDaCamera(c, emb) {
     if (c.ativo && !confirm('Marcar "' + (c.rotulo || c.id) + '" como NÃO transmitir? Ela sai da tela do cliente; o histórico fica guardado.')) return;
     const r = await api('/api/cameras/' + encodeURIComponent(c.id) + '/ativo', { method: 'POST', body: JSON.stringify({ ativo: !c.ativo }) });
     await refazerCartao(c.id);
-    if (!r.ok) mostrarRecado('recusado: ' + JSON.stringify(r.corpo), true);
+    if (!r.ok) mostrarRecado('recusado: ' + motivoDoErro(r), true);
   }));
   const sel = document.createElement('select');
   /* `data-papel`: a prova de tela acha o menu da QUALIDADE sem confundir com o do TIPO (o cartão tem os
@@ -4841,7 +4854,7 @@ function cartaoDaCamera(c, emb) {
       embarcacao_id: emb.id, camera_id: c.id, chave: 'alvo_kbps', valor: sel.value }) });
     await refazerCartao(c.id);
     if (r.ok) mostrarRecado('qualidade publicada para o PC de captura: ' + sel.value + ' kbps', false);
-    else mostrarRecado('recusado: ' + ((r.corpo && r.corpo.erro) || JSON.stringify(r.corpo)), true);
+    else mostrarRecado('recusado: ' + ((r.corpo && r.corpo.erro) || motivoDoErro(r)), true);
   }));
   /* O TETO DESTA CÂMERA (dono, 09/12/2026 — "se deixar o teto de transmissão vazio, a câmera continua
      transmitindo enquanto a tela estiver aberta, pausa a transmissão nas outras regras…" e "isso
@@ -4861,7 +4874,7 @@ function cartaoDaCamera(c, emb) {
     await refazerCartao(c.id);
     if (r.ok) mostrarRecado(minutos ? ('teto de ' + minutos + ' min publicado para esta câmera')
       : 'teto publicado: sem limite (a transmissão segue enquanto a tela estiver aberta)', false);
-    else mostrarRecado('recusado: ' + ((r.corpo && r.corpo.erro) || JSON.stringify(r.corpo)), true);
+    else mostrarRecado('recusado: ' + ((r.corpo && r.corpo.erro) || motivoDoErro(r)), true);
   });
   btTeto.id = 'cfg-teto-btn-' + c.id;
   acoes.appendChild(btTeto);
@@ -4888,7 +4901,7 @@ function cartaoDaCamera(c, emb) {
       embarcacao_id: emb.id, camera_id: c.id, chave: 'fps', valor: selFps.value }) });
     await refazerCartao(c.id);
     if (r.ok) mostrarRecado('fps publicado para o PC de captura: ' + selFps.value, false);
-    else mostrarRecado('recusado: ' + ((r.corpo && r.corpo.erro) || JSON.stringify(r.corpo)), true);
+    else mostrarRecado('recusado: ' + ((r.corpo && r.corpo.erro) || motivoDoErro(r)), true);
   }));
   const RES_DA_TELA = [['640x480', '480p'], ['1280x720', '720p'], ['1920x1080', '1080p']];
   const resPublicada = desejada.find((x) => x.chave === 'resolucao');
@@ -4904,7 +4917,7 @@ function cartaoDaCamera(c, emb) {
       embarcacao_id: emb.id, camera_id: c.id, chave: 'resolucao', valor: selRes.value }) });
     await refazerCartao(c.id);
     if (r.ok) mostrarRecado('resolução publicada para o PC de captura: ' + selRes.value, false);
-    else mostrarRecado('recusado: ' + ((r.corpo && r.corpo.erro) || JSON.stringify(r.corpo)), true);
+    else mostrarRecado('recusado: ' + ((r.corpo && r.corpo.erro) || motivoDoErro(r)), true);
   }));
   const notaFps = document.createElement('span'); notaFps.className = 'nota';
   notaFps.textContent = 'fps ' + (fpsPublicado ? fpsPublicado.valor : '30') + ' · resolução ' +
@@ -4928,7 +4941,7 @@ function cartaoDaCamera(c, emb) {
       { method: 'POST', body: JSON.stringify({ tipo: tipo.value }) });
     await refazerCartao(c.id);
     if (r.ok) mostrarRecado('tipo gravado: ' + tipo.value + ' — o anúncio do bordo não sobrescreve mais', false);
-    else mostrarRecado('recusado: ' + ((r.corpo && r.corpo.erro) || JSON.stringify(r.corpo)), true);
+    else mostrarRecado('recusado: ' + ((r.corpo && r.corpo.erro) || motivoDoErro(r)), true);
   }));
   // D3 do dono (24/11/2026): "nao tem ligar agora do admin, so quem visualiza e' o cliente". O admin NAO
   // liga camera — quem liga e' a sessao de quem esta' assistindo. Fica so' o DESLIGAR (o stand-by da
@@ -4938,7 +4951,7 @@ function cartaoDaCamera(c, emb) {
       const r = await api('/api/cameras/desligar', { method: 'POST', body: JSON.stringify({ camera_id: c.id }) });
       await refazerCartao(c.id);
       if (r.ok) mostrarRecado('ordem de parar enviada ao PC de captura', false);
-      else mostrarRecado('recusado: ' + ((r.corpo && r.corpo.erro) || JSON.stringify(r.corpo)), true);
+      else mostrarRecado('recusado: ' + ((r.corpo && r.corpo.erro) || motivoDoErro(r)), true);
     }));
   }
   /* REMOVER o cadastro (dono, 25/11/2026: "não vejo onde editar as câmeras"). Some daqui E da tela do
@@ -4952,7 +4965,7 @@ function cartaoDaCamera(c, emb) {
                           { method: 'POST', body: JSON.stringify({}) });
       await refazerCartao(c.id);
       mostrarRecado(r.ok ? ('câmera ' + (c.rotulo || c.id) + ' removida do cadastro')
-        : 'recusado: ' + ((r.corpo && r.corpo.erro) || JSON.stringify(r.corpo)), !r.ok);
+        : 'recusado: ' + ((r.corpo && r.corpo.erro) || motivoDoErro(r)), !r.ok);
     }));
   }
   corpo.appendChild(acoes);
