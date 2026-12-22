@@ -44,7 +44,30 @@ LONGE = tempfile.mkdtemp(prefix="lecsor-prova-080f-")
 BANCO_B = os.path.join(LONGE, "lado-terra.db")
 BANCO_A = os.path.join(LONGE, "terra-local.db")
 LIC_A = os.path.join(LONGE, "licenca.json")
-PORTA_A, PORTA_B = 8798, 8799
+PORTA_A, PORTA_B = None, None  # sorteadas em `portas_livres()` (nunca fixas: porta presa por outro
+                               # processo ja' fez esta prova medir um servidor QUE NAO ERA O DELA)
+
+
+def porta_livre() -> int:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+def portas_livres(quantas: int) -> list[int]:
+    """Portas DISTINTAS de uma vez (duas chamadas seguidas podem devolver a MESMA porta)."""
+    soquetes, portas = [], []
+    for _ in range(quantas):
+        s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        s.bind(("127.0.0.1", 0))
+        soquetes.append(s)
+        portas.append(s.getsockname()[1])
+    for s in soquetes:
+        s.close()
+    return portas
+
+
+PORTA_A, PORTA_B = portas_livres(2)
 BASE_A = f"http://127.0.0.1:{PORTA_A}"
 
 
@@ -128,6 +151,18 @@ try:
             break
         time.sleep(0.5)
     ok(pronto, "o lado terra subiu")
+    # O `/api/saude` responde ANTES de o boot terminar de aplicar `db/schema*.sql`: semear na corrida
+    # dava "no such table: clientes". Espera o esquema de verdade (a tabela `clientes` existir).
+    esquema_ok = False
+    for _ in range(60):
+        try:
+            with sqlite3.connect(BANCO_B) as c:
+                c.execute("SELECT 1 FROM clientes LIMIT 1")
+            esquema_ok = True
+            break
+        except sqlite3.Error:
+            time.sleep(0.5)
+    ok(esquema_ok, "o esquema do lado terra esta' aplicado (tabela `clientes` existe)")
     tid = semear(BANCO_B)
     print(f"  ...  semeado: licenca {CHAVE} (embarcacao emb-a, terra {tid})")
 
