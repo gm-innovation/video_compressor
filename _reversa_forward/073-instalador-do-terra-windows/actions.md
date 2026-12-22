@@ -61,18 +61,39 @@
 
 ## Fase 3 — Núcleo (P0)
 
-- [ ] **T015** `[//]` — `desktop/papeis.json` + `desktop/configuracao.js`: o papel `terra` declara "exige licença"
+- **NÚCLEO PRONTO (22/12/2026, `main` = `4296d18`)** — T015…T019 feitos e provados, DEPOIS de a prova vermelha
+  existir (T014). Duas provas, ambas verdes no código de hoje:
+  * `tests/test-080-o-terra-so-a-chave.py` (estática: superfície → `/licenca`, papel declara `precisaDeLicenca`,
+    `configuracao.js` propaga, `licenca/index.html` sem e-mail/senha vs `entrada/index.html` com 2/3, caminho do
+    terra fora do menu que pede IP, fecho confere `LECSOR_TERRA_ID` antes de gravar, terra anuncia);
+  * `tests/test-080-o-terra-ativa-com-a-chave.py` (**runtime**, 23 checagens, servidor real em `127.0.0.1:8791`,
+    banco temporário, papel `terra`): (a) máquina nova → tela da chave; (b) chave inválida → 404 escrito e **0 bytes
+    gravados**; (c) chave válida → guarda `terra_id` + **anuncia o próprio endereço** (`http://10.10.100.59:8085`,
+    `terras.estado='anunciado'`); (d)/(d2) chave de OUTRA identidade por `/ativar` **e** por `/trocar` → **403** e a
+    licença atual **intacta** (C5); (e) painel desta máquina abre **sem credencial** (sessão local, RN-07);
+    (f) pedido vindo da rede **não** ganha sessão e o painel remoto dá **401** (RN-08).
+  * **C6 cumprido**: com o núcleo removido (`git stash` só em `desktop/ ground/ licenca/`), a prova de runtime
+    **falha** (`RC=1`, ≥5 FALHA, log `%LOCALAPPDATA%/Temp/prova-080b-vermelha.log`) — ela mede o defeito, não a
+    correção.
+  * **Achados da própria prova, corrigidos no núcleo**: (1) a ativação no papel terra caía no ramo LOCAL
+    (`_base_do_lado_terra()` fica vazio quando o endereço é desta máquina) e a chave era aceita **sem** guardar nada —
+    resolvido com `_assentar_no_terra()`; (2) o anúncio tentava sair por HTTP para si mesmo — agora é local quando
+    esta máquina **é** o diretório; (3) a sessão local do terra quebrava a FK de `usuarios` (`cliente_id ''`) —
+    agora `None`; (4) `/api/licenca` passou a devolver `painel` (`/admin` no terra, `/bordo` na captura) e a tela da
+    chave redireciona para ele, em vez de fixar `/bordo`.
+
+- [X] **T015** `[//]` — `desktop/papeis.json` + `desktop/configuracao.js`: o papel `terra` declara "exige licença"
   (sem subir captura) e o papel manda sobre config velha da máquina. Prova: `configuracao.js` roda sem Electron.
-- [ ] **T016** `[//]` — `desktop/main.js`: com esse sinal, a entrada é a **tela da chave** (`/licenca`) na primeira
+- [X] **T016** `[//]` — `desktop/main.js`: com esse sinal, a entrada é a **tela da chave** (`/licenca`) na primeira
   abertura e o **painel** depois de ativada; o caminho de menu que pede o IP deixa de ser o caminho do terra.
   Depende de **T015**.
-- [ ] **T017** `[//]` — `ground/api.py`: no papel terra, `POST /api/licenca/ativar` **atende em si mesmo** — valida
+- [X] **T017** `[//]` — `ground/api.py`: no papel terra, `POST /api/licenca/ativar` **atende em si mesmo** — valida
   a chave no diretório, resolve o `terra_id` (conferindo identidade), grava com `licenca.gravar()` (atômico +
   backup), **audita**, e **recusa sem gravar** quando não vale. Depende de **T015**.
-- [ ] **T018** `[//]` — `ground/api.py` + `ground/terras.py`: **anúncio automático do endereço** logo após a
+- [X] **T018** `[//]` — `ground/api.py` + `ground/terras.py`: **anúncio automático do endereço** logo após a
   ativação e na subida do serviço (`terras.anunciar()`), com `pendente` explícito quando não resolve.
   Depende de **T017**.
-- [ ] **T019** `[//]` — **Trocar chave no painel do terra**: rota disponível no papel terra e na tela, validando
+- [X] **T019** `[//]` — **Trocar chave no painel do terra**: rota disponível no papel terra e na tela, validando
   antes de substituir (`licenca.trocar_chave()`); chave errada **não derruba a atual**. Depende de **T017**.
 - [ ] **T020** — **CHECKPOINT (dono):** mostrar a tela de ativação do terra (só a chave) e o painel abrindo, antes
   de empacotar. ⛔ Sem pacote antes disto.
