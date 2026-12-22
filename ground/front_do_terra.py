@@ -94,7 +94,10 @@ def _bordo(buscar, emb: str = "") -> dict:
     escopo = resumo.get("escopo") or {}
     itens = resumo.get("embarcacoes") or []
     item = itens[0] if itens else {}
-    saude = buscar("/api/saude-do-bordo") or {}
+    # A LEITURA do retrato do bordo e' POR EMBARCACAO (a rota devolve `atual` com a embarcacao pedida;
+    # sem o parametro ela devolve a lista da frota e a tela nao acha o bordo DESTA embarcacao — medido em
+    # 22/12/2026 na prova `test-081`: o bordo entregava e a tela continuava em "BORDO NUNCA VISTO").
+    saude = buscar("/api/saude-do-bordo" + (("?embarcacao_id=" + emb) if emb else "")) or {}
     atual = saude.get("atual") or {}
     em = _txt(item.get("em")) or _txt(atual.get("recebido_em"))
     idade = None
@@ -237,6 +240,9 @@ def montar_dados(buscar) -> dict:
         "embarcacao_id": emb,
         "chave_ultimos4": _txt(lic.get("chave_ultimos4")) or (_txt(lic.get("chave"))[-4:]),
         "endereco_do_lado_terra": _txt(lic.get("endereco")),
+        # D8/RN-22: "Servidor central" e' o DIRETORIO (a VPS/lado terra que registra esta instalacao),
+        # nunca o proprio endereco desta maquina. `endereco` (o de cima) e' o "endereco anunciado".
+        "servidor_central": _txt(lic.get("diretorio")),
         "terra_id": _txt(lic.get("terra_id")),
         "maquina": _txt(lic.get("maquina")),
         "ativada": bool(lic.get("ativada")), "estado_da_licenca": _txt(lic.get("estado")) or "sem licença",
@@ -338,7 +344,8 @@ function desenha(d){
       ' <span style="color:var(--texto2)">'+esc(id.texto_da_licenca||'')+'</span>') +
     linha('Este terra', '<span class="mono">'+esc(id.terra_id||'sem identificação')+'</span>') +
     linha('Máquina', '<span class="mono">'+esc(id.maquina||'não medida')+'</span>') +
-    linha('Servidor central', '<span class="mono">'+esc(id.endereco_do_lado_terra||'não configurado')+'</span>');
+    linha('Servidor central', '<span class="mono">'+esc(id.servidor_central||'não configurado')+'</span>') +
+    linha('Endereço anunciado (onde o bordo entrega)', '<span class="mono">'+esc(id.endereco_do_lado_terra||'não anunciado')+'</span>');
   // ---- 2 bordo
   S('bordo').innerHTML =
     linha('Estado', b.estado==='conectado' ? selo('reportando agora','s-ok')

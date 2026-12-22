@@ -88,8 +88,42 @@ AMBIENTE_ARQUIVOS = (("ambiente.json",), ("ground", "ambiente.json"))
 
 
 def caminhos_do_ambiente() -> list[Path]:
+    sobrescrito = (os.environ.get("LECSOR_AMBIENTE_ARQUIVO") or "").strip()
+    if sobrescrito:
+        # Prova/bancada: o arquivo de ambiente desta execucao e' OUTRO (nunca o do pacote — a prova nao
+        # pode herdar o token nem o lado terra da maquina de quem roda).
+        return [Path(sobrescrito)]
     raiz = Path(__file__).resolve().parent.parent
     return [raiz.joinpath(*partes) for partes in AMBIENTE_ARQUIVOS]
+
+
+def gravar_ambiente(chaves: dict) -> str:
+    """Grava chaves no `ambiente.json` desta instalacao (D8/RN-21: o token de ingestao entra na ATIVACAO).
+
+    Preserva o que ja' estava e escreve no arquivo que existe (cria `ground/ambiente.json` se nenhum
+    existir). E' assim que o token provisionado na ativacao sobrevive ao reinicio, sem ninguem editar
+    arquivo a mao.
+    """
+    import json
+
+    caminhos = caminhos_do_ambiente()
+    alvo = next((p for p in caminhos if p.exists()), caminhos[-1] if caminhos else None)
+    if alvo is None:
+        return ""
+    dados: dict = {}
+    try:
+        if alvo.exists():
+            lido = json.loads(alvo.read_text(encoding="utf-8"))
+            if isinstance(lido, dict):
+                dados = lido
+    except Exception:  # noqa: BLE001
+        dados = {}
+    for chave, valor in (chaves or {}).items():
+        if str(valor or "").strip():
+            dados[chave] = str(valor).strip()
+    alvo.parent.mkdir(parents=True, exist_ok=True)
+    alvo.write_text(json.dumps(dados, ensure_ascii=False, indent=2), encoding="utf-8")
+    return str(alvo)
 
 
 def carregar_ambiente() -> dict:

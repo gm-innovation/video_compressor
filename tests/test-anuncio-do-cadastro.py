@@ -108,6 +108,11 @@ def subir_terra():
 def ambiente_do_caso(prefixo: str, lado_terra: str, *, token: str, embarcacao: str = "bancada") -> dict:
     temp = Path(tempfile.mkdtemp(prefix=prefixo))
     env = dict(os.environ)
+    # D8 (medido 22/12/2026): esta prova mede o caso "sem token no pacote" e por isso NAO pode herdar o
+    # `ground/ambiente.json` da instalacao de quem roda a prova. Vazado (uma ativacao de OUTRA prova grava
+    # token+embarcacao ali), o anuncio aparecia "de pe" sem token e a prova dizia o contrario do certo.
+    env["LECSOR_SEM_AMBIENTE"] = "1"
+    env["LECSOR_AMBIENTE_ARQUIVO"] = str(temp / "ambiente.json")
     env["LECSOR_LADO_TERRA_API"] = lado_terra
     env["LECSOR_BANCO"] = str(temp / "pipeline.db")
     env["LECSOR_GRAVACOES_DIR"] = str(temp / "gravacoes")

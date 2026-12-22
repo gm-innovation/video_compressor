@@ -441,26 +441,67 @@ bordo nao entrega — HTTP 0; front `nunca_visto`).
   (`LECSOR_PORTA_API or 8085` no anuncio).
 
 ### Fase 2 — Endereco anunciado = onde escuta (P0)
-- [ ] **T069** — o endereco anunciado usa a PORTA EFETIVA do servidor (a mesma do bind), nunca o padrao 8085:
-  `endereco_anunciavel()` passa a receber a porta real do boot.
-- [ ] **T070** — a API do terra escuta no endereco/porta anunciados (bind de rede quando o papel e' terra);
-  prova: conexao TCP + `GET /api/saude` no endereco anunciado.
-- [ ] **T071** — o anuncio so' entra no diretorio quando o auto-teste de escuta passa; se nao passa, a tela
-  diz "nao anunciado" com o motivo (nunca anuncia o que nao atende).
+- [x] **T069** — a PORTA EFETIVA do boot entra no ambiente: `ground/api.py` (`iniciar`/`main`) passou a
+  gravar `os.environ["LECSOR_PORTA_API"] = str(porta)` a partir do ARGUMENTO (o app passa a porta por argv —
+  `desktop/servidor.js:218` — e exportava so' `LECSOR_PORTA_LOCAL`). `endereco_anunciavel()` (`:416`) ja'
+  lia `LECSOR_PORTA_API or 8085`; agora le' a porta REAL. Era este o anuncio `:8085` com a API na 8765.
+- [x] **T070** — o terra ATENDE onde anuncia, e a entrega do bordo e' DELE:
+  (a) `padrao_bind = "0.0.0.0" if sou_o_lado_terra() else "127.0.0.1"` — o bordo precisa alcancar o terra;
+  (b) **achado medido na prova**: o TERRA encaminhava a entrega do bordo ao DIRETORIO (`do_POST:6639`
+  "`if self._base_do_lado_terra() and not eh_rota_de_captura(rota): return self._encaminhar("POST")`") — o
+  POST no endereco anunciado voltava **401** (era a VPS respondendo, nao o terra com o token). As rotas de
+  ENTREGA passaram a ser atendidas AQUI por **ROTA + METODO** (`ENTREGA_DO_BORDO_LOCAL` +
+  `eh_entrega_do_bordo()`, usada nos dois portoes de encaminhamento, `do_GET` e `do_POST`):
+  `/api/saude-do-bordo` (GET+POST), `/api/estado-real` (POST), `/api/hd/catalogo` (POST), `/api/hd/trecho`
+  (POST). Por METODO de proposito: o `GET /api/hd/catalogo` continua indo ao lado terra como antes — a
+  correcao nao pode mudar o que ja' valia nas leituras. Sem isto o terra e o bordo nunca se enxergariam,
+  mesmo com endereco e token certos.
+- [x] **T071** — auto-teste de escuta ANTES de anunciar: `escuta_no_endereco()` (`ground/api.py`, TCP +
+  `GET /api/saude` no endereco que vai ser anunciado). Nao passa -> `anuncio.pendente=True` com
+  `motivo="nada escuta em <endereco> (...)"`, e NADA entra no diretorio. Medido em `test-081` (8 falhas
+  vermelhas -> 0) e em `test-080-o-terra-ativa-com-a-chave` (a prova declarava `:8085` fixo; corrigida para
+  a porta em que o servidor sobe — era ela propria anunciando o que nao atende).
 
 ### Fase 3 — Token na ativacao (P0)
-- [ ] **T072** — a ativacao pela chave devolve/provisiona o `LECSOR_TOKEN_INGESTAO` (sem passo manual no
-  `ambiente.json`); o token fica no pacote/ambiente da maquina a partir da ativacao.
-- [ ] **T073** — sem token, a ativacao NAO parece completa: `anuncio.de_pe=false` com `faltando` nomeando o
-  token e o que fazer na tela.
+- [x] **T072** — o token de ingestao nasce NA ATIVACAO, tirado da CHAVE: `token_de_ingestao_da_chave()`
+  (`ground/api.py`, tabela `tokens_ingestao` com `embarcacao_id` como chave: o MESMO token para bordo e
+  terra daquela embarcacao, sem passo manual) + rota `POST /api/diretorio/token` (a chave e' a credencial).
+  Quando a maquina TEM lado terra, ela pede o token a ele (para que bordo e terra fiquem com o MESMO);
+  quando a maquina E' o diretorio, o token nasce nela. A ativacao grava `LECSOR_TOKEN_INGESTAO` e
+  `LECSOR_EMBARCACAO` no ambiente DA EXECUCAO e no arquivo de ambiente (`ferramentas.gravar_ambiente`),
+  entao o proximo boot ja' sobe com ele.
+- [x] **T073** — sem token a ativacao NAO parece completa: a resposta da ativacao traz
+  `token_ingestao: bool` e `faltando: ["token de ingestão"]`, e `/api/saude` mantem `anuncio.de_pe=false`
+  com `faltando` nomeando o token. Medido em `test-081`: com a chave ativada -> `de_pe=true`,
+  `faltando=[]`, `token_ingestao=true`; ambiente da rodada com o token (43 caracteres, valor nunca impresso).
 
 ### Fase 4 — Servidor central (P0)
-- [ ] **T074** — "Servidor central" na tela/contrato = `diretorio` (VPS/lado terra) de `/api/licenca`;
-  `identidade.servidor_central` no contrato do front; o IP local sai do bloco de conexao (anuncio), nao do
-  central.
+- [x] **T074** — "Servidor central" = DIRETORIO, nunca o IP local: `front_do_terra.py`
+  `identidade.servidor_central = lic.diretorio`; `_assentar_no_terra`/`_assentar_no_bordo` gravam
+  `diretorio = lic.diretorio or lado-terra-consultado or endereco medido` (quando quem responde e' o proprio
+  diretorio, o que a maquina SABE e' com quem falou); a tela tem as duas linhas separadas — "Servidor
+  central" (diretorio) e "Endereco anunciado (onde o bordo entrega)". Medido em `test-081`: central
+  `http://127.0.0.1:49683` (o lado terra consultado) e anuncio `http://10.10.100.59:49683`.
+
+### Fase 4b — A tela le a entrega do bordo onde ela chega (P0, achado da prova)
+- [x] **T077 (novo)** — `_buscar_do_lado_terra` lia `/api/saude-do-bordo` no LADO TERRA e `_bordo` pedia a
+  rota SEM a embarcacao: com o lado terra sendo so' o diretorio, a tela ficava em "BORDO NUNCA VISTO" com o
+  bordo entregando. Correcoes: `/api/saude-do-bordo` passou a ser lida AQUI (quem recebe a entrega e' esta
+  instalacao) e `_bordo` pede `?embarcacao_id=<emb>`. Medido em `test-081`: `estado=conectado`,
+  `ultimo_sinal=2026-12-22T20:14:49+00:00`, cameras com estado medido.
 
 ### Fase 5 — Aceite e release (P0/P1)
-- [ ] **T075** — prova verde: `test-081` + `test-080-o-front-do-terra` + as 7 provas de 073, todas `rc=0`.
+- [x] **T075** — prova verde: `test-081` **8 falhas -> 0** e as 9 provas de 073 todas `rc=0` (`test-079`,
+  `test-080-o-front-do-terra`, `o-terra-declara-o-papel`, `o-admin-do-terra-nao-pede-login`,
+  `a-versao-aparece-nos-apps`, `a-licenca-e-da-embarcacao`, `o-terra-ativa-com-a-chave`, `o-terra-so-a-chave`,
+  `o-terra-anuncia-onde-escuta`). Suite **diagnosticada** falha a falha em A/B contra a base `3a3a314`,
+  com o registro em `evidencia/diagnostico-suite-d8.md`: nenhuma falha e' regressao do D8; duas foram
+  corrigidas na causa dentro desta rodada (a prova que declarava `LECSOR_ENDERECO_PUBLICO=...:8085` — o
+  proprio defeito do D8 dentro da prova — e o `ambiente.json` vazado pelo provisionamento novo) e uma era
+  regressao do D7 (`66b2bd1`, prova presa a uma string literal). `tests/suite.py` passou a isolar o
+  `ambiente.json` de cada prova e o limite subiu de 300 s para 900 s (duas provas eram cortadas pelo
+  runner, nao pelo produto).
 - [ ] **T076** — build, verificacao DENTRO do pacote, commit no `main`, **release so' depois** (RN-23) e
   aceite do dono: bordo Notebook pareia com servidor-2 -> front BORDO CONECTADO com ultimo sinal e cameras
-  medidas.
+  medidas. **Ordem do dono (18/12/2026): commit no `main` PRIMEIRO, deploy DEPOIS, e o deploy sai do
+  `main`, nunca da arvore de trabalho.**

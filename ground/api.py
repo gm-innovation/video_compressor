@@ -60,6 +60,26 @@ ROTAS_CAPTURA = ("/api/dispositivos", "/api/envios", "/api/ingestao", "/api/inge
                  # vinha com o banco do lado terra e 1 dispositivo, que era o do lado terra).
                  "/api/varredura")
 
+# A ENTREGA DO BORDO E' DESTA MAQUINA (dono, 22/12/2026 — 073 D8: "o terra e o bordo nao estao se
+# enxergando"). O bordo ENTREGA a saude, o estado medido das cameras e o catalogo do HD no endereco que o
+# TERRA anunciou. Aqui o roteamento e' por ROTA **E METODO**, de proposito: sem isto o TERRA — que tem o
+# DIRETORIO (a VPS) como lado terra — PEGAVA a entrega e ENCAMINHAVA para a VPS, que nao tem este bordo nem
+# esta camera; a entrega morria no caminho e a tela ficava em "BORDO NUNCA VISTO". Medido na prova
+# `tests/test-081-o-terra-anuncia-onde-escuta.py`: o POST no endereco anunciado voltava **401** (era a VPS
+# respondendo, sem o token deste bordo). Metodo explicito para NAO mudar o que ja' valia nas leituras: o
+# `GET /api/hd/catalogo` continua indo para o lado terra como antes.
+ENTREGA_DO_BORDO_LOCAL = {
+    "/api/saude-do-bordo": ("GET", "POST"),   # o bordo ESCREVE (POST) e a operacao/tela LE' (GET)
+    "/api/estado-real": ("POST",),
+    "/api/hd/catalogo": ("POST",),
+    "/api/hd/trecho": ("POST",),
+}
+
+
+def eh_entrega_do_bordo(rota: str, metodo: str) -> bool:
+    """Esta rota, NESTE metodo, e' uma ENTREGA do bordo — logo e' desta maquina, nao do lado terra."""
+    return str(metodo or "").upper() in ENTREGA_DO_BORDO_LOCAL.get(rota, ())
+
 # Rotas de captura que valem por IGUALDADE (nao por prefixo): quem esta' sentado nesta maquina entra
 # no sistema AQUI. O plano de 19/11/2026 (Fase 3) mediu que, sem isto, o bordo encaminhava `/api/entrar`
 # para terra: a pessoa entrava, mas a sessao so' existia do outro lado e o cadastro local respondia 401 —
@@ -430,6 +450,52 @@ def endereco_anunciavel() -> str:
         except Exception:  # noqa: BLE001
             pass
     return f"http://{ip}:{porta}" if ip else ""
+
+
+def escuta_no_endereco(endereco: str, timeout: float = 3.0) -> tuple[bool, str]:
+    """O endereco que vai ser ANUNCIADO realmente atende? (D8/RN-20, medido no PC do terra 22/12/2026)
+
+    Anunciar um endereco onde nada escuta e' o que produz "BORDO NUNCA VISTO": o endereco entra no
+    diretorio, o bordo entrega ali e nao ha' ninguem. O teste e' do PROPRIO endereco anunciado: conexao
+    TCP + `GET /api/saude`. Devolve `(atende, detalhe)` — o detalhe vai para a tela e para a auditoria.
+    """
+    alvo = (endereco or "").strip().rstrip("/")
+    if not alvo:
+        return False, "sem endereço para testar"
+    try:
+        with urllib.request.urlopen(alvo + "/api/saude", timeout=timeout) as r:
+            return r.status == 200, f"HTTP {r.status}"
+    except Exception as e:  # noqa: BLE001
+        return False, f"{type(e).__name__}: {e}"
+
+
+def token_de_ingestao_da_chave(chave: str, embarcacao_id: str = "") -> dict:
+    """O token de ingestao DA EMBARCACAO, tirado da chave (D8/RN-21).
+
+    Nasce aqui na primeira vez e e' sempre o MESMO para aquela embarcacao: e' o que permite o terra (que
+    RECEBE a entrega) e o bordo (que ENTREGA) tirarem o token da MESMA chave, sem ninguem editar arquivo
+    a mao. A chave e' a credencial — chave que nao existe nao tira token de ninguem.
+    """
+    ch = licenca_modulo.normalizar(chave) or str(chave or "").strip()
+    if not ch:
+        return {"ok": False, "erro": "informe a chave da embarcação"}
+    with conexao() as c:
+        linha = c.execute("SELECT * FROM licencas WHERE chave=? OR chave_hash=?",
+                          (ch, hashlib.sha256(ch.encode()).hexdigest())).fetchone()
+        if not linha:
+            return {"ok": False, "erro": "chave não encontrada"}
+        emb = str((dict(linha).get("embarcacao_id") or embarcacao_id) or "").strip()
+        if not emb:
+            return {"ok": False, "erro": "a chave não aponta embarcação"}
+        c.execute("""CREATE TABLE IF NOT EXISTS tokens_ingestao (
+                        embarcacao_id TEXT PRIMARY KEY, token TEXT NOT NULL, criado_em TEXT NOT NULL)""")
+        reg = c.execute("SELECT token FROM tokens_ingestao WHERE embarcacao_id=?", (emb,)).fetchone()
+        if reg and reg["token"]:
+            return {"ok": True, "embarcacao_id": emb, "token": reg["token"], "novo": False}
+        token = secrets.token_urlsafe(32)
+        c.execute("INSERT OR REPLACE INTO tokens_ingestao (embarcacao_id,token,criado_em) VALUES (?,?,?)",
+                  (emb, token, em_iso()))
+        return {"ok": True, "embarcacao_id": emb, "token": token, "novo": True}
 
 
 # A IMAGEM DO PRODUTO (rodada 048, dono 10/12/2026: a foto da embarcacao e a logo da empresa). O tipo
@@ -5326,7 +5392,8 @@ class Handler(SimpleHTTPRequestHandler):
         rota = urlparse(self.path).path
         # A tela do app e' servida AQUI (mesma origem da captura). O que nao e' rota de captura nem a
         # saude local vai para o lado terra — inclusive as paginas, o css e as rotas de cadastro.
-        if self._base_do_lado_terra() and rota != "/api/saude" and not eh_rota_de_captura(rota):
+        if self._base_do_lado_terra() and rota != "/api/saude" and not eh_rota_de_captura(rota) \
+                and not eh_entrega_do_bordo(rota, "GET"):
             return self._encaminhar("GET")
         u = self._sessao()
         if rota == "/favicon.ico":
@@ -6590,7 +6657,8 @@ class Handler(SimpleHTTPRequestHandler):
         # entao a sessao do usuario de captura nao existe no banco do bordo e a rota local responde 401.
         # O conserto e' de desenho (autenticacao/sessao local no bordo + espelho dos usuarios que podem
         # capturar) e esta' registrado no plano da 0.8.0 como pendencia para aprovacao do dono.
-        if self._base_do_lado_terra() and not eh_rota_de_captura(rota):
+        if self._base_do_lado_terra() and not eh_rota_de_captura(rota) \
+                and not eh_entrega_do_bordo(rota, "POST"):
             return self._encaminhar("POST")
         u = self._sessao()
         if rota == "/api/trilha/reparar":
@@ -6676,6 +6744,17 @@ class Handler(SimpleHTTPRequestHandler):
                 else:
                     chave = licenca_modulo.normalizar(d.get("chave", "")) or str(d.get("chave") or "")
                     r = terras_modulo.resolver(c, chave, em_iso())
+            return self._json(200 if r.get("ok") else 403, r)
+        if rota == "/api/diretorio/token":
+            # 073 D8/RN-21: o token de ingestao e' DA EMBARCACAO e vem na ATIVACAO (nao ha' passo manual
+            # escondido). Sem sessao de proposito: a CHAVE e' a credencial — quem ativa com a chave da
+            # embarcacao recebe o mesmo token que o bordo usa para entregar.
+            d = self._corpo()
+            r = token_de_ingestao_da_chave(d.get("chave", ""), d.get("embarcacao_id", ""))
+            if r.get("ok"):
+                auditar(None, "token_de_ingestao_entregue",
+                        f"{r.get('embarcacao_id','')} {'novo' if r.get('novo') else 'reaproveitado'}",
+                        self.client_address[0])
             return self._json(200 if r.get("ok") else 403, r)
         if rota == "/api/licenca/ativar":
             # sem sessao de proposito: o PC de captura recem-instalado ainda nao tem usuario; a CHAVE
@@ -9042,7 +9121,13 @@ class Handler(SimpleHTTPRequestHandler):
         import http.client
         daqui = f"http://127.0.0.1:{self.server.server_port}"
         propria = any(rota == r or rota.startswith(r + "?") or rota.startswith(r + "/")
-                      for r in ("/api/licenca", "/api/saude", "/api/sistema", "/api/bordo/serie"))
+                      for r in ("/api/licenca", "/api/saude", "/api/sistema", "/api/bordo/serie",
+                                # O RETRATO DO BORDO e' medido AQUI: quem RECEBE a entrega do bordo e'
+                                # esta instalacao (o bordo entrega no endereco anunciado por ela). Ler
+                                # isto no lado terra daria o bordo de OUTRA instalacao — e, quando o lado
+                                # terra e' so' o diretorio (a VPS), daria nada: a tela ficava em "BORDO
+                                # NUNCA VISTO" com o bordo entregando (073 D8, medido em 22/12/2026).
+                                "/api/saude-do-bordo"))
         base = daqui if propria else (self._base_do_lado_terra() or daqui)
         alvo = urlparse(base)
         if not alvo.hostname:
@@ -9441,16 +9526,53 @@ class Handler(SimpleHTTPRequestHandler):
             "validade_tipo": lic.get("validade_tipo", "indeterminada"),
             "validade_em": lic.get("validade_em", ""), "status": lic.get("status", "ativa"),
             "motivo": lic.get("motivo", ""), "maquina": licenca_modulo.maquina(),
-            "terra_id": lic.get("terra_id", ""), "diretorio": lic.get("diretorio", ""),
+            "terra_id": lic.get("terra_id", ""),
+            # RN-22 — "servidor central" e' o DIRETORIO (a VPS), NUNCA o IP local desta maquina. Quando
+            # quem respondeu nao devolve o diretorio (e' o caso do proprio diretorio respondendo), o que
+            # esta maquina SABE e' com quem ela falou: o lado terra que eu acabei de consultar — e,
+            # quando EU sou o diretorio, o meu proprio endereco medido.
+            "diretorio": (lic.get("diretorio") or self._base_do_lado_terra() or endereco_anunciavel()),
             "endereco": lic.get("endereco", ""),
             "ativada_em": em_iso(), "conferida_em": em_iso(), "origem": "terra"})
         auditar(None, "licenca_guardada_no_terra",
                 f"{guardado.get('licenca_id','')} -> {guardado.get('embarcacao_id','')} "
                 f"({licenca_modulo.pegada(chave)})", self.client_address[0])
+        # RN-21 — o TOKEN DE INGESTAO entra na ATIVACAO, sem passo manual: tirado da CHAVE aqui (quando
+        # esta maquina E' o diretorio) ou no lado terra configurado. E' o token que o bordo usa para
+        # entregar; sem ele o anuncio nao levanta de pe e a ativacao NAO pode parecer completa.
+        tk = (token_de_ingestao_da_chave(chave, guardado.get("embarcacao_id", ""))
+              if not self._base_do_lado_terra()
+              else licenca_modulo.pedir_ao_terra("/api/diretorio/token",
+                                                 {"chave": chave,
+                                                  "embarcacao_id": guardado.get("embarcacao_id", "")}))
+        token = str((tk or {}).get("token") or "").strip()
+        if token:
+            # O token entra no AMBIENTE desta execucao (o anuncio le' daqui) e no arquivo de ambiente da
+            # instalacao (o proximo boot le' de la). A EMBARCACAO vai junto: sem ela o anuncio nao
+            # levanta de pe e a ativacao pareceria completa sem estar (RN-21).
+            os.environ["LECSOR_TOKEN_INGESTAO"] = token
+            if guardado.get("embarcacao_id"):
+                os.environ["LECSOR_EMBARCACAO"] = str(guardado["embarcacao_id"])
+            try:
+                import ferramentas as ferramentas_modulo
+                ferramentas_modulo.gravar_ambiente({"LECSOR_TOKEN_INGESTAO": token,
+                                                    "LECSOR_EMBARCACAO": guardado.get("embarcacao_id", "")})
+            except Exception as e:  # noqa: BLE001
+                print("[api] aviso: token de ingestao nao guardado no ambiente:",
+                      type(e).__name__, e, flush=True)
+            auditar(None, "token_de_ingestao_provisionado", f"{guardado.get('embarcacao_id','')}",
+                    self.client_address[0])
         onde = endereco_anunciavel()
+        # RN-20: o auto-teste de escuta no PROPRIO endereco que vai ser anunciado — antes de anunciar.
+        atende, motivo_escuta = escuta_no_endereco(onde) if onde else (False, "sem endereço medido")
         if not onde:
             anuncio = {"ok": False, "pendente": True,
                        "motivo": "não medi o endereço desta máquina; anúncio pendente"}
+        elif not atende:
+            # NAO anuncio um endereco onde nada escuta — o bordo entregaria no vazio (era o
+            # "BORDO NUNCA VISTO" do PC do terra: anunciava 10.10.100.63:8085 escutando na 8765).
+            anuncio = {"ok": False, "pendente": True,
+                       "motivo": f"nada escuta em {onde} ({motivo_escuta}); anúncio pendente"}
         elif not self._base_do_lado_terra():
             # esta maquina E' o diretorio: o anuncio e' local (nao ha o que pedir pela rede a si mesma)
             with conexao() as c:
@@ -9463,8 +9585,11 @@ class Handler(SimpleHTTPRequestHandler):
                 f"{guardado.get('terra_id','')} {onde or '(sem endereço)'} "
                 f"{anuncio.get('erro') or anuncio.get('motivo') or ''}", self.client_address[0])
         return 200, {"ok": True, "guardado": True, "licenca": licenca_modulo.resumo(),
+                     # RN-21: `token_ingestao=True` diz que a ativacao PROVISIONOU o token (o valor nao
+                     # viaja de volta); `faltando` nomeia o que impede o anuncio de levantar de pe.
+                     "token_ingestao": bool(token), "faltando": ([] if token else ["token de ingestão"]),
                      "anuncio": {"ok": bool(anuncio.get("ok")), "pendente": bool(anuncio.get("pendente")),
-                                 "endereco": (anuncio.get("terra") or {}).get("endereco", ""),
+                                 "endereco": (anuncio.get("terra") or {}).get("endereco", "") or onde or "",
                                  "motivo": anuncio.get("erro") or anuncio.get("motivo") or ""}}
 
     def _licenca_atender(self, contar: bool) -> None:
@@ -9520,7 +9645,12 @@ class Handler(SimpleHTTPRequestHandler):
             "validade_tipo": lic.get("validade_tipo", "indeterminada"),
             "validade_em": lic.get("validade_em", ""), "status": lic.get("status", "ativa"),
             "motivo": lic.get("motivo", ""), "maquina": licenca_modulo.maquina(),
-            "terra_id": lic.get("terra_id", ""), "diretorio": lic.get("diretorio", ""),
+            "terra_id": lic.get("terra_id", ""),
+            # RN-22 — "servidor central" e' o DIRETORIO (a VPS), NUNCA o IP local desta maquina. Quando
+            # quem respondeu nao devolve o diretorio (e' o caso do proprio diretorio respondendo), o que
+            # esta maquina SABE e' com quem ela falou: o lado terra que eu acabei de consultar — e,
+            # quando EU sou o diretorio, o meu proprio endereco medido.
+            "diretorio": (lic.get("diretorio") or self._base_do_lado_terra() or endereco_anunciavel()),
             "endereco": lic.get("endereco", ""),
             "ativada_em": em_iso(), "conferida_em": em_iso(), "origem": "terra"})
         auditar(None, "licenca_guardada_no_bordo",
@@ -9839,7 +9969,17 @@ def _publicar_cadastro_no_boot() -> None:
 def principal() -> int:
     args = [a for a in sys.argv[1:]]
     semear = "--semear-demo" in args
-    porta = next((int(a) for a in args if a.isdigit()), 8765)
+    # A PORTA EFETIVA e' a do ARGUMENTO (o app abre o servidor assim: `desktop/servidor.js:218` passa
+    # `portaApi` como argv) e o ambiente vem depois. Ela passa a valer TAMBEM no ambiente, porque e'
+    # `LECSOR_PORTA_API` que `endereco_anunciavel()` le': sem isto o terra ESCUTAVA na 8765 e ANUNCIAVA
+    # `:8085`, onde ninguem escuta — e o bordo entregava no vazio ("BORDO NUNCA VISTO", medido no PC do
+    # terra em 22/12/2026, D8/RN-20).
+    try:
+        porta = next((int(a) for a in args if a.isdigit()),
+                     int(os.environ.get("LECSOR_PORTA_API") or 8765))
+    except ValueError:
+        porta = 8765
+    os.environ["LECSOR_PORTA_API"] = str(porta)
     # O ambiente do pacote (Supabase, token de ingestao, embarcacao, lado terra) entra aqui, do
     # arquivo que o instalador deixou no repositorio. Sem isto o servidor do PC de captura subia mudo
     # e o anuncio do cadastro ao lado terra falhava em silencio (medido 18/11/2026).
@@ -9892,7 +10032,11 @@ def principal() -> int:
     print(f"[ok] sistema em http://127.0.0.1:{porta}/  (bancada: /  ·  cliente: /app  ·  admin: /admin)")
     # por padrão o servidor fica SÓ no loopback da máquina; no lado terra ele precisa aceitar o
     # acesso do navegador do cliente, então o endereço vem do ambiente (LECSOR_BIND)
-    endereco = (os.environ.get("LECSOR_BIND") or "127.0.0.1", porta)
+    # D8/RN-20: o TERRA tem de ser alcançável no endereço/porta que ANUNCIA — o bordo entrega ali. O
+    # padrão do papel terra passa a aceitar a rede; quem precisa ficar só no loopback usa LECSOR_BIND
+    # (medido no PC do terra: API escutava só em 127.0.0.1:8765 e anunciava 10.10.100.63:8085).
+    padrao_bind = "0.0.0.0" if sou_o_lado_terra() else "127.0.0.1"
+    endereco = (os.environ.get("LECSOR_BIND") or padrao_bind, porta)
     ThreadingHTTPServer(endereco, Handler).serve_forever()
     return 0
 

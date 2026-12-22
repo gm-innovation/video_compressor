@@ -192,13 +192,18 @@ try:
     # ARGUMENTO do `api.py` e o ambiente leva so' `LECSOR_PORTA_LOCAL` — `LECSOR_PORTA_API` NAO e' setada.
     # Era exatamente por isso que o app anunciava `:8085` escutando na 8765 (`endereco_anunciavel` le'
     # `LECSOR_PORTA_API` e cai no 8085). A prova reproduz a abertura REAL do app.
+    #
+    # `LECSOR_SEM_AMBIENTE=1` + `LECSOR_AMBIENTE_ARQUIVO`: a prova NAO herda o token/lado terra da maquina
+    # de quem roda, e o token provisionado na ativacao vai para um arquivo DESTA rodada.
+    AMB_A = os.path.join(LONGE, "ambiente-a.json")
     env_a = dict(os.environ, LECSOR_BANCO=BANCO_A, LECSOR_PAPEL="terra",
                  LECSOR_PORTA_LOCAL=str(PORTA_A), LECSOR_LADO_TERRA_API=BASE_D, LECSOR_TERRA_ID=TERRA_ID,
-                 PYTHONUNBUFFERED="1")
+                 LECSOR_SEM_AMBIENTE="1", LECSOR_AMBIENTE_ARQUIVO=AMB_A, PYTHONUNBUFFERED="1")
     env_a.pop("LECSOR_TOKEN_INGESTAO", None)
     env_a.pop("LECSOR_ENDERECO_PUBLICO", None)
     env_a.pop("LECSOR_PORTA_API", None)
     env_a.pop("LECSOR_BIND", None)
+    env_d["LECSOR_SEM_AMBIENTE"] = "1"
     pa = subprocess.Popen([sys.executable, str(RAIZ / "ground" / "api.py"), str(PORTA_A)], cwd=str(RAIZ),
                           env=env_a, stdout=log_a, stderr=subprocess.STDOUT)
     pronto = False
@@ -242,8 +247,17 @@ try:
 
     # ------------------------------------------------ (2) o token de ingestao vem na ativacao (C28/RN-21)
     print("\n(2) a ativacao pela chave provisiona o token de ingestao (correcao 2 / C28 / RN-21)")
-    token = str(ativ.get("token_ingestao") or lic.get("token_ingestao") or "").strip()
-    ok(bool(token), f"a ativacao entrega o token de ingestao (veio {token[:6] + '...' if token else 'vazio'!r})")
+    provisionou = bool(ativ.get("token_ingestao"))
+    token = ""
+    try:
+        token = str(json.loads(pathlib.Path(AMB_A).read_text(encoding="utf-8"))
+                    .get("LECSOR_TOKEN_INGESTAO") or "").strip()
+    except Exception:  # noqa: BLE001
+        token = ""
+    # Nada de valor de segredo na saida: a prova so' diz que ele existe, e conta os caracteres.
+    ok(provisionou and bool(token),
+       f"a ativacao provisiona o token de ingestao (respondido={provisionou}, "
+       f"guardado no ambiente={bool(token)}, {len(token)} caracteres)")
     de_pe = bool((json_de(pedir(BASE_A + "/api/saude")[1]).get("anuncio") or {}).get("de_pe"))
     faltando = (json_de(pedir(BASE_A + "/api/saude")[1]).get("anuncio") or {}).get("faltando") or []
     ok((de_pe and not faltando) or (not de_pe and "token" in " ".join(map(str, faltando)).lower()),

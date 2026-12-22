@@ -64,7 +64,11 @@ def meu_ip() -> str:
         s.close()
 
 
-ENDERECO = f"http://{meu_ip() or '10.9.9.9'}:8085"
+# D8/RN-20 (dono, 22/12/2026: "Terra anuncia somente endereco onde realmente atende"): o endereco desta
+# maquina e' o que ela ATENDE — o mesmo `PORTA` em que o servidor sobe. Antes esta prova declarava a 8085
+# fixa enquanto o servidor subia na `PORTA`: um endereco anunciado onde nada escuta (foi esse o defeito
+# medido no PC do terra — "BORDO NUNCA VISTO").
+ENDERECO = f"http://{meu_ip() or '10.9.9.9'}:{PORTA}"
 FORA = f"http://{meu_ip()}:{PORTA}" if meu_ip() else ""
 
 
@@ -111,6 +115,10 @@ env = dict(os.environ,
            LECSOR_BIND="0.0.0.0", LECSOR_PORTA_API=str(PORTA),
            LECSOR_LADO_TERRA_API=BASE,                        # esta maquina E' o lado terra
            LECSOR_ENDERECO_PUBLICO=ENDERECO,                  # o que a maquina sabe de si mesma
+           # D8/RN-21: a ativacao PROVISIONA o token de ingestao e o grava no `ambiente.json` desta
+           # instalacao. Numa prova isso NAO pode ser o arquivo do repositorio — o token de bancada
+           # ficaria la' e faria OUTRAS provas verem um token que nao e' delas (medido em 22/12/2026).
+           LECSOR_AMBIENTE_ARQUIVO=os.path.join(LONGE, "ambiente.json"),
            LECSOR_TERRA_ID="", PYTHONUNBUFFERED="1")
 print(f"\nsubindo o servidor (LECSOR_PAPEL=terra) em {BASE} ...")
 proc = subprocess.Popen([sys.executable, str(RAIZ / "ground" / "api.py"), str(PORTA)],

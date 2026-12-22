@@ -34,3 +34,26 @@ ausente; bordo HTTP 0; front `nunca_visto`).
 ## Estado
 
 Aguardando **aprovado** do dono para implementar. Nada de codigo de producao antes disso.
+
+## Executado (medido em 22/12/2026, apos o "aprovado" do dono)
+
+| Correcao do dono | Onde | Prova |
+|---|---|---|
+| 1. anuncia so' onde atende | `ground/api.py`: `os.environ["LECSOR_PORTA_API"]=str(porta)` no boot (porta do ARGV) + `escuta_no_endereco()` como portao antes de anunciar + `padrao_bind=0.0.0.0` no papel terra | `test-081` (1): porta anunciada = porta em que escuta, `/api/saude` 200 no endereco anunciado |
+| 1b. o terra ATENDE a entrega (achado) | `ENTREGA_DO_BORDO_LOCAL`/`eh_entrega_do_bordo()` nos dois portoes de encaminhamento (rota **+ metodo**) | `test-081` (4): POST no endereco anunciado = **200** (antes 401, era a VPS) |
+| 2. token na ativacao | `token_de_ingestao_da_chave()` + rota `POST /api/diretorio/token` + gravacao em `ambiente.json` e no ambiente da execucao | `test-081` (2): `token_ingestao=true`, `de_pe=true`, `faltando=[]`, token no ambiente (43 car.) |
+| 3. servidor central = diretorio | `front_do_terra.py` `identidade.servidor_central`; `diretorio` com fallback "com quem eu falei" | `test-081` (3): central = o lado terra consultado; nunca o IP local |
+| 4. front BORDO CONECTADO | `/api/saude-do-bordo` lido AQUI + `_bordo` pedindo `?embarcacao_id=` | `test-081` (4): `estado=conectado`, `ultimo_sinal=2026-12-22T20:14:49+00:00`, cameras medidas |
+
+**Prova:** `tests/test-081-o-terra-anuncia-onde-escuta.py` **8 falhas -> 0**. As 9 provas de 073: `rc=0`
+(`test-079`, `test-080-o-front-do-terra`, `o-terra-declara-o-papel`, `o-admin-do-terra-nao-pede-login`,
+`a-versao-aparece-nos-apps`, `a-licenca-e-da-embarcacao`, `o-terra-ativa-com-a-chave`, `o-terra-so-a-chave`).
+Nota honesta: `test-080-o-terra-ativa-com-a-chave` declarava `LECSOR_ENDERECO_PUBLICO=...:8085` enquanto o
+servidor subia na 8791 — ela propria anunciava um endereco onde nada escuta; corrigida para a porta real
+(era o defeito do D8 dentro da prova).
+
+**Suite** (`tools/rodar-suites.py`): **26 falhas**, cada uma em A/B contra a base `3a3a314` para dizer o que
+e' anterior ao D8 e o que e' nosso (resultado em `_reversa_forward/073-.../evidencia/`).
+
+**Release:** NAO publicada nesta rodada — RN-23 (release so' depois de validado). Ordem: provas verdes ->
+suite diagnosticada -> commit no `main` -> build -> release -> deploy -> aceite no Servidor 2.

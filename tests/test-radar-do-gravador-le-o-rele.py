@@ -124,7 +124,12 @@ checar("`gravador_de_pe` passa o `nome`", 'gravador_de_pe(nome)' in gco.replace(
 # ---------------------------------------------------------------------------------------------------
 print("\n5) o `/api/cameras` conta o motivo pelo ESTADO DO BORDO")
 api = fonte("api.py")
-checar("o motivo le' `estado_bordo`", "SELECT estado, motivo FROM estado_bordo" in api)
+# A prova nasceu em 058 lendo a string literal `SELECT estado, motivo FROM estado_bordo`; em 073/D7
+# (`66b2bd1`) a mesma consulta passou a trazer mais colunas (gravando/gravando_medido/atualizado_em) e a
+# assercao literal virou vermelha SEM o codigo ter piorado — a intencao (o motivo sai do `estado_bordo`,
+# por camera) continuava verdadeira. Aqui a prova mede a INTENCAO, nao o texto de uma versao.
+checar("o motivo le' o `estado_bordo` da camera (a fonte e' o bordo, nao a tabela local do terra)",
+       bool(re.search(r"FROM estado_bordo\s+WHERE camera_id=\?[^\)]*ORDER BY atualizado_em DESC", api)))
 checar('o bordo dizendo "no ar" com o fluxo ausente vira MEDIDA, nao "no ar"',
        "mas o fluxo não chegou ao terra" in api)
 checar('o recado local "nao e\' a de captura" NAO vai para a tela do cliente',
