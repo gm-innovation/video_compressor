@@ -38,10 +38,16 @@ done
 cp -a "$RAIZ/VERSION" "$SAIDA/servidor/VERSION"
 [ -f "$RAIZ/AGENTS.md" ] && cp -a "$RAIZ/AGENTS.md" "$SAIDA/servidor/AGENTS.md"
 
-# fora o que e' de RUNTIME: o banco local (leva credencial de usuario!), os clipes de medicao e o cache
-for lixo in ground/envios ground/medicoes-hd; do rm -rf "$SAIDA/servidor/$lixo"; done
+# fora o que e' de RUNTIME (dono, 22/12/2026): o zip da 0.76.0 saiu com 8,2 MB de `mediamtx.log` e
+# clipes REAIS de `ground/gravacoes/hd` — dado de operacao do cliente dentro de um pacote que se
+# distribui. A limpeza agora e' por LISTA e por PADRAO, e o portao no fim mede o ZIP, nao a pasta:
+for lixo in ground/envios ground/medicoes-hd ground/gravacoes ground/hd ground/ordens \
+            ground/relatorio-cenario2 ground/.repasse analytics/midia analytics/saida \
+            board/.cache; do rm -rf "$SAIDA/servidor/$lixo"; done
 find "$SAIDA/servidor" -type d -name __pycache__ -prune -exec rm -rf {} + 2>/dev/null || true
-find "$SAIDA/servidor" -type f \( -name '*.db' -o -name '*.db-wal' -o -name '*.db-shm' \) -delete 2>/dev/null || true
+find "$SAIDA/servidor" -type f \( -name '*.db' -o -name '*.db-wal' -o -name '*.db-shm' \
+     -o -name '*.log' -o -name 'log-*.txt' -o -name '*.mp4' -o -name '*.mkv' -o -name '*.ts' \
+     -o -name '.env.local' \) -delete 2>/dev/null || true
 
 # o python embutido (sem janela: pythonw.exe), o ffmpeg/ffprobe e o mediamtx.exe, dentro do pacote
 # (a regra do dono, 09/12/2026: o instalador vai com TUDO; o lado terra nunca usa o ffmpeg do cliente)
@@ -96,6 +102,21 @@ FIM
 echo "[terra-win] empacotando"
 rm -f "$BASE/$NOME.zip"
 ( cd "$BASE" && python -c "import shutil,sys; shutil.make_archive(sys.argv[1],'zip',root_dir='.',base_dir=sys.argv[1])" "$NOME" )
+# PORTAO DA LIMPEZA (dono, 22/12/2026): mede o ZIP EMPACOTADO, nao a pasta de staging — e' o arquivo
+# publicado que chega na casa do cliente. Log, banco, clipe ou segredo de ambiente = build PARA.
+PY=python3; command -v python3 >/dev/null 2>&1 || PY=python
+"$PY" - "$BASE/$NOME.zip" <<'PY'
+import sys, zipfile
+with zipfile.ZipFile(sys.argv[1]) as z:
+    nomes = z.namelist()
+ext = (".log", ".db", ".db-wal", ".db-shm", ".mp4", ".mkv", ".ts", ".env.local")
+dirs = ("/gravacoes/", "/envios/", "/ground/hd/", "/medicoes-hd/", "/ground/ordens/", "/relatorio-cenario2/")
+proibidos = [n for n in nomes if n.endswith(ext) or any(d in n for d in dirs)]
+print(f"[terra-win] limpeza: {len(nomes)} arquivos no zip; proibidos: {len(proibidos)}")
+for n in proibidos[:10]:
+    print("   VAZOU:", n)
+sys.exit(1 if proibidos else 0)
+PY
 TAMANHO_MB=$(( $(stat -c%s "$BASE/$NOME.zip") / 1048576 ))
 echo "[terra-win] tamanho: ${TAMANHO_MB} MB"
 # build que nao mede e' build quebrado: o pacote tem de ficar na casa das centenas de MB, nao GB

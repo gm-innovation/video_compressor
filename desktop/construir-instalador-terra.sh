@@ -33,10 +33,16 @@ done
 cp -a "$RAIZ/VERSION" "$SAIDA/servidor/VERSION"
 [ -f "$RAIZ/AGENTS.md" ] && cp -a "$RAIZ/AGENTS.md" "$SAIDA/servidor/AGENTS.md"
 
-# fora o que e' de RUNTIME: o banco local (leva credencial de usuario!), os clipes de medicao e o cache
-for lixo in ground/envios ground/medicoes-hd; do rm -rf "$SAIDA/servidor/$lixo"; done
+# fora o que e' de RUNTIME (dono, 22/12/2026): o pacote da 0.76.0 saiu com 8,2 MB de `mediamtx.log`
+# e clipes REAIS de `ground/gravacoes/hd` — dado de operacao do cliente dentro de um pacote que se
+# distribui. A limpeza agora e' por LISTA e por PADRAO, e o portao no fim mede o pacote EMPACOTADO:
+for lixo in ground/envios ground/medicoes-hd ground/gravacoes ground/hd ground/ordens \
+            ground/relatorio-cenario2 ground/.repasse analytics/midia analytics/saida \
+            board/.cache; do rm -rf "$SAIDA/servidor/$lixo"; done
 find "$SAIDA/servidor" -type d -name __pycache__ -prune -exec rm -rf {} + 2>/dev/null || true
-find "$SAIDA/servidor" -type f \( -name '*.db' -o -name '*.db-wal' -o -name '*.db-shm' \) -delete 2>/dev/null || true
+find "$SAIDA/servidor" -type f \( -name '*.db' -o -name '*.db-wal' -o -name '*.db-shm' \
+     -o -name '*.log' -o -name 'log-*.txt' -o -name '*.mp4' -o -name '*.mkv' -o -name '*.ts' \
+     -o -name '.env.local' \) -delete 2>/dev/null || true
 
 # o mediamtx do sistema certo, dentro do pacote
 TMP="$(mktemp -d)"
@@ -123,6 +129,21 @@ FIM
 
 echo "[terra] empacotando"
 ( cd "$BASE" && tar -czf "$NOME.tar.gz" "$NOME" )
+# PORTAO DA LIMPEZA (dono, 22/12/2026): mede o pacote EMPACOTADO, nao a pasta de staging — e' o
+# arquivo publicado que chega na casa do cliente. Log, banco, clipe ou segredo de ambiente = build PARA.
+PY=python3; command -v python3 >/dev/null 2>&1 || PY=python
+"$PY" - "$BASE/$NOME.tar.gz" <<'PY'
+import sys, tarfile
+with tarfile.open(sys.argv[1]) as t:
+    nomes = t.getnames()
+ext = (".log", ".db", ".db-wal", ".db-shm", ".mp4", ".mkv", ".ts", ".env.local")
+dirs = ("/gravacoes/", "/envios/", "/ground/hd/", "/medicoes-hd/", "/ground/ordens/", "/relatorio-cenario2/")
+proibidos = [n for n in nomes if n.endswith(ext) or any(d in n for d in dirs)]
+print(f"[terra] limpeza: {len(nomes)} arquivos no pacote; proibidos: {len(proibidos)}")
+for n in proibidos[:10]:
+    print("   VAZOU:", n)
+sys.exit(1 if proibidos else 0)
+PY
 TAMANHO_MB=$(( $(stat -c%s "$BASE/$NOME.tar.gz") / 1048576 ))
 echo "[terra] tamanho: ${TAMANHO_MB} MB"
 # build que nao mede e' build quebrado: o pacote tem de ficar na casa das centenas de MB, nao GB
