@@ -148,3 +148,22 @@ Nenhuma outra aberta. As demais dúvidas do pedido (identidade, endereço, audit
   comunicacao; desligar o bordo e ver **sem sinal**; chave de outra embarcacao **recusada e visivel**.
 - Bump/release **depois** do commit no `main` (nao fecha a rodada: quem fecha e' o teste do dono).
 
+## RN-18 — sem o bordo, o estado das cameras e' ULTIMO RETRATO (correcao do dono, 22/12/2026)
+
+- **Correcao verbatim:** *"Contradicao na tela B: Camera 1 aparece 'gravando' verde e ao mesmo tempo 'SEM SINAL ha 12
+  min'. Sem sinal do bordo, o terra nao sabe se esta gravando — tem que dizer 'ultimo estado conhecido' com o horario,
+  nunca estado atual inventado. Isso e' a RN-14 levada a serio."*
+- **Regra:** gravacao e' acao DO BORDO. Com o bordo silencioso, a tela **nao** mostra "gravando" como se fosse agora:
+  mostra **"ultimo retrato <hora>: gravando"** (selo de atencao) e diz a hora do retrato. O que o terra **mede** e' se
+  o video chega **aqui**: isso continua sendo dito no presente ("nao chega video ao terra ha 12 min").
+- **Na tela:** as colunas ficam **"Gravando (bordo)"** e **"Transmitindo (medido aqui)"**, com a nota do ultimo retrato
+  quando o bordo esta' silencioso. Sem essa separacao, a tela afirma um estado que nao mediu — o defeito que o dono viu.
+
+## RN-19 — barra de disco ROTULADA (correcao do dono, 22/12/2026)
+
+- **Correcao verbatim:** *"Barra de disco ambigua: '128 GB livres de 512 GB' com barra em 25% — 25% e' o livre ou o
+  usado? Rotular explicitamente."*
+- **Regra:** a barra mostra **usado**, com o rotulo "usado" na frente dela e a porcentagem escrita por extenso
+  ("75% usado · 128 GB livre"), e o texto do painel diz o usado **e** o total ("384 GB em uso de 512 GB"). Nada de
+  barra sem rotulo nem de dois sentidos possiveis.
+

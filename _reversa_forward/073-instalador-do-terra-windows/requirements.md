@@ -223,6 +223,8 @@ chave pareia bordo, terra e demais equipamentos da embarcacao).
 | C22 | **Bloco 6 — erros e recusas** | lista os erros/recusas recentes em **linguagem humana**, incluindo **identidade recusada** |
 | C23 | **Estado errado e' OBVIO** | bordo de outra embarcacao, terra pendente, sem anuncio ou sem sinal **acusam na tela** (nunca tela verde generica) |
 | C24 | **Invariantes do pedido** | sem e-mail/senha/IP na ativacao; **acesso remoto continua 401**; dispensa de sessao **so local**; isolamento da 070 e licenca por embarcacao **intactos** |
+| C25 | **Estado sem o bordo e' ULTIMO RETRATO, nunca atual (correcao do dono)** | com o bordo silencioso a tela **nao** afirma "gravando": diz **ultimo retrato <hora>** na coluna do bordo e, no presente, so' o que o terra MEDE (nao chega video) |
+| C26 | **Barra de disco rotulada (correcao do dono)** | a barra diz explicitamente **usado** (rotulo + "75% usado · 128 GB livre") e o painel traz usado **e** total |
 
 **Aceite final (não é prova minha):** a **tela real do Servidor 2 na mão do dono** — instalar, digitar **só a
 chave**, conectar. Teste verde sozinho **não** fecha a rodada.
