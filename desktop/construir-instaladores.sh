@@ -68,4 +68,10 @@ construir() {
 # substitui, e o papel da INSTALACAO deixou de decidir o que aparece na tela — quem decide e' a role
 # do usuario que entra. `construir` continua aceitando os papeis antigos para a bancada de engenharia.
 construir "LECSOR" entrada unico unico 1
+# O LADO TERRA TAMBEM TEM INSTALADOR (dono, 22/12/2026, verbatim: "o app terra continua sem instalador").
+# Ate' a 0.2.8 o terra saia como `.exe` NSIS com o papel `terra` gravado no pacote; saiu de linha em
+# 17/11/2026 com a decisao do aplicativo unico e o terra ficou so' no `.zip` + `instalar-terra.ps1`.
+# Aqui ele volta: produto `LECSOR-Terra`, superficie `terra`, papel `terra`, sem o `ambiente.json` do
+# bordo (o segredo do PC de captura nao viaja no pacote do lado que so' mostra tela).
+construir "LECSOR-Terra" terra terra terra 0
 echo "== pronto:"; ls -la dist/*/*.exe 2>/dev/null | grep -v uninstaller
