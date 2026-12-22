@@ -38,15 +38,26 @@
 - [X] **T012** — Medir o fluxo do terra de hoje (defeito **D2**): superfície → `/entrada`, papel `terra` sem
   `capturaLocal`, `/licenca` só com captura ligada, menu pedindo IP (`desktop/main.js:501`/`:517`). → §2 do
   `roadmap.md` + tabela do `requirements.md`.
-- [ ] **T013** — **CHECKPOINT (dono):** entregar `requirements.md` + `clarify.md` + `roadmap.md` + este `actions.md`
-  + `plan.html` no preview e **aguardar o `aprovado`**. ⛔ **Sem código antes disto.**
+- [X] **T013** — **CHECKPOINT (dono) CUMPRIDO (22/12/2026):** artefatos entregues e o dono respondeu *"Aprovado.
+  D1: /admin na própria máquina com sessão local dispensada, não /app. Login de acesso remoto inalterado.
+  Prossiga do T014."* → RN-07/RN-08 no `requirements.md`.
 
 ## Fase 2 — Testes (P0)
 
-- [ ] **T014** — **Prova VERMELHA** (antes do fix): `tests/test-080-o-terra-so-a-chave.py` — a) a primeira abertura
-  do terra **não** é a tela da chave; b) existem campos de e-mail/senha/IP no caminho de ativação; c) chave
-  inválida no papel terra não tem resposta de recusa. Harness sobe o próprio servidor com o diretório dublado
-  (hosts sob `.invalid`, sem rede real). **Cola a saída real** no `actions.md`.
+- [X] **T014** — **Prova VERMELHA medida (22/12/2026)** em `tests/test-080-o-terra-so-a-chave.py`
+  (`python tests/test-080-o-terra-so-a-chave.py` → `RC=1`, log em `%LOCALAPPDATA%/Temp/prova-080-vermelha.log`):
+  **6 falhas nomeadas** —
+
+      FALHA a superficie `terra` abre a TELA DA CHAVE (/licenca) e nao o login      (medido: /entrada)
+      FALHA o papel `terra` declara que exige licenca (precisaDeLicenca/licencaLocal no papeis.json)
+      FALHA o configuracao.js propaga o sinal de licenca do papel para o config resolvido
+      FALHA o terra NAO abre hoje a tela de e-mail e senha (entrada/index.html tem campo de senha)
+      FALHA o caminho do terra nao passa pelo menu que pede o endereco IP           (pedirTexto: 2 ocorrencias)
+      FALHA existe caminho NATIVO de ativacao no papel terra (nao so' encaminhar para o lado terra)
+
+  Medições coladas da mesma corrida: `rota medida da superficie terra: /entrada`; `licenca/index.html:
+  {'email': 0, 'senha': 0}` × `entrada/index.html: {'email': 2, 'senha': 3}` (a tela que o terra abre hoje é a
+  que tem os campos que o dono recusou); `_licenca_atender chama o lado terra: True`.
 
 ## Fase 3 — Núcleo (P0)
 

@@ -44,7 +44,9 @@ O pedido diz *"abre o painel do terra sem pedir credencial para ativar"*. O prod
 administração, hoje com login) e **`/app`** (cliente, hoje com login).
 **Proposta técnica:** abrir **`/admin` na própria máquina** dispensando a sessão (o `self._local()` já existe em
 `ground/api.py` para o bordo) e **não** abrir `/app`; o login de **acesso remoto** (de outra máquina) **não muda**.
-**Decisão do dono:** ______ (vira RN no `requirements.md` e fecha o desenho).
+**Decisão do dono (22/12/2026, verbatim):** *"D1: /admin na própria máquina com sessão local dispensada, não
+/app. Login de acesso remoto inalterado."* — vira **RN-07**/**RN-08** no `requirements.md`. A dúvida está
+**fechada** e o plano **aprovado**; o estágio `coding` começou no T014.
 
 ## Lacunas
 

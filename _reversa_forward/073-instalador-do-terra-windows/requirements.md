@@ -93,11 +93,21 @@ chave**, conectar. Teste verde sozinho **não** fecha a rodada.
 - Caminhos legado `entrada/` e `portal/` (fechados; não tocados).
 - O login/senha do admin, do cliente e do observador **não mudam** (o pedido é só sobre a ativação do terra).
 
-## Dúvidas
+## Esclarecimentos
 
-Aberta **D1 (a única com efeito no desenho).** `[DÚVIDA]` **Qual tela é "o painel do terra" que abre sem
-credencial depois de ativado?** O produto tem `/admin` (admin/operação, hoje com login) e `/app` (cliente,
-com login). Proposta técnica (para o dono confirmar ou trocar): abrir **`/admin` na própria máquina com sessão
-local dispensada** (o `self._local()` do `ground/api.py` já existe para o bordo) — não abrir `/app`, que é a tela
-do cliente. Não mudar a autenticação de **acesso remoto** (de outra máquina continua exigindo login).
-Resolvida pelo dono ⇒ vira RN e o desenho fecha.
+### Sessão 2026-12-22 — o dono fecha a dúvida e aprova o plano
+
+**P (dono, 22/12/2026, verbatim):** *"Aprovado. D1: /admin na própria máquina com sessão local dispensada, não
+/app. Login de acesso remoto inalterado. Prossiga do T014."*
+
+**R:** o plano está **aprovado** e a dúvida D1 está fechada com a palavra dele. Vira **RN-07** e **RN-08**:
+
+- **RN-07 — o painel que abre depois de ativado é o `/admin` da PRÓPRIA máquina**, com a sessão local
+  dispensada (o `self._local()` do `ground/api.py`); **não** é o `/app`.
+- **RN-08 — o login de ACESSO REMOTO não muda:** pedido vindo de outra máquina continua exigindo autenticação;
+  o que a rodada dispensa é só a sessão da própria máquina que acabou de ativar.
+
+## Lacunas
+
+Nenhuma aberta. O desenho fechou: o dono deu o pedido (só a chave), o desenho (identidade + anúncio do
+endereço) e a tela do painel (`/admin` local).

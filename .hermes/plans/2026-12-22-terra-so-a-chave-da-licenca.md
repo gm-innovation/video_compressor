@@ -1,6 +1,8 @@
 # Terra — só a chave da licença (rodada 073, Bloco B)
 
-**Status:** aguardando o **aprovado** do dono (checkpoint T013). **Nada de código antes disto.**
+**Status:** **APROVADO pelo dono em 22/12/2026** (*"Aprovado. D1: /admin na própria máquina com sessão local
+dispensada, não /app. Login de acesso remoto inalterado. Prossiga do T014."*). D1 fechada (RN-07/RN-08);
+`coding` em andamento desde o T014 (prova vermelha medida).
 
 - **Reversa:** `_reversa_forward/073-instalador-do-terra-windows/` — `requirements.md` (D2 + aceite),
   `clarify.md`, `roadmap.md` (§10 = critério de pronto), `actions.md` (T012…T026).
