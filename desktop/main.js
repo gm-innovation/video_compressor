@@ -157,6 +157,14 @@ const SUPERFICIES = {
   // manda para a tela do papel do usuario. As superficies abaixo continuam existindo para a bancada
   // de engenharia e para os instaladores antigos.
   entrada: { titulo: 'LECSOR — entrar', rota: '/entrada', particao: 'persist:lecsor', permitirSessao: true },
+  // LADO TERRA (0.79.0): o instalador do terra nasce com a superficie `terra` (papel `terra`) e a tela
+  // dele e' a ENTRADA — o aplicativo unico entra e manda para a tela do papel do usuario. Ate' aqui a
+  // superficie `terra` NAO existia neste mapa e o `.exe` do terra abria NENHUMA janela: `config.abrirAoIniciar`
+  // ficava `['terra']` e `SUPERFICIES['terra']` era `undefined`, entao `abrir()` estourava em `s.titulo`
+  // (`TypeError: Cannot read properties of undefined (reading 'titulo')`) — medido em 22/12/2026 rodando o
+  // `LECSOR-Terra-0.79.0-x64.exe` (dono: "nao esta abrindo o app terra"). O mesmo defeito existia no
+  // instalador antigo do terra (0.2.8), que tambem nasceu com superficie `terra`.
+  terra: { titulo: 'LECSOR — Terra', rota: '/entrada', particao: 'persist:lecsor', permitirSessao: true },
   // PAINEL DO BORDO (dono, 23/11/2026): a tela do PC DE CAPTURA. Servida pelo PROPRIO bordo
   // (`/bordo`), SEM LOGIN, e ela so' informa (licenca, token, lado terra, agente, varredura, saude).
   // "no pc de captura ninguém precisa abrir nada, tudo deve ser feito no admin e cliente, o app de

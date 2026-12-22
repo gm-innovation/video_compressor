@@ -655,6 +655,13 @@ PROVAS = (
     "tests/e2e-o-baixar-do-trecho-e-o-hd-que-nao-para.py",
     "tests/e2e-a-agulha-no-inicio-do-trecho-ao-ciclar.py",
     "tests/e2e-a-varredura-da-tela-de-gravacoes.py",
+    # A SUPERFICIE DE CADA INSTALADOR EXISTE NO MAPA DO APP (Reversa 073, o defeito "nao esta abrindo o app
+    # terra", 22/12/2026): o `construir-instaladores.sh` grava a superficie no pacote e o `main.js` faz
+    # `config.abrirAoIniciar = [SUPERFICIE]`; com a superficie `terra` fora do mapa `SUPERFICIES`, o `.exe` do
+    # terra subia e nao abria NENHUMA janela (`TypeError: Cannot read properties of undefined (reading
+    # 'titulo')`, medido rodando o `LECSOR-Terra-0.79.0-x64.exe`). A prova casa os dois lados (superficies do
+    # build x mapa do app x papeis.json) e nomeia o caso do terra. 8 provas.
+    "tests/test-079-superficie-de-cada-instalador.py",
 )
 
 
