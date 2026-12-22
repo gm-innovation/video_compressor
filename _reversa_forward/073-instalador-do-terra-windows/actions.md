@@ -400,9 +400,15 @@
 - [x] **T061** — Suite da area + regressao contra o HEAD (log: `suite-d7.log`). As 7 provas de 073 seguem
   `rc=0`; `test-080-o-terra-so-a-chave.py` foi ATUALIZADO por desenho (a entrada do terra ativado mudou de
   `/admin` para `/terra` por pedido do dono — D7).
-- [ ] **T062** — Commit no `main` PRIMEIRO (escopo inteiro); depois bump **0.85.0** + pacotes conferidos
-  DENTRO de cada pacote + release no GitHub. EM ANDAMENTO.
-- [ ] **T063** — Deploy do lado terra na VPS a partir do `main` + `/api/saude` = 200 + prova ao vivo.
+- [x] **T062** — **Commit no `main` PRIMEIRO** (`66b2bd1`, o escopo inteiro) e depois o bump **0.85.0**
+  (`8001c44`). Pacotes conferidos **dentro** do empacotado (`desktop/dist/terra/win-unpacked`):
+  `VERSION`=0.85.0, `ground/front_do_terra.py` **byte-identico** ao do repositorio (sha256
+  `ec05470d5bb729fb…`), `ground/api.py` com `/terra/dados` e `painel "/terra"`, `main.js` empacotado com
+  `/terra` e **sem** o `/admin` antigo da entrada. Release **v0.85.0** no GitHub: id `493217018`, `latest`,
+  assets `LECSOR-0.85.0-x64.exe` e `LECSOR-Terra-0.85.0-x64.exe` (sha256 do terra
+  `dd647e7a34f4e2cbac29492d9e570390599bbb0602307c1660a2d8a3a432ebc9`).
+- [x] **T063** — Deploy do lado terra na VPS **a partir do `main`**: `/opt/pipeline/app` VERSION 0.85.0,
+  `LECSOR_PAPEL=terra` ativo, `/api/saude` 200 (`versao 0.85.0`), backup em `app.antes-085`.
 - [ ] **T064** — Textos em linguagem humana (porta liberada / encontro via VPS / tunel) — feitos no bloco 4
   do front (`conexao.em_linguagem_simples`); revisar com o dono.
 - [ ] **T065** — Runbook no vault: o que a tela inicial mostra e como ler cada estado.
@@ -411,3 +417,11 @@
   outra embarcacao recusada e visivel.
 - [x] **T067** — Gate: liberacao dos caminhos novos pelo dono — registrada aqui na palavra "pode prosseguir"
   (22/12/2026). O `.reversa/reversa-config.json` **nao** foi tocado.
+
+## Pendencias desta rodada (22/12/2026, fim do dia)
+
+- **Suite completa** (`tools/rodar-suites.py`): rodada em andamento no fechamento deste registro
+  (`suite-d7.log`). As 7 provas de 073 foram rodadas uma a uma e deram `rc=0`.
+- **T064/T065** — os textos em linguagem humana ja' estao no bloco 4 do front; o runbook do vault ainda
+  nao foi escrito.
+- **T066 (ACEITE do dono)** — instalar no Servidor 2 e olhar a tela: e' o unico aceite que vale.
