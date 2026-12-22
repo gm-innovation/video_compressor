@@ -1,0 +1,66 @@
+<style>
+  body{margin:0;padding:0 0 8px;color:var(--foreground);font-family:inherit;font-size:13.5px;line-height:1.5}
+  h1{font-size:17px;margin:0 0 2px}
+  .sub{color:var(--muted-foreground);font-size:12.5px;margin:0 0 12px}
+  h2{font-size:14px;margin:16px 0 6px;padding-bottom:4px;border-bottom:1px solid var(--border)}
+  table{border-collapse:collapse;width:100%;margin:6px 0 10px;font-size:12.5px}
+  th,td{border:1px solid var(--border);padding:5px 7px;text-align:left;vertical-align:top}
+  th{color:var(--muted-foreground);font-weight:600}
+  code{background:var(--card);border:1px solid var(--border);border-radius:4px;padding:0 4px;font-size:12px}
+  ul{margin:4px 0 8px;padding-left:18px}
+  li{margin:2px 0}
+  .p0{color:#e5484d;font-weight:600}.p1{color:#f5a524;font-weight:600}.p2{color:var(--muted-foreground);font-weight:600}
+  .gate{background:var(--card);border-left:3px solid var(--accent);padding:7px 10px;margin:8px 0;border-radius:0 6px 6px 0}
+  .ok{color:#30a46c;font-weight:600}
+</style>
+<h1>Terra — só a chave da licença</h1>
+<p class="sub">Rodada 073 · Bloco B · round 0.80.0 · <strong>aguardando o aprovado do dono</strong> (sem código antes disto)</p>
+
+<h2>O pedido (verbatim)</h2>
+<p>“Corrija o app terra para pedir SÓ a chave da licença.” · “ele deveria receber apenas a chave da licença!”</p>
+
+<h2>O defeito (D2, medido)</h2>
+<table>
+<tr><th>fato</th><th>arquivo:linha</th></tr>
+<tr><td>a superfície <code>terra</code> abre <code>/entrada</code> (login da VPS)</td><td><code>desktop/main.js:167</code></td></tr>
+<tr><td>papel <code>terra</code> não liga servidor local nem captura</td><td><code>desktop/papeis.json</code></td></tr>
+<tr><td>a tela da chave só entra com a captura ligada</td><td><code>desktop/main.js</code> <code>definirEnderecoDaEntrada()</code></td></tr>
+<tr><td>o menu pede o IP e grava <code>config.base</code></td><td><code>desktop/main.js:501</code> e <code>:517</code></td></tr>
+</table>
+
+<h2>Fases e prioridades</h2>
+<p><span class="p0">P0</span> = fecha a rodada · <span class="p1">P1</span> = polimento necessário · <span class="p2">P2</span> = depois</p>
+<table>
+<tr><th>fase</th><th>itens</th></tr>
+<tr><td>1 · Preparação</td><td><span class="p0">P0</span> medir (feito) · <span class="p0">P0</span> artefatos do Reversa + <strong>aprovado do dono</strong> · <span class="p1">P1</span> fotografar antes/depois</td></tr>
+<tr><td>2 · Testes</td><td><span class="p0">P0</span> prova <strong>vermelha</strong> antes do fix (harness sobe o próprio servidor, diretório dublado, hosts <code>.invalid</code>)</td></tr>
+<tr><td>3 · Núcleo</td><td><span class="p0">P0</span> papel terra “exige licença” · <span class="p0">P0</span> app abre a tela da chave e depois o painel · <span class="p0">P0</span> ativação atendida pelo próprio terra (valida no diretório, resolve identidade, grava atômico + backup, audita, recusa sem gravar) · <span class="p0">P0</span> anúncio automático do endereço · <span class="p0">P0</span> trocar chave no painel validando antes</td></tr>
+<tr><td>4 · Integração</td><td><span class="p0">P0</span> regressão contra o HEAD (falhas linha a linha) · <span class="p0">P0</span> commit no <code>main</code> e deploy a partir dele · <span class="p0">P0</span> bump + pacotes limpos + release</td></tr>
+<tr><td>5 · Polimento</td><td><span class="p1">P1</span> instalador registrar o serviço sozinho (T010 da 030) · <span class="p2">P2</span> runbook no vault</td></tr>
+</table>
+
+<h2>Como fica a ativação</h2>
+<ul>
+  <li>Abre → <strong>só um campo</strong>: a chave. Nada de e-mail, senha ou IP.</li>
+  <li>A chave valida no <strong>diretório</strong> e resolve <strong>quem é o terra</strong> (identidade).</li>
+  <li>A identidade é gravada <strong>atômica com backup</strong>; o terra <strong>anuncia o próprio endereço</strong>.</li>
+  <li>Chave errada ou de outra identidade → <strong>erro claro, nada gravado</strong>, com auditoria.</li>
+  <li>Ativado → abre o <strong>painel do terra</strong> sem pedir credencial (o acesso remoto continua igual).</li>
+</ul>
+
+<h2>Aceite — números (fechados antes do código)</h2>
+<table>
+<tr><th>#</th><th>critério</th><th>número</th></tr>
+<tr><td>C1</td><td>campos de e-mail / senha / IP na ativação do terra</td><td><strong>0</strong></td></tr>
+<tr><td>C2</td><td>passos até ativar</td><td><strong>1</strong> (a chave)</td></tr>
+<tr><td>C3</td><td>chave inválida</td><td>erro escrito; <strong>0</strong> bytes gravados</td></tr>
+<tr><td>C4</td><td>chave válida</td><td>grava identidade + anuncia endereço; diretório confirma em <strong>≤ 1</strong> ciclo</td></tr>
+<tr><td>C5</td><td>trocar com chave errada</td><td>chave atual <strong>intacta</strong>; 0 serviço derrubado</td></tr>
+<tr><td>C6</td><td>prova automatizada</td><td>verde nova + a mesma <strong>vermelha</strong> no código antigo</td></tr>
+<tr><td>C7</td><td>pacotes</td><td><strong>0</strong> proibidos dentro; release publicada</td></tr>
+</table>
+
+<div class="gate"><strong>Aceite final é do dono:</strong> a tela real do <strong>Servidor 2</strong> — instalar, digitar <strong>só a chave</strong>, conectar. Teste verde sozinho não fecha a rodada.</div>
+
+<h2>Dúvida que fecha o desenho</h2>
+<p><strong>D1</strong> — qual tela é “o painel do terra” que abre sem credencial? Proposta técnica: <code>/admin</code> na própria máquina com a sessão local dispensada (<code>self._local()</code> já existe) — <strong>não</strong> <code>/app</code>; o login de acesso remoto <strong>não muda</strong>.</p>

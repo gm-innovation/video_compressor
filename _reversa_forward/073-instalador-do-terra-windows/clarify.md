@@ -1,0 +1,52 @@
+# 073 — clarify (o app do terra pede SÓ a chave)
+
+Rodada: 073 · Pedido 2 (dono, 22/12/2026) · Estágio: `clarify`.
+
+## O que o dono já respondeu (verbatim, e vira requisito)
+
+**P (dono, 22/12/2026):** *"o app terra está abrindo pedindo email e senha, quando seleciono modo terra no menu
+superior, ele pede o endereço ip, mas ele deveria receber apenas a chave da licença!"*
+**R (dono, 22/12/2026):** *"Corrija o app terra para pedir SÓ a chave da licença. Chame o Reversa antes de qualquer
+código."*
+
+O desenho exigido, escrito por ele (dono, 22/12/2026, usado verbatim como critério):
+
+- Primeira abertura do app terra pede **SÓ** a chave da licença, a mesma chave do bordo e a que o admin mostra.
+  **Sem e-mail, sem senha, sem endereço IP digitado.**
+- A chave **valida no diretório**, resolve a **identidade do terra esperado**, guarda a identidade localmente com
+  **escrita atômica e backup**, e o terra **anuncia o próprio endereço automaticamente**, sem o usuário digitar IP.
+- Chave de **outra identidade ou inválida**: recusada com **erro claro**, **nada gravado**, **auditoria**.
+- Depois de ativado, **abre o painel do terra sem pedir credencial para ativar**. A autenticação de **acesso
+  remoto existente não muda**.
+- **Trocar chave** disponível no painel do terra, validando antes de substituir, **como foi feito no bordo na
+  v0.78.0**. **Chave errada não derruba a atual.**
+- **Isolamento da 070 intacto**: terra de uma embarcação **nunca** adota bordo de outra; **pendente explícito**,
+  nunca VPS silenciosa.
+
+## Decisões técnicas (fonte: medição no código, 22/12/2026)
+
+| # | Decisão | De onde vem (medido) |
+|---|---|---|
+| DT1 | A tela de ativação do terra é a **mesma `/licenca`** (uma tela só, dois lados) | `licenca/index.html` já faz `GET /api/licenca` e `POST /api/licenca/ativar`/`trocar`; `ground/api.py:5473` serve `GET /licenca` |
+| DT2 | O papel `terra` **não** liga o servidor de captura — ganha um sinal próprio de "exige licença" | `desktop/papeis.json` papel `terra` (`servidorLocal.ligado: false`); ligar `capturaLocal` subiria python/ffmpeg/mediamtx no lado que só recebe |
+| DT3 | O terra **valida a chave em si mesmo** (não em loopback, não encaminhando para a VPS) | `ground/api.py:70-72` põe `/api/licenca/ativar` em `ROTAS_CAPTURA_LOCAIS` (rotas locais, não encaminhadas); no terra, o caminho "pedir ao terra" apontaria para ele mesmo |
+| DT4 | A identidade do terra vem da chave, pelo **diretório** | `ground/terras.py:293` `resolver(c, chave)`; `ground/licenca.py:556` `resolver_terra` + `:545` `conferir_terra_esperado` (070 T008/T012) |
+| DT5 | O anúncio do endereço usa o que **já existe** | `ground/terras.py:272` `anunciar(c, terra_id, credencial, endereco, porta_liberada, em)`; rota `ground/api.py:6512` `/api/diretorio/anunciar` |
+| DT6 | A escrita local reusa `licenca.gravar()` (atômica + backup) e a troca reusa `licenca.trocar_chave()` | `ground/licenca.py:327` e `:360`; provados na v0.78.0 (PR #6, `8dfb424`) |
+| DT7 | A credencial com que o terra anuncia é a que o serviço já tem no ambiente | `ground/api.py:554` `LECSOR_TERRA_ID`; `ground/api.py:547` (conferência do lado terra, 070 T007) |
+
+## Dúvidas
+
+### Sessão 2026-12-22
+
+**D1 — `[DÚVIDA]` Qual tela é "o painel do terra" que abre sem credencial depois de ativado?**
+O pedido diz *"abre o painel do terra sem pedir credencial para ativar"*. O produto tem **`/admin`** (operação/
+administração, hoje com login) e **`/app`** (cliente, hoje com login).
+**Proposta técnica:** abrir **`/admin` na própria máquina** dispensando a sessão (o `self._local()` já existe em
+`ground/api.py` para o bordo) e **não** abrir `/app`; o login de **acesso remoto** (de outra máquina) **não muda**.
+**Decisão do dono:** ______ (vira RN no `requirements.md` e fecha o desenho).
+
+## Lacunas
+
+Nenhuma outra aberta. As demais dúvidas do pedido (identidade, endereço, auditoria, troca de chave) têm resposta
+**medida** na tabela acima — o dono deu o desenho e o código já tem as peças; o que falta é ligar as peças.

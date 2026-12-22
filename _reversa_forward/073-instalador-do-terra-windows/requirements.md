@@ -2,8 +2,12 @@
 
 **Pedido (dono, 22/12/2026, verbatim):** *"o app terra continua sem instalador"* / *"sim, a v0.79.0 precisa ter o
 instalador, isso já havia sido determinado na v0.77.0"*.
+**Pedido 2 — o motivo desta rodada continuar aberta (dono, 22/12/2026, verbatim):** *"Corrija o app terra para pedir
+SÓ a chave da licença. Chame o Reversa antes de qualquer código."* — com a regra literal: *"ele deveria receber
+apenas a chave da licença!"*.
 **Plano (aprovado com o "prossiga" do dono):** `.hermes/plans/2026-12-22_instalador-do-terra-na-079.md`.
-**Rodada anterior:** 072 (pendências organizadas) · **Round:** 0.79.0.
+**Plano do pedido 2 (aguardando aprovação — CHECKPOINT):** `.hermes/plans/2026-12-22-terra-so-a-chave-da-licenca.md`.
+**Rodada anterior:** 072 (pendências organizadas) · **Round:** 0.79.0 (o bump do pedido 2 é o próximo).
 
 ## Estado atual, MEDIDO (antes desta rodada)
 
@@ -12,45 +16,88 @@ instalador, isso já havia sido determinado na v0.77.0"*.
 | O lado terra Windows só saía como `.zip` + `instalar-terra.ps1` (PowerShell **como Administrador**, interativo) | listagem do `lecsor-terra-0.78.0-windows.zip`: `instalar-terra.ps1` (144 linhas), sem `.exe`/`.msi` de instalação |
 | O lado terra Linux sai como `.tar.gz` + `instalar-terra.sh` (systemd, tem `--ensaio`) | `desktop/servidor-linux/instalar-terra.sh`; vault `20-runbooks/2026-12-07-o-instalavel-do-lado-terra-rodada-030.md` |
 | O terra **já teve instalador `.exe`** (NSIS, papel `terra`) até a 0.2.8 | `desktop/dist/terra/LECSOR-Terra-0.2.7-x64.exe` e `LECSOR-Terra-0.2.8-x64.exe` |
-| Ele saiu de linha em 17/11/2026 (aplicativo único, papel `unico`) | `desktop/construir-instaladores.sh:61-70` (antes desta rodada só `construir "LECSOR" entrada unico unico 1`) |
-| A pendência estava **declarada** desde a rodada 030 | vault `2026-12-07-o-instalavel-do-lado-terra-rodada-030.md:40` — *"T010 (Windows): ainda usa o instalador NSIS único (papel `terra` gravado no pacote)… falta a variante que registra o serviço e grava o endereço como o instalador Linux faz"* |
-| O papel `terra` existe no produto | `desktop/papeis.json` — `"terra": {"rotulo": "Lado terra (servidor que recebe e mostra)", "base": "http://187.127.60.250:8085", "servidorLocal": {"ligado": false}}` |
-| A release v0.78.0 tinha 3 assets, nenhum instalador de terra | API do GitHub, `releases/tags/v0.78.0` |
+| Ele saiu de linha em 17/11/2026 (aplicativo único, papel `unico`) | `desktop/construir-instaladores.sh` (antes desta rodada só `construir "LECSOR" entrada unico unico 1`) |
+| O papel `terra` existe no produto, **mas não liga o servidor local nem pede licença** | `desktop/papeis.json`: `"terra": {"base": "http://187.127.60.250:8085", "servidorLocal": {"ligado": false}}` — sem `capturaLocal` |
+| A superfície `terra` abre a **rota `/entrada`** (login da VPS) | `desktop/main.js:167` → `terra: { titulo: 'LECSOR — Terra', rota: '/entrada', ... }` |
+| A tela da chave (`/licenca`) só é escolhida quando a máquina sobe o servidor local **e** ele responde `tem: false` | `desktop/main.js` `definirEnderecoDaEntrada()` → `precisaDeLicenca` só é calculado dentro de `if (config.capturaLocal && config.servidorLocal.ligado)`; `desktop/configuracao.js:114` (`enderecoDaEntrada`) devolve `cfg.base` quando a captura não está ligada |
+| O pedido de endereço IP é do menu, e grava `config.base` | `desktop/main.js:501` e `:517` — `pedirTexto('Endereco do lado terra', ...)` no item `Servidor local ▸ Papel desta instalação ▸ Usar como lado terra (servidor na rede)` |
+| O fluxo "só a chave" hoje existe **apenas para o PC de captura** | `ground/api.py:70-72` (`ROTAS_CAPTURA_LOCAIS` = `/api/licenca`, `/api/licenca/ativar`, `/api/licenca/esquecer`, `/api/licenca/trocar`, `/licenca`); o comentário de `main.js` registra o pedido do dono de 19/11/2026 |
+| O **diretório** já existe e já resolve chave → terra | `ground/terras.py:293` `resolver(c, chave)`; `ground/api.py:6512` rotas `/api/diretorio/anunciar` e `/api/diretorio/resolver`; `ground/api.py:583` lê `LECSOR_DIRETORIO_URL` |
+| O terra já sabe **anunciar o próprio endereço** | `ground/terras.py:272` `anunciar(c, terra_id, credencial, endereco, porta_liberada, em)` |
+| A identidade do terra é lida do ambiente | `ground/api.py:554` `LECSOR_TERRA_ID`; `ground/api.py:547` "CONFERENCIA DO LADO TERRA" (070 T007) |
+| A licença do bordo já grava com escrita atômica e tem `trocar_chave` que valida antes de substituir | `ground/licenca.py:327` `gravar()`, `:360` `trocar_chave(chave_nova, ativar)`, `:298` `ler()` com fallback de arquivo corrompido; provado na v0.78.0 (PR #6, `8dfb424`, `tests/test-070-terra-plug-and-play.py`) |
 | O gate do Reversa está fechado no legado | `.reversa/reversa-config.json`: `allowLegacyEdits: false`; `allowedPaths` **não** lista `desktop/` |
-
-## O que esta rodada entrega (escopo aprovado — inteiro, sem fatia)
-
-1. O papel `terra` volta ao build: `desktop/construir-instaladores.sh` ganha `construir "LECSOR-Terra" terra terra terra 0`
-   (produto `LECSOR-Terra`, output `desktop/dist/terra`, `LECSOR-Terra-0.79.0-x64.exe`).
-2. O `.exe` do terra entra no que o processo publica: `tools/publicar-releases.py` → `instaladores()`
-   (antes só o `unico` e os pacotes zip/tar.gz do terra).
-3. Bump `0.78.0 → 0.79.0` (`VERSION`, `desktop/package.json`, `VERSOES_PUBLICADAS` + `NOTAS`).
-4. Build dos 4 artefatos e publicação da release **v0.79.0**; limpeza conferida **dentro** de cada pacote.
 
 ## Defeito medido nesta rodada (achado no aceite de campo)
 
 | # | defeito | medição que o sustenta | estado |
 |---|---|---|---|
-| D1 | O `.exe` do terra subia e **não abria nenhuma janela** (dono, 22/12/2026: *"não está abrindo o app terra"*) | rodando o `LECSOR-Terra-0.79.0-x64.exe`: `UnhandledPromiseRejectionWarning: TypeError: Cannot read properties of undefined (reading 'titulo') at abrir (…\app.asar\main.js:300:40)`; o `main.js:131` faz `config.abrirAoIniciar = [SUPERFICIE]` e a superfície `terra` **não estava** no mapa `SUPERFICIES` (só `entrada`, `bordo`, `cliente`, `admin`, `bancada`) → `SUPERFICIES['terra']` = `undefined` | **fechado com prova** — `desktop/main.js` (entrada `terra`, rota `/entrada`), prova `tests/test-079-superficie-de-cada-instalador.py` (vermelho: 4 falhas com `faltando: ['terra']`; verde: "tudo passou"), commit `39d543f`; app abre a janela `LECSOR · entrar` em `http://187.127.60.250:8085/entrada` com 0 `TypeError` (CDP `:9224`) |
-| D1b | O mesmo defeito existia no instalador antigo do terra | `desktop/dist/terra/LECSOR-Terra-0.2.7/0.2.8-x64.exe` e a linha histórica do build (`git log -p -S'LECSOR-Terra"'` → `construir "LECSOR-Terra" terra terra terra 0`) | **fechado** no mesmo conserto — a superfície agora existe no mapa para qualquer build com papel `terra` |
+| D1 | O `.exe` do terra subia e **não abria nenhuma janela** (dono, 22/12/2026: *"não está abrindo o app terra"*) | rodando o `LECSOR-Terra-0.79.0-x64.exe`: `UnhandledPromiseRejectionWarning: TypeError: Cannot read properties of undefined (reading 'titulo') at abrir (…\app.asar\main.js:300:40)`; o `main.js:131` faz `config.abrirAoIniciar = [SUPERFICIE]` e a superfície `terra` **não estava** no mapa `SUPERFICIES` → `SUPERFICIES['terra']` = `undefined` | **fechado com prova** — `desktop/main.js` (entrada `terra`, rota `/entrada`), prova `tests/test-079-superficie-de-cada-instalador.py` (vermelho: 4 falhas com `faltando: ['terra']`; verde: "tudo passou"), commit `39d543f`; app abre a janela `LECSOR · entrar` em `http://187.127.60.250:8085/entrada` com 0 `TypeError` (medido por CDP) |
+| D1b | O mesmo defeito existia no instalador antigo do terra | `desktop/dist/terra/LECSOR-Terra-0.2.7/0.2.8-x64.exe` e a linha histórica do build | **fechado** no mesmo conserto |
+| **D2** | **O app do terra abre pedindo e-mail e senha e, no menu, pede o endereço IP — o dono exige que ele receba SÓ a chave da licença** (dono, 22/12/2026, no Servidor 2: *"o app terra está abrindo pedindo email e senha, quando seleciono modo terra no menu superior, ele pede o endereço ip, mas ele deveria receber apenas a chave da licença!"*) | medido ao vivo: a janela do app do terra carrega `http://187.127.60.250:8085/entrada` (login); o papel `terra` não tem `capturaLocal`/`servidorLocal.ligado` (`desktop/papeis.json`), então `precisaDeLicenca` nunca é ligado (`desktop/main.js` `definirEnderecoDaEntrada()`) e a entrada é `config.base` (`desktop/configuracao.js:114`); o pedido de IP é `pedirTexto('Endereco do lado terra', ...)` (`desktop/main.js:501`/`:517`) | **aberto** — é o escopo do pedido 2 (abaixo) |
+
+## O que esta rodada entrega (escopo aprovado — inteiro, sem fatia)
+
+**Bloco A — o instalador (feito, release v0.79.0):**
+
+1. O papel `terra` volta ao build (`desktop/construir-instaladores.sh` → `LECSOR-Terra-<versão>-x64.exe`).
+2. O `.exe` do terra entra no que o processo publica (`tools/publicar-releases.py` → `instaladores()`).
+3. Bump `0.78.0 → 0.79.0` (`VERSION`, `desktop/package.json`, `VERSOES_PUBLICADAS` + `NOTAS`).
+4. Build dos 4 artefatos, limpeza conferida **dentro** de cada pacote, release **v0.79.0** publicada (id 492845930).
+5. Conserto do D1 (superfície `terra` no mapa) + prova `tests/test-079-superficie-de-cada-instalador.py`.
+
+**Bloco B — o app do terra pede SÓ a chave (pedido 2, a executar):**
+
+6. **Primeira abertura pede SÓ a chave** — a mesma chave do bordo e a que o admin mostra. Nenhum campo de
+   e-mail, senha ou endereço IP na ativação do terra.
+7. **A chave valida no diretório** e **resolve a identidade do terra esperado** (`terra_id`); a identidade é
+   **gravada localmente com escrita atômica e backup** (mesmo desenho de `ground/licenca.py:327` `gravar()`).
+8. **O terra anuncia o próprio endereço automaticamente** (`ground/terras.py:272` `anunciar()`), sem o usuário
+   digitar IP.
+9. **Chave de outra identidade ou inválida: recusada com erro claro, NADA gravado** (o `licenca.json` atual fica
+   intacto) **e auditoria** (`auditar()`).
+10. **Depois de ativado, abre o painel do terra sem pedir credencial de ativação.** A autenticação de acesso
+    remoto existente **não muda**.
+11. **Trocar chave disponível no painel do terra**, validando antes de substituir — como foi feito no bordo na
+    v0.78.0 (`ground/licenca.py:360` `trocar_chave`). **Chave errada não derruba a atual.**
+12. **Isolamento da 070 intacto:** o terra de uma embarcação **nunca** adota o bordo de outra; endereço não
+    resolvido é **pendente explícito**, nunca um endereço "escolhido sozinho" (`ground/licenca.py:556`
+    `resolver_terra` + `conferir_terra_esperado`).
 
 ## Aceite
 
-- `.exe` do terra existe, com o tamanho medido, e a árvore montada dele (`win-unpacked/resources/servidor`)
-  traz `ground/`, `admin/`, `bordo/`, `licenca/` sem nenhum `.db`, `.log`, `.env`, `gravacoes/`, `envios/` ou clipe.
-- Zip e tar.gz seguem limpos (0 proibidos) e publicados.
-- Release v0.79.0 no ar com 4 assets e a nota da versão passando o portão da nota.
-- **Aceite de bancada (dono):** rodar o `.exe` numa máquina Windows limpa e conferir `/api/saude`, o `/admin`
-  abrindo com a chave e o serviço subindo no boot. **Pendente — não é prova minha.**
+**Bloco A (medição minha, já feita):** o `.exe` do terra existe com o tamanho medido e a árvore montada dele
+(`win-unpacked/resources/servidor`) traz `ground/`, `admin/`, `bordo/`, `licenca/` sem nenhum `.db`, `.log`,
+`.env`, `gravacoes/`, `envios/` ou clipe; zip e tar.gz limpos e publicados; release v0.79.0 no ar com 4 assets.
+
+**Bloco B (critério NUMÉRICO — fecha antes do código):**
+
+| # | Critério | Número |
+|---|---|---|
+| C1 | Campos de e-mail, senha ou IP na ativação do terra | **0** |
+| C2 | Passos até ativar o terra | **1** (digitar a chave; o endereço é anunciado pelo próprio terra) |
+| C3 | Chave inválida / de outra identidade | recusa **com erro escrito**; bytes gravados no `licenca.json`: **0** (arquivo ausente antes ⇒ continua ausente; existente ⇒ hash idêntico) |
+| C4 | Chave válida | grava `terra_id` + endereço; o diretório confirma o anúncio em **≤ 1 ciclo** do laço de anúncio |
+| C5 | Trocar chave com chave errada | chave atual **intacta** (hash do `licenca.json` idêntico) e **0** derrubada de serviço |
+| C6 | Prova automatizada | todos os casos acima verdes numa prova nova, vermelha antes do fix |
+| C7 | Pacotes | `LECSOR-Terra-<nova versão>-x64.exe` + zip + tar.gz, **0** proibidos dentro do pacote, publicados no GitHub |
+
+**Aceite final (não é prova minha):** a **tela real do Servidor 2 na mão do dono** — instalar, digitar **só a
+chave**, conectar. Teste verde sozinho **não** fecha a rodada.
 
 ## Fora de escopo (declarado, continua aberto)
 
-- **T010 da rodada 030:** o instalador **perguntar o endereço público** e **registrar o serviço** sozinho
-  (hoje o `.exe` instala e o `instalar-terra.ps1` faz o registro). Este pacote entrega o `.exe` que faltava.
+- **T010 da rodada 030:** o instalador **perguntar o endereço público** e **registrar o serviço** sozinho no
+  Windows (hoje o `.exe` instala e o `instalar-terra.ps1` faz o registro). Continua como T022, P1.
 - O `arm64` do terra Linux (rodada 040) e o canal de atualização (T012-T015 da 030).
 - Caminhos legado `entrada/` e `portal/` (fechados; não tocados).
+- O login/senha do admin, do cliente e do observador **não mudam** (o pedido é só sobre a ativação do terra).
 
 ## Dúvidas
 
-Nenhuma aberta — as decisões D0…D5 do plano foram fechadas pelo "prossiga" do dono (22/12/2026), que é a luz
-verde dele para o estágio inteiro (inclusive a liberação do caminho `desktop/` para esta fatia).
+Aberta **D1 (a única com efeito no desenho).** `[DÚVIDA]` **Qual tela é "o painel do terra" que abre sem
+credencial depois de ativado?** O produto tem `/admin` (admin/operação, hoje com login) e `/app` (cliente,
+com login). Proposta técnica (para o dono confirmar ou trocar): abrir **`/admin` na própria máquina com sessão
+local dispensada** (o `self._local()` do `ground/api.py` já existe para o bordo) — não abrir `/app`, que é a tela
+do cliente. Não mudar a autenticação de **acesso remoto** (de outra máquina continua exigindo login).
+Resolvida pelo dono ⇒ vira RN e o desenho fecha.

@@ -2,64 +2,89 @@
 
 ## Notas de execução
 
-- A codificação saiu **pela via do plano aprovado** (`.hermes/plans/2026-12-22_instalador-do-terra-na-079.md`),
+- A codificação do **Bloco A** saiu **pela via do plano aprovado** (`.hermes/plans/2026-12-22_instalador-do-terra-na-079.md`),
   com o "prossiga" do dono fechando D0…D5 — inclusive a liberação do caminho legado `desktop/` para esta fatia.
 - O gate do Reversa (`.reversa/reversa-config.json`) segue com `allowLegacyEdits: false` e **sem** `desktop/` em
   `allowedPaths`: a edição foi feita pelo plano aprovado, e este arquivo registra isso (não se edita o config).
-- **DEFEITO ENCONTRADO NO ACEITE DE CAMPO (dono, 22/12/2026): *"não está abrindo o app terra"*** — o `.exe` do
-  terra subia e **não abria janela nenhuma**. MEDIDO rodando o `LECSOR-Terra-0.79.0-x64.exe`: `TypeError: Cannot
-  read properties of undefined (reading 'titulo') at abrir (…main.js:300)`. Causa: a superfície `terra` (que o
-  `construir-instaladores.sh` grava no pacote) **não existia** no mapa `SUPERFICIES` do `desktop/main.js` — o
-  mesmo defeito do instalador antigo do terra (0.2.8). Conserto: entrada `terra` no mapa (rota `/entrada`),
-  prova nova `tests/test-079-superficie-de-cada-instalador.py`, commit `39d543f` (main) e o rebuild do `.exe`.
-  **Prova do conserto:** o app abre a janela `LECSOR · entrar` carregando `http://187.127.60.250:8085/entrada`
-  (CDP `:9224`), com 0 `TypeError` no log.
+- **DEFEITO D1 (aceite de campo, 22/12/2026): *"não está abrindo o app terra"*** — a superfície `terra` não
+  existia no mapa `SUPERFICIES` do `desktop/main.js` → `TypeError … 'titulo'` e **nenhuma janela**. Conserto:
+  entrada `terra` no mapa, prova `tests/test-079-superficie-de-cada-instalador.py`, commit `39d543f`.
+- **BLOCO A FECHADO** (instalador + release v0.79.0, id 492845930). O **Bloco B** (o app do terra pede SÓ a
+  chave) nasce do defeito **D2** e é o que esta lista passa a numerar a partir do **T012**.
+- **BLOCO B: nada de código antes do `aprovado` do dono** (checkpoint em T013). A prova vermelha (T014) vem antes
+  do fix, sempre.
 
-## Fase 1 — Preparação (P0)
+## Fase 1 — Preparação (P0) — BLOCO A
 
-- [X] **T001** — Medir o estado: o terra só sai em `.zip` + `instalar-terra.ps1` e `.tar.gz`; o `.exe` NSIS do
-  terra parou na 0.2.8; a pendência está no vault (rodada 030). → `requirements.md` (tabela MEDIDO).
-- [X] **T002** — Escrever o plano com as decisões D0…D5 e o aceite; receber o "prossiga" do dono.
+- [X] **T001** — Medir o estado: o terra só saía em `.zip` + `instalar-terra.ps1` e `.tar.gz`; o `.exe` NSIS do
+  terra parou na 0.2.8; a pendência está no vault (rodada 030). → `requirements.md`.
+- [X] **T002** — Escrever o plano com D0…D5 e o aceite; receber o "prossiga" do dono.
   → `.hermes/plans/2026-12-22_instalador-do-terra-na-079.md`.
+- [X] **T003** `[//]` — `desktop/construir-instaladores.sh`: voltar a construir o papel `terra`. Commit `9f30df7`.
+- [X] **T004** `[//]` — `tools/publicar-releases.py`: `instaladores()` com o `.exe` do terra; `VERSOES_PUBLICADAS`;
+  `NOTAS["0.79.0"]`. Commit `9f30df7`.
+- [X] **T005** `[//]` — Bump `0.78.0 → 0.79.0` (`VERSION`, `desktop/package.json`). Commits `9f30df7`, `39d543f`.
+- [X] **T005b** — `desktop/main.js`: superfície `terra` no mapa `SUPERFICIES` (conserto do D1). Commit `39d543f`.
+- [X] **T006** — Build dos 4 artefatos a partir do `main`.
+- [X] **T007** — Limpeza conferida **dentro** de cada pacote (`EXE DO TERRA PRESENTE E LIMPO`; zip/tar.gz
+  `LIMPO E COMPLETO`).
+- [X] **T008** — Prova de que o `.exe` do terra ABRE (janela `LECSOR · entrar`, 0 `TypeError`, CDP).
+- [X] **T009** — Release **v0.79.0** com os 4 assets (id 492845930); os dois `.exe` reenviados após o conserto.
+- [X] **T010** — Registro da rodada (`.reversa/active-requirements.json` + nota no vault) e aceite de bancada.
+- [ ] **T011** — (P1) T010 da rodada 030 — passa a **T022** neste listado.
 
-## Fase 2 — Núcleo (P0)
+## Fase 1b — Preparação do BLOCO B (P0)
 
-- [X] **T003** `[//]` — `desktop/construir-instaladores.sh`: voltar a construir o papel `terra`
-  (`construir "LECSOR-Terra" terra terra terra 0`), sem o `ambiente.json` do bordo. Commit `9f30df7`.
-- [X] **T004** `[//]` — `tools/publicar-releases.py`: `instaladores()` passa a apontar o
-  `desktop/dist/terra/LECSOR-Terra-<versao>-x64.exe`; `VERSOES_PUBLICADAS` com `0.79.0` na frente; `NOTAS["0.79.0"]`.
-  Commit `9f30df7`.
-- [X] **T005** `[//]` — Bump `0.78.0 → 0.79.0` (`VERSION`, `desktop/package.json`). Commits `9f30df7` e
-  `39d543f`, no `main` (push: `9f30df7..39d543f`).
-- [X] **T005b** — `desktop/main.js`: a superfície `terra` entra no mapa `SUPERFICIES`
-  (`terra: { titulo: 'LECSOR — Terra', rota: '/entrada', particao: 'persist:lecsor' }`). Commit `39d543f`.
+- [X] **T012** — Medir o fluxo do terra de hoje (defeito **D2**): superfície → `/entrada`, papel `terra` sem
+  `capturaLocal`, `/licenca` só com captura ligada, menu pedindo IP (`desktop/main.js:501`/`:517`). → §2 do
+  `roadmap.md` + tabela do `requirements.md`.
+- [ ] **T013** — **CHECKPOINT (dono):** entregar `requirements.md` + `clarify.md` + `roadmap.md` + este `actions.md`
+  + `plan.html` no preview e **aguardar o `aprovado`**. ⛔ **Sem código antes disto.**
 
-## Fase 3 — Integração (P0)
+## Fase 2 — Testes (P0)
 
-- [X] **T006** — Build dos 4 artefatos a partir do `main`: `LECSOR-0.79.0-x64.exe` (172.075.874 B),
-  `LECSOR-Terra-0.79.0-x64.exe` (172.075.572 B), `lecsor-terra-0.79.0-windows.zip` (138.670.485 B),
-  `lecsor-terra-0.79.0-linux-amd64.tar.gz` (182.343.410 B).
-- [X] **T007** — Limpeza conferida **dentro** de cada pacote: o `.exe` do terra →
-  `EXE DO TERRA PRESENTE E LIMPO` (0 banco/log/`.env`/`gravacoes`/`envios`/clipe; `ground/`, `admin/`,
-  `bordo/`, `licenca/` presentes; `VERSION` interna = 0.79.0); o zip e o tar.gz → `LIMPO E COMPLETO`.
-- [X] **T008** — Prova de que o `.exe` do terra ABRE (o defeito do dono): janela `LECSOR · entrar` em
-  `http://187.127.60.250:8085/entrada`, 0 `TypeError` no log (CDP `:9224`).
+- [ ] **T014** — **Prova VERMELHA** (antes do fix): `tests/test-080-o-terra-so-a-chave.py` — a) a primeira abertura
+  do terra **não** é a tela da chave; b) existem campos de e-mail/senha/IP no caminho de ativação; c) chave
+  inválida no papel terra não tem resposta de recusa. Harness sobe o próprio servidor com o diretório dublado
+  (hosts sob `.invalid`, sem rede real). **Cola a saída real** no `actions.md`.
 
-## Fase 4 — Fechamento (P0)
+## Fase 3 — Núcleo (P0)
 
-- [X] **T009** — Release **v0.79.0** publicada com os 4 assets
-  (`https://github.com/gm-innovation/video_compressor/releases/tag/v0.79.0`); depois do conserto, os dois `.exe`
-  foram reenviados (troca por nome/tamanho pelo próprio processo).
-- [ ] **T010** — Registrar a rodada (`.reversa/active-requirements.json`, nota no vault) e entregar o aceite de
-  bancada ao dono.
+- [ ] **T015** `[//]` — `desktop/papeis.json` + `desktop/configuracao.js`: o papel `terra` declara "exige licença"
+  (sem subir captura) e o papel manda sobre config velha da máquina. Prova: `configuracao.js` roda sem Electron.
+- [ ] **T016** `[//]` — `desktop/main.js`: com esse sinal, a entrada é a **tela da chave** (`/licenca`) na primeira
+  abertura e o **painel** depois de ativada; o caminho de menu que pede o IP deixa de ser o caminho do terra.
+  Depende de **T015**.
+- [ ] **T017** `[//]` — `ground/api.py`: no papel terra, `POST /api/licenca/ativar` **atende em si mesmo** — valida
+  a chave no diretório, resolve o `terra_id` (conferindo identidade), grava com `licenca.gravar()` (atômico +
+  backup), **audita**, e **recusa sem gravar** quando não vale. Depende de **T015**.
+- [ ] **T018** `[//]` — `ground/api.py` + `ground/terras.py`: **anúncio automático do endereço** logo após a
+  ativação e na subida do serviço (`terras.anunciar()`), com `pendente` explícito quando não resolve.
+  Depende de **T017**.
+- [ ] **T019** `[//]` — **Trocar chave no painel do terra**: rota disponível no papel terra e na tela, validando
+  antes de substituir (`licenca.trocar_chave()`); chave errada **não derruba a atual**. Depende de **T017**.
+- [ ] **T020** — **CHECKPOINT (dono):** mostrar a tela de ativação do terra (só a chave) e o painel abrindo, antes
+  de empacotar. ⛔ Sem pacote antes disto.
 
-## Fase 5 — Polimento (P1)
+## Fase 4 — Integração (P0)
 
-- [ ] **T011** — **T010 da rodada 030 (declarado aberto):** o instalador perguntar o endereço público e registrar
-  o serviço sozinho, como o instalador Linux faz. Fora desta rodada; é a semente da próxima.
+- [ ] **T021** `[//]` — Suíte da área + **regressão completa contra o HEAD** (comparar as falhas **linha a linha**);
+  acrescentar a prova nova ao `tools/regressao-0130.py` **no mesmo commit** do fix.
+- [ ] **T022** — Commit no **`main`** (commit sozinho, push sozinho — regra do gate). Deploy do lado terra na VPS
+  **a partir do `main`**, com backup; `/api/saude` = 200; teste da área verde no servidor.
+- [ ] **T023** — Bump + pacotes (`LECSOR-Terra-<nova>-x64.exe`, zip, tar.gz) com limpeza conferida **dentro** de
+  cada pacote + publicação da release no GitHub. **CHECKPOINT (dono) para publicar.**
+
+## Fase 5 — Polimento (P1/P2)
+
+- [ ] **T024** — (P1) T010 da rodada 030: o instalador Windows **registrar o serviço** e o endereço público sem
+  passo manual.
+- [ ] **T025** — (P2) Runbook no vault + `README` do instalador com o passo único de ativação.
+- [ ] **T026** — **ACEITE FINAL (dono):** tela real do **Servidor 2** — instalar, digitar **só a chave**, conectar.
+  Teste verde sozinho **não** fecha.
 
 ## Resumo
 
 | total | `[//]` | maior cadeia de dependência |
 |---|---|---|
-| 11 | 3 | T001 → T002 → T003/T004 → T005 → T005b → T006 → T007 → T008 → T009 → T010 |
+| 26 | 10 | T012 → T013 → T014 → T015 → T016/T017 → T018/T019 → T020 → T021 → T022 → T023 → T024/T025 → T026 |
