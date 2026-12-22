@@ -163,9 +163,9 @@
   auditoria do caso. Depende de **T040**.
 - [X] **T042** — **Tela**: erro de autenticacao vira mensagem humana + caminho para entrar (`admin/admin.js`), nunca
   `JSON.stringify` do corpo cru.
-- [ ] **T043** — **Prova VERDE** (T040 verde) + as provas da licenca e da versao seguem verdes.
-- [ ] **T044** — **Commit no `main`** (commit sozinho, push sozinho) + **bump 0.83.0** + pacotes conferidos **dentro**
+- [X] **T043** — **Prova VERDE** (T040 verde) + as provas da licenca e da versao seguem verdes.
+- [X] **T044** — **Commit no `main`** (commit sozinho, push sozinho) + **bump 0.83.0** + pacotes conferidos **dentro**
   do pacote + release no GitHub.
-- [ ] **T045** — **Deploy no LADO TERRA** (`/opt/pipeline/app`) com a versao nova + prova ao vivo.
+- [X] **T045** — **Deploy no LADO TERRA** (`/opt/pipeline/app`) com a versao nova + prova ao vivo.
 - [ ] **T046** — **ACEITE (dono)** no Servidor 2: ativar com a chave e abrir admin, dashboard e area do cliente sem
   login e sem erro; acesso remoto continua pedindo login.
