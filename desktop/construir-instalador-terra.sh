@@ -131,8 +131,15 @@ echo "[terra] empacotando"
 ( cd "$BASE" && tar -czf "$NOME.tar.gz" "$NOME" )
 # PORTAO DA LIMPEZA (dono, 22/12/2026): mede o pacote EMPACOTADO, nao a pasta de staging — e' o
 # arquivo publicado que chega na casa do cliente. Log, banco, clipe ou segredo de ambiente = build PARA.
-PY=python3; command -v python3 >/dev/null 2>&1 || PY=python
-"$PY" - "$BASE/$NOME.tar.gz" <<'PY'
+# O `python3` desta maquina e' o atalho da Microsoft Store: existe no PATH e NAO roda (medido 22/12/2026,
+# o portao matava o build com rc=49) — por isso o teste aqui e' EXECUTAR, nao `command -v`.
+PY=""; for c in python python3 py; do if "$c" -c "import sys" >/dev/null 2>&1; then PY="$c"; break; fi; done
+[ -n "$PY" ] || { echo "FALHA: nenhum python funcional para medir a limpeza do pacote" >&2; exit 4; }
+# O python NATIVO nao entende o caminho do bash do Windows (`/c/...`): medido 22/12/2026
+# (FileNotFoundError no portao). `cygpath -w` traduz quando existe (git-bash/MSYS); no Linux, fica.
+ARQ="$BASE/$NOME.tar.gz"
+if command -v cygpath >/dev/null 2>&1; then ARQ="$(cygpath -w "$ARQ")"; fi
+"$PY" - "$ARQ" <<'PY'
 import sys, tarfile
 with tarfile.open(sys.argv[1]) as t:
     nomes = t.getnames()
