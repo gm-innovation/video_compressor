@@ -265,6 +265,9 @@
     <div class="bloco">
       <h2>Licença desta máquina <span id="selo-licenca" class="selo neutro">—</span></h2>
       <dl id="ficha-licenca"></dl>
+      <button id="btn-trocar-chave" style="margin-top:10px">Trocar chave</button>
+      <div class="assistente">A mesma chave vale no bordo e no terra. Trocar valida a nova
+      antes de substituir; se ela não valer, a atual continua funcionando.</div>
     </div>
 
     <div class="bloco">
@@ -441,6 +444,8 @@ async function carregar() {
     rec.textContent = 'Esta máquina ainda não foi ativada. A tela da chave abre sozinha no aplicativo — ' +
                       'digite a chave da embarcação e não precisa fazer mais nada.';
   }
+
+  $('btn-trocar-chave').onclick = () => { window.location.href = '/licenca?trocar=1'; };
 
   // ----- lado terra / token --------------------------------------------------------------------
   const terra = d.lado_terra || {};

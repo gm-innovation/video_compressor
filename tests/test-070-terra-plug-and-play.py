@@ -305,6 +305,102 @@ exigir(r3.returncode == 0 and "chave-curta-ok" in r3.stdout,
        + (r3.stderr[-400:] if r3.returncode else ""))
 
 
+# Correcao 22/12/2026: chave RECUPERAVEL, a MESMA no bordo e no terra (dono).
+codigo4 = (
+    "import os, sqlite3, licenca, terras, api\n"
+    "chave = licenca.gerar()\n"
+    "cifrada = licenca.cifrar_chave(chave)\n"
+    "assert cifrada and chave not in cifrada and licenca.decifrar_chave(cifrada) == chave\n"
+    "assert licenca.decifrar_chave(cifrada[:-2] + 'AA') == '', 'adulterada tem que falhar'\n"
+    "with api.conexao() as c:\n"
+    "    c.execute(\"CREATE TABLE IF NOT EXISTS clientes (id TEXT PRIMARY KEY, nome TEXT)\")\n"
+    "    c.execute(\"CREATE TABLE IF NOT EXISTS embarcacoes (id TEXT PRIMARY KEY, nome TEXT, cliente_id TEXT)\")\n"
+    "    c.execute(\"CREATE TABLE IF NOT EXISTS licencas (id TEXT PRIMARY KEY, chave TEXT, embarcacao_id TEXT, validade_tipo TEXT, validade_em TEXT, maquinas_max INTEGER, status TEXT, motivo TEXT, criada_em TEXT)\")\n"
+    "    c.execute(\"CREATE TABLE IF NOT EXISTS licenca_usos (licenca_id TEXT, maquina TEXT, primeiro_em TEXT, ultimo_em TEXT)\")\n"
+    "    c.execute(\"INSERT OR IGNORE INTO clientes (id,nome) VALUES ('cli','Cliente')\")\n"
+    "    c.execute(\"INSERT INTO embarcacoes (id,nome,cliente_id) VALUES ('emb','Notebook','cli')\")\n"
+    "    antiga = licenca.gerar()\n"
+    "    c.execute(\"INSERT INTO licencas (id,chave,embarcacao_id,validade_tipo,validade_em,maquinas_max,status,motivo,criada_em) VALUES ('lic-antiga',?,'emb','indeterminada','',1,'ativa','','2026-12-22')\", (antiga,))\n"
+    "    terras.garantir_schema(c)\n"
+    "    linha = c.execute(\"SELECT chave_cifrada FROM licencas WHERE id='lic-antiga'\").fetchone()\n"
+    "    assert licenca.decifrar_chave(linha[0]) == antiga, 'migracao: claro antigo vira cifrada recuperavel'\n"
+    "    so_hash = licenca.gerar()\n"
+    "    c.execute(\"INSERT INTO licencas (id,chave,chave_hash,chave_ultimos4,chave_cifrada,embarcacao_id,validade_tipo,validade_em,maquinas_max,status,motivo,criada_em) VALUES ('lic-hash',?,?,?,'','emb','indeterminada','',1,'ativa','','2026-12-22')\", (licenca.hash_chave(so_hash), licenca.hash_chave(so_hash), licenca.ultimos4(so_hash)))\n"
+    "    c.commit()\n"
+    "class Falso: pass\n"
+    "lista = api.Handler._licencas_do_painel(Falso())\n"
+    "por_id = {i['id']: i for i in lista}\n"
+    "assert por_id['lic-antiga']['chave'] == antiga and por_id['lic-antiga']['chave_recuperavel']\n"
+    "assert por_id['lic-hash']['chave'] == '' and not por_id['lic-hash']['chave_recuperavel']\n"
+    "assert 'chave_cifrada' not in por_id['lic-antiga'] and 'chave_hash' not in por_id['lic-antiga']\n"
+    "cod, corpo = api.licenca_do_terra({'chave': por_id['lic-antiga']['chave'], 'maquina': 'pc-bordo'})\n"
+    "assert cod == 200 and corpo['licenca']['embarcacao_id'] == 'emb', (cod, corpo)\n"
+    "print('chave-recuperavel-ok')\n"
+)
+pasta4 = pathlib.Path(LONGE) / "api4"
+pasta4.mkdir(exist_ok=True)
+env4 = dict(os.environ, LECSOR_BANCO=str(pasta4 / "pipeline.db"),
+            LECSOR_LICENCA=str(pasta4 / "licenca.json"), LECSOR_SEGREDO="segredo-de-teste-070")
+r4 = subprocess.run([sys.executable, "-c", codigo4], cwd=str(RAIZ / "ground"), env=env4,
+                    capture_output=True, text=True, timeout=120)
+exigir(r4.returncode == 0 and "chave-recuperavel-ok" in r4.stdout,
+       "chave recuperavel: mesma chave lida de volta pela API e ativa o bordo, "
+       "migracao do claro antigo, so-hash irrecuperavel sinalizado "
+       + (r4.stderr[-400:] if r4.returncode else ""))
+_admin = (RAIZ / "admin" / "admin.js").read_text(encoding="utf-8")
+exigir("antigo.textContent === texto" in _admin and "UMA única vez" in _admin
+       and "gere outra chave para ver uma nova" not in _admin,
+       "admin: recado deduplicado e mensagem unica do legado so-hash")
+
+
+# Correcao 22/12/2026: TROCAR CHAVE no bordo (dono: "depois que o bordo recebe a
+# chave, ele nao da opcao de inserir outra chave"). Valida antes, substitui so' com
+# ok, invalida mantem a antiga, gravacoes intactas, escrita atomica com .bak.
+codigo5 = (
+    "import json, os, pathlib, licenca\n"
+    "pasta = pathlib.Path(os.environ['LECSOR_LICENCA']).parent\n"
+    "grav = pasta / 'gravacoes'; grav.mkdir(exist_ok=True)\n"
+    "(grav / 'trecho.mp4').write_bytes(b'video-de-verdade')\n"
+    "antiga, nova = licenca.gerar(), licenca.gerar()\n"
+    "licenca.gravar({'chave': antiga, 'embarcacao_id': 'emb-a', 'terra_id': 'terra-a',"
+    " 'endereco': 'http://terra-a', 'terra_cache_endereco': 'http://terra-a'})\n"
+    "def recusa(chave): return {'ok': False, 'erro': 'chave nao encontrada'}\n"
+    "r = licenca.trocar_chave(nova, recusa)\n"
+    "assert not r['ok'] and r['mantida'] and licenca.ler()['chave'] == antiga, r\n"
+    "def aceita(chave):\n"
+    "    assert chave == nova\n"
+    "    return {'ok': True, 'licenca': {'id': 'lic-b', 'embarcacao_id': 'emb-b',"
+    " 'embarcacao_nome': 'Notebook', 'terra_id': 'terra-b', 'endereco': '',"
+    " 'diretorio': 'http://diretorio'}}\n"
+    "r = licenca.trocar_chave(nova, aceita)\n"
+    "assert r['ok'] and r['trocada'] and licenca.ler()['chave'] == nova, r\n"
+    "assert licenca.ler()['embarcacao_id'] == 'emb-b' and licenca.ler()['terra_id'] == 'terra-b'\n"
+    "assert 'terra_cache_endereco' not in licenca.ler(), 'cache do terra antigo limpo'\n"
+    "assert (grav / 'trecho.mp4').read_bytes() == b'video-de-verdade', 'gravacoes intactas'\n"
+    "bak = pathlib.Path(os.environ['LECSOR_LICENCA'] + '.bak')\n"
+    "assert json.loads(bak.read_text())['chave'] == antiga, '.bak guarda a anterior'\n"
+    "assert not pathlib.Path(os.environ['LECSOR_LICENCA'] + '.tmp').exists(), 'sem temporario'\n"
+    "pathlib.Path(os.environ['LECSOR_LICENCA']).write_bytes(bytes(483))\n"
+    "assert licenca.ler()['chave'] == antiga, 'arquivo zerado cai no .bak, nao desativa'\n"
+    "print('trocar-chave-ok')\n"
+)
+pasta5 = pathlib.Path(LONGE) / "troca5"
+pasta5.mkdir(exist_ok=True)
+env5 = dict(os.environ, LECSOR_LICENCA=str(pasta5 / "licenca.json"))
+r5 = subprocess.run([sys.executable, "-c", codigo5], cwd=str(RAIZ / "ground"), env=env5,
+                    capture_output=True, text=True, timeout=120)
+exigir(r5.returncode == 0 and "trocar-chave-ok" in r5.stdout,
+       "trocar chave: valida substitui e resolve nova identidade, invalida mantem antiga, "
+       "gravacoes intactas, escrita atomica com .bak e fallback do arquivo zerado "
+       + (r5.stderr[-400:] if r5.returncode else ""))
+_bordo = (RAIZ / "bordo" / "index.html").read_text(encoding="utf-8")
+_tela = (RAIZ / "licenca" / "index.html").read_text(encoding="utf-8")
+exigir("btn-trocar-chave" in _bordo and "Trocar chave" in _bordo
+       and "/api/licenca/trocar" in _tela and "cancelar-troca" in _tela
+       and "a chave atual continua valendo" in _tela,
+       "UI: botao Trocar chave no painel do bordo; tela valida antes, cancelar mantem tudo")
+
+
 print()
 if falhas:
     print(f"RESULTADO: {len(falhas)} falha(s)")

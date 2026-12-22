@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import hmac as _hmac
 import json
 import os
 import socket
@@ -91,6 +92,81 @@ def gerar() -> str:
 
     limpo = "".join(secrets.choice(ALFABETO) for _ in range(TAMANHO))
     return formatar(limpo)
+
+
+# --------------------------------------------------------------------------------------------------
+# Chave RECUPERAVEL cifrada (dono, 22/12/2026): "nao posso gerar outra chave, a chave do terra
+# deve ser a mesma no bordo". Hash sozinho torna a chave irrecuperavel e quebra a decisao de
+# 19/11 (admin ve e copia a chave inteira). A chave curta fica guardada CIFRADA no servidor
+# (coluna chave_cifrada) e o admin a revela quantas vezes precisar: e' a MESMA no bordo e no
+# terra. Gerar outra continua sendo ato explicito (reemitir).
+# Cifra: stdlib apenas (o Python embutido nao traz cryptography). Encrypt-then-MAC com fluxo
+# HMAC-SHA256 (contador) e tag HMAC; segredo do servidor em LECSOR_SEGREDO ou, sem ele, em
+# arquivo segredo.key ao lado do banco (0600), gerado na primeira vez. Quem tem o banco sem o
+# segredo nao le a chave; quem tem os dois e' o servidor.
+
+def _segredo() -> bytes:
+    do_ambiente = (os.environ.get("LECSOR_SEGREDO") or "").strip()
+    if do_ambiente:
+        return hashlib.sha256(("lecsor-segredo:" + do_ambiente).encode("utf-8")).digest()
+    arquivo = caminho().parent / "segredo.key"
+    try:
+        bruto = arquivo.read_bytes().strip()
+        if len(bruto) >= 32:
+            return hashlib.sha256(b"lecsor-segredo:" + bruto).digest()
+    except OSError:
+        pass
+    import secrets as _secrets
+    novo = _secrets.token_bytes(32)
+    arquivo.parent.mkdir(parents=True, exist_ok=True)
+    arquivo.write_bytes(novo)
+    try:
+        os.chmod(arquivo, 0o600)
+    except OSError:
+        pass
+    return hashlib.sha256(b"lecsor-segredo:" + novo).digest()
+
+
+def _fluxo(chave_mestra: bytes, nonce: bytes, tamanho: int) -> bytes:
+    saida, contador = b"", 0
+    while len(saida) < tamanho:
+        saida += _hmac.new(chave_mestra, b"fluxo:" + nonce + contador.to_bytes(4, "big"),
+                           hashlib.sha256).digest()
+        contador += 1
+    return saida[:tamanho]
+
+
+def cifrar_chave(chave: str) -> str:
+    """Chave curta cifrada para guardar no servidor (recuperavel pelo admin)."""
+    canonica = normalizar(chave)
+    if not canonica:
+        return ""
+    import secrets as _secrets
+    mestra, nonce = _segredo(), _secrets.token_bytes(16)
+    claro = canonica.encode("utf-8")
+    cifrado = bytes(a ^ b for a, b in zip(claro, _fluxo(mestra, nonce, len(claro))))
+    tag = _hmac.new(mestra, b"tag:" + nonce + cifrado, hashlib.sha256).digest()[:16]
+    return "v1." + base64.urlsafe_b64encode(nonce + tag + cifrado).decode("ascii")
+
+
+def decifrar_chave(cifrada: str) -> str:
+    """A MESMA chave de volta, ou "" se ausente/adulterada/segredo trocado."""
+    bruto = str(cifrada or "").strip()
+    if not bruto.startswith("v1."):
+        return ""
+    try:
+        dados = base64.urlsafe_b64decode(bruto[3:].encode("ascii"))
+    except Exception:  # noqa: BLE001
+        return ""
+    if len(dados) < 33:
+        return ""
+    nonce, tag, cifrado = dados[:16], dados[16:32], dados[32:]
+    mestra = _segredo()
+    esperado = _hmac.new(mestra, b"tag:" + nonce + cifrado, hashlib.sha256).digest()[:16]
+    if not _hmac.compare_digest(tag, esperado):
+        return ""
+    claro = bytes(a ^ b for a, b in zip(cifrado, _fluxo(mestra, nonce, len(cifrado))))
+    return normalizar(claro.decode("utf-8", "replace"))
 
 
 def pegada(chave: str) -> str:
@@ -211,13 +287,26 @@ def caminho() -> Path:
         return Path(__file__).resolve().parent.parent / "db" / "licenca.json"
 
 
-def ler() -> dict:
-    """O vinculo guardado nesta maquina (vazio quando o app ainda nao foi ativado)."""
-    caminho_arquivo = caminho()
+def _ler_arquivo(arquivo: Path) -> dict:
     try:
-        dados = json.loads(caminho_arquivo.read_text(encoding="utf-8"))
+        dados = json.loads(arquivo.read_text(encoding="utf-8"))
     except Exception:  # noqa: BLE001
         return {}
+    return dados if isinstance(dados, dict) else {}
+
+
+def ler() -> dict:
+    """O vinculo guardado nesta maquina (vazio quando o app ainda nao foi ativado).
+
+    Fallback (defeito 21/12/2026): licenca.json zerado/corrompido por queda de energia
+    nao desativa a maquina se o .bak da ultima escrita valida existir."""
+    caminho_arquivo = caminho()
+    dados = _ler_arquivo(caminho_arquivo)
+    if not dados or not (normalizar(dados.get("chave", ""))
+                         or ler_token(dados.get("chave", ""))):
+        reserva = _ler_arquivo(caminho_arquivo.with_suffix(".json.bak"))
+        if reserva:
+            dados = reserva
     if not isinstance(dados, dict):
         return {}
     do_token = ler_token(dados.get("chave", ""))
@@ -250,8 +339,56 @@ def gravar(dados: dict) -> dict:
     elif guardado.get("chave"):
         guardado["chave"] = normalizar(guardado["chave"])
     arquivo.parent.mkdir(parents=True, exist_ok=True)
-    arquivo.write_text(json.dumps(guardado, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    # Escrita ATOMICA + backup (defeito 21/12/2026: queda de energia zerou o arquivo):
+    # temporario no mesmo diretorio, fsync, .bak do anterior valido, rename atomico.
+    anterior = _ler_arquivo(arquivo)
+    if anterior and normalizar(anterior.get("chave", "")):
+        reserva = arquivo.with_suffix(".json.bak")
+        tmp_bak = arquivo.with_suffix(".json.bak.tmp")
+        tmp_bak.write_text(json.dumps(anterior, ensure_ascii=False, indent=2) + "\n",
+                           encoding="utf-8")
+        os.replace(tmp_bak, reserva)
+    temporario = arquivo.with_suffix(".json.tmp")
+    with open(temporario, "w", encoding="utf-8") as f:
+        f.write(json.dumps(guardado, ensure_ascii=False, indent=2) + "\n")
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(temporario, arquivo)
     return guardado
+
+
+def trocar_chave(chave_nova: str, ativar) -> dict:
+    """Troca a chave desta maquina SEM nunca ficar sem licenca (dono, 22/12/2026:
+    "depois que o bordo recebe a chave, ele nao da opcao de inserir outra chave").
+
+    Valida a nova PRIMEIRO (`ativar(chave) -> {"ok": bool, "licenca": {...}}`, a
+    ativacao no diretorio/terra). So' com ok substitui o vinculo, limpando cache de
+    endereco/identidade do terra antigo; gravacoes e config local nao sao tocadas.
+    Invalida ou sem rede: a licenca antiga continua valendo, intacta."""
+    canonica = normalizar(chave_nova)
+    if not canonica:
+        return {"ok": False, "erro": "chave incompleta", "mantida": bool(ler())}
+    atual = ler()
+    if atual.get("chave") == canonica:
+        return {"ok": True, "mesma": True, "licenca": resumo()}
+    resposta = ativar(canonica) or {}
+    if not resposta.get("ok"):
+        return {"ok": False, "mantida": bool(atual),
+                "sem_rede": bool(resposta.get("sem_rede")),
+                "erro": resposta.get("erro") or resposta.get("motivo")
+                        or "não foi possível validar a nova chave"}
+    lic = dict(resposta.get("licenca") or {})
+    gravar({"chave": canonica, "licenca_id": lic.get("id", ""),
+            "embarcacao_id": lic.get("embarcacao_id", ""),
+            "embarcacao_nome": lic.get("embarcacao_nome", ""),
+            "cliente_id": lic.get("cliente_id", ""), "cliente_nome": lic.get("cliente_nome", ""),
+            "validade_tipo": lic.get("validade_tipo", "indeterminada"),
+            "validade_em": lic.get("validade_em", ""), "status": lic.get("status", "ativa"),
+            "motivo": lic.get("motivo", ""), "maquina": maquina(),
+            "terra_id": lic.get("terra_id", ""), "diretorio": lic.get("diretorio", ""),
+            "endereco": lic.get("endereco", ""), "origem": "terra",
+            "ativada_em": _hoje(), "conferida_em": _hoje()})
+    return {"ok": True, "trocada": True, "licenca": resumo()}
 
 
 def apagar() -> bool:
