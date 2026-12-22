@@ -82,6 +82,9 @@
   const $ = (id) => document.getElementById(id);
   const aviso = $('aviso');
   let modoTroca = new URLSearchParams(location.search).get('trocar') === '1';
+  // 073 Bloco B: o painel DESTE papel vem do servidor (`/api/licenca` -> `painel`): `/admin` no lado
+  // terra, `/bordo` no PC de captura. A tela nao adivinha quem ela e'.
+  let painel = '/bordo';
   let atual = null;
 
   // Mesma normalização do servidor: maiúsculas, sem parecidas (O->0, I/L->1) e em 4 grupos.
@@ -121,6 +124,7 @@
       const j = await r.json();
       if (j.tem) {
         atual = j;
+        if (j.painel) painel = j.painel;      // 073 Bloco B: este papel tem o painel dele
         if (modoTroca) { abrirTroca(); return; }
         $('form').style.display = 'none';
         $('ativada').style.display = 'block';
@@ -189,7 +193,12 @@
     } catch (e) {
       // A varredura tambem roda sozinha, de tempo em tempo: nao travar a tela por causa disto.
     }
-    window.location.href = '/bordo';
+    try {                                   // 073 Bloco B: o painel deste papel sai do servidor
+      const r = await fetch('/api/licenca', { cache: 'no-store' });
+      const j = await r.json();
+      if (j && j.painel) painel = j.painel;
+    } catch (e) { /* sem resposta agora: cai no painel padrao do papel */ }
+    window.location.href = painel;
   }
 
   $('continuar').addEventListener('click', seguir);
@@ -210,7 +219,7 @@
     $('chave').focus();
   }
   $('trocar').addEventListener('click', abrirTroca);
-  $('cancelar-troca').addEventListener('click', () => { window.location.href = '/bordo'; });
+  $('cancelar-troca').addEventListener('click', () => { window.location.href = painel; });
 
   $('esquecer').addEventListener('click', async () => {
     if (!confirm('Apagar a licença desta máquina? A captura para até digitar outra chave.')) return;

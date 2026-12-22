@@ -354,6 +354,79 @@ def usuario_da_sessao(token: str | None) -> sqlite3.Row | None:
     return u
 
 
+# --------------------------------------------------------------------------------------------------
+# 073 Bloco B — o painel do TERRA nesta maquina (dono, 22/12/2026: *"ele deveria receber apenas a
+# chave da licenca"* e, na aprovacao do plano, *"/admin na propria maquina com sessao local
+# dispensada, nao /app. Login de acesso remoto inalterado"*).
+# --------------------------------------------------------------------------------------------------
+
+EMAIL_LOCAL_DO_TERRA = "local@esta-maquina"
+
+
+def sou_o_lado_terra() -> bool:
+    """Esta instalacao e' o LADO TERRA? (o papel do pacote — nao confundir com `LECSOR_TERRA_ID`,
+    que diz QUAL terra e' e existe tambem no bordo)."""
+    return (os.environ.get("LECSOR_PAPEL") or "").strip().lower() == "terra"
+
+
+def usuario_local_do_terra() -> dict | None:
+    """A sessao LOCAL do lado terra — criada na primeira abertura, para o pedido de LOOPBACK.
+
+    Sem ela o painel `/admin` desta maquina respondia 401 (`/api/embarcacoes`) e a tela pedia credencial
+    justamente onde o dono disse que NAO se digita nada. A senha nasce aleatoria e nao sai daqui: este
+    usuario NAO serve para entrar de outra maquina — a dispensa vale so' para 127.0.0.1/::1.
+    """
+    try:
+        with conexao() as c:
+            linha = c.execute("SELECT * FROM usuarios WHERE email=? AND ativo=1",
+                              (EMAIL_LOCAL_DO_TERRA,)).fetchone()
+            if linha:
+                return dict(linha)
+            c.execute("""INSERT INTO usuarios (id,email,nome,papel,cliente_id,senha_hash,salt,ativo)
+                         VALUES (?,?,?,?,?,?,?,1)""",
+                      ("local-" + secrets.token_hex(4), EMAIL_LOCAL_DO_TERRA,
+                       "Admin desta maquina (sessao local do lado terra)", "admin", None,
+                       hashlib.sha256(secrets.token_bytes(32)).hexdigest(), secrets.token_hex(16)))
+        auditar(None, "sessao_local_do_terra", EMAIL_LOCAL_DO_TERRA, "127.0.0.1")
+        with conexao() as c:
+            linha = c.execute("SELECT * FROM usuarios WHERE email=? AND ativo=1",
+                              (EMAIL_LOCAL_DO_TERRA,)).fetchone()
+        return dict(linha) if linha else None
+    except Exception as e:  # noqa: BLE001
+        print("[api] aviso: sessao local do terra:", type(e).__name__, e, flush=True)
+        return None
+
+
+def endereco_anunciavel() -> str:
+    """O endereco DESTE lado terra, montado do que a maquina sabe de si (073 Bloco B).
+
+    Ninguem digita endereco: vale `LECSOR_ENDERECO_PUBLICO` quando declarado e, na falta dele, o
+    endereco da interface de saida desta maquina com a porta da API. Sem conseguir medir, devolve ""
+    — e quem chama trata como PENDENTE (nunca inventa um endereco).
+    """
+    proprio = (os.environ.get("LECSOR_ENDERECO_PUBLICO") or "").strip().rstrip("/")
+    if proprio:
+        return proprio
+    try:
+        porta = int(os.environ.get("LECSOR_PORTA_API") or 8085)
+    except Exception:  # noqa: BLE001
+        porta = 8085
+    s = None
+    try:
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.connect(("8.8.8.8", 80))          # nao envia pacote: so' descobre a interface de saida
+        ip = s.getsockname()[0]
+    except Exception:  # noqa: BLE001
+        ip = ""
+    finally:
+        try:
+            if s is not None:
+                s.close()
+        except Exception:  # noqa: BLE001
+            pass
+    return f"http://{ip}:{porta}" if ip else ""
+
+
 # A IMAGEM DO PRODUTO (rodada 048, dono 10/12/2026: a foto da embarcacao e a logo da empresa). O tipo
 # sai da ASSINATURA do arquivo — o que o navegador diz no `Content-Type` nao vale nada (qualquer um
 # escreve "image/png" num .exe). Lista fechada: o resto e' recusado com a lista na mensagem.
@@ -4779,7 +4852,14 @@ class Handler(SimpleHTTPRequestHandler):
         if "Cookie" in self.headers:
             ck = SimpleCookie(self.headers["Cookie"])
             token = ck["sessao"].value if "sessao" in ck else None
-        return usuario_da_sessao(token)
+        u = usuario_da_sessao(token)
+        if u is None and self._local() and sou_o_lado_terra():
+            # 073 Bloco B (RN-07 — dono, 22/12/2026: "/admin na propria maquina com sessao local
+            # dispensada, nao /app. Login de acesso remoto inalterado"): o painel do TERRA abre nesta
+            # maquina sem pedir credencial para ativar. Vale SO' para o pedido de LOOPBACK desta
+            # instalacao; pedido de outra maquina continua exigindo login.
+            u = usuario_local_do_terra()
+        return u
 
     def _cors(self, rota: str) -> dict:
         """Cabecalhos de CORS SO' nas rotas de captura e SO' para as origens declaradas.
@@ -6517,7 +6597,7 @@ class Handler(SimpleHTTPRequestHandler):
                 if rota.endswith("/anunciar"):
                     r = terras_modulo.anunciar(c, d.get("terra_id", ""), d.get("credencial", ""),
                                                d.get("endereco", ""), bool(d.get("porta_liberada")),
-                                               em_iso())
+                                               em_iso(), d.get("chave", ""))
                 else:
                     chave = licenca_modulo.normalizar(d.get("chave", "")) or str(d.get("chave") or "")
                     r = terras_modulo.resolver(c, chave, em_iso())
@@ -8796,9 +8876,16 @@ class Handler(SimpleHTTPRequestHandler):
         self.wfile.write(corpo)
 
     def _estado_da_licenca(self) -> None:
-        """O que ESTA maquina tem guardado (a rota local `/api/licenca`)."""
-        return self._json(200, conferir_licenca_do_terra(self.client_address[0]),
-                          {"Cache-Control": "no-store"})
+        """O que ESTA maquina tem guardado (a rota local `/api/licenca`).
+
+        073 Bloco B: leva tambem `painel` — a tela da chave, depois de ativada, manda o tecnico para o
+        painel DESTE papel (`/admin` no lado terra, `/bordo` no PC de captura). O endereco sai daqui, do
+        servidor, para a tela nao ter de adivinhar quem ela e'.
+        """
+        corpo = conferir_licenca_do_terra(self.client_address[0])
+        if isinstance(corpo, dict):
+            corpo["painel"] = "/admin" if sou_o_lado_terra() else "/bordo"
+        return self._json(200, corpo, {"Cache-Control": "no-store"})
 
     # ---- PAINEL DO BORDO (dono, 23/11/2026) ------------------------------------------------------
     #
@@ -9169,6 +9256,59 @@ class Handler(SimpleHTTPRequestHandler):
             "configuracao": self._configuracao_do_bordo(),
         }
 
+    def _assentar_no_terra(self, chave: str, lic: dict) -> tuple[int, dict]:
+        """073 Bloco B — o fecho do papel TERRA: confere a identidade, GRAVA e ANUNCIA o endereco.
+
+        A chave tem de resolver a identidade DESTA instalacao: chave de outra identidade e' recusada
+        com erro claro e NADA e' gravado (o `licenca.json` atual fica intacto) — o isolamento da 070
+        continua inteiro. O endereco anunciado e' o que a MAQUINA mede de si (ninguem digita IP); sem
+        conseguir medir, o anuncio fica PENDENTE e EXPLICITO.
+        """
+        ja_sou = (os.environ.get("LECSOR_TERRA_ID") or "").strip() or \
+            str(licenca_modulo.ler().get("terra_id") or "").strip()
+        conf = licenca_modulo.conferir_terra_esperado(ja_sou, lic.get("terra_id", ""))
+        if not conf["ok"]:
+            auditar(None, "licenca_recusada_no_terra",
+                    f"identidade esperada {conf.get('esperado','')} x respondida "
+                    f"{conf.get('respondido','')} ({licenca_modulo.pegada(chave)})",
+                    self.client_address[0])
+            return 403, {"erro": "esta chave é de outra identidade: ela aponta para um terra "
+                                 "diferente desta máquina", "esperado": conf.get("esperado", ""),
+                         "respondido": conf.get("respondido", ""),
+                         "mantida": bool(licenca_modulo.ler())}
+        guardado = licenca_modulo.gravar({
+            "chave": chave, "licenca_id": lic.get("id", ""),
+            "embarcacao_id": lic.get("embarcacao_id", ""), "embarcacao_nome": lic.get("embarcacao_nome", ""),
+            "cliente_id": lic.get("cliente_id", ""), "cliente_nome": lic.get("cliente_nome", ""),
+            "validade_tipo": lic.get("validade_tipo", "indeterminada"),
+            "validade_em": lic.get("validade_em", ""), "status": lic.get("status", "ativa"),
+            "motivo": lic.get("motivo", ""), "maquina": licenca_modulo.maquina(),
+            "terra_id": lic.get("terra_id", ""), "diretorio": lic.get("diretorio", ""),
+            "endereco": lic.get("endereco", ""),
+            "ativada_em": em_iso(), "conferida_em": em_iso(), "origem": "terra"})
+        auditar(None, "licenca_guardada_no_terra",
+                f"{guardado.get('licenca_id','')} -> {guardado.get('embarcacao_id','')} "
+                f"({licenca_modulo.pegada(chave)})", self.client_address[0])
+        onde = endereco_anunciavel()
+        if not onde:
+            anuncio = {"ok": False, "pendente": True,
+                       "motivo": "não medi o endereço desta máquina; anúncio pendente"}
+        elif not self._base_do_lado_terra():
+            # esta maquina E' o diretorio: o anuncio e' local (nao ha o que pedir pela rede a si mesma)
+            with conexao() as c:
+                anuncio = terras_modulo.anunciar(c, guardado.get("terra_id", ""), "", onde,
+                                                 False, em_iso(), chave)
+        else:
+            anuncio = licenca_modulo.pedir_ao_terra("/api/diretorio/anunciar", {
+                "terra_id": guardado.get("terra_id", ""), "chave": chave, "endereco": onde})
+        auditar(None, "terra_anunciou_endereco" if anuncio.get("ok") else "terra_anuncio_pendente",
+                f"{guardado.get('terra_id','')} {onde or '(sem endereço)'} "
+                f"{anuncio.get('erro') or anuncio.get('motivo') or ''}", self.client_address[0])
+        return 200, {"ok": True, "guardado": True, "licenca": licenca_modulo.resumo(),
+                     "anuncio": {"ok": bool(anuncio.get("ok")), "pendente": bool(anuncio.get("pendente")),
+                                 "endereco": (anuncio.get("terra") or {}).get("endereco", ""),
+                                 "motivo": anuncio.get("erro") or anuncio.get("motivo") or ""}}
+
     def _licenca_atender(self, contar: bool) -> None:
         """Ativar (`contar=True`) ou revalidar (`contar=False`) — a MESMA rota, dois papeis.
 
@@ -9182,11 +9322,22 @@ class Handler(SimpleHTTPRequestHandler):
                                     "dica": "são 16 caracteres em 4 grupos — confira se copiou tudo"})
         if not self._base_do_lado_terra():
             codigo, corpo = licenca_do_terra({"chave": chave, "maquina": d.get("maquina")}, contar=contar)
-            if corpo.get("ok"):
-                lic = corpo.get("licenca") or {}
-                auditar(None, "licenca_ativada" if contar else "licenca_conferida",
-                        f"{lic.get('id','')} -> {lic.get('embarcacao_id','')} "
-                        f"({licenca_modulo.pegada(chave)})", self.client_address[0])
+            if not corpo.get("ok"):
+                # chave invalida/inexistente: recusa com o erro de quem validou e NADA e' gravado (o
+                # `licenca.json` desta maquina fica como estava) — e a recusa vai para a auditoria.
+                if contar:
+                    auditar(None, "licenca_recusada_no_terra",
+                            f"{corpo.get('erro') or corpo.get('motivo') or 'recusada'} "
+                            f"({licenca_modulo.pegada(chave)})", self.client_address[0])
+                return self._json(codigo, corpo)
+            lic = dict(corpo.get("licenca") or {})
+            auditar(None, "licenca_ativada" if contar else "licenca_conferida",
+                    f"{lic.get('id','')} -> {lic.get('embarcacao_id','')} "
+                    f"({licenca_modulo.pegada(chave)})", self.client_address[0])
+            if contar and sou_o_lado_terra():
+                # 073 Bloco B: no LADO TERRA a ativacao tambem ASSENTA a identidade nesta maquina e
+                # anuncia o proprio endereco — sem isto a chave era aceita e nada ficava guardado.
+                return self._json(*self._assentar_no_terra(chave, lic))
             return self._json(codigo, corpo)
         r = licenca_modulo.pedir_ao_terra("/api/licenca/ativar" if contar else "/api/licenca/validar",
                                           {"chave": chave, "maquina": licenca_modulo.maquina()})
@@ -9201,6 +9352,9 @@ class Handler(SimpleHTTPRequestHandler):
                                     "motivo": r.get("motivo") or r.get("erro") or "não conferi agora",
                                     "licenca": licenca_modulo.resumo(), "guardado": bool(licenca_modulo.ler())})
         lic = dict(nova or {})
+        if sou_o_lado_terra():
+            # O TERRA (073): mesmo fecho do caminho local — identidade conferida, gravada e anunciada.
+            return self._json(*self._assentar_no_terra(chave, lic))
         guardado = licenca_modulo.gravar({
             "chave": chave, "licenca_id": lic.get("id", ""),
             "embarcacao_id": lic.get("embarcacao_id", ""), "embarcacao_nome": lic.get("embarcacao_nome", ""),
@@ -9231,11 +9385,37 @@ class Handler(SimpleHTTPRequestHandler):
             if not self._base_do_lado_terra():
                 _cod, corpo = licenca_do_terra(
                     {"chave": nova, "maquina": licenca_modulo.maquina()}, contar=True)
+                if corpo.get("ok") and sou_o_lado_terra():
+                    # 073 Bloco B: no TERRA a chave nova so' vale se resolver a identidade DESTA
+                    # maquina. Chave de outra identidade e' recusada AQUI, antes de qualquer troca:
+                    # a licenca atual fica intacta (aceite C5).
+                    ja_sou = (os.environ.get("LECSOR_TERRA_ID") or "").strip() or \
+                        str(licenca_modulo.ler().get("terra_id") or "").strip()
+                    conf = licenca_modulo.conferir_terra_esperado(
+                        ja_sou, (corpo.get("licenca") or {}).get("terra_id", ""))
+                    if not conf["ok"]:
+                        return {"ok": False, "mantida": True,
+                                "erro": "esta chave é de outra identidade: ela aponta para um terra "
+                                        "diferente desta máquina", "esperado": conf.get("esperado", ""),
+                                "respondido": conf.get("respondido", "")}
                 return corpo
             return licenca_modulo.pedir_ao_terra(
                 "/api/licenca/ativar", {"chave": nova, "maquina": licenca_modulo.maquina()})
         r = licenca_modulo.trocar_chave(chave, ativar)
         if r.get("ok"):
+            if sou_o_lado_terra() and not r.get("mesma"):
+                # a identidade nova e' esta mesma: o terra reanuncia o proprio endereco com a chave nova.
+                onde = endereco_anunciavel()
+                if onde:
+                    if not self._base_do_lado_terra():
+                        with conexao() as c:
+                            r["anuncio"] = terras_modulo.anunciar(
+                                c, (r.get("licenca") or {}).get("terra_id", ""), "", onde, False,
+                                em_iso(), chave)
+                    else:
+                        r["anuncio"] = licenca_modulo.pedir_ao_terra("/api/diretorio/anunciar", {
+                            "terra_id": (r.get("licenca") or {}).get("terra_id", ""),
+                            "chave": chave, "endereco": onde})
             auditar(u, "licenca_trocada_no_bordo",
                     f"{(r.get('licenca') or {}).get('embarcacao_id','')} "
                     f"({licenca_modulo.pegada(chave)})", self.client_address[0])

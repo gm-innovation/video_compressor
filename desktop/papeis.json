@@ -14,9 +14,10 @@
     "base": "http://187.127.60.250:8085",
     "destinoSrt": "",
     "servidorLocal": {
-      "ligado": false,
+      "ligado": true,
       "portaApi": 8765
     },
+    "precisaDeLicenca": true,
     "abrirComWindows": false
   },
   "bancada": {

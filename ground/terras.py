@@ -270,14 +270,28 @@ def terra_para_url_legada(c: sqlite3.Connection, url: str, nome_sugerido: str = 
 
 
 def anunciar(c: sqlite3.Connection, terra_id: str, credencial: str, endereco: str,
-             porta_liberada: bool = False, em: str = "") -> dict:
+             porta_liberada: bool = False, em: str = "", chave: str = "") -> dict:
     """T010: o terra fisico se anuncia ao ligar. Autenticado pela credencial dele;
-    credencial errada nao revela nem altera nada."""
+    credencial errada nao revela nem altera nada.
+
+    073 (Bloco B): o app do lado terra recebe SO' a chave da licenca — nao ha credencial digitada.
+    Por isso a CHAVE da licenca vale como prova do PROPRIO terra que ela resolve: a chave so' consegue
+    anunciar o terra amarrado a embarcacao dela (`terra_da_embarcacao`), nunca outro.
+    """
     garantir_schema(c)
     linha = c.execute("SELECT * FROM terras WHERE id=?", (str(terra_id or "").strip(),)).fetchone()
-    if not linha or not secrets.compare_digest(
-            str(linha["credencial_hash"] or ""), _hash_credencial(credencial)):
-        registrar_evento(c, "anuncio_recusado", str(terra_id or ""), "", "credencial invalida", em)
+    autoriza = bool(linha) and bool(credencial) and secrets.compare_digest(
+        str(linha["credencial_hash"] or ""), _hash_credencial(credencial))
+    if not autoriza and linha and str(chave or "").strip():
+        import licenca as _licenca
+        bruto = _licenca.normalizar(chave) or str(chave or "").strip()
+        lic = c.execute("SELECT embarcacao_id FROM licencas WHERE chave_hash=? OR (chave<>'' AND chave=?)",
+                        (hashlib.sha256(bruto.encode("utf-8")).hexdigest(), bruto)).fetchone()
+        if lic:
+            terra_da_emb = terra_da_embarcacao(c, lic[0])
+            autoriza = bool(terra_da_emb and str(terra_da_emb.get("id") or "") == str(linha["id"]))
+    if not autoriza:
+        registrar_evento(c, "anuncio_recusado", str(terra_id or ""), "", "credencial/chave invalida", em)
         return {"ok": False, "erro": "credencial do terra inválida"}
     endereco = str(endereco or "").strip().rstrip("/")
     if not endereco or not endereco_valido(endereco):

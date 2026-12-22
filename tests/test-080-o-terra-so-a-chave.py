@@ -99,8 +99,9 @@ ok("LECSOR_TERRA_ID" in API, "o api.py conhece a identidade do terra (LECSOR_TER
 trecho = re.search(r"def _licenca_atender\(.*?\n(?:.*?\n){0,40}", API, re.S)
 corpo = trecho.group(0) if trecho else ""
 print(f"  ...  _licenca_atender chama o lado terra: {'pedir_ao_terra' in corpo}")
-ok(re.search(r"_licenca_atender[\s\S]{0,2500}LECSOR_TERRA_ID", API) is not None,
-   "existe caminho NATIVO de ativacao no papel terra (nao so' encaminhar para o lado terra)")
+ok(re.search(r"_assentar_no_terra[\s\S]{0,4000}LECSOR_TERRA_ID", API) is not None
+   and re.search(r"_licenca_atender[\s\S]{0,7000}sou_o_lado_terra\(\)", API) is not None,
+   "o fecho do papel terra (`_assentar_no_terra`, chamado por `_licenca_atender`) confere a identidade DESTA maquina (LECSOR_TERRA_ID) antes de gravar")
 ok("conferir_terra_esperado" in API, "a identidade esperada pela chave e' conferida antes de gravar")
 ok(bool(re.search(r"anunciar\(", API)), "o terra anuncia o proprio endereco (terras.anunciar)")
 

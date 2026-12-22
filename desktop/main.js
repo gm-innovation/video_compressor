@@ -164,7 +164,7 @@ const SUPERFICIES = {
   // (`TypeError: Cannot read properties of undefined (reading 'titulo')`) — medido em 22/12/2026 rodando o
   // `LECSOR-Terra-0.79.0-x64.exe` (dono: "nao esta abrindo o app terra"). O mesmo defeito existia no
   // instalador antigo do terra (0.2.8), que tambem nasceu com superficie `terra`.
-  terra: { titulo: 'LECSOR — Terra', rota: '/entrada', particao: 'persist:lecsor', permitirSessao: true },
+  terra: { titulo: 'LECSOR — Terra', rota: '/licenca', particao: 'persist:lecsor', permitirSessao: true },
   // PAINEL DO BORDO (dono, 23/11/2026): a tela do PC DE CAPTURA. Servida pelo PROPRIO bordo
   // (`/bordo`), SEM LOGIN, e ela so' informa (licenca, token, lado terra, agente, varredura, saude).
   // "no pc de captura ninguém precisa abrir nada, tudo deve ser feito no admin e cliente, o app de
@@ -216,6 +216,18 @@ async function definirEnderecoDaEntrada() {
     // "ja' foi ativada com a chave?" — a resposta decide a ENTRADA (tela da chave x login)
     const lic = await buscarJson(local + '/api/licenca', 2500);
     precisaDeLicenca = !!(lic.status === 200 && lic.json && lic.json.tem === false);
+  } else if (config.precisaDeLicenca && config.servidorLocal && config.servidorLocal.ligado) {
+    // O TERRA (073, Bloco B): a entrada desta instalacao e' a TELA DA CHAVE ate' a maquina ser
+    // ativada, e o PAINEL `/admin` depois — as duas servidas por ESTE servidor local. O servidor leva
+    // alguns segundos para subir (python + banco): espera, como o caminho da captura. Sem resposta nao
+    // trava a abertura (o dono: "mantém tudo normalmente") — mantem o que ja' tem.
+    let licencaTem = null;
+    for (let i = 0; i < 6 && licencaTem === null; i++) {
+      const lic = await buscarJson(local + '/api/licenca', 2500);
+      if (lic.status === 200 && lic.json) licencaTem = lic.json.tem !== false;
+      else await new Promise((r) => setTimeout(r, 1500));
+    }
+    precisaDeLicenca = licencaTem === false;
   }
   enderecoEntrada = enderecoDaEntrada(config, { temUsuarios, ladoTerraResponde });
   return enderecoEntrada;
@@ -225,7 +237,9 @@ async function definirEnderecoDaEntrada() {
 // estouram com "Failed to fetch" (era o "nao esta' reconhecendo cameras", dono, 18/11/2026). Espera o
 // servidor local responder; se nao responder, as telas abrem e a propria tela diz o motivo.
 async function esperarServidorLocal(tentativas = 12, intervaloMs = 1000) {
-  if (!(config.capturaLocal && config.servidorLocal && config.servidorLocal.ligado)) { baseLocalDaCaptura = ''; return null; }
+  // 073 Bloco B: o TERRA tambem espera o servidor DESTA maquina — e' ele que serve a tela da chave e
+  // o painel `/admin` (o papel liga `servidorLocal` e declara `precisaDeLicenca`).
+  if (!((config.capturaLocal || config.precisaDeLicenca) && config.servidorLocal && config.servidorLocal.ligado)) { baseLocalDaCaptura = ''; return null; }
   const local = 'http://127.0.0.1:' + ((config.servidorLocal || {}).portaApi || 8765);
   for (let i = 0; i < tentativas; i++) {
     const s = await buscarJson(local + '/api/saude', 2000);
@@ -268,6 +282,12 @@ function urlDe(nome) {
   // admin/cliente sao do lado terra, no navegador — nunca nesta maquina.
   if (nome === 'entrada' && baseLocalDaCaptura && ehMaquinaDeCaptura()) {
     return baseLocalDaCaptura.replace(/\/$/, '') + '/bordo';
+  }
+  // O TERRA (073, Bloco B — RN-07): ativado, a entrada e' o PAINEL DO TERRA desta maquina (`/admin`,
+  // com a sessao local dispensada pelo proprio servidor — dono, 22/12/2026: "/admin na propria maquina
+  // com sessao local dispensada, nao /app"). Nunca o login da VPS: o app do terra nao pede credencial.
+  if (nome === 'entrada' && config.precisaDeLicenca && baseLocalDaCaptura) {
+    return baseLocalDaCaptura.replace(/\/$/, '') + '/admin';
   }
   return raiz.replace(/\/$/, '') + SUPERFICIES[nome].rota;
 }

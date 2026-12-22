@@ -46,7 +46,13 @@ function resolver(PADRAO, PAPEIS, PAPEL, doUsuario) {
     // ja deve ter por padrao todas as autorizacoes" / "precisa ser plug & play"). O papel `unico`
     // nasce com `capturaLocal` ligado: quem instala no PC de captura ja captura, sem passar por menu
     // — e nesse modo a base NUNCA vira loopback (regra 5), entao o login continua o do lado terra.
-    capturaLocal: !!(papel.capturaLocal === true || PADRAO.capturaLocal === true)
+    capturaLocal: !!(papel.capturaLocal === true || PADRAO.capturaLocal === true),
+    // 7b) O TERRA (073, Bloco B): o lado terra recem-instalado pede SO' a chave da licenca — nenhum
+    // e-mail, senha ou endereco IP. O papel declara `precisaDeLicenca` e o app (a) sobe o servidor local
+    // (e' ele que serve a tela da chave e o painel `/admin` desta maquina), (b) NAO troca a base pelo
+    // loopback (quem valida a chave e' o lado terra) e (c) abre `/licenca` antes de ativado e `/admin`
+    // depois. Sem isto `main.js` mandava o terra para o login da VPS e o menu pedia o endereco IP.
+    precisaDeLicenca: !!(papel.precisaDeLicenca === true || PADRAO.precisaDeLicenca === true)
   };
   const herdado = !!doUsuario && doUsuario.papel !== PAPEL && !doUsuario.ajuste_manual;
   if (herdado) {
@@ -75,6 +81,13 @@ function resolver(PADRAO, PAPEIS, PAPEL, doUsuario) {
     // Windows está mesmo abrindo ele. `corrigido`: um arquivo torto de instalação antiga também é conserto.
     if (config.abrirComWindows !== true) { config.abrirComWindows = true; corrigido = true; }
   }
+  if (papel.precisaDeLicenca === true) {
+    // O papel do TERRA manda: config velha gravada na maquina nao pode desfazer que ESTA instalacao
+    // pede a chave da licenca na primeira abertura (mesmo desenho do item 8 para a captura).
+    if (config.precisaDeLicenca !== true) { config.precisaDeLicenca = true; corrigido = true; }
+    // A tela da chave e o painel desta maquina sao servidos por ESTE servidor local: ele sobe junto.
+    if (!config.servidorLocal.ligado) { config.servidorLocal.ligado = true; corrigido = true; }
+  }
   if (config.servidorLocal.ligado) {
     // Servidor local LIGADO nesta maquina: o aplicativo fala com ELE. É o servidor que conhece as
     // câmeras ligadas aqui, e é quem empacota e repassa o fluxo para o lado terra. Sem isto, ligar o
@@ -85,7 +98,7 @@ function resolver(PADRAO, PAPEIS, PAPEL, doUsuario) {
     // não sobe para o lado terra — era o "(nada - so esta maquina)" depois de ligar o servidor.
     const destinoProprio = !!doUsuario && Object.prototype.hasOwnProperty.call(doUsuario, 'destinoSrt');
     if (!destinoProprio && !config.destinoSrt) config.destinoSrt = fabrica.destinoSrt || PADRAO.destinoSrt || '';
-    if (config.capturaLocal) {
+    if (config.capturaLocal || config.precisaDeLicenca) {
       // Servidor local para a CAPTURA, telas no lado que já estava configurado (item 5 acima).
       if (ehLoopback(config.base)) { config.base = fabrica.base; corrigido = true; }
     } else if (config.base !== local) {
@@ -111,6 +124,10 @@ function enderecoDaEntrada(config, medido) {
   const m = medido || {};
   const cfg = config || {};
   const local = `http://127.0.0.1:${(cfg.servidorLocal || {}).portaApi || 8765}`;
+  // O TERRA (073, Bloco B) abre as telas DELE: a tela da chave antes de ativado e o painel `/admin`
+  // depois — as duas servidas por este servidor local (dono, 22/12/2026: "/admin na propria maquina
+  // com sessao local dispensada"). O lado terra continua sendo quem valida a chave.
+  if (cfg.precisaDeLicenca) return local;
   if (!(cfg.capturaLocal && cfg.servidorLocal && cfg.servidorLocal.ligado)) return cfg.base;
   if (m.temUsuarios === true) return local;
   if (m.ladoTerraResponde === true) return cfg.base;

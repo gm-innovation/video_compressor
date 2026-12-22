@@ -105,6 +105,13 @@ function amb(env, config, python) {
   const base = String(((config || {}).base) || '').trim();
   if (base) saida.LECSOR_LADO_TERRA_API = base;
   else delete saida.LECSOR_LADO_TERRA_API;
+  // O PAPEL desta instalacao vai para o servidor local (073, Bloco B): e' com ele que o LADO TERRA se
+  // reconhece (`sou_o_lado_terra()` em `ground/api.py`), dispensa a sessao SO' para o pedido de
+  // loopback da propria maquina e anuncia o proprio endereco com a chave. Sem ele, o painel `/admin`
+  // desta maquina respondia 401 e o app do terra ficava pedindo e-mail e senha.
+  const papel = String(((config || {}).papel) || '').trim();
+  if (papel) saida.LECSOR_PAPEL = papel;
+  else delete saida.LECSOR_PAPEL;
   // A MAQUINA DE CAPTURA SE DECLARA (dono, 23/11/2026): "no pc de captura ninguém precisa abrir nada
   // ... o app de captura deve ser autônomo". E' este aviso que autoriza o servidor desta maquina a
   // varrer as cameras (POST /api/varredura) e a pedir a varredura SO' pelo loopback, SEM sessao de
