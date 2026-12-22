@@ -287,13 +287,26 @@ def caminho() -> Path:
         return Path(__file__).resolve().parent.parent / "db" / "licenca.json"
 
 
-def ler() -> dict:
-    """O vinculo guardado nesta maquina (vazio quando o app ainda nao foi ativado)."""
-    caminho_arquivo = caminho()
+def _ler_arquivo(arquivo: Path) -> dict:
     try:
-        dados = json.loads(caminho_arquivo.read_text(encoding="utf-8"))
+        dados = json.loads(arquivo.read_text(encoding="utf-8"))
     except Exception:  # noqa: BLE001
         return {}
+    return dados if isinstance(dados, dict) else {}
+
+
+def ler() -> dict:
+    """O vinculo guardado nesta maquina (vazio quando o app ainda nao foi ativado).
+
+    Fallback (defeito 21/12/2026): licenca.json zerado/corrompido por queda de energia
+    nao desativa a maquina se o .bak da ultima escrita valida existir."""
+    caminho_arquivo = caminho()
+    dados = _ler_arquivo(caminho_arquivo)
+    if not dados or not (normalizar(dados.get("chave", ""))
+                         or ler_token(dados.get("chave", ""))):
+        reserva = _ler_arquivo(caminho_arquivo.with_suffix(".json.bak"))
+        if reserva:
+            dados = reserva
     if not isinstance(dados, dict):
         return {}
     do_token = ler_token(dados.get("chave", ""))
@@ -326,8 +339,56 @@ def gravar(dados: dict) -> dict:
     elif guardado.get("chave"):
         guardado["chave"] = normalizar(guardado["chave"])
     arquivo.parent.mkdir(parents=True, exist_ok=True)
-    arquivo.write_text(json.dumps(guardado, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    # Escrita ATOMICA + backup (defeito 21/12/2026: queda de energia zerou o arquivo):
+    # temporario no mesmo diretorio, fsync, .bak do anterior valido, rename atomico.
+    anterior = _ler_arquivo(arquivo)
+    if anterior and normalizar(anterior.get("chave", "")):
+        reserva = arquivo.with_suffix(".json.bak")
+        tmp_bak = arquivo.with_suffix(".json.bak.tmp")
+        tmp_bak.write_text(json.dumps(anterior, ensure_ascii=False, indent=2) + "\n",
+                           encoding="utf-8")
+        os.replace(tmp_bak, reserva)
+    temporario = arquivo.with_suffix(".json.tmp")
+    with open(temporario, "w", encoding="utf-8") as f:
+        f.write(json.dumps(guardado, ensure_ascii=False, indent=2) + "\n")
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(temporario, arquivo)
     return guardado
+
+
+def trocar_chave(chave_nova: str, ativar) -> dict:
+    """Troca a chave desta maquina SEM nunca ficar sem licenca (dono, 22/12/2026:
+    "depois que o bordo recebe a chave, ele nao da opcao de inserir outra chave").
+
+    Valida a nova PRIMEIRO (`ativar(chave) -> {"ok": bool, "licenca": {...}}`, a
+    ativacao no diretorio/terra). So' com ok substitui o vinculo, limpando cache de
+    endereco/identidade do terra antigo; gravacoes e config local nao sao tocadas.
+    Invalida ou sem rede: a licenca antiga continua valendo, intacta."""
+    canonica = normalizar(chave_nova)
+    if not canonica:
+        return {"ok": False, "erro": "chave incompleta", "mantida": bool(ler())}
+    atual = ler()
+    if atual.get("chave") == canonica:
+        return {"ok": True, "mesma": True, "licenca": resumo()}
+    resposta = ativar(canonica) or {}
+    if not resposta.get("ok"):
+        return {"ok": False, "mantida": bool(atual),
+                "sem_rede": bool(resposta.get("sem_rede")),
+                "erro": resposta.get("erro") or resposta.get("motivo")
+                        or "não foi possível validar a nova chave"}
+    lic = dict(resposta.get("licenca") or {})
+    gravar({"chave": canonica, "licenca_id": lic.get("id", ""),
+            "embarcacao_id": lic.get("embarcacao_id", ""),
+            "embarcacao_nome": lic.get("embarcacao_nome", ""),
+            "cliente_id": lic.get("cliente_id", ""), "cliente_nome": lic.get("cliente_nome", ""),
+            "validade_tipo": lic.get("validade_tipo", "indeterminada"),
+            "validade_em": lic.get("validade_em", ""), "status": lic.get("status", "ativa"),
+            "motivo": lic.get("motivo", ""), "maquina": maquina(),
+            "terra_id": lic.get("terra_id", ""), "diretorio": lic.get("diretorio", ""),
+            "endereco": lic.get("endereco", ""), "origem": "terra",
+            "ativada_em": _hoje(), "conferida_em": _hoje()})
+    return {"ok": True, "trocada": True, "licenca": resumo()}
 
 
 def apagar() -> bool:

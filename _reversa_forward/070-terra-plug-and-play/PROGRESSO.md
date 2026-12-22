@@ -119,3 +119,27 @@ Hash sozinho quebrava a decisao de 19/11 (admin ve e copia a chave inteira).
 - Admin: `mostrarRecado` deduplica recado identico (nao empilha a cada clique).
 - Testes: 070 com 35 checagens verdes (mesma chave lida de volta e ativando o bordo,
   migracao, so-hash sinalizado, dedupe); licenca-de-ativacao e licenca-do-bordo verdes.
+
+## Correcao 22/12/2026 (2): Trocar chave no bordo
+
+Defeito visto pelo dono: depois que o bordo recebe a chave, nao havia opcao visivel
+de inserir outra (so menu escondido e um "trocar" destrutivo que apagava a licenca
+antes de validar a nova: chave errada ou sem rede deixava a maquina sem licenca).
+
+- Painel do bordo (`bordo/index.html`), bloco "Licenca desta maquina": embarcação,
+  chave ····-ultimos4 e botao **Trocar chave** -> `/licenca?trocar=1`.
+- Tela da chave: modo troca mostra identidade atual, aviso (desconecta do terra
+  atual e reativa; gravacoes ficam), Cancelar mantem tudo. "Apagar licenca" virou
+  acao separada e explicita.
+- `POST /api/licenca/trocar` (admin ou maquina local, auditada): valida a nova no
+  diretorio/terra ANTES (`licenca.trocar_chave`); so com ok substitui, limpando
+  cache de endereco/identidade do terra antigo e re-resolvendo pela nova identidade.
+  Invalida/sem rede: antiga intacta, erro na tela, auditoria `licenca_troca_recusada`.
+- Escrita do `licenca.json` atomica (temporario + fsync + rename) com `.bak` da
+  anterior valida e fallback de leitura: fecha o defeito do arquivo zerado por
+  queda de energia (21/12/2026).
+- Terra: nao digita chave de embarcacao; identidade e `LECSOR_TERRA_ID` + credencial
+  de anuncio no diretorio, e o admin reemite a chave da embarcacao quando precisa.
+  Nada one-shot a corrigir la; a MESMA chave digitada no bordo e a que o admin mostra.
+- Testes: 070 verde com troca valida/invalida, gravacoes intactas, atomica/.bak/
+  fallback e UI; licenca-do-bordo e licenca-de-ativacao verdes.

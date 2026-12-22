@@ -353,6 +353,54 @@ exigir("antigo.textContent === texto" in _admin and "UMA única vez" in _admin
        "admin: recado deduplicado e mensagem unica do legado so-hash")
 
 
+# Correcao 22/12/2026: TROCAR CHAVE no bordo (dono: "depois que o bordo recebe a
+# chave, ele nao da opcao de inserir outra chave"). Valida antes, substitui so' com
+# ok, invalida mantem a antiga, gravacoes intactas, escrita atomica com .bak.
+codigo5 = (
+    "import json, os, pathlib, licenca\n"
+    "pasta = pathlib.Path(os.environ['LECSOR_LICENCA']).parent\n"
+    "grav = pasta / 'gravacoes'; grav.mkdir(exist_ok=True)\n"
+    "(grav / 'trecho.mp4').write_bytes(b'video-de-verdade')\n"
+    "antiga, nova = licenca.gerar(), licenca.gerar()\n"
+    "licenca.gravar({'chave': antiga, 'embarcacao_id': 'emb-a', 'terra_id': 'terra-a',"
+    " 'endereco': 'http://terra-a', 'terra_cache_endereco': 'http://terra-a'})\n"
+    "def recusa(chave): return {'ok': False, 'erro': 'chave nao encontrada'}\n"
+    "r = licenca.trocar_chave(nova, recusa)\n"
+    "assert not r['ok'] and r['mantida'] and licenca.ler()['chave'] == antiga, r\n"
+    "def aceita(chave):\n"
+    "    assert chave == nova\n"
+    "    return {'ok': True, 'licenca': {'id': 'lic-b', 'embarcacao_id': 'emb-b',"
+    " 'embarcacao_nome': 'Notebook', 'terra_id': 'terra-b', 'endereco': '',"
+    " 'diretorio': 'http://diretorio'}}\n"
+    "r = licenca.trocar_chave(nova, aceita)\n"
+    "assert r['ok'] and r['trocada'] and licenca.ler()['chave'] == nova, r\n"
+    "assert licenca.ler()['embarcacao_id'] == 'emb-b' and licenca.ler()['terra_id'] == 'terra-b'\n"
+    "assert 'terra_cache_endereco' not in licenca.ler(), 'cache do terra antigo limpo'\n"
+    "assert (grav / 'trecho.mp4').read_bytes() == b'video-de-verdade', 'gravacoes intactas'\n"
+    "bak = pathlib.Path(os.environ['LECSOR_LICENCA'] + '.bak')\n"
+    "assert json.loads(bak.read_text())['chave'] == antiga, '.bak guarda a anterior'\n"
+    "assert not pathlib.Path(os.environ['LECSOR_LICENCA'] + '.tmp').exists(), 'sem temporario'\n"
+    "pathlib.Path(os.environ['LECSOR_LICENCA']).write_bytes(bytes(483))\n"
+    "assert licenca.ler()['chave'] == antiga, 'arquivo zerado cai no .bak, nao desativa'\n"
+    "print('trocar-chave-ok')\n"
+)
+pasta5 = pathlib.Path(LONGE) / "troca5"
+pasta5.mkdir(exist_ok=True)
+env5 = dict(os.environ, LECSOR_LICENCA=str(pasta5 / "licenca.json"))
+r5 = subprocess.run([sys.executable, "-c", codigo5], cwd=str(RAIZ / "ground"), env=env5,
+                    capture_output=True, text=True, timeout=120)
+exigir(r5.returncode == 0 and "trocar-chave-ok" in r5.stdout,
+       "trocar chave: valida substitui e resolve nova identidade, invalida mantem antiga, "
+       "gravacoes intactas, escrita atomica com .bak e fallback do arquivo zerado "
+       + (r5.stderr[-400:] if r5.returncode else ""))
+_bordo = (RAIZ / "bordo" / "index.html").read_text(encoding="utf-8")
+_tela = (RAIZ / "licenca" / "index.html").read_text(encoding="utf-8")
+exigir("btn-trocar-chave" in _bordo and "Trocar chave" in _bordo
+       and "/api/licenca/trocar" in _tela and "cancelar-troca" in _tela
+       and "a chave atual continua valendo" in _tela,
+       "UI: botao Trocar chave no painel do bordo; tela valida antes, cancelar mantem tudo")
+
+
 print()
 if falhas:
     print(f"RESULTADO: {len(falhas)} falha(s)")

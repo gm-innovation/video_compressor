@@ -56,7 +56,8 @@
     <div class="aviso ok" id="ok-msg">Esta máquina já está ativada.</div>
     <div class="ficha"><dl id="ficha"></dl></div>
     <button id="continuar">Continuar</button>
-    <button class="secundario" id="trocar">Trocar a chave desta máquina</button>
+    <button class="secundario" id="trocar">Trocar chave</button>
+    <button class="secundario" id="esquecer">Apagar a licença desta máquina</button>
   </div>
 
   <form id="form" autocomplete="off">
@@ -64,6 +65,7 @@
     <input id="chave" name="chave" inputmode="text" autocapitalize="characters" spellcheck="false"
            placeholder="XXXX-XXXX-XXXX-XXXX" maxlength="19" aria-describedby="dica">
     <button id="ativar" type="submit">Ativar este computador</button>
+    <button class="secundario" id="cancelar-troca" type="button" style="display:none">Cancelar — manter a chave atual</button>
     <div class="pe" id="dica">Formato <code>XXXX-XXXX-XXXX-XXXX</code> · quem gera é o administrador
       no painel da LECSOR</div>
   </form>
@@ -79,6 +81,8 @@
   const TROCA = { I: '1', O: '0', L: '1' };
   const $ = (id) => document.getElementById(id);
   const aviso = $('aviso');
+  let modoTroca = new URLSearchParams(location.search).get('trocar') === '1';
+  let atual = null;
 
   // Mesma normalização do servidor: maiúsculas, sem parecidas (O->0, I/L->1) e em 4 grupos.
   function formatar(txt) {
@@ -104,6 +108,7 @@
       ['Validade', lic.validade_tipo === 'ate'
         ? ('até ' + (lic.validade_em || '').split('-').reverse().join('/'))
         : 'indeterminada (sem prazo)'],
+      ['Chave', lic.chave_ultimos4 ? ('····-' + lic.chave_ultimos4) : '—'],
       ['Estado', lic.texto || lic.estado || '—'],
     ];
     $('ficha').innerHTML = linhas
@@ -115,6 +120,8 @@
       const r = await fetch('/api/licenca', { cache: 'no-store' });
       const j = await r.json();
       if (j.tem) {
+        atual = j;
+        if (modoTroca) { abrirTroca(); return; }
         $('form').style.display = 'none';
         $('ativada').style.display = 'block';
         ficha(j);
@@ -143,22 +150,26 @@
     $('ativar').disabled = true;
     dizer('info', 'Falando com o lado terra…');
     try {
-      const r = await fetch('/api/licenca/ativar', {
+      const r = await fetch(modoTroca ? '/api/licenca/trocar' : '/api/licenca/ativar', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ chave }),
       });
       const j = await r.json().catch(() => ({}));
       if (r.ok && j.ok) {
         dizer('ok', 'Pronto: ' + ((j.licenca || {}).embarcacao_nome || 'embarcação')
-          + ' ligada a esta máquina.');
+          + (modoTroca ? ' ligada a esta máquina com a nova chave. As gravações ficam.'
+                       : ' ligada a esta máquina.'));
         setTimeout(seguir, 1200);
         return;
       }
       const texto = j.erro || j.motivo || (j.licenca && j.licenca.texto) || 'não foi possível ativar';
-      dizer('erro', j.sem_rede
+      dizer('erro', (modoTroca
+        ? ('A nova chave não foi aceita: ' + texto
+           + ' — a chave atual continua valendo e nada foi desligado.')
+        : j.sem_rede
         ? ('Sem conexão com o lado terra agora: ' + texto
            + ' — a captura já ativada continua funcionando; tente de novo quando a internet voltar.')
-        : texto);
+        : texto));
     } catch (err) {
       dizer('erro', 'Sem conexão com o servidor desta máquina (' + err + ').');
     } finally {
@@ -183,7 +194,25 @@
 
   $('continuar').addEventListener('click', seguir);
 
-  $('trocar').addEventListener('click', async () => {
+  function abrirTroca() {
+    modoTroca = true;
+    $('ativada').style.display = 'none';
+    $('form').style.display = 'block';
+    $('ativar').textContent = 'Validar e trocar a chave';
+    $('cancelar-troca').style.display = 'block';
+    document.querySelector('h1').textContent = 'Trocar chave';
+    document.querySelector('.sub').textContent =
+      'Esta máquina é ' + ((atual && (atual.embarcacao_nome || atual.embarcacao_id)) || '—')
+      + ' (chave ····-' + ((atual && atual.chave_ultimos4) || '????') + '). '
+      + 'Digite a nova chave — a mesma que vai no terra. Ela é validada antes: '
+      + 'se valer, esta máquina desconecta do terra atual e reativa na nova embarcação; '
+      + 'se não valer, nada muda. As gravações e a configuração local ficam.';
+    $('chave').focus();
+  }
+  $('trocar').addEventListener('click', abrirTroca);
+  $('cancelar-troca').addEventListener('click', () => { window.location.href = '/bordo'; });
+
+  $('esquecer').addEventListener('click', async () => {
     if (!confirm('Apagar a licença desta máquina? A captura para até digitar outra chave.')) return;
     try {
       const r = await fetch('/api/licenca/esquecer', {

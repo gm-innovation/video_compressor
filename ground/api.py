@@ -69,7 +69,7 @@ ROTAS_CAPTURA_LOCAIS = ("/api/entrar", "/api/eu", "/api/sair", "/api/cameras",
                         # de captura e quem fala com o lado terra e' o bordo — mesmo desenho das rotas
                         # de captura acima. `/api/licencas` (plural) e' do painel do lado terra e NAO
                         # entra aqui: essa e' encaminhada como qualquer rota de administracao.
-                        "/api/licenca", "/api/licenca/ativar", "/api/licenca/esquecer", "/licenca",
+                        "/api/licenca", "/api/licenca/ativar", "/api/licenca/esquecer", "/api/licenca/trocar", "/licenca",
                         # PAINEL DO BORDO (dono, 23/11/2026): "no pc de captura ninguém precisa abrir
                         # nada, tudo deve ser feito no admin e cliente, o app de captura deve ser
                         # autônomo". A tela de ENTRADA desta máquina é este painel — servido pelo próprio
@@ -6530,6 +6530,8 @@ class Handler(SimpleHTTPRequestHandler):
             return self._licenca_atender(contar=False)
         if rota == "/api/licenca/esquecer":
             return self._esquecer_licenca(u)
+        if rota == "/api/licenca/trocar":
+            return self._trocar_licenca(u)
         if rota == "/api/publicacao":
             # "publicar agora": manda o cadastro de TODAS as cameras desta maquina ao lado terra e
             # devolve o resultado por camera. E' o botao que faltava quando o anuncio falhava em
@@ -9213,6 +9215,35 @@ class Handler(SimpleHTTPRequestHandler):
                 f"{guardado.get('licenca_id','')} -> {guardado.get('embarcacao_id','')} "
                 f"({licenca_modulo.pegada(chave)})", self.client_address[0])
         return self._json(200, {"ok": True, "guardado": True, "licenca": licenca_modulo.resumo()})
+
+    def _trocar_licenca(self, u) -> None:
+        """Trocar a chave DESTA maquina (dono, 22/12/2026): valida a nova no
+        diretorio/terra ANTES e so' entao substitui; invalida/sem rede mantem a
+        antiga funcionando. Quem pode: admin ou quem esta' na propria maquina."""
+        if not ((u and u["papel"] in PAPEL_ADMIN) or self._local()):
+            return self._json(403, {"erro": "só o admin (ou o técnico nesta máquina) troca a chave"})
+        d = self._corpo()
+        chave = licenca_modulo.normalizar(d.get("chave", ""))
+        if not chave:
+            return self._json(422, {"erro": "chave incompleta", "formato": "XXXX-XXXX-XXXX-XXXX",
+                                    "mantida": bool(licenca_modulo.ler())})
+        def ativar(nova: str) -> dict:
+            if not self._base_do_lado_terra():
+                _cod, corpo = licenca_do_terra(
+                    {"chave": nova, "maquina": licenca_modulo.maquina()}, contar=True)
+                return corpo
+            return licenca_modulo.pedir_ao_terra(
+                "/api/licenca/ativar", {"chave": nova, "maquina": licenca_modulo.maquina()})
+        r = licenca_modulo.trocar_chave(chave, ativar)
+        if r.get("ok"):
+            auditar(u, "licenca_trocada_no_bordo",
+                    f"{(r.get('licenca') or {}).get('embarcacao_id','')} "
+                    f"({licenca_modulo.pegada(chave)})", self.client_address[0])
+            return self._json(200, r)
+        auditar(u, "licenca_troca_recusada",
+                f"pegada {licenca_modulo.pegada(chave)} mantida={r.get('mantida')}",
+                self.client_address[0])
+        return self._json(502 if r.get("sem_rede") else 403, r)
 
     def _esquecer_licenca(self, u) -> None:
         """Desvincula ESTA maquina (trocar de barco). Nao e' o cliente quem decide.
