@@ -1,496 +1,496 @@
 {
-  "schema-version": 1,
-  "feature-dir": "_reversa_forward/073-instalador-do-terra-windows",
-  "feature-id": "073",
-  "short-name": "instalador-do-terra-windows",
-  "started-at": "2026-12-22T00:00:00-03:00",
-  "current-stage": "checkpoint",
-  "stages-completed": [
+ "schema-version": 1,
+ "feature-dir": "_reversa_forward/073-instalador-do-terra-windows",
+ "feature-id": "073",
+ "short-name": "instalador-do-terra-windows",
+ "started-at": "2026-12-22T00:00:00-03:00",
+ "current-stage": "checkpoint",
+ "stages-completed": [
+  "requirements",
+  "clarify",
+  "plan",
+  "to-do",
+  "coding"
+ ],
+ "paused-features": [
+  {
+   "feature-dir": "_reversa_forward/070-a-cascata-da-linha-do-tempo",
+   "feature-id": "070",
+   "short-name": "a-cascata-da-linha-do-tempo",
+   "started-at": "2026-12-18T15:10:00-03:00",
+   "current-stage": "backlog",
+   "stages-completed": [
+    "requirements",
+    "clarify",
+    "plan",
+    "to-do"
+   ],
+   "paused-at": "2026-12-22T00:00:00-03:00",
+   "paused-from-stage": "backlog",
+   "note": "Pausada em 22/12/2026 para abrir a 073 (o instalador do lado terra no Windows, pedido do dono). ABERTO: T010 (aceite do dono na tela) e as correcoes da 071."
+  },
+  {
+   "feature-dir": "_reversa_forward/069-quem-ve-o-trecho-do-hd",
+   "feature-id": "069",
+   "short-name": "quem-ve-o-trecho-do-hd",
+   "started-at": "2026-12-18T10:10:00-03:00",
+   "current-stage": "to-do",
+   "stages-completed": [
+    "requirements",
+    "clarify",
+    "plan",
+    "to-do"
+   ],
+   "paused-at": "2026-12-18T15:10:00-03:00",
+   "paused-from-stage": "to-do",
+   "note": "Pausada em 18/12/2026 para abrir a 070 (a cascata da Linha do tempo). Estado real da 069: Fase 2 está no VPS e os itens T010/T013/T017/T018/T019/T020 do actions.md seguem abertos; T020 (bump/release) só com a palavra do dono."
+  },
+  {
+   "feature-dir": "_reversa_forward/059-o-dashboard-do-bordo",
+   "feature-id": "059-o-dashboard-do-bordo",
+   "short-name": "o-dashboard-do-bordo",
+   "started-at": "2026-12-11T00:00:00-03:00",
+   "current-stage": "sync",
+   "stages-completed": [
+    "requirements",
+    "clarify",
+    "plan",
+    "to-do",
+    "coding",
+    "audit"
+   ],
+   "paused-at": "2026-12-14T00:00:00-03:00",
+   "paused-from-stage": "sync",
+   "note": "Pausada em 14/12/2026 para abrir a 062 (a transmissao que cai sozinha e a gravacao que nao desliga). Item ABERTO: esta' em `sync` — o codigo foi para a VPS mas o dono AINDA NAO testou; sem release/pacote (VERSION segue 0.67.0). RETOMAR quando o dono pedir o teste."
+  },
+  {
+   "feature-dir": "_reversa_forward/029-o-painel-sem-elementos-duplicados",
+   "feature-id": "029",
+   "short-name": "o-painel-sem-elementos-duplicados",
+   "started-at": "2026-12-07T00:00:00-03:00",
+   "current-stage": "requirements",
+   "stages-completed": [
+    "requirements"
+   ],
+   "paused-at": "2026-12-07T00:00:00-03:00",
+   "paused-from-stage": "requirements",
+   "note": "3 [DUVIDA] abertas (D1-D3 no plano). Pausada a pedido do dono para abrir a 030. RETOMAR depois que a 030 fechar (pedido verbatim: 'me lembre depois de continuar com o 029')."
+  },
+  {
+   "feature-dir": "_reversa_forward/035-o-envio-que-volta-sozinho",
+   "feature-id": "035-o-envio-que-volta-sozinho",
+   "short-name": "o-envio-que-volta-sozinho",
+   "started-at": "2026-12-08T00:00:00-03:00",
+   "current-stage": "sync",
+   "stages-completed": [
+    "requirements",
+    "clarify",
+    "plan",
+    "to-do",
+    "coding",
+    "audit"
+   ],
+   "paused-at": "2026-12-09T00:00:00-03:00",
+   "paused-from-stage": "sync",
+   "note": "D1-D4 PUBLICADAS (commit 97ebbdf, release v0.64.0): o rele do gravador e por camera. D5 (a agulha da fita) ABERTO — nao medido (a sonda no navegador real parou no login do app). Pausada em 09/12/2026 para abrir a 036 a pedido do dono (a troca de camera avisa + a grafia)."
+  },
+  {
+   "feature-dir": "_reversa_forward/060-isolamento-por-cliente",
+   "feature-id": "060-isolamento-por-cliente",
+   "short-name": "isolamento-por-cliente",
+   "started-at": "2026-12-11T00:00:00-03:00",
+   "current-stage": "clarify",
+   "stages-completed": [
+    "requirements",
+    "clarify"
+   ],
+   "paused-at": "2026-12-14T00:00:00-03:00",
+   "paused-from-stage": "clarify",
+   "note": "Aberta como pergunta de viabilidade (11-14/12/2026). VEREDITO MEDIDO: DA' para isolar banco/processo/midia por cliente SEM tocar codigo (LECSOR_BANCO / LECSOR_BIND / LECSOR_GRAVACOES_DIR); video (mediamtx) e repasse NAO. D1 ABERTA: isolar por CLIENTE (2 instancias) ou por EMBARCACAO (4)? O dono nao decidiu."
+  },
+  {
+   "feature-dir": "_reversa_forward/061-capacidade-medida",
+   "feature-id": "061-capacidade-medida",
+   "short-name": "capacidade-medida",
+   "started-at": "2026-12-11T00:00:00-03:00",
+   "current-stage": "roadmap",
+   "stages-completed": [
+    "requirements",
+    "roadmap"
+   ],
+   "paused-at": "2026-12-14T00:00:00-03:00",
+   "paused-from-stage": "roadmap",
+   "note": "Aberta como pergunta de viabilidade (11-14/12/2026). MEDIDO: o teto de hoje e' o BANCO (~12 MB/dia por embarcacao; `saude_bordo` = 235,31 MB / 44.756 linhas) e o disco; com 30 dias de retencao ~127 embarcacoes (~63 clientes). A banda (898 Mbit/s up) nao trava (~590 streams). O teto de CPU (~129 streams na KVM 8) so' vale com os 30 dias. Resposta entregue; sem codigo."
+  },
+  {
+   "feature-dir": "_reversa_forward/062-a-transmissao-que-cai-e-a-gravacao-que-nao-desliga",
+   "feature-id": "062-a-transmissao-que-cai-e-a-gravacao-que-nao-desliga",
+   "short-name": "a-transmissao-que-cai-e-a-gravacao-que-nao-desliga",
+   "started-at": "2026-12-14T00:00:00-03:00",
+   "current-stage": "coding",
+   "stages-completed": [
     "requirements",
     "clarify",
     "plan",
     "to-do",
     "coding"
-  ],
-  "paused-features": [
-    {
-      "feature-dir": "_reversa_forward/070-a-cascata-da-linha-do-tempo",
-      "feature-id": "070",
-      "short-name": "a-cascata-da-linha-do-tempo",
-      "started-at": "2026-12-18T15:10:00-03:00",
-      "current-stage": "backlog",
-      "stages-completed": [
-        "requirements",
-        "clarify",
-        "plan",
-        "to-do"
-      ],
-      "paused-at": "2026-12-22T00:00:00-03:00",
-      "paused-from-stage": "backlog",
-      "note": "Pausada em 22/12/2026 para abrir a 073 (o instalador do lado terra no Windows, pedido do dono). ABERTO: T010 (aceite do dono na tela) e as correcoes da 071."
-    },
-    {
-      "feature-dir": "_reversa_forward/069-quem-ve-o-trecho-do-hd",
-      "feature-id": "069",
-      "short-name": "quem-ve-o-trecho-do-hd",
-      "started-at": "2026-12-18T10:10:00-03:00",
-      "current-stage": "to-do",
-      "stages-completed": [
-        "requirements",
-        "clarify",
-        "plan",
-        "to-do"
-      ],
-      "paused-at": "2026-12-18T15:10:00-03:00",
-      "paused-from-stage": "to-do",
-      "note": "Pausada em 18/12/2026 para abrir a 070 (a cascata da Linha do tempo). Estado real da 069: Fase 2 est\u00e1 no VPS e os itens T010/T013/T017/T018/T019/T020 do actions.md seguem abertos; T020 (bump/release) s\u00f3 com a palavra do dono."
-    },
-    {
-      "feature-dir": "_reversa_forward/059-o-dashboard-do-bordo",
-      "feature-id": "059-o-dashboard-do-bordo",
-      "short-name": "o-dashboard-do-bordo",
-      "started-at": "2026-12-11T00:00:00-03:00",
-      "current-stage": "sync",
-      "stages-completed": [
-        "requirements",
-        "clarify",
-        "plan",
-        "to-do",
-        "coding",
-        "audit"
-      ],
-      "paused-at": "2026-12-14T00:00:00-03:00",
-      "paused-from-stage": "sync",
-      "note": "Pausada em 14/12/2026 para abrir a 062 (a transmissao que cai sozinha e a gravacao que nao desliga). Item ABERTO: esta' em `sync` \u2014 o codigo foi para a VPS mas o dono AINDA NAO testou; sem release/pacote (VERSION segue 0.67.0). RETOMAR quando o dono pedir o teste."
-    },
-    {
-      "feature-dir": "_reversa_forward/029-o-painel-sem-elementos-duplicados",
-      "feature-id": "029",
-      "short-name": "o-painel-sem-elementos-duplicados",
-      "started-at": "2026-12-07T00:00:00-03:00",
-      "current-stage": "requirements",
-      "stages-completed": [
-        "requirements"
-      ],
-      "paused-at": "2026-12-07T00:00:00-03:00",
-      "paused-from-stage": "requirements",
-      "note": "3 [DUVIDA] abertas (D1-D3 no plano). Pausada a pedido do dono para abrir a 030. RETOMAR depois que a 030 fechar (pedido verbatim: 'me lembre depois de continuar com o 029')."
-    },
-    {
-      "feature-dir": "_reversa_forward/035-o-envio-que-volta-sozinho",
-      "feature-id": "035-o-envio-que-volta-sozinho",
-      "short-name": "o-envio-que-volta-sozinho",
-      "started-at": "2026-12-08T00:00:00-03:00",
-      "current-stage": "sync",
-      "stages-completed": [
-        "requirements",
-        "clarify",
-        "plan",
-        "to-do",
-        "coding",
-        "audit"
-      ],
-      "paused-at": "2026-12-09T00:00:00-03:00",
-      "paused-from-stage": "sync",
-      "note": "D1-D4 PUBLICADAS (commit 97ebbdf, release v0.64.0): o rele do gravador e por camera. D5 (a agulha da fita) ABERTO \u2014 nao medido (a sonda no navegador real parou no login do app). Pausada em 09/12/2026 para abrir a 036 a pedido do dono (a troca de camera avisa + a grafia)."
-    },
-    {
-      "feature-dir": "_reversa_forward/060-isolamento-por-cliente",
-      "feature-id": "060-isolamento-por-cliente",
-      "short-name": "isolamento-por-cliente",
-      "started-at": "2026-12-11T00:00:00-03:00",
-      "current-stage": "clarify",
-      "stages-completed": [
-        "requirements",
-        "clarify"
-      ],
-      "paused-at": "2026-12-14T00:00:00-03:00",
-      "paused-from-stage": "clarify",
-      "note": "Aberta como pergunta de viabilidade (11-14/12/2026). VEREDITO MEDIDO: DA' para isolar banco/processo/midia por cliente SEM tocar codigo (LECSOR_BANCO / LECSOR_BIND / LECSOR_GRAVACOES_DIR); video (mediamtx) e repasse NAO. D1 ABERTA: isolar por CLIENTE (2 instancias) ou por EMBARCACAO (4)? O dono nao decidiu."
-    },
-    {
-      "feature-dir": "_reversa_forward/061-capacidade-medida",
-      "feature-id": "061-capacidade-medida",
-      "short-name": "capacidade-medida",
-      "started-at": "2026-12-11T00:00:00-03:00",
-      "current-stage": "roadmap",
-      "stages-completed": [
-        "requirements",
-        "roadmap"
-      ],
-      "paused-at": "2026-12-14T00:00:00-03:00",
-      "paused-from-stage": "roadmap",
-      "note": "Aberta como pergunta de viabilidade (11-14/12/2026). MEDIDO: o teto de hoje e' o BANCO (~12 MB/dia por embarcacao; `saude_bordo` = 235,31 MB / 44.756 linhas) e o disco; com 30 dias de retencao ~127 embarcacoes (~63 clientes). A banda (898 Mbit/s up) nao trava (~590 streams). O teto de CPU (~129 streams na KVM 8) so' vale com os 30 dias. Resposta entregue; sem codigo."
-    },
-    {
-      "feature-dir": "_reversa_forward/062-a-transmissao-que-cai-e-a-gravacao-que-nao-desliga",
-      "feature-id": "062-a-transmissao-que-cai-e-a-gravacao-que-nao-desliga",
-      "short-name": "a-transmissao-que-cai-e-a-gravacao-que-nao-desliga",
-      "started-at": "2026-12-14T00:00:00-03:00",
-      "current-stage": "coding",
-      "stages-completed": [
-        "requirements",
-        "clarify",
-        "plan",
-        "to-do",
-        "coding"
-      ],
-      "paused-at": "2026-12-14T15:31:44-03:00",
-      "paused-from-stage": "sync",
-      "note": "Publicada na release v0.68.0 (14/12/2026). ABERTO: o TESTE DO DONO no bordo \u2014 o ciclo PARAR->LIGAR da Cam1 sob carga + a gravacao continua; e' o que fecha a Fase 5 do roadmap."
-    },
-    {
-      "feature-dir": "_reversa_forward/063-o-admin-manda-no-bordo-e-o-gargalo-do-encode",
-      "feature-id": "063-o-admin-manda-no-bordo-e-o-gargalo-do-encode",
-      "short-name": "o-admin-manda-no-bordo-e-o-gargalo-do-encode",
-      "started-at": "2026-12-14T15:31:44-03:00",
-      "current-stage": "sync",
-      "stages-completed": [
-        "requirements",
-        "clarify",
-        "plan",
-        "to-do",
-        "coding",
-        "audit"
-      ],
-      "paused-at": "2026-12-14T17:27:21-03:00",
-      "paused-from-stage": "coding-em-progresso",
-      "note": "publicada na v0.69.0 e instalada no bordo (ida-e-volta provada); ficam ABERTOS T003 (qsv no mesmo tamanho) e T016 (-c:v copy no vivo) alem do TESTE DO DONO."
-    },
-    {
-      "feature-dir": "_reversa_forward/064-a-queda-do-ao-vivo",
-      "feature-id": "064-a-queda-do-ao-vivo",
-      "short-name": "a-queda-do-ao-vivo",
-      "started-at": "2026-12-14T17:27:21-03:00",
-      "current-stage": "audit",
-      "stages-completed": [
-        "requirements",
-        "clarify",
-        "plan",
-        "to-do",
-        "coding"
-      ],
-      "paused-at": "2026-12-15T10:11:52-03:00",
-      "paused-from-stage": "audit",
-      "note": "PAUSADA em 15/12/2026 para abrir a 065 (o achado A001 do audit). ITENS ABERTOS: T013 (release + instalacao no bordo \u2014 depende do `git push`, barrado pelo gate de escopo) e T014 (o TESTE DO DONO). O codigo das Fases 1-3 e do T009 esta' no `main` LOCAL (7d0f389, 6bdf621) e o audit em baab27f; nada foi empacotado (regra do dono)."
-    },
-    {
-      "feature-dir": "_reversa_forward/065-o-bordo-que-nao-se-ouve",
-      "feature-id": "065-o-bordo-que-nao-se-ouve",
-      "short-name": "o-bordo-que-nao-se-ouve",
-      "started-at": "2026-12-15T10:11:52-03:00",
-      "current-stage": "clarify",
-      "stages-completed": [
-        "requirements",
-        "clarify",
-        "plan",
-        "to-do",
-        "coding",
-        "sync"
-      ],
-      "paused-at": "2026-12-15T17:21:48-03:00",
-      "paused-from-stage": "coding-em-progresso",
-      "note": "PAUSADA em 15/12/2026 para abrir a 066 (a revisao da tela de Gravacoes do cliente, pedido do dono). ESTAGIO FISICO = coding-em-progresso (actions.md: 4 abertos, 8 fechados). ITEM ABERTO: o vivo cam-... fora do mediamtx e' da 064 (nao instalada no bordo) e o default 8085->8765 do base_local() e' robustez sem defeito medido. RETOMAR pelo /reversa-resume quando o dono pedir."
-    },
-    {
-      "feature-dir": "_reversa_forward/067-trilha-de-auditoria-de-transmissao-e-gravacao",
-      "feature-id": "067-trilha-de-auditoria-de-transmissao-e-gravacao",
-      "short-name": "trilha-de-auditoria-de-transmissao-e-gravacao",
-      "started-at": "2026-12-17T00:00:00-03:00",
-      "current-stage": "coding",
-      "stages-completed": [
-        "requirements",
-        "clarify",
-        "plan",
-        "to-do",
-        "coding"
-      ],
-      "paused-at": "2026-12-17T18:00:00-03:00",
-      "paused-from-stage": "coding",
-      "note": "Pausada em 17/12/2026 para abrir a 068 (o monitoramento em tempo real). ABERTO 1: T043 = aceite no bordo real (roteiro e coletor prontos em audit/T043-ROTEIRO-DE-ACEITE-NO-BORDO.md e audit/coletar-prova-t043.py); nada foi medido em campo ainda. ABERTO 2 (achado P0 da conferencia na fonte, decidido em .hermes/plans/2026-12-17-067-publicar-branch-e-aceite-no-bordo.md): a 0.74.0 publicada LEVA o ground/api.py com as rotas /api/trilha* mas NAO leva o motor \u2014 0 ocorrencias de trilha.py/ponte_api.py/_reversa_forward dentro do .tar.gz (2204 entradas) e nenhum servidor/ground/trilha.py no win-unpacked do .exe: no bordo as rotas respondem 503 e nada e' registrado. Correcao proposta (Fase A/B/C) espera a liberacao do gate para ground/trilha.py, ground/trilha_hooks.py e ground/trilha_ponte.py."
-    },
-    {
-      "feature-dir": "_reversa_forward/068-o-monitoramento-em-tempo-real",
-      "feature-id": "068-o-monitoramento-em-tempo-real",
-      "short-name": "o-monitoramento-em-tempo-real",
-      "started-at": "2026-12-17T18:00:00-03:00",
-      "current-stage": "audit",
-      "stages-completed": [
-        "requirements",
-        "clarify",
-        "plan",
-        "to-do",
-        "coding",
-        "audit"
-      ],
-      "paused-at": "2026-12-18T10:10:00-03:00",
-      "paused-from-stage": "coding-em-progresso",
-      "note": "PAUSADA em 18/12/2026 para abrir a 069 a pedido do dono. Aberta: T018 (aceite de campo do monitoramento em tempo real, <= 2 ciclos = <= 20 s) \u2014 depende de ele atualizar o app de bordo com o release 0.75.0 (publicado em 18/12/2026, id 487851940). T017 (branch/PR) fechado: PR #2 mergeado em b39c67d e deploy do lado terra feito na VPS."
-    }
-  ],
-  "note": "073 \u2014 BLOCO A FECHADO (instalador do terra, release v0.79.0 id 492845930, conserto do D1, commit 39d543f). BLOCO B: nucleo no main (4296d18, docs f4d1561, bump 397a8d0) e a release v0.80.0 publicada (id 492952203, 4 assets uploaded, terra exe sha256 c34631e8...), provas estatica e de runtime verdes e C6 medido. D3 (dono, 22/12/2026, no aceite de campo): a MESMA chave do bordo foi recusada no terra com a mensagem \"esta licenca ja esta no limite de computadores\" (ground/api.py:646, maquinas_max nasce 1). Reversa do D3 feita ANTES do codigo: D3 no requirements.md, RN-09 no clarify.md, aceite C8 (mesma chave ativando bordo + terra + segundo equipamento da mesma embarcacao, sem erro de limite) e C9 (chave de outra embarcacao segue recusada). Prova vermelha medida (tests/test-080-a-licenca-e-da-embarcacao.py, RC=1 reproduzindo a mensagem do dono) e VERDE depois do conserto (3 maquinas ativadas com a mesma chave, registro em licenca_usos, outra embarcacao 403). Rodada agora: 0.81.0 (bump + pacotes + release). Aceite final na tela do dono.",
-  "hermes-plan": ".hermes/plans/2026-12-22-terra-so-a-chave-da-licenca.md",
-  "closed-features": [
-    {
-      "feature-dir": "_reversa_forward/058-radar-do-gravador-le-o-rele",
-      "short-name": "avisos-que-falam",
-      "round": "sem versao nova (VERSION segue 0.66.0)",
-      "closed-at": "2026-12-11",
-      "note": "Dono verbatim (11/12/2026): \"por que esta critico?\" (a grade de cameras do nivel 3 pintava TODA camera nao-ao-vivo de Critico) e \"aqui tambem... qual o alerta?\" (o cartao de causa dizia so '1 alerta'). MEDIDO ANTES: `no_ar` (mediamtx) decidia so' a cor (admin.js:3004); o `cameras[]` nao levava o `estado_bordo` (api.py:2519); o cartao so' contava (admin.js:3118-3122); o CPU do bordo oscila em volta de 75% e o cartao piscava a cada ~1 min. DEPOIS: a grade usa o ESTADO do bordo (tomDaCamera), o cartao nomeia o sinal (SINAL_NOME/nomeDoSinal, ate 3) e a JANELA de 300 s segura o alerta (_sinais_com_janela) sem mexer no KPI. Prova HTTP 16/16 (vermelho 14 com git stash) + prova visual no navegador real. 5 RFs, 0 [DUVIDA]."
-    },
-    {
-      "feature-dir": "_reversa_forward/012-tela-de-gravacoes-os-seis-ajustes",
-      "short-name": "tela-de-gravacoes-os-seis-ajustes",
-      "round": "0.45.0",
-      "closed-at": "2026-12-02",
-      "note": "os seis ajustes da tela de Gravacoes (as abas, o seletor, os controles, a tela cheia da janela e o cancelar do HD): publicada na 0.45.0, regressao 88/88 e release v0.45.0 (id 466349722)."
-    },
-    {
-      "feature-dir": "_reversa_forward/013-a-aba-linha-do-tempo-e-as-duas-listas",
-      "short-name": "a-aba-linha-do-tempo-e-as-duas-listas",
-      "round": "0.46.0",
-      "closed-at": "2026-12-02",
-      "note": "a tela de Gravacoes igual ao mockup congelado (a aba 'Linha do tempo' como inicial, as duas listas em cartao, o cabecalho e a barra do player): publicada na 0.46.0, prova 44/44, regressao 89/89 e release v0.46.0 (id 466419034)."
-    },
-    {
-      "feature-dir": "_reversa_forward/014-a-tela-como-o-dono-pediu",
-      "short-name": "a-tela-como-o-dono-pediu",
-      "round": "0.47.0",
-      "closed-at": "2026-12-02",
-      "note": "a tela de Gravacoes com os componentes do mockup NO LUGAR (a pausa na barra, 'tela cheia' com rotulo, o seletor de camera a' vista, o 'baixar o trecho' do trecho marcado, o trecho sem SPS/PPS fora da fita e o nome da camera na lista): publicada na 0.47.0, prova vermelha 00611f7 (13 falhas) -> 22-25 OK, regressao 90/90 e release v0.47.0 (id 466542353)."
-    },
-    {
-      "feature-dir": "_reversa_forward/015-a-fita-o-cabecalho-e-as-abas",
-      "short-name": "a-fita-o-cabecalho-e-as-abas",
-      "round": "0.48.0",
-      "closed-at": "2026-12-02",
-      "note": "a fita marcando SO' o que o cliente arrasta, as abas funcionando com o player aberto e o cabecalho do player como o print. Publicada na 0.48.0: prova vermelha 14 falhas -> TUDO VERDE, regressao 91/91, release v0.48.0 (id 466626020), VPS 0.48.0 `active`. A 016 (0.49.0) mostrou que esta prova era refem da HORA do dia e que o link do baixar dela media o pedido, nao o arquivo \u2014 as duas coisas foram corrigidas na 016."
-    },
-    {
-      "feature-dir": "_reversa_forward/016-a-tela-fixa-o-clique-na-fita-e-o-baixar",
-      "short-name": "a-tela-fixa-o-clique-na-fita-e-o-baixar",
-      "round": "0.49.0",
-      "closed-at": "2026-12-02",
-      "note": "a tela de Gravacoes fixa, o clique na fita que nao troca o trecho por uma tela vazia nem apaga o trecho marcado, e o 'baixar o trecho' que so' oferece o link com o arquivo em terra. Publicada na 0.49.0: prova vermelha 5 falhas -> TUDO VERDE, regressao 91 -> 92 provas (92/92), release v0.49.0 (id 466745737), VPS 0.49.0 `active`. A 017 (0.50.0) mostrou que tres provas mediam a barra de reproducao e o cabecalho do player \u2014 que a 017 removeu do rodape \u2014 e as alinhou."
-    },
-    {
-      "feature-dir": "_reversa_forward/017-o-player-no-palco-da-tela-de-gravacoes",
-      "short-name": "o-player-no-palco-da-tela-de-gravacoes",
-      "round": "0.50.0",
-      "closed-at": "2026-12-03",
-      "note": "o player passa a dominar a tela de Gravacoes: a imagem do radar mais que DOBRA (8,2% -> 52,6% da altura em 1366x768), o topo cai de 160 para 115 px, a fita de 168 para 136 px, a barra de reproducao e a linha da nota saem do cartao e os mesmos comandos voltam nas LATERAIS PRETAS (cada um UMA vez, nenhum sobre a imagem). Publicada na 0.50.0: prova vermelha 14 falhas -> TUDO VERDE, regressao 92 -> 93 provas (93/93), release v0.50.0 (id 467725575), VPS 0.50.0 `active`. A 018 (0.51.0) nao mexeu nessa geometria \u2014 acrescentou a presenca (batimento) e a banda medida ao pedido do trecho do HD."
-    },
-    {
-      "feature-dir": "_reversa_forward/018-a-banda-e-o-ninguem-acompanhando-no-hd",
-      "short-name": "a-banda-e-o-ninguem-acompanhando-no-hd",
-      "round": "0.51.0",
-      "closed-at": "2026-12-03",
-      "note": "o pedido do trecho do HD passa a ter PRESENCA e VAZAO: a tela de Gravacoes bate ponto enquanto aberta (rota nova `/api/hd/pedido/<id>/batimento`, so' o dono \u2014 403 para outro cliente) e sem batimento por 60 s (a MESMA janela do ao vivo) o pedido vira `cancelado` com o motivo e o PARCIAL que ja' chegou a terra sai; a BANDA MEDIDA (`bytes x 8 / segundos`) e' publicada no catalogo e escrita na tela por `textoDaBanda(p)`. O bordo para sem o app de captura mudar uma linha (`pedidos_de_hd()` so' oferece `estado='pedido'`). Publicada na 0.51.0: prova vermelha 12 falhas -> TUDO VERDE (19/19), regressao 93 -> 94 provas (94/94), release v0.51.0 (id 467871170), VPS 0.51.0 `active`. A 019 (0.52.0) nao mexeu nessa presenca/banda \u2014 corrigiu a agulha e o recorte da fita."
-    },
-    {
-      "feature-dir": "_reversa_forward/019-a-agulha-e-a-selecao-da-fita",
-      "short-name": "a-agulha-e-a-selecao-da-fita",
-      "round": "0.52.0",
-      "closed-at": "2026-12-03",
-      "note": "a agulha e o recorte da fita caem ONDE o cliente clica, no segundo: o clique e o arraste deixam de arredondar ao minuto (`S.cursor = a.base`; o `minutoDoEvento` ao segundo), o limiar do arrasto vira `min(1 min, 4 px)`, o `minutosDaSelecao` passa a cobrir a marcacao pelo bloco (`ceil(ate)-floor(de)`) e o palco do player NUNCA mais some (a fita nao desce 475 px). Publicada na 0.52.0: prova vermelha 19 falhas -> TUDO VERDE, regressao 94 -> 95 provas (95/95), release v0.52.0 (id 468016802). A 020 (0.53.0) nao mexeu nisso \u2014 levou a agulha ao trecho, prendeu o player ao trecho e pos o marcador do 'agora' para andar."
-    },
-    {
-      "feature-dir": "_reversa_forward/020-a-agulha-no-trecho-e-o-marcador-do-agora",
-      "short-name": "a-agulha-no-trecho-e-o-marcador-do-agora",
-      "round": "0.53.0",
-      "closed-at": "2026-12-07",
-      "note": "release v0.53.0"
-    },
-    {
-      "feature-dir": "_reversa_forward/021-a-agulha-onde-eu-clico",
-      "short-name": "a-agulha-onde-eu-clico",
-      "round": "0.54.0",
-      "closed-at": "2026-12-07",
-      "note": "commit cf24c4c; release id 468322595"
-    },
-    {
-      "feature-dir": "_reversa_forward/022-a-agulha-volta-no-ate",
-      "short-name": "a-agulha-volta-no-ate",
-      "round": "0.55.0",
-      "closed-at": "2026-12-07",
-      "note": "commit 9c720bd; release id 469368443"
-    },
-    {
-      "feature-dir": "_reversa_forward/023-a-camera-que-dorme",
-      "short-name": "a-camera-que-dorme",
-      "round": "0.56.0",
-      "closed-at": "2026-12-07",
-      "note": "commit 0b80b2e; release id 469426957"
-    },
-    {
-      "feature-dir": "_reversa_forward/024-a-tela-de-gravacoes",
-      "short-name": "a-tela-de-gravacoes",
-      "round": "0.57.0",
-      "closed-at": "2026-12-07",
-      "note": "commit 0f877c3; release id 469499161"
-    },
-    {
-      "feature-dir": "_reversa_forward/025-a-agulha-no-inicio-do-trecho",
-      "short-name": "a-agulha-no-inicio-do-trecho",
-      "round": "0.58.0",
-      "closed-at": "2026-12-07",
-      "note": "commit 3d28eba; release id 469589091"
-    },
-    {
-      "feature-dir": "_reversa_forward/044-a-grade-no-icone-o-ia-fora-e-o-destaque-no-player",
-      "short-name": "a-grade-no-icone-o-ia-fora-e-o-destaque-no-player",
-      "round": "sem versao nova (VERSION segue 0.66.0)",
-      "closed-at": "2026-12-10",
-      "note": "commit 619e548; deploy na VPS (backups *.antes-044); vault 3aa391a; sem release (regra do dono: nao empacotar antes do teste dele)"
-    },
-    {
-      "feature-dir": "_reversa_forward/045-o-seletor-de-embarcacoes-e-o-endereco-do-terra",
-      "short-name": "o-seletor-de-embarcacoes-e-o-endereco-do-terra",
-      "round": "sem versao nova (VERSION segue 0.66.0)",
-      "closed-at": "2026-12-10",
-      "note": "commit fcff3be; deploy na VPS (backups *.antes-045, migracao clientes.terra_url); vault d0eb1e0; sem release (regra do dono: nao empacotar antes do teste dele)"
-    },
-    {
-      "feature-dir": "_reversa_forward/046-a-marca-do-admin-vence-o-anuncio",
-      "short-name": "a-marca-do-admin-vence-o-anuncio",
-      "round": "sem versao nova (VERSION segue 0.66.0)",
-      "closed-at": "2026-12-10",
-      "note": "commit 68b3dca (+ aea1d4f do sync); deploy na VPS (backups *.antes-046, migracao cameras.ativo_definido_pelo_admin); vault 10fcb85; sem release (regra do dono)"
-    },
-    {
-      "feature-dir": "_reversa_forward/047-o-painel-de-saude-ao-vivo-e-o-json-do-bordo",
-      "short-name": "o-painel-de-saude-ao-vivo-e-o-json-do-bordo",
-      "round": "sem versao nova (VERSION segue 0.66.0) \u2014 o painel de saude da embarcacao se atualiza SOZINHO a cada 60 s (refresco cirurgico: troca so' o no' `.saude-emb[data-emb]`, nunca o cartao) e o JSON cru do bordo fica visivel num botao com <dialog> + copiar",
-      "closed-at": "2026-12-10",
-      "note": "o painel de saude se atualiza sozinho (60 s, refresco cirurgico) e o JSON cru do bordo fica visivel num botao com <dialog> + copiar. Publicada: commit cd3cb86 + sync 8c10a3e, deploy na VPS (*.antes-047), vault d05bf22. SEM release (regra do dono)."
-    },
-    {
-      "feature-dir": "_reversa_forward/048-os-cartoes-em-coluna-e-a-foto-da-embarcacao",
-      "short-name": "os-cartoes-em-coluna-e-a-foto-da-embarcacao",
-      "round": "sem versao nova (VERSION segue 0.66.0) \u2014 na tela admin>Empresas e configuracoes: os cartoes de empresa e de embarcacao em COLUNA (3 e 2 por linha), o formulario de editar nasce no TOPO do bloco, e a foto da embarcacao / a logo da empresa sobem pelo formulario, ficam no banco (BLOB) e aparecem no cartao do dono",
-      "closed-at": "2026-12-10",
-      "note": "os cartoes de empresa/embarcacao em COLUNA, o formulario de editar no TOPO do bloco e a logo/foto no banco (BLOB 4 MB, rotas POST/GET, sem_blob no JSON). Publicada: commit 6fdc2d3 + sync 3bf51d0, deploy na VPS (*.antes-048), vault 7858cf3. SEM release."
-    },
-    {
-      "feature-dir": "_reversa_forward/049-o-cartao-da-embarcacao-so-foto-nome-e-saude",
-      "short-name": "o-cartao-da-embarcacao-so-foto-nome-e-saude",
-      "round": "sem versao nova (VERSION segue 0.66.0) \u2014 o cartao da embarcacao vira COMPACTO (foto + nome + dados de saude) e um clique abre a TELA da embarcacao",
-      "closed-at": "2026-12-10",
-      "note": "commit 9466656; deploy na VPS (backups *.antes-049); vault 47e5d1d; sem release (regra do dono). Prova: tests/e2e-o-cartao-da-embarcacao-so-foto-nome-e-saude.py 26/26 (cartao 386 px; vermelho com git stash = 3190 px, 12 blocos)."
-    },
-    {
-      "feature-dir": "_reversa_forward/050-a-renovacao-da-tela-da-embarcacao",
-      "short-name": "a-renovacao-da-tela-da-embarcacao",
-      "round": "sem versao nova (VERSION segue 0.66.0) \u2014 a TELA da embarcacao vira cabecalho + cinco secoes, com os GB da gravacao e o player ao vivo por camera",
-      "closed-at": "2026-12-10",
-      "note": "commit 02f3a94; sync 31231fe; deploy na VPS (backups *.antes-050); vault 3ea9edb; sem release (regra do dono). Prova: tests/e2e-a-renovacao-da-tela-da-embarcacao.py 34 checagens (cartao 1601 px era 2136; cameras 328 px era 1140); vermelho com git stash = 12 filhos sem secao."
-    },
-    {
-      "feature-dir": "_reversa_forward/051-o-escopo-dos-usuarios",
-      "short-name": "o-escopo-dos-usuarios",
-      "round": "sem versao nova (VERSION segue 0.66.0) \u2014 a area de usuarios escolhe papel e empresa, diz 'Onde enxerga' em cada linha e abre o escopo DENTRO da linha",
-      "closed-at": "2026-12-10",
-      "note": "commit 14ed8b2; sync 4d137bb; deploy na VPS (backups *.antes-051 e ground-py.antes-051); sem release (regra do dono). Prova: tests/e2e-o-escopo-dos-usuarios.py 37 checagens (prova vermelha x3 com git stash). GET /api/usuarios so' de LEITURA (empresa_nome, concedidas, total_da_empresa, escopo derivado da MESMA regra do pode_ver_embarcacao): NENHUM papel e NENHUMA autorizacao mudaram. DEFEITO CONHECIDO, corrigido na 052: o botao 'redefinir senha' nao dava sinal de vida (o recado nascia no TOPO da tela, fora da vista, e o redesenho o apagava)."
-    },
-    {
-      "feature-dir": "_reversa_forward/052-o-botao-redefinir-senha",
-      "short-name": "o-botao-redefinir-senha",
-      "round": "sem versao nova (VERSION segue 0.66.0) \u2014 o botao 'redefinir senha' responde ONDE o admin esta olhando",
-      "closed-at": "2026-12-10",
-      "note": "commit f1fdc4c; sync d506445; deploy SO' da tela (admin.js + admin.css, sha256 identico, backups *.antes-052); sem release. Corrige um defeito INTRODUZIDO na 051: o POST /api/usuarios/<id>/senha respondia 200 e a senha era redefinida, mas a resposta nascia no TOPO de #tela (y~112) com o admin olhando a tabela (y~729) e o redesenho do atualizar() a APAGAVA \u2014 'nada acontece'. Correcao: avisoFlutuante() fixo no canto (position:fixed, z-index 9999), com a senha num <code> + copiar, imune ao redesenho; o mesmo para ativar/desativar, salvar escopo e o cadastro. Prova vermelha = 4 FALHAs nomeadas; verde = 37 checagens (grupo G novo); regressao 0 falhas."
-    },
-    {
-      "feature-dir": "_reversa_forward/053-ligar-todas-no-observador",
-      "short-name": "ligar-todas-no-observador",
-      "round": "sem versao nova (VERSION segue 0.66.0) \u2014 o observador liga o radar de oleo e a FLIR de uma vez",
-      "closed-at": "2026-12-10",
-      "note": "commit e8cbc29; sync a012496; deploy de app/app.js + ground/api.py (backups *.antes-053, pipeline-api active, sha256 identico); sem release. Dono: 'na area do observador e' onde e' mais importante poder ligar todas as transmissoes ao mesmo tempo' + emenda 'so precisa deixar claro que o observador so enxerga as imagens do radar de oleo e camera flir'. O servidor aceita o observador em /api/transmissao/iniciar (quem='observador') com checagem de TIPO (pode_o_observador_ver: radar de oleo e FLIR = 201; camera comum = 403); os botoes aparecem para cliente e observador; 'Ligar todas' cobre as EMBARCACOES MARCADAS; o limite ficou escrito em 3 lugares. Verde 13 + 31 checagens; vermelho 4+4; os 3 vermelhos do lote falham igual no HEAD (diff vazio)."
-    },
-    {
-      "feature-dir": "_reversa_forward/054-gravacoes-por-embarcacao",
-      "short-name": "gravacoes-por-embarcacao",
-      "round": "sem versao nova (VERSION segue 0.66.0)",
-      "closed-at": "2026-12-11",
-      "note": "A tela de Gravacoes do observador virou POR EMBARCACAO: arvore no menu COLAPSANDO por nivel (correcao do dono), abas escondidas fora de Gravacoes, a camera comum so' para o cliente, o limite por TIPO do observador no ponto unico (pode_ver_camera) e o teto de 12 por clique no Ligar todas. 3 correcoes publicadas (efd2492/7c97f8e, 3df1b30, a72a095) e deployadas; teste-emb-lecsor apagada."
-    },
-    {
-      "feature-dir": "_reversa_forward/055-o-monitoramento-da-frota",
-      "short-name": "o-monitoramento-da-frota",
-      "round": "sem versao nova (VERSION segue 0.66.0)",
-      "closed-at": "2026-12-11",
-      "note": "o Monitoramento (frota) vira a porta de entrada do admin. Commit 6081eb1; deploy na VPS (4 arquivos, sha256 identico); vault b85f7fa; sem release (regra do dono). Prova 28/28 (vermelho 23 com git stash) + prova visual."
-    },
-    {
-      "feature-dir": "_reversa_forward/056-os-tres-niveis-do-monitoramento",
-      "short-name": "os-tres-niveis-do-monitoramento",
-      "round": "sem versao nova (VERSION segue 0.66.0)",
-      "closed-at": "2026-12-11",
-      "note": "o Monitoramento (055) se desdobra em TRES NIVEIS \u2014 a frota, uma empresa e uma embarcacao: o MESMO corpo responde aos tres (nivel + escopo) e o RECORTE e' do servidor; a trilha desce no clique e sobe no caminho; a auto-correcao por bordo e' a QUEDA DE ENVIO (ingestoes). Commit 62f2f9b; deploy na VPS (admin.js, dashboard.css, api.py; sha256 identico); vault d0b706d; sem release (regra do dono). Prova 28/28 (vermelho 23 com git stash) + prova visual."
-    },
-    {
-      "feature-dir": "_reversa_forward/066-a-revisao-da-tela-de-gravacoes",
-      "short-name": "a-revisao-da-tela-de-gravacoes",
-      "round": "sem versao nova (VERSION seguiu 0.71.0)",
-      "closed-at": "2026-12-17",
-      "note": "Fechada em 17/12/2026: a revisao da tela de Gravacoes foi executada e publicada (origin/main 611bc53; 34 itens [X]; suite da area verde). Ficou ABERTO o T017 (uma caixa nunca tickada) e as decisoes do dono A008/A009 \u2014 nada disso foi medido nesta rodada."
-    }
-  ],
-  "feature": "instalador-do-terra-windows",
-  "round": "0.79.0",
-  "artifacts": {
-    "requirements": "_reversa_forward/073-instalador-do-terra-windows/requirements.md",
-    "clarify": "_reversa_forward/073-instalador-do-terra-windows/clarify.md",
-    "plan": "_reversa_forward/073-instalador-do-terra-windows/roadmap.md",
-    "to-do": "_reversa_forward/073-instalador-do-terra-windows/actions.md",
-    "plan-html": "_reversa_forward/073-instalador-do-terra-windows/plan.html"
+   ],
+   "paused-at": "2026-12-14T15:31:44-03:00",
+   "paused-from-stage": "sync",
+   "note": "Publicada na release v0.68.0 (14/12/2026). ABERTO: o TESTE DO DONO no bordo — o ciclo PARAR->LIGAR da Cam1 sob carga + a gravacao continua; e' o que fecha a Fase 5 do roadmap."
   },
-  "nota": "instalador-do-terra-windows",
-  "paused": [
-    {
-      "feature": "070-a-cascata-da-linha-do-tempo",
-      "paused-at": "2026-12-18",
-      "why": "correcoes abertas na 071 (a fita com a empresa, a espera da agulha, a prova 014)",
-      "state": "main=d831917, VPS app.js 231.034 B; T010 (aceite na tela) aberto"
-    }
-  ],
-  "current-feature": "073-instalador-do-terra-windows",
-  "allowLegacyEdits": false,
-  "updated-at": "2026-12-22",
-  "backlog-de": {
-    "071-correcoes-da-cascata": [
-      "T001",
-      "T002",
-      "T006",
-      "T007",
-      "T008"
-    ],
-    "070-a-cascata-da-linha-do-tempo": [
-      "T010 (aceite na tela)"
-    ],
-    "069-quem-ve-o-trecho-do-hd": [
-      "T010",
-      "T013",
-      "T017",
-      "T018",
-      "T019",
-      "T020"
-    ],
-    "068": [
-      "T018 (depende do bordo 0.75.0)"
-    ],
-    "067": [
-      "P0 - pacote sem o motor de trilha"
-    ]
+  {
+   "feature-dir": "_reversa_forward/063-o-admin-manda-no-bordo-e-o-gargalo-do-encode",
+   "feature-id": "063-o-admin-manda-no-bordo-e-o-gargalo-do-encode",
+   "short-name": "o-admin-manda-no-bordo-e-o-gargalo-do-encode",
+   "started-at": "2026-12-14T15:31:44-03:00",
+   "current-stage": "sync",
+   "stages-completed": [
+    "requirements",
+    "clarify",
+    "plan",
+    "to-do",
+    "coding",
+    "audit"
+   ],
+   "paused-at": "2026-12-14T17:27:21-03:00",
+   "paused-from-stage": "coding-em-progresso",
+   "note": "publicada na v0.69.0 e instalada no bordo (ida-e-volta provada); ficam ABERTOS T003 (qsv no mesmo tamanho) e T016 (-c:v copy no vivo) alem do TESTE DO DONO."
   },
-  "bloco-b": {
-    "pedido": "app terra pede SO a chave da licenca",
-    "estagio": "D3 em conserto (reversa + prova vermelha + codigo feitos; falta bump/release 0.81.0 e o aceite do dono)",
-    "checkpoint": "T013 cumprido; T015..T019 cumpridos e provados; AGUARDA O DONO no T020 (nucleo antes de empacotar); depois T021 (regressao) e T023 (bump 0.80.0)",
-    "round": "0.80.0",
-    "defeito": "D2 - superficie terra abre /entrada; papel terra sem capturaLocal liga /licenca; menu pede IP (main.js:501/:517)",
-    "prova-vermelha": "tests/test-080-o-terra-so-a-chave.py - RC=1, 6 falhas nomeadas (T014)",
-    "prova-verde": "tests/test-080-o-terra-so-a-chave.py (estatica) + tests/test-080-o-terra-ativa-com-a-chave.py (runtime, 23 checagens) - as duas RC=0",
-    "c6": "com o nucleo removido (git stash em desktop/ ground/ licenca/) a prova de runtime falha: RC=1, 5 FALHA (log %LOCALAPPDATA%/Temp/prova-080b-vermelha.log)",
-    "d1": "painel = /admin na propria maquina com sessao local dispensada; nao /app; login de acesso remoto inalterado"
+  {
+   "feature-dir": "_reversa_forward/064-a-queda-do-ao-vivo",
+   "feature-id": "064-a-queda-do-ao-vivo",
+   "short-name": "a-queda-do-ao-vivo",
+   "started-at": "2026-12-14T17:27:21-03:00",
+   "current-stage": "audit",
+   "stages-completed": [
+    "requirements",
+    "clarify",
+    "plan",
+    "to-do",
+    "coding"
+   ],
+   "paused-at": "2026-12-15T10:11:52-03:00",
+   "paused-from-stage": "audit",
+   "note": "PAUSADA em 15/12/2026 para abrir a 065 (o achado A001 do audit). ITENS ABERTOS: T013 (release + instalacao no bordo — depende do `git push`, barrado pelo gate de escopo) e T014 (o TESTE DO DONO). O codigo das Fases 1-3 e do T009 esta' no `main` LOCAL (7d0f389, 6bdf621) e o audit em baab27f; nada foi empacotado (regra do dono)."
+  },
+  {
+   "feature-dir": "_reversa_forward/065-o-bordo-que-nao-se-ouve",
+   "feature-id": "065-o-bordo-que-nao-se-ouve",
+   "short-name": "o-bordo-que-nao-se-ouve",
+   "started-at": "2026-12-15T10:11:52-03:00",
+   "current-stage": "clarify",
+   "stages-completed": [
+    "requirements",
+    "clarify",
+    "plan",
+    "to-do",
+    "coding",
+    "sync"
+   ],
+   "paused-at": "2026-12-15T17:21:48-03:00",
+   "paused-from-stage": "coding-em-progresso",
+   "note": "PAUSADA em 15/12/2026 para abrir a 066 (a revisao da tela de Gravacoes do cliente, pedido do dono). ESTAGIO FISICO = coding-em-progresso (actions.md: 4 abertos, 8 fechados). ITEM ABERTO: o vivo cam-... fora do mediamtx e' da 064 (nao instalada no bordo) e o default 8085->8765 do base_local() e' robustez sem defeito medido. RETOMAR pelo /reversa-resume quando o dono pedir."
+  },
+  {
+   "feature-dir": "_reversa_forward/067-trilha-de-auditoria-de-transmissao-e-gravacao",
+   "feature-id": "067-trilha-de-auditoria-de-transmissao-e-gravacao",
+   "short-name": "trilha-de-auditoria-de-transmissao-e-gravacao",
+   "started-at": "2026-12-17T00:00:00-03:00",
+   "current-stage": "coding",
+   "stages-completed": [
+    "requirements",
+    "clarify",
+    "plan",
+    "to-do",
+    "coding"
+   ],
+   "paused-at": "2026-12-17T18:00:00-03:00",
+   "paused-from-stage": "coding",
+   "note": "Pausada em 17/12/2026 para abrir a 068 (o monitoramento em tempo real). ABERTO 1: T043 = aceite no bordo real (roteiro e coletor prontos em audit/T043-ROTEIRO-DE-ACEITE-NO-BORDO.md e audit/coletar-prova-t043.py); nada foi medido em campo ainda. ABERTO 2 (achado P0 da conferencia na fonte, decidido em .hermes/plans/2026-12-17-067-publicar-branch-e-aceite-no-bordo.md): a 0.74.0 publicada LEVA o ground/api.py com as rotas /api/trilha* mas NAO leva o motor — 0 ocorrencias de trilha.py/ponte_api.py/_reversa_forward dentro do .tar.gz (2204 entradas) e nenhum servidor/ground/trilha.py no win-unpacked do .exe: no bordo as rotas respondem 503 e nada e' registrado. Correcao proposta (Fase A/B/C) espera a liberacao do gate para ground/trilha.py, ground/trilha_hooks.py e ground/trilha_ponte.py."
+  },
+  {
+   "feature-dir": "_reversa_forward/068-o-monitoramento-em-tempo-real",
+   "feature-id": "068-o-monitoramento-em-tempo-real",
+   "short-name": "o-monitoramento-em-tempo-real",
+   "started-at": "2026-12-17T18:00:00-03:00",
+   "current-stage": "audit",
+   "stages-completed": [
+    "requirements",
+    "clarify",
+    "plan",
+    "to-do",
+    "coding",
+    "audit"
+   ],
+   "paused-at": "2026-12-18T10:10:00-03:00",
+   "paused-from-stage": "coding-em-progresso",
+   "note": "PAUSADA em 18/12/2026 para abrir a 069 a pedido do dono. Aberta: T018 (aceite de campo do monitoramento em tempo real, <= 2 ciclos = <= 20 s) — depende de ele atualizar o app de bordo com o release 0.75.0 (publicado em 18/12/2026, id 487851940). T017 (branch/PR) fechado: PR #2 mergeado em b39c67d e deploy do lado terra feito na VPS."
   }
+ ],
+ "note": "073 fechando a rodada do dono de 22/12/2026: **D3** (a licenca e' da EMBARCAÇÃO, nao por computador) fechado com prova vermelha→verde (`tests/test-080-a-licenca-e-da-embarcacao.py`) e **D3b** medido e corrigido: o conserto nao estava na ponta que IMPOE o limite — o lado terra (`/opt/pipeline/app`) rodava **0.70.0** com o `409` vivo em `ground/api.py:574`; deploy feito em 22/12 (backup `.antes-081/antes-081-1450.tgz`), `pipeline-api` reiniciado e prova ao vivo (duas maquinas → `404 \"chave nao encontrada\"`, nunca 409). **D4/RN-10/C10**: os apps dizem SEMPRE a versao (`/api/saude.versao`, selo na tela da chave e no admin, numero no titulo da janela; sem numero, \"versao nao informada\") — prova `tests/test-080-a-versao-aparece-nos-apps.py` (9 falhas antes, verde depois). `main` = `eebf964`; rodada **0.82.0**; lado terra re-deployado em 0.82.0. ABERTO: T033 (aceite do dono na tela) e T038 (release 0.82.0 no GitHub).",
+ "hermes-plan": ".hermes/plans/2026-12-22-terra-so-a-chave-da-licenca.md",
+ "closed-features": [
+  {
+   "feature-dir": "_reversa_forward/058-radar-do-gravador-le-o-rele",
+   "short-name": "avisos-que-falam",
+   "round": "sem versao nova (VERSION segue 0.66.0)",
+   "closed-at": "2026-12-11",
+   "note": "Dono verbatim (11/12/2026): \"por que esta critico?\" (a grade de cameras do nivel 3 pintava TODA camera nao-ao-vivo de Critico) e \"aqui tambem... qual o alerta?\" (o cartao de causa dizia so '1 alerta'). MEDIDO ANTES: `no_ar` (mediamtx) decidia so' a cor (admin.js:3004); o `cameras[]` nao levava o `estado_bordo` (api.py:2519); o cartao so' contava (admin.js:3118-3122); o CPU do bordo oscila em volta de 75% e o cartao piscava a cada ~1 min. DEPOIS: a grade usa o ESTADO do bordo (tomDaCamera), o cartao nomeia o sinal (SINAL_NOME/nomeDoSinal, ate 3) e a JANELA de 300 s segura o alerta (_sinais_com_janela) sem mexer no KPI. Prova HTTP 16/16 (vermelho 14 com git stash) + prova visual no navegador real. 5 RFs, 0 [DUVIDA]."
+  },
+  {
+   "feature-dir": "_reversa_forward/012-tela-de-gravacoes-os-seis-ajustes",
+   "short-name": "tela-de-gravacoes-os-seis-ajustes",
+   "round": "0.45.0",
+   "closed-at": "2026-12-02",
+   "note": "os seis ajustes da tela de Gravacoes (as abas, o seletor, os controles, a tela cheia da janela e o cancelar do HD): publicada na 0.45.0, regressao 88/88 e release v0.45.0 (id 466349722)."
+  },
+  {
+   "feature-dir": "_reversa_forward/013-a-aba-linha-do-tempo-e-as-duas-listas",
+   "short-name": "a-aba-linha-do-tempo-e-as-duas-listas",
+   "round": "0.46.0",
+   "closed-at": "2026-12-02",
+   "note": "a tela de Gravacoes igual ao mockup congelado (a aba 'Linha do tempo' como inicial, as duas listas em cartao, o cabecalho e a barra do player): publicada na 0.46.0, prova 44/44, regressao 89/89 e release v0.46.0 (id 466419034)."
+  },
+  {
+   "feature-dir": "_reversa_forward/014-a-tela-como-o-dono-pediu",
+   "short-name": "a-tela-como-o-dono-pediu",
+   "round": "0.47.0",
+   "closed-at": "2026-12-02",
+   "note": "a tela de Gravacoes com os componentes do mockup NO LUGAR (a pausa na barra, 'tela cheia' com rotulo, o seletor de camera a' vista, o 'baixar o trecho' do trecho marcado, o trecho sem SPS/PPS fora da fita e o nome da camera na lista): publicada na 0.47.0, prova vermelha 00611f7 (13 falhas) -> 22-25 OK, regressao 90/90 e release v0.47.0 (id 466542353)."
+  },
+  {
+   "feature-dir": "_reversa_forward/015-a-fita-o-cabecalho-e-as-abas",
+   "short-name": "a-fita-o-cabecalho-e-as-abas",
+   "round": "0.48.0",
+   "closed-at": "2026-12-02",
+   "note": "a fita marcando SO' o que o cliente arrasta, as abas funcionando com o player aberto e o cabecalho do player como o print. Publicada na 0.48.0: prova vermelha 14 falhas -> TUDO VERDE, regressao 91/91, release v0.48.0 (id 466626020), VPS 0.48.0 `active`. A 016 (0.49.0) mostrou que esta prova era refem da HORA do dia e que o link do baixar dela media o pedido, nao o arquivo — as duas coisas foram corrigidas na 016."
+  },
+  {
+   "feature-dir": "_reversa_forward/016-a-tela-fixa-o-clique-na-fita-e-o-baixar",
+   "short-name": "a-tela-fixa-o-clique-na-fita-e-o-baixar",
+   "round": "0.49.0",
+   "closed-at": "2026-12-02",
+   "note": "a tela de Gravacoes fixa, o clique na fita que nao troca o trecho por uma tela vazia nem apaga o trecho marcado, e o 'baixar o trecho' que so' oferece o link com o arquivo em terra. Publicada na 0.49.0: prova vermelha 5 falhas -> TUDO VERDE, regressao 91 -> 92 provas (92/92), release v0.49.0 (id 466745737), VPS 0.49.0 `active`. A 017 (0.50.0) mostrou que tres provas mediam a barra de reproducao e o cabecalho do player — que a 017 removeu do rodape — e as alinhou."
+  },
+  {
+   "feature-dir": "_reversa_forward/017-o-player-no-palco-da-tela-de-gravacoes",
+   "short-name": "o-player-no-palco-da-tela-de-gravacoes",
+   "round": "0.50.0",
+   "closed-at": "2026-12-03",
+   "note": "o player passa a dominar a tela de Gravacoes: a imagem do radar mais que DOBRA (8,2% -> 52,6% da altura em 1366x768), o topo cai de 160 para 115 px, a fita de 168 para 136 px, a barra de reproducao e a linha da nota saem do cartao e os mesmos comandos voltam nas LATERAIS PRETAS (cada um UMA vez, nenhum sobre a imagem). Publicada na 0.50.0: prova vermelha 14 falhas -> TUDO VERDE, regressao 92 -> 93 provas (93/93), release v0.50.0 (id 467725575), VPS 0.50.0 `active`. A 018 (0.51.0) nao mexeu nessa geometria — acrescentou a presenca (batimento) e a banda medida ao pedido do trecho do HD."
+  },
+  {
+   "feature-dir": "_reversa_forward/018-a-banda-e-o-ninguem-acompanhando-no-hd",
+   "short-name": "a-banda-e-o-ninguem-acompanhando-no-hd",
+   "round": "0.51.0",
+   "closed-at": "2026-12-03",
+   "note": "o pedido do trecho do HD passa a ter PRESENCA e VAZAO: a tela de Gravacoes bate ponto enquanto aberta (rota nova `/api/hd/pedido/<id>/batimento`, so' o dono — 403 para outro cliente) e sem batimento por 60 s (a MESMA janela do ao vivo) o pedido vira `cancelado` com o motivo e o PARCIAL que ja' chegou a terra sai; a BANDA MEDIDA (`bytes x 8 / segundos`) e' publicada no catalogo e escrita na tela por `textoDaBanda(p)`. O bordo para sem o app de captura mudar uma linha (`pedidos_de_hd()` so' oferece `estado='pedido'`). Publicada na 0.51.0: prova vermelha 12 falhas -> TUDO VERDE (19/19), regressao 93 -> 94 provas (94/94), release v0.51.0 (id 467871170), VPS 0.51.0 `active`. A 019 (0.52.0) nao mexeu nessa presenca/banda — corrigiu a agulha e o recorte da fita."
+  },
+  {
+   "feature-dir": "_reversa_forward/019-a-agulha-e-a-selecao-da-fita",
+   "short-name": "a-agulha-e-a-selecao-da-fita",
+   "round": "0.52.0",
+   "closed-at": "2026-12-03",
+   "note": "a agulha e o recorte da fita caem ONDE o cliente clica, no segundo: o clique e o arraste deixam de arredondar ao minuto (`S.cursor = a.base`; o `minutoDoEvento` ao segundo), o limiar do arrasto vira `min(1 min, 4 px)`, o `minutosDaSelecao` passa a cobrir a marcacao pelo bloco (`ceil(ate)-floor(de)`) e o palco do player NUNCA mais some (a fita nao desce 475 px). Publicada na 0.52.0: prova vermelha 19 falhas -> TUDO VERDE, regressao 94 -> 95 provas (95/95), release v0.52.0 (id 468016802). A 020 (0.53.0) nao mexeu nisso — levou a agulha ao trecho, prendeu o player ao trecho e pos o marcador do 'agora' para andar."
+  },
+  {
+   "feature-dir": "_reversa_forward/020-a-agulha-no-trecho-e-o-marcador-do-agora",
+   "short-name": "a-agulha-no-trecho-e-o-marcador-do-agora",
+   "round": "0.53.0",
+   "closed-at": "2026-12-07",
+   "note": "release v0.53.0"
+  },
+  {
+   "feature-dir": "_reversa_forward/021-a-agulha-onde-eu-clico",
+   "short-name": "a-agulha-onde-eu-clico",
+   "round": "0.54.0",
+   "closed-at": "2026-12-07",
+   "note": "commit cf24c4c; release id 468322595"
+  },
+  {
+   "feature-dir": "_reversa_forward/022-a-agulha-volta-no-ate",
+   "short-name": "a-agulha-volta-no-ate",
+   "round": "0.55.0",
+   "closed-at": "2026-12-07",
+   "note": "commit 9c720bd; release id 469368443"
+  },
+  {
+   "feature-dir": "_reversa_forward/023-a-camera-que-dorme",
+   "short-name": "a-camera-que-dorme",
+   "round": "0.56.0",
+   "closed-at": "2026-12-07",
+   "note": "commit 0b80b2e; release id 469426957"
+  },
+  {
+   "feature-dir": "_reversa_forward/024-a-tela-de-gravacoes",
+   "short-name": "a-tela-de-gravacoes",
+   "round": "0.57.0",
+   "closed-at": "2026-12-07",
+   "note": "commit 0f877c3; release id 469499161"
+  },
+  {
+   "feature-dir": "_reversa_forward/025-a-agulha-no-inicio-do-trecho",
+   "short-name": "a-agulha-no-inicio-do-trecho",
+   "round": "0.58.0",
+   "closed-at": "2026-12-07",
+   "note": "commit 3d28eba; release id 469589091"
+  },
+  {
+   "feature-dir": "_reversa_forward/044-a-grade-no-icone-o-ia-fora-e-o-destaque-no-player",
+   "short-name": "a-grade-no-icone-o-ia-fora-e-o-destaque-no-player",
+   "round": "sem versao nova (VERSION segue 0.66.0)",
+   "closed-at": "2026-12-10",
+   "note": "commit 619e548; deploy na VPS (backups *.antes-044); vault 3aa391a; sem release (regra do dono: nao empacotar antes do teste dele)"
+  },
+  {
+   "feature-dir": "_reversa_forward/045-o-seletor-de-embarcacoes-e-o-endereco-do-terra",
+   "short-name": "o-seletor-de-embarcacoes-e-o-endereco-do-terra",
+   "round": "sem versao nova (VERSION segue 0.66.0)",
+   "closed-at": "2026-12-10",
+   "note": "commit fcff3be; deploy na VPS (backups *.antes-045, migracao clientes.terra_url); vault d0eb1e0; sem release (regra do dono: nao empacotar antes do teste dele)"
+  },
+  {
+   "feature-dir": "_reversa_forward/046-a-marca-do-admin-vence-o-anuncio",
+   "short-name": "a-marca-do-admin-vence-o-anuncio",
+   "round": "sem versao nova (VERSION segue 0.66.0)",
+   "closed-at": "2026-12-10",
+   "note": "commit 68b3dca (+ aea1d4f do sync); deploy na VPS (backups *.antes-046, migracao cameras.ativo_definido_pelo_admin); vault 10fcb85; sem release (regra do dono)"
+  },
+  {
+   "feature-dir": "_reversa_forward/047-o-painel-de-saude-ao-vivo-e-o-json-do-bordo",
+   "short-name": "o-painel-de-saude-ao-vivo-e-o-json-do-bordo",
+   "round": "sem versao nova (VERSION segue 0.66.0) — o painel de saude da embarcacao se atualiza SOZINHO a cada 60 s (refresco cirurgico: troca so' o no' `.saude-emb[data-emb]`, nunca o cartao) e o JSON cru do bordo fica visivel num botao com <dialog> + copiar",
+   "closed-at": "2026-12-10",
+   "note": "o painel de saude se atualiza sozinho (60 s, refresco cirurgico) e o JSON cru do bordo fica visivel num botao com <dialog> + copiar. Publicada: commit cd3cb86 + sync 8c10a3e, deploy na VPS (*.antes-047), vault d05bf22. SEM release (regra do dono)."
+  },
+  {
+   "feature-dir": "_reversa_forward/048-os-cartoes-em-coluna-e-a-foto-da-embarcacao",
+   "short-name": "os-cartoes-em-coluna-e-a-foto-da-embarcacao",
+   "round": "sem versao nova (VERSION segue 0.66.0) — na tela admin>Empresas e configuracoes: os cartoes de empresa e de embarcacao em COLUNA (3 e 2 por linha), o formulario de editar nasce no TOPO do bloco, e a foto da embarcacao / a logo da empresa sobem pelo formulario, ficam no banco (BLOB) e aparecem no cartao do dono",
+   "closed-at": "2026-12-10",
+   "note": "os cartoes de empresa/embarcacao em COLUNA, o formulario de editar no TOPO do bloco e a logo/foto no banco (BLOB 4 MB, rotas POST/GET, sem_blob no JSON). Publicada: commit 6fdc2d3 + sync 3bf51d0, deploy na VPS (*.antes-048), vault 7858cf3. SEM release."
+  },
+  {
+   "feature-dir": "_reversa_forward/049-o-cartao-da-embarcacao-so-foto-nome-e-saude",
+   "short-name": "o-cartao-da-embarcacao-so-foto-nome-e-saude",
+   "round": "sem versao nova (VERSION segue 0.66.0) — o cartao da embarcacao vira COMPACTO (foto + nome + dados de saude) e um clique abre a TELA da embarcacao",
+   "closed-at": "2026-12-10",
+   "note": "commit 9466656; deploy na VPS (backups *.antes-049); vault 47e5d1d; sem release (regra do dono). Prova: tests/e2e-o-cartao-da-embarcacao-so-foto-nome-e-saude.py 26/26 (cartao 386 px; vermelho com git stash = 3190 px, 12 blocos)."
+  },
+  {
+   "feature-dir": "_reversa_forward/050-a-renovacao-da-tela-da-embarcacao",
+   "short-name": "a-renovacao-da-tela-da-embarcacao",
+   "round": "sem versao nova (VERSION segue 0.66.0) — a TELA da embarcacao vira cabecalho + cinco secoes, com os GB da gravacao e o player ao vivo por camera",
+   "closed-at": "2026-12-10",
+   "note": "commit 02f3a94; sync 31231fe; deploy na VPS (backups *.antes-050); vault 3ea9edb; sem release (regra do dono). Prova: tests/e2e-a-renovacao-da-tela-da-embarcacao.py 34 checagens (cartao 1601 px era 2136; cameras 328 px era 1140); vermelho com git stash = 12 filhos sem secao."
+  },
+  {
+   "feature-dir": "_reversa_forward/051-o-escopo-dos-usuarios",
+   "short-name": "o-escopo-dos-usuarios",
+   "round": "sem versao nova (VERSION segue 0.66.0) — a area de usuarios escolhe papel e empresa, diz 'Onde enxerga' em cada linha e abre o escopo DENTRO da linha",
+   "closed-at": "2026-12-10",
+   "note": "commit 14ed8b2; sync 4d137bb; deploy na VPS (backups *.antes-051 e ground-py.antes-051); sem release (regra do dono). Prova: tests/e2e-o-escopo-dos-usuarios.py 37 checagens (prova vermelha x3 com git stash). GET /api/usuarios so' de LEITURA (empresa_nome, concedidas, total_da_empresa, escopo derivado da MESMA regra do pode_ver_embarcacao): NENHUM papel e NENHUMA autorizacao mudaram. DEFEITO CONHECIDO, corrigido na 052: o botao 'redefinir senha' nao dava sinal de vida (o recado nascia no TOPO da tela, fora da vista, e o redesenho o apagava)."
+  },
+  {
+   "feature-dir": "_reversa_forward/052-o-botao-redefinir-senha",
+   "short-name": "o-botao-redefinir-senha",
+   "round": "sem versao nova (VERSION segue 0.66.0) — o botao 'redefinir senha' responde ONDE o admin esta olhando",
+   "closed-at": "2026-12-10",
+   "note": "commit f1fdc4c; sync d506445; deploy SO' da tela (admin.js + admin.css, sha256 identico, backups *.antes-052); sem release. Corrige um defeito INTRODUZIDO na 051: o POST /api/usuarios/<id>/senha respondia 200 e a senha era redefinida, mas a resposta nascia no TOPO de #tela (y~112) com o admin olhando a tabela (y~729) e o redesenho do atualizar() a APAGAVA — 'nada acontece'. Correcao: avisoFlutuante() fixo no canto (position:fixed, z-index 9999), com a senha num <code> + copiar, imune ao redesenho; o mesmo para ativar/desativar, salvar escopo e o cadastro. Prova vermelha = 4 FALHAs nomeadas; verde = 37 checagens (grupo G novo); regressao 0 falhas."
+  },
+  {
+   "feature-dir": "_reversa_forward/053-ligar-todas-no-observador",
+   "short-name": "ligar-todas-no-observador",
+   "round": "sem versao nova (VERSION segue 0.66.0) — o observador liga o radar de oleo e a FLIR de uma vez",
+   "closed-at": "2026-12-10",
+   "note": "commit e8cbc29; sync a012496; deploy de app/app.js + ground/api.py (backups *.antes-053, pipeline-api active, sha256 identico); sem release. Dono: 'na area do observador e' onde e' mais importante poder ligar todas as transmissoes ao mesmo tempo' + emenda 'so precisa deixar claro que o observador so enxerga as imagens do radar de oleo e camera flir'. O servidor aceita o observador em /api/transmissao/iniciar (quem='observador') com checagem de TIPO (pode_o_observador_ver: radar de oleo e FLIR = 201; camera comum = 403); os botoes aparecem para cliente e observador; 'Ligar todas' cobre as EMBARCACOES MARCADAS; o limite ficou escrito em 3 lugares. Verde 13 + 31 checagens; vermelho 4+4; os 3 vermelhos do lote falham igual no HEAD (diff vazio)."
+  },
+  {
+   "feature-dir": "_reversa_forward/054-gravacoes-por-embarcacao",
+   "short-name": "gravacoes-por-embarcacao",
+   "round": "sem versao nova (VERSION segue 0.66.0)",
+   "closed-at": "2026-12-11",
+   "note": "A tela de Gravacoes do observador virou POR EMBARCACAO: arvore no menu COLAPSANDO por nivel (correcao do dono), abas escondidas fora de Gravacoes, a camera comum so' para o cliente, o limite por TIPO do observador no ponto unico (pode_ver_camera) e o teto de 12 por clique no Ligar todas. 3 correcoes publicadas (efd2492/7c97f8e, 3df1b30, a72a095) e deployadas; teste-emb-lecsor apagada."
+  },
+  {
+   "feature-dir": "_reversa_forward/055-o-monitoramento-da-frota",
+   "short-name": "o-monitoramento-da-frota",
+   "round": "sem versao nova (VERSION segue 0.66.0)",
+   "closed-at": "2026-12-11",
+   "note": "o Monitoramento (frota) vira a porta de entrada do admin. Commit 6081eb1; deploy na VPS (4 arquivos, sha256 identico); vault b85f7fa; sem release (regra do dono). Prova 28/28 (vermelho 23 com git stash) + prova visual."
+  },
+  {
+   "feature-dir": "_reversa_forward/056-os-tres-niveis-do-monitoramento",
+   "short-name": "os-tres-niveis-do-monitoramento",
+   "round": "sem versao nova (VERSION segue 0.66.0)",
+   "closed-at": "2026-12-11",
+   "note": "o Monitoramento (055) se desdobra em TRES NIVEIS — a frota, uma empresa e uma embarcacao: o MESMO corpo responde aos tres (nivel + escopo) e o RECORTE e' do servidor; a trilha desce no clique e sobe no caminho; a auto-correcao por bordo e' a QUEDA DE ENVIO (ingestoes). Commit 62f2f9b; deploy na VPS (admin.js, dashboard.css, api.py; sha256 identico); vault d0b706d; sem release (regra do dono). Prova 28/28 (vermelho 23 com git stash) + prova visual."
+  },
+  {
+   "feature-dir": "_reversa_forward/066-a-revisao-da-tela-de-gravacoes",
+   "short-name": "a-revisao-da-tela-de-gravacoes",
+   "round": "sem versao nova (VERSION seguiu 0.71.0)",
+   "closed-at": "2026-12-17",
+   "note": "Fechada em 17/12/2026: a revisao da tela de Gravacoes foi executada e publicada (origin/main 611bc53; 34 itens [X]; suite da area verde). Ficou ABERTO o T017 (uma caixa nunca tickada) e as decisoes do dono A008/A009 — nada disso foi medido nesta rodada."
+  }
+ ],
+ "feature": "instalador-do-terra-windows",
+ "round": "0.79.0",
+ "artifacts": {
+  "requirements": "_reversa_forward/073-instalador-do-terra-windows/requirements.md",
+  "clarify": "_reversa_forward/073-instalador-do-terra-windows/clarify.md",
+  "plan": "_reversa_forward/073-instalador-do-terra-windows/roadmap.md",
+  "to-do": "_reversa_forward/073-instalador-do-terra-windows/actions.md",
+  "plan-html": "_reversa_forward/073-instalador-do-terra-windows/plan.html"
+ },
+ "nota": "instalador-do-terra-windows",
+ "paused": [
+  {
+   "feature": "070-a-cascata-da-linha-do-tempo",
+   "paused-at": "2026-12-18",
+   "why": "correcoes abertas na 071 (a fita com a empresa, a espera da agulha, a prova 014)",
+   "state": "main=d831917, VPS app.js 231.034 B; T010 (aceite na tela) aberto"
+  }
+ ],
+ "current-feature": "073-instalador-do-terra-windows",
+ "allowLegacyEdits": false,
+ "updated-at": "2026-12-22",
+ "backlog-de": {
+  "071-correcoes-da-cascata": [
+   "T001",
+   "T002",
+   "T006",
+   "T007",
+   "T008"
+  ],
+  "070-a-cascata-da-linha-do-tempo": [
+   "T010 (aceite na tela)"
+  ],
+  "069-quem-ve-o-trecho-do-hd": [
+   "T010",
+   "T013",
+   "T017",
+   "T018",
+   "T019",
+   "T020"
+  ],
+  "068": [
+   "T018 (depende do bordo 0.75.0)"
+  ],
+  "067": [
+   "P0 - pacote sem o motor de trilha"
+  ]
+ },
+ "bloco-b": {
+  "pedido": "app terra pede SO a chave da licenca",
+  "estagio": "D3 em conserto (reversa + prova vermelha + codigo feitos; falta bump/release 0.81.0 e o aceite do dono)",
+  "checkpoint": "T013 cumprido; T015..T019 cumpridos e provados; AGUARDA O DONO no T020 (nucleo antes de empacotar); depois T021 (regressao) e T023 (bump 0.80.0)",
+  "round": "0.80.0",
+  "defeito": "D2 - superficie terra abre /entrada; papel terra sem capturaLocal liga /licenca; menu pede IP (main.js:501/:517)",
+  "prova-vermelha": "tests/test-080-o-terra-so-a-chave.py - RC=1, 6 falhas nomeadas (T014)",
+  "prova-verde": "tests/test-080-o-terra-so-a-chave.py (estatica) + tests/test-080-o-terra-ativa-com-a-chave.py (runtime, 23 checagens) - as duas RC=0",
+  "c6": "com o nucleo removido (git stash em desktop/ ground/ licenca/) a prova de runtime falha: RC=1, 5 FALHA (log %LOCALAPPDATA%/Temp/prova-080b-vermelha.log)",
+  "d1": "painel = /admin na propria maquina com sessao local dispensada; nao /app; login de acesso remoto inalterado"
+ }
 }

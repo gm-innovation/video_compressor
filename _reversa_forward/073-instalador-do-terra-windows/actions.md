@@ -145,7 +145,10 @@
 - [X] **T036** — **Código**: `/api/saude` com `versao`, selo de versão em `licenca/index.html` e `admin/index.html`,
   título da janela com o número (`desktop/main.js`).
 - [X] **T037** — **Prova VERDE** (T035 verde) + as provas da licença seguem verdes.
-- [ ] **T038** — **Commit no `main`** (commit sozinho, push sozinho) + **bump 0.82.0** + pacotes com a limpeza
-  conferida **dentro** do pacote + release no GitHub (rodada testável do dono).
+- [X] **T038** — **FEITO (22/12/2026)**: `main` = `eebf964` (`39f887d` código + `eebf964` bump), pacotes
+  conferidos **dentro** do arquivo (zip e exe do terra: `#versao-app` nas telas, `"versao": versao_do_app()` no
+  `/api/saude`, 0 proibidos) e release **v0.82.0** no ar (id `493029548`, `latest`, 4 assets;
+  `LECSOR-Terra-0.82.0-x64.exe` 172 079 714 B sha256 `4b0be4e9c6f7fcd0db749584656e1036b0e1007d486b80c01087a1ff63fa7216`).
+  **Lado terra re-deployado em 0.82.0** (`VERSION` 0.82.0, `/api/saude.versao` = "0.82.0", serviço `active`).
 
 | 26 | 10 | T012 → T013 → T014 → T015 → T016/T017 → T018/T019 → T020 → T021 → T022 → T023 → T024/T025 → T026 |
