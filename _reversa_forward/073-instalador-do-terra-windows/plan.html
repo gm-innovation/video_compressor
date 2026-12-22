@@ -1,66 +1,80 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>073 D7 — o front próprio do terra</title>
 <style>
-  body{margin:0;padding:0 0 8px;color:var(--foreground);font-family:inherit;font-size:13.5px;line-height:1.5}
-  h1{font-size:17px;margin:0 0 2px}
-  .sub{color:var(--muted-foreground);font-size:12.5px;margin:0 0 12px}
-  h2{font-size:14px;margin:16px 0 6px;padding-bottom:4px;border-bottom:1px solid var(--border)}
-  table{border-collapse:collapse;width:100%;margin:6px 0 10px;font-size:12.5px}
-  th,td{border:1px solid var(--border);padding:5px 7px;text-align:left;vertical-align:top}
-  th{color:var(--muted-foreground);font-weight:600}
-  code{background:var(--card);border:1px solid var(--border);border-radius:4px;padding:0 4px;font-size:12px}
-  ul{margin:4px 0 8px;padding-left:18px}
-  li{margin:2px 0}
-  .p0{color:#e5484d;font-weight:600}.p1{color:#f5a524;font-weight:600}.p2{color:var(--muted-foreground);font-weight:600}
-  .gate{background:var(--card);border-left:3px solid var(--accent);padding:7px 10px;margin:8px 0;border-radius:0 6px 6px 0}
-  .ok{color:#30a46c;font-weight:600}
+  :root { color-scheme: light dark; }
+  body { font-family: var(--app-font, system-ui, sans-serif); color: var(--foreground); margin: 0; padding: 4px 2px 18px; line-height: 1.5; }
+  h1 { font-size: 20px; margin: 0 0 2px; }
+  h2 { font-size: 14px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted-foreground); margin: 22px 0 8px; }
+  .sub { color: var(--muted-foreground); font-size: 13px; margin-bottom: 6px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; }
+  .card { border: 1px solid var(--border); background: var(--card); border-radius: 10px; padding: 10px 12px; }
+  .card b { display: block; font-size: 13px; margin-bottom: 3px; }
+  .card span { color: var(--muted-foreground); font-size: 12.5px; }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { color: var(--muted-foreground); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+  code { background: var(--accent); border-radius: 4px; padding: 1px 4px; font-size: 12px; }
+  .tag { display: inline-block; font-size: 11px; font-weight: 700; border-radius: 999px; padding: 1px 8px; border: 1px solid var(--border); }
+  .p0 { color: #b42318; border-color: #b42318; }
+  .p1 { color: #b54708; border-color: #b54708; }
+  .p2 { color: var(--muted-foreground); }
+  .gate { border: 1px solid var(--border); border-left: 3px solid #b42318; background: var(--card); border-radius: 8px; padding: 10px 12px; font-size: 13px; }
+  ul { margin: 4px 0 0 18px; padding: 0; }
+  li { margin: 2px 0; font-size: 13px; }
 </style>
-<h1>Terra — só a chave da licença</h1>
-<p class="sub">Rodada 073 · Bloco B · round 0.80.0 · <strong>aguardando o aprovado do dono</strong> (sem código antes disto)</p>
+</head>
+<body>
+  <h1>073 · D7 — o front próprio do terra</h1>
+  <div class="sub">Rodada 073 (Reversa) · estágio <b>plan</b> · checkpoint do dono antes do código · round previsto 0.85.0</div>
 
-<h2>O pedido (verbatim)</h2>
-<p>“Corrija o app terra para pedir SÓ a chave da licença.” · “ele deveria receber apenas a chave da licença!”</p>
+  <h2>O pedido (verbatim do dono)</h2>
+  <div class="card">
+    <span>“precisamos desse front próprio do terra, até mesmo porque não faz sentido abrir o admin, dessa forma eu
+    nem tenho como saber se está funcionando corretamente, se está se comunicando com a embarcação correta, etc…”</span>
+  </div>
 
-<h2>O defeito (D2, medido)</h2>
-<table>
-<tr><th>fato</th><th>arquivo:linha</th></tr>
-<tr><td>a superfície <code>terra</code> abre <code>/entrada</code> (login da VPS)</td><td><code>desktop/main.js:167</code></td></tr>
-<tr><td>papel <code>terra</code> não liga servidor local nem captura</td><td><code>desktop/papeis.json</code></td></tr>
-<tr><td>a tela da chave só entra com a captura ligada</td><td><code>desktop/main.js</code> <code>definirEnderecoDaEntrada()</code></td></tr>
-<tr><td>o menu pede o IP e grava <code>config.base</code></td><td><code>desktop/main.js:501</code> e <code>:517</code></td></tr>
-</table>
+  <h2>A tela inicial prova identidade e comunicação — 6 blocos</h2>
+  <div class="cards">
+    <div class="card"><b>1 · Identidade</b><span>empresa/embarcação deste terra, os 4 últimos da chave, <b>trocar chave</b></span></div>
+    <div class="card"><b>2 · Bordo</b><span>conectado ou não, embarcação/equipamento, <b>último sinal e há quanto tempo</b></span></div>
+    <div class="card"><b>3 · Câmeras/radar</b><span>presentes, gravando, transmitindo ou em espera — <b>sem abrir vídeo</b></span></div>
+    <div class="card"><b>4 · Conexão</b><span>endereço anunciado no diretório e o caminho em uso, <b>sem jargão</b></span></div>
+    <div class="card"><b>5 · Saúde do terra</b><span>serviço de pé, disco, versão instalada e <b>se há atualização</b></span></div>
+    <div class="card"><b>6 · Erros e recusas</b><span>em linguagem humana, incluindo <b>identidade recusada</b></span></div>
+  </div>
+  <div class="sub" style="margin-top:8px">Estado errado tem de ser <b>óbvio</b>: bordo de outra embarcação · terra pendente · sem anúncio · sem sinal. Nada de tela verde genérica.</div>
 
-<h2>Fases e prioridades</h2>
-<p><span class="p0">P0</span> = fecha a rodada · <span class="p1">P1</span> = polimento necessário · <span class="p2">P2</span> = depois</p>
-<table>
-<tr><th>fase</th><th>itens</th></tr>
-<tr><td>1 · Preparação</td><td><span class="p0">P0</span> medir (feito) · <span class="p0">P0</span> artefatos do Reversa + <strong>aprovado do dono</strong> · <span class="p1">P1</span> fotografar antes/depois</td></tr>
-<tr><td>2 · Testes</td><td><span class="p0">P0</span> prova <strong>vermelha</strong> antes do fix (harness sobe o próprio servidor, diretório dublado, hosts <code>.invalid</code>)</td></tr>
-<tr><td>3 · Núcleo</td><td><span class="p0">P0</span> papel terra “exige licença” · <span class="p0">P0</span> app abre a tela da chave e depois o painel · <span class="p0">P0</span> ativação atendida pelo próprio terra (valida no diretório, resolve identidade, grava atômico + backup, audita, recusa sem gravar) · <span class="p0">P0</span> anúncio automático do endereço · <span class="p0">P0</span> trocar chave no painel validando antes</td></tr>
-<tr><td>4 · Integração</td><td><span class="p0">P0</span> regressão contra o HEAD (falhas linha a linha) · <span class="p0">P0</span> commit no <code>main</code> e deploy a partir dele · <span class="p0">P0</span> bump + pacotes limpos + release</td></tr>
-<tr><td>5 · Polimento</td><td><span class="p1">P1</span> instalador registrar o serviço sozinho (T010 da 030) · <span class="p2">P2</span> runbook no vault</td></tr>
-</table>
+  <h2>Fases (P0/P1/P2 dentro de cada uma)</h2>
+  <table>
+    <tr><th>Fase</th><th>O que entra</th><th>Prio</th></tr>
+    <tr><td>1 · Preparação</td><td>artefatos do Reversa (feito) · <b>checkpoint do dono</b> · medir o payload real das 11 rotas na instalação viva · foto do antes</td><td><span class="tag p0">P0</span> <span class="tag p1">P1</span></td></tr>
+    <tr><td>2 · Testes</td><td>prova <b>vermelha</b> nomeada por bloco: destino ainda é <code>/admin</code>, os 6 blocos ausentes, estado errado não acusa, remoto 401 / dispensa só local</td><td><span class="tag p0">P0</span></td></tr>
+    <tr><td>3 · Núcleo</td><td>a tela do front do terra (caminho novo, servida pelo servidor local) · ligar o destino em <code>licenca/index.html</code> + <code>desktop/main.js</code> · leituras novas só se a medição apontar lacuna</td><td><span class="tag p0">P0</span></td></tr>
+    <tr><td>4 · Integração</td><td>suíte da área + regressão <b>linha a linha</b> contra o HEAD · prova no harness · <b>commit no main primeiro</b>, depois bump + pacotes conferidos dentro + release · deploy do lado terra a partir do main</td><td><span class="tag p0">P0</span></td></tr>
+    <tr><td>5 · Polimento</td><td>textos em linguagem humana · runbook no vault</td><td><span class="tag p1">P1</span> <span class="tag p2">P2</span></td></tr>
+  </table>
 
-<h2>Como fica a ativação</h2>
-<ul>
-  <li>Abre → <strong>só um campo</strong>: a chave. Nada de e-mail, senha ou IP.</li>
-  <li>A chave valida no <strong>diretório</strong> e resolve <strong>quem é o terra</strong> (identidade).</li>
-  <li>A identidade é gravada <strong>atômica com backup</strong>; o terra <strong>anuncia o próprio endereço</strong>.</li>
-  <li>Chave errada ou de outra identidade → <strong>erro claro, nada gravado</strong>, com auditoria.</li>
-  <li>Ativado → abre o <strong>painel do terra</strong> sem pedir credencial (o acesso remoto continua igual).</li>
-</ul>
+  <h2>Aceite</h2>
+  <table>
+    <tr><th>#</th><th>Critério</th></tr>
+    <tr><td>C16</td><td>ativado, o terra abre o <b>front próprio</b> (servido pelo servidor local) — o <code>/admin</code> deixa de ser o destino do papel terra</td></tr>
+    <tr><td>C17–C22</td><td>os <b>6 blocos</b> na tela inicial, com dado real do servidor (identidade · bordo e último sinal · câmeras/radar sem vídeo · anúncio e caminho · saúde e atualização · erros e recusas)</td></tr>
+    <tr><td>C23</td><td>estado errado (bordo de outra embarcação · terra pendente · sem anúncio · sem sinal) <b>acusa na tela</b></td></tr>
+    <tr><td>C24</td><td>invariantes: sem e-mail/senha/IP na ativação · acesso remoto continua 401 · dispensa só local · isolamento da 070 e licença por embarcação intactos</td></tr>
+    <tr><td>dono</td><td>aceite na tela do Servidor 2: só a chave → front provando embarcação e comunicação; desligar o bordo → <b>sem sinal</b>; chave de outra embarcação → <b>recusada e visível</b></td></tr>
+  </table>
 
-<h2>Aceite — números (fechados antes do código)</h2>
-<table>
-<tr><th>#</th><th>critério</th><th>número</th></tr>
-<tr><td>C1</td><td>campos de e-mail / senha / IP na ativação do terra</td><td><strong>0</strong></td></tr>
-<tr><td>C2</td><td>passos até ativar</td><td><strong>1</strong> (a chave)</td></tr>
-<tr><td>C3</td><td>chave inválida</td><td>erro escrito; <strong>0</strong> bytes gravados</td></tr>
-<tr><td>C4</td><td>chave válida</td><td>grava identidade + anuncia endereço; diretório confirma em <strong>≤ 1</strong> ciclo</td></tr>
-<tr><td>C5</td><td>trocar com chave errada</td><td>chave atual <strong>intacta</strong>; 0 serviço derrubado</td></tr>
-<tr><td>C6</td><td>prova automatizada</td><td>verde nova + a mesma <strong>vermelha</strong> no código antigo</td></tr>
-<tr><td>C7</td><td>pacotes</td><td><strong>0</strong> proibidos dentro; release publicada</td></tr>
-</table>
-
-<div class="gate"><strong>Aceite final é do dono:</strong> a tela real do <strong>Servidor 2</strong> — instalar, digitar <strong>só a chave</strong>, conectar. Teste verde sozinho não fecha a rodada.</div>
-
-<h2>Dúvida que fecha o desenho</h2>
-<p><strong>D1</strong> — qual tela é “o painel do terra” que abre sem credencial? Proposta técnica: <code>/admin</code> na própria máquina com a sessão local dispensada (<code>self._local()</code> já existe) — <strong>não</strong> <code>/app</code>; o login de acesso remoto <strong>não muda</strong>.</p>
+  <h2>Checkpoint — o que eu preciso do dono para começar o código</h2>
+  <div class="gate">
+    <b>1. Aprovado</b> do plano (este artefato: <code>requirements.md</code> D7 + C16..C24, <code>clarify.md</code> RN-13..RN-17, <code>roadmap.md</code> Pedido 3, <code>actions.md</code> T054..T067).<br>
+    <b>2. Liberação de gate dos caminhos novos</b> — medido hoje em <code>.reversa/reversa-config.json</code>:
+    <code>allowLegacyEdits: false</code> e <code>allowedPaths</code> = <code>ground/api.py</code>, <code>admin/admin.js</code>,
+    <code>admin/index.html</code> + 3 provas de bug + a rodada 067. O front novo (ex.: <code>terra/</code> ou
+    <code>fronts/terra/</code>) e as provas novas em <code>tests/</code> <b>não estão nessa lista</b>: sem a liberação por
+    fase, o Reversa recusa a escrita. Eu <b>não</b> edito esse config — é ato exclusivo do dono.
+  </div>
+</body>
+</html>

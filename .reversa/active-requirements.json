@@ -436,7 +436,7 @@
   }
  ],
  "feature": "instalador-do-terra-windows",
- "round": "0.79.0",
+ "round": "0.85.0",
  "artifacts": {
   "requirements": "_reversa_forward/073-instalador-do-terra-windows/requirements.md",
   "clarify": "_reversa_forward/073-instalador-do-terra-windows/clarify.md",
@@ -444,7 +444,7 @@
   "to-do": "_reversa_forward/073-instalador-do-terra-windows/actions.md",
   "plan-html": "_reversa_forward/073-instalador-do-terra-windows/plan.html"
  },
- "nota": "instalador-do-terra-windows",
+ "nota": "instalador-do-terra-windows — Pedido 3 (D7): o front proprio do terra. CHECKPOINT do dono aberto: aguarda o aprovado e a liberacao de gate dos caminhos novos (front + provas). Ultimo entregue: D6/0.84.0.",
  "paused": [
   {
    "feature": "070-a-cascata-da-linha-do-tempo",
@@ -456,6 +456,7 @@
  "current-feature": "073-instalador-do-terra-windows",
  "allowLegacyEdits": false,
  "updated-at": "2026-12-22",
+ "pedido-3": "front proprio do terra (D7) — requirements D7 + aceite C16..C24, clarify RN-13..RN-17, roadmap Pedido 3, actions T054..T067; estagio plan, aguardando checkpoint",
  "backlog-de": {
   "071-correcoes-da-cascata": [
    "T001",

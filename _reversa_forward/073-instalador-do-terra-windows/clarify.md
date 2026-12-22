@@ -103,3 +103,48 @@ Nenhuma outra aberta. As demais dúvidas do pedido (identidade, endereço, audit
   pacote: e' exatamente onde o D5 passou verde e o campo falhou. Toda prova de papel deve usar o `amb()` real.
 - **RN-12c:** quando a prova local for descartada por papel ausente, o lado terra **audita**
   (`prova_local_ignorada`) — nunca 401 mudo.
+
+## RN-13 — o FRONT PROPRIO do terra e' a tela inicial do papel terra (dono, 22/12/2026 — Pedido 3)
+
+- **Decisao:** ativado com a chave, o app do terra abre o **front do terra** — nao o `/admin`. O front e' servido
+  pelo **servidor local** desta maquina (mesma ponte do D5/D6) e e' o destino do papel `terra`; `licenca/index.html`
+  e a janela do app deixam de mandar o terra para `/admin`.
+- **O `/admin` nao morre:** ele continua sendo o painel de OPERACAO/administracao. Ele so' deixa de ser a tela que
+  o terra ve ao ser ativado.
+- **Motivo do dono, verbatim:** *"nao faz sentido abrir o admin, dessa forma eu nem tenho como saber se esta
+  funcionando corretamente, se esta se comunicando com a embarcacao correta"* — a tela inicial tem de PROVAR
+  identidade e comunicacao, nao ser um menu generico.
+
+## RN-14 — o front NAO inventa dado: ele LE o que o servidor ja' mede (e o que faltar vira leitura declarada)
+
+- Os 6 blocos saem das rotas ja' medidas no `requirements.md` D7 (`/api/licenca`, `/api/frota-resumo`,
+  `/api/saude-do-bordo`, `/api/cameras`, `/api/cameras/prontidao`, `/api/embarcacoes/radar`, `/api/terras`,
+  `/api/vinculo/terra`, `/api/diretorio/resolver`, `/api/atualizacao/terra`, `/api/auditoria`).
+- Onde o dado **nao** existir, a rodada declara a **leitura nova** no plano (nada de prometer na tela o que o
+  servidor nao mede) — e lista no `actions.md` com ID proprio.
+
+## RN-15 — estado errado e' ERRO VISIVEL, e a regua e' a MEDIDA (nunca "no ar" com tela preta)
+
+- Bordo de outra embarcacao, terra pendente, sem anuncio e sem sinal pintam **estado de erro** na tela — nunca
+  verde generico.
+- A regua de "no ar" e' a **medida** do fluxo (`/api/cameras`), nao o que o bordo diz: o proprio codigo ja' trata
+  o caso ("o bordo diz que a camera esta no ar, mas o fluxo nao chegou ao terra", `ground/api.py:6368`) e o front
+  segue a mesma regra.
+
+## RN-16 — caminhos NOVOS de tela e o gate do Reversa (medido, nao presumido)
+
+- Medido hoje em `.reversa/reversa-config.json`: `allowLegacyEdits: false` e `allowedPaths` = `ground/agente_de_ordens.py`,
+  `ground/ingestao.py`, `ground/api.py`, `admin/admin.js`, `admin/index.html`, 3 provas de bug e
+  `_reversa_forward/067-*/**`.
+- O front novo nasce num **caminho que nao esta' nessa lista** (ex.: `terra/` ou `fronts/terra/`), e as provas novas
+  ficam em `tests/` — **os dois exigem a liberacao de gate por fase, ato do dono** (checkpoint desta rodada).
+- **NUNCA** editar o `.reversa/reversa-config.json`: e' ato exclusivo do dono.
+
+## RN-17 — vermelho antes, verde depois, e o aceite e' a tela do dono
+
+- Prova vermelha primeiro (o front de hoje nao existe / o destino do terra e' `/admin`), verde depois; a prova nova
+  entra no harness da regressao.
+- O aceite final e' do dono, no Servidor 2: instalar, digitar **so' a chave**, ver o front provando embarcacao e
+  comunicacao; desligar o bordo e ver **sem sinal**; chave de outra embarcacao **recusada e visivel**.
+- Bump/release **depois** do commit no `main` (nao fecha a rodada: quem fecha e' o teste do dono).
+

@@ -1,4 +1,116 @@
-# 073 — roadmap (plan) — o app do terra pede SÓ a chave
+# 073 — roadmap (plan) — Pedido 3 (D7): o FRONT PROPRIO do terra
+
+Rodada: 073 · Pedido 3 (dono, 22/12/2026) · Estágio: `plan` (**aguardando o aprovado + a liberacao de gate**) · Round: 0.85.0 (o bump so' sai depois do commit no `main`).
+
+## §D7.1 Objetivo
+
+Ativado com a chave, o app do terra abre o **front proprio do terra** — uma tela inicial que **prova identidade e
+comunicacao**: de quem e' este terra, se o bordo responde e ha quanto tempo, o estado de cameras/radar sem abrir
+video, por onde ele esta' sendo alcancado, a saude da propria maquina e os erros/recusas recentes. Estado errado
+(bordo de outra embarcacao, terra pendente, sem anuncio, sem sinal) e' **obvio** na tela.
+
+## §D7.2 Estado atual (medido — ver `requirements.md` D7 para a tabela completa)
+
+| fato | arquivo:linha |
+|---|---|
+| Depois de ativar, o terra vai para o painel que o servidor indica (`/admin`) | `licenca/index.html:198-203`, `ground/api.py:8932` |
+| A janela do app carrega `<servidor local>/admin` | `desktop/main.js:290` |
+| O admin e' generico: nao prova identidade nem comunicacao | `admin/index.html`, `admin/admin.js` |
+| As leituras dos 6 blocos JA' existem no servidor | `ground/api.py`: `8938`, `6316`, `5900`, `6332`, `6248`, `5396`, `6505`, `6596`, `6646`, `6600`, `6526` |
+| Nao existe front proprio do terra | medido: nenhuma tela/rota propria do papel `terra` |
+
+## §D7.3 Principios (nao negociaveis)
+
+1. **A tela inicial PROVA, nao navega:** os 6 blocos do pedido aparecem juntos, sem abrir video e sem abrir admin.
+2. **Um so caminho de licenca e de ponta:** o front e' servido pelo servidor global local desta maquina (D5/D6);
+   nada de novo canal, nada de nova credencial.
+3. **O dado e' o do servidor:** o front so' desenha o que as rotas ja' medem (RN-14). Leitura que faltar entra
+   declarada, com ID proprio.
+4. **Estado errado nunca vira verde** (RN-15) e a regua de "no ar" e' a MEDIDA do fluxo.
+5. **Nada muda para quem e' de fora:** login remoto intacto, dispensa so' local, isolamento da 070 e licenca por
+   embarcacao intactos (C24).
+
+## §D7.4 Fases e prioridades
+
+### Fase 1 — Preparacao (P0)
+- **P0** `requirements.md` D7 + aceite C16..C24, `clarify.md` RN-13..RN-17, este plano, `actions.md` T054.. e
+  **pedir o aprovado + a liberacao de gate dos caminhos novos** (checkpoint do dono).
+- **P0** Medir o payload real de cada uma das 11 rotas na **instalacao viva** (a que responde hoje, com a chave do
+  Servidor 2) e fixar no plano o que cada bloco consome — nenhum campo inventado.
+- **P1** Fotografar a tela de hoje (o `/admin` que o terra abre) para o antes/depois do aceite.
+
+### Fase 2 — Testes (P0)
+- **P0** Prova vermelha, nomeada por bloco: (a) ativado, o destino do papel `terra` **nao** e' mais `/admin`;
+  (b) a tela inicial traz os **6 blocos** com dado real do servidor; (c) estado errado pinta ERRO; (d) remoto
+  continua 401 e a dispensa e' so' local.
+- **P0** A prova sobe os **dois servidores de verdade** (o local do terra e o lado terra — como a prova do D5) com
+  um diretorio dublado, e le' o **DOM**: texto visivel de cada bloco, sem video e sem Playwright obrigatorio.
+
+### Fase 3 — Nucleo (P0)
+- **P0** A tela do front do terra (caminho novo, servido pelo servidor local) com os 6 blocos.
+- **P0** Ligacao do destino: `licenca/index.html` + `desktop/main.js` mandam o papel `terra` para o front (nao para
+  o `/admin`), mantendo o `/admin` para operacao.
+- **P0** Leitura nova **somente se** a medicao da Fase 1 mostrar lacuna (ex.: tempo desde o ultimo sinal, caminho de
+  conexao em uso) — cada uma com ID proprio no `actions.md`.
+
+### Fase 4 — Integracao (P0)
+- **P0** Suite da area verde + regressao **contra o HEAD** (falhas comparadas **linha a linha**), prova nova no
+  harness.
+- **P0** Commit no `main` **primeiro**; depois bump + pacotes conferidos **dentro** de cada pacote + release.
+- **P0** Deploy do lado terra na VPS **a partir do `main`**.
+
+### Fase 5 — Polimento (P1/P2)
+- **P1** Textos em linguagem humana revisados (sem jargao: porta liberada / encontro via VPS / tunel).
+- **P2** Runbook no vault (segundo cerebro) com o que a tela inicial mostra e como ler cada estado.
+
+## §D7.5 Interfaces (o que o front consome — todas JA' existem)
+
+| bloco | rota | hoje |
+|---|---|---|
+| 1 identidade | `GET /api/licenca` | estado local da licenca (+ `painel`) |
+| 2 bordo/ultimo sinal | `GET /api/frota-resumo`, `GET /api/saude-do-bordo` | bordo por embarcacao, saude do bordo |
+| 3 cameras/radar | `GET /api/cameras`, `GET /api/cameras/prontidao`, `GET /api/embarcacoes/radar` | estado medido por camera + prontidao local |
+| 4 anuncio/caminho | `GET /api/terras`, `GET /api/vinculo/terra`, `GET/POST /api/diretorio/resolver\|anunciar` | diretorio e vinculo |
+| 5 saude/atualizacao | `GET /api/saude`, `GET /api/atualizacao/terra` | servico, versao, atualizacao |
+| 6 erros/recusas | `GET /api/auditoria` | auditoria_acesso (recusas de identidade, sessao) |
+
+## §D7.6 Riscos e mitigacao
+
+| risco | mitigacao |
+|---|---|
+| virar um segundo admin (duplicar tela e regra) | o front so' LE e so' prova; operacao continua no `/admin` |
+| tela "verde" com dado ausente | estado ausente = ERRO declarado (RN-15); a prova mede o texto |
+| front cair para o lado terra (o defeito do D6) | servido pelo servidor local; a prova cobre o caminho real da ponte |
+| caminho novo fora do gate do Reversa | liberacao por fase pedida no checkpoint (RN-16) — nada e' escrito antes |
+
+## §D7.7 Fora de escopo
+
+Operacao/administracao (continua no `/admin`); abrir video na tela inicial; `entrada/`/`portal/` (legado fechado);
+redefinir a licenca por embarcacao (D3 fechado); bump/release antes do commit.
+
+## §D7.8 Mapa de prova
+
+| criterio | prova |
+|---|---|
+| C16 destino | a prova ativa o terra e mede que a janela abre o front (nao `/admin`) nas duas pontas reais |
+| C17..C22 (6 blocos) | a prova le' o DOM com dado semeado: cada bloco com o valor esperado, sem abrir video |
+| C23 estado errado | com bordo de outra embarcacao / sem sinal / sem anuncio, a prova mede o estado de ERRO na tela |
+| C24 invariantes | remoto 401 nas rotas do painel; ativacao sem campo de e-mail/senha/IP; 070/identidade intactas |
+| aceite final | tela real do Servidor 2 na mao do dono (**nao e' prova minha**) |
+
+## §D7.9 Criterio de pronto
+
+1. Ativado com a chave, o app do terra abre o **front do terra** (servido pelo servidor local) e nao o `/admin`.
+2. Os 6 blocos aparecem com dado REAL do servidor; o que nao existe no servidor esta' declarado como leitura nova.
+3. Estado errado (bordo de outra embarcacao, terra pendente, sem anuncio, sem sinal) aparece como **ERRO**.
+4. Prova nova verde + **vermelha no codigo de HOJE** (falhas nomeadas) + no harness da regressao.
+5. Regressao da area: **mesmos vermelhos do HEAD** (linha a linha), nenhum novo.
+6. Commit no `main` **antes** do deploy; deploy do lado terra a partir do `main`; `/api/saude` = 200.
+7. Release com bump **depois** do commit — e a rodada **so' fecha no aceite do dono na tela do Servidor 2**.
+
+---
+
+# 073 — roadmap (plan) — Pedido 2: o app do terra pede SÓ a chave (entregue ate' D6)
 
 Rodada: 073 · Pedido 2 (dono, 22/12/2026) · Estágio: `plan` (aguardando o **aprovado** do dono) · Round: 0.80.0.
 

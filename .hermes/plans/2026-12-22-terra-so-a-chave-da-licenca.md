@@ -1,5 +1,11 @@
 # Terra — só a chave da licença (rodada 073, Bloco B)
 
+> **Pedido 3 (D7) — o FRONT PROPRIO do terra (dono, 22/12/2026):** plano do Reversa atualizado em
+> `_reversa_forward/073-instalador-do-terra-windows/` — `requirements.md` **D7** + aceite **C16..C24**,
+> `clarify.md` **RN-13..RN-17**, `roadmap.md` (Pedido 3, fases P0/P1/P2), `actions.md` **T054..T067**, `plan.html`.
+> **Status: CHECKPOINT do dono ABERTO** — aguarda o `aprovado` e a **liberacao de gate dos caminhos novos**
+> (o front e as provas novas nao estao no `allowedPaths` medido); **nenhuma linha de codigo escrita**.
+
 **Status:** **APROVADO pelo dono em 22/12/2026** (*"Aprovado. D1: /admin na própria máquina com sessão local
 dispensada, não /app. Login de acesso remoto inalterado. Prossiga do T014."*). D1 fechada (RN-07/RN-08);
 `coding` em andamento desde o T014 (prova vermelha medida).

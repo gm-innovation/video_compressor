@@ -150,6 +150,45 @@ servidor LOCAL da propria maquina (nunca cair para o lado terra), com espera mai
 de erro explicita quando ele nao subir; e a prova local tem de acompanhar o pedido. So' entao a dispensa do **D5**
 vale em campo.
 
+### D7 — o FRONT PROPRIO do terra (pedido do dono, 22/12/2026 — Pedido 3 desta rodada)
+
+Verbatim do dono: *"precisamos desse front próprio do terra, até mesmo porque não faz sentido abrir o admin,
+dessa forma eu nem tenho como saber se está funcionando corretamente, se está se comunicando com a embarcação
+correta, etc..."*
+
+**Estado atual, MEDIDO (o "front" de hoje e' o admin generico):**
+
+| fato | arquivo:linha |
+|---|---|
+| Depois de ativar, a tela da chave manda o terra para o painel que o SERVIDOR indica | `licenca/index.html:198-203` (`window.location.href = painel`) |
+| No papel terra o painel indicado e' o `/admin` | `ground/api.py:8932` (`corpo["painel"] = "/admin" if sou_o_lado_terra() else "/bordo"`) |
+| A janela do app do terra carrega `<servidor local>/admin` | `desktop/main.js:290` |
+| O `/admin` e' o painel GENERICO (admin/operacao/cliente) — nao diz de quem e' o terra nem se o bordo responde | `admin/index.html`, `admin/admin.js` |
+| **As LEITURAS que o front proprio precisa JA EXISTEM no servidor:** identidade/licenca | `GET /api/licenca` -> `ground/api.py:8938` (`_estado_da_licenca`) |
+| … frota/bordo/ultimo sinal | `GET /api/frota-resumo` -> `ground/api.py:6316`; `GET /api/saude-do-bordo` -> `:5900` |
+| … cameras e radar | `GET /api/cameras` -> `:6332`; `GET /api/cameras/prontidao` -> `:6248`; `GET /api/embarcacoes/radar` -> `:5396` |
+| … anuncio no diretorio e caminho de conexao | `GET /api/terras` -> `:6505`; `GET /api/vinculo/terra` -> `:6596`; `GET/POST /api/diretorio/anunciar\|resolver` -> `:6646` |
+| … disponibilidade de atualizacao | `GET /api/atualizacao/terra` -> `ground/api.py:6600` |
+| … erros e recusas (inclusive identidade recusada) | `GET /api/auditoria` -> `ground/api.py:6526` (auditoria_acesso) |
+| **NAO existe front proprio do terra** (nem rota, nem diretorio de tela) | medido: nenhuma superficie/rota propria do papel terra em `ground/`, `desktop/`, `admin/` |
+
+**O que o pedido exige — a TELA INICIAL do terra prova identidade e comunicacao, no minimo nos 6 blocos:**
+
+1. **Identidade:** de qual empresa/embarcacao e' este terra, os **4 ultimos da chave**, com **trocar chave**.
+2. **Bordo:** conectado ou nao, qual embarcacao/equipamento, **ultimo sinal de vida e ha quanto tempo**.
+3. **Cameras/radar da embarcacao:** presentes, gravando, transmitindo ou em espera — **sem abrir video para saber**.
+4. **Endereco anunciado no diretorio e o caminho de conexao em uso** (direto com porta liberada, encontro via VPS
+   ou tunel), **sem jargao**.
+5. **Saude do proprio terra:** servico de pe, disco, versao instalada e **se ha atualizacao**.
+6. **Erros e recusas recentes em linguagem humana**, incluindo **identidade recusada**.
+
+**Estado errado tem de ser OBVIO** (nada de tela verde generica): bordo de outra embarcacao, terra pendente,
+sem anuncio, sem sinal.
+
+**Invariantes declarados no mesmo pedido:** sem e-mail, senha ou IP na ativacao; login de acesso remoto
+inalterado; dispensa de sessao SO local; isolamento da 070 e regra da licenca por embarcacao intactos (a mesma
+chave pareia bordo, terra e demais equipamentos da embarcacao).
+
 ## Aceite
 
 **Bloco A (medição minha, já feita):** o `.exe` do terra existe com o tamanho medido e a árvore montada dele
@@ -175,6 +214,15 @@ vale em campo.
 | C13 | **Nenhum JSON cru de autenticacao na tela (D5)** | erro 401/403 na tela vira mensagem humana + caminho para entrar (nunca `{"erro":"entre no sistema"}` cru) |
 | C14 | **O painel do terra no campo abre sem login (D6)** | no Servidor 2, o painel e' servido pelo servidor LOCAL desta maquina (`127.0.0.1:8765`) e a prova `X-LECSOR-Terra-Local` chega ao lado terra: `auditoria_acesso` registra `sessao_local_do_terra` e dashboard/area do cliente respondem **200** |
 | C15 | **O painel nunca cai para o lado terra (D6)** | com o servidor local fora do ar a tela mostra erro explicito ("o servidor desta maquina nao subiu"), **nunca** o login/painel do lado terra |
+| C16 | **Ativado, o terra abre o FRONT PROPRIO (D7)** | depois de ativar com a chave, a janela abre a tela propria do terra servida pelo **servidor local** desta maquina; o `/admin` deixa de ser o destino do papel terra |
+| C17 | **Bloco 1 — identidade** | a primeira tela diz de qual **empresa/embarcacao** e' este terra, os **4 ultimos da chave**, e oferece **trocar chave** |
+| C18 | **Bloco 2 — bordo e ultimo sinal** | mostra **conectado / sem sinal**, a embarcacao/equipamento e **ha quanto tempo** foi o ultimo sinal de vida |
+| C19 | **Bloco 3 — cameras/radar sem abrir video** | cada camera/radar da embarcacao aparece com o estado: **presente, gravando, transmitindo ou em espera** |
+| C20 | **Bloco 4 — anuncio e caminho de conexao** | mostra o **endereco anunciado no diretorio** e o **caminho em uso** (porta liberada / encontro via VPS / tunel) em linguagem humana |
+| C21 | **Bloco 5 — saude do terra** | **servico de pe, disco, versao instalada** e **se ha atualizacao** |
+| C22 | **Bloco 6 — erros e recusas** | lista os erros/recusas recentes em **linguagem humana**, incluindo **identidade recusada** |
+| C23 | **Estado errado e' OBVIO** | bordo de outra embarcacao, terra pendente, sem anuncio ou sem sinal **acusam na tela** (nunca tela verde generica) |
+| C24 | **Invariantes do pedido** | sem e-mail/senha/IP na ativacao; **acesso remoto continua 401**; dispensa de sessao **so local**; isolamento da 070 e licenca por embarcacao **intactos** |
 
 **Aceite final (não é prova minha):** a **tela real do Servidor 2 na mão do dono** — instalar, digitar **só a
 chave**, conectar. Teste verde sozinho **não** fecha a rodada.

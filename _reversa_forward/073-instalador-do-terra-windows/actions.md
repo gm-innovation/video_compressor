@@ -1,185 +1,216 @@
-# 073 — actions (to-do). IDs na ordem de execução. `[//]` = não compartilha arquivo alvo com a tarefa anterior.
-
-## Notas de execução
-
-- A codificação do **Bloco A** saiu **pela via do plano aprovado** (`.hermes/plans/2026-12-22_instalador-do-terra-na-079.md`),
-  com o "prossiga" do dono fechando D0…D5 — inclusive a liberação do caminho legado `desktop/` para esta fatia.
-- O gate do Reversa (`.reversa/reversa-config.json`) segue com `allowLegacyEdits: false` e **sem** `desktop/` em
-  `allowedPaths`: a edição foi feita pelo plano aprovado, e este arquivo registra isso (não se edita o config).
-- **DEFEITO D1 (aceite de campo, 22/12/2026): *"não está abrindo o app terra"*** — a superfície `terra` não
-  existia no mapa `SUPERFICIES` do `desktop/main.js` → `TypeError … 'titulo'` e **nenhuma janela**. Conserto:
-  entrada `terra` no mapa, prova `tests/test-079-superficie-de-cada-instalador.py`, commit `39d543f`.
-- **BLOCO A FECHADO** (instalador + release v0.79.0, id 492845930). O **Bloco B** (o app do terra pede SÓ a
-  chave) nasce do defeito **D2** e é o que esta lista passa a numerar a partir do **T012**.
-- **BLOCO B: nada de código antes do `aprovado` do dono** (checkpoint em T013). A prova vermelha (T014) vem antes
-  do fix, sempre.
-
-## Fase 1 — Preparação (P0) — BLOCO A
-
-- [X] **T001** — Medir o estado: o terra só saía em `.zip` + `instalar-terra.ps1` e `.tar.gz`; o `.exe` NSIS do
-  terra parou na 0.2.8; a pendência está no vault (rodada 030). → `requirements.md`.
-- [X] **T002** — Escrever o plano com D0…D5 e o aceite; receber o "prossiga" do dono.
-  → `.hermes/plans/2026-12-22_instalador-do-terra-na-079.md`.
-- [X] **T003** `[//]` — `desktop/construir-instaladores.sh`: voltar a construir o papel `terra`. Commit `9f30df7`.
-- [X] **T004** `[//]` — `tools/publicar-releases.py`: `instaladores()` com o `.exe` do terra; `VERSOES_PUBLICADAS`;
-  `NOTAS["0.79.0"]`. Commit `9f30df7`.
-- [X] **T005** `[//]` — Bump `0.78.0 → 0.79.0` (`VERSION`, `desktop/package.json`). Commits `9f30df7`, `39d543f`.
-- [X] **T005b** — `desktop/main.js`: superfície `terra` no mapa `SUPERFICIES` (conserto do D1). Commit `39d543f`.
-- [X] **T006** — Build dos 4 artefatos a partir do `main`.
-- [X] **T007** — Limpeza conferida **dentro** de cada pacote (`EXE DO TERRA PRESENTE E LIMPO`; zip/tar.gz
-  `LIMPO E COMPLETO`).
-- [X] **T008** — Prova de que o `.exe` do terra ABRE (janela `LECSOR · entrar`, 0 `TypeError`, CDP).
-- [X] **T009** — Release **v0.79.0** com os 4 assets (id 492845930); os dois `.exe` reenviados após o conserto.
-- [X] **T010** — Registro da rodada (`.reversa/active-requirements.json` + nota no vault) e aceite de bancada.
-- [ ] **T011** — (P1) T010 da rodada 030 — passa a **T022** neste listado.
-
-## Fase 1b — Preparação do BLOCO B (P0)
-
-- [X] **T012** — Medir o fluxo do terra de hoje (defeito **D2**): superfície → `/entrada`, papel `terra` sem
-  `capturaLocal`, `/licenca` só com captura ligada, menu pedindo IP (`desktop/main.js:501`/`:517`). → §2 do
-  `roadmap.md` + tabela do `requirements.md`.
-- [X] **T013** — **CHECKPOINT (dono) CUMPRIDO (22/12/2026):** artefatos entregues e o dono respondeu *"Aprovado.
-  D1: /admin na própria máquina com sessão local dispensada, não /app. Login de acesso remoto inalterado.
-  Prossiga do T014."* → RN-07/RN-08 no `requirements.md`.
-
-## Fase 2 — Testes (P0)
-
-- [X] **T014** — **Prova VERMELHA medida (22/12/2026)** em `tests/test-080-o-terra-so-a-chave.py`
-  (`python tests/test-080-o-terra-so-a-chave.py` → `RC=1`, log em `%LOCALAPPDATA%/Temp/prova-080-vermelha.log`):
-  **6 falhas nomeadas** —
-
-      FALHA a superficie `terra` abre a TELA DA CHAVE (/licenca) e nao o login      (medido: /entrada)
-      FALHA o papel `terra` declara que exige licenca (precisaDeLicenca/licencaLocal no papeis.json)
-      FALHA o configuracao.js propaga o sinal de licenca do papel para o config resolvido
-      FALHA o terra NAO abre hoje a tela de e-mail e senha (entrada/index.html tem campo de senha)
-      FALHA o caminho do terra nao passa pelo menu que pede o endereco IP           (pedirTexto: 2 ocorrencias)
-      FALHA existe caminho NATIVO de ativacao no papel terra (nao so' encaminhar para o lado terra)
-
-  Medições coladas da mesma corrida: `rota medida da superficie terra: /entrada`; `licenca/index.html:
-  {'email': 0, 'senha': 0}` × `entrada/index.html: {'email': 2, 'senha': 3}` (a tela que o terra abre hoje é a
-  que tem os campos que o dono recusou); `_licenca_atender chama o lado terra: True`.
-
-## Fase 3 — Núcleo (P0)
-
-- **NÚCLEO PRONTO (22/12/2026, `main` = `4296d18`)** — T015…T019 feitos e provados, DEPOIS de a prova vermelha
-  existir (T014). Duas provas, ambas verdes no código de hoje:
-  * `tests/test-080-o-terra-so-a-chave.py` (estática: superfície → `/licenca`, papel declara `precisaDeLicenca`,
-    `configuracao.js` propaga, `licenca/index.html` sem e-mail/senha vs `entrada/index.html` com 2/3, caminho do
-    terra fora do menu que pede IP, fecho confere `LECSOR_TERRA_ID` antes de gravar, terra anuncia);
-  * `tests/test-080-o-terra-ativa-com-a-chave.py` (**runtime**, 23 checagens, servidor real em `127.0.0.1:8791`,
-    banco temporário, papel `terra`): (a) máquina nova → tela da chave; (b) chave inválida → 404 escrito e **0 bytes
-    gravados**; (c) chave válida → guarda `terra_id` + **anuncia o próprio endereço** (`http://10.10.100.59:8085`,
-    `terras.estado='anunciado'`); (d)/(d2) chave de OUTRA identidade por `/ativar` **e** por `/trocar` → **403** e a
-    licença atual **intacta** (C5); (e) painel desta máquina abre **sem credencial** (sessão local, RN-07);
-    (f) pedido vindo da rede **não** ganha sessão e o painel remoto dá **401** (RN-08).
-  * **C6 cumprido**: com o núcleo removido (`git stash` só em `desktop/ ground/ licenca/`), a prova de runtime
-    **falha** (`RC=1`, ≥5 FALHA, log `%LOCALAPPDATA%/Temp/prova-080b-vermelha.log`) — ela mede o defeito, não a
-    correção.
-  * **Achados da própria prova, corrigidos no núcleo**: (1) a ativação no papel terra caía no ramo LOCAL
-    (`_base_do_lado_terra()` fica vazio quando o endereço é desta máquina) e a chave era aceita **sem** guardar nada —
-    resolvido com `_assentar_no_terra()`; (2) o anúncio tentava sair por HTTP para si mesmo — agora é local quando
-    esta máquina **é** o diretório; (3) a sessão local do terra quebrava a FK de `usuarios` (`cliente_id ''`) —
-    agora `None`; (4) `/api/licenca` passou a devolver `painel` (`/admin` no terra, `/bordo` na captura) e a tela da
-    chave redireciona para ele, em vez de fixar `/bordo`.
-
-- [X] **T015** `[//]` — `desktop/papeis.json` + `desktop/configuracao.js`: o papel `terra` declara "exige licença"
-  (sem subir captura) e o papel manda sobre config velha da máquina. Prova: `configuracao.js` roda sem Electron.
-- [X] **T016** `[//]` — `desktop/main.js`: com esse sinal, a entrada é a **tela da chave** (`/licenca`) na primeira
-  abertura e o **painel** depois de ativada; o caminho de menu que pede o IP deixa de ser o caminho do terra.
-  Depende de **T015**.
-- [X] **T017** `[//]` — `ground/api.py`: no papel terra, `POST /api/licenca/ativar` **atende em si mesmo** — valida
-  a chave no diretório, resolve o `terra_id` (conferindo identidade), grava com `licenca.gravar()` (atômico +
-  backup), **audita**, e **recusa sem gravar** quando não vale. Depende de **T015**.
-- [X] **T018** `[//]` — `ground/api.py` + `ground/terras.py`: **anúncio automático do endereço** logo após a
-  ativação e na subida do serviço (`terras.anunciar()`), com `pendente` explícito quando não resolve.
-  Depende de **T017**.
-- [X] **T019** `[//]` — **Trocar chave no painel do terra**: rota disponível no papel terra e na tela, validando
-  antes de substituir (`licenca.trocar_chave()`); chave errada **não derruba a atual**. Depende de **T017**.
-- [ ] **T020** — **CHECKPOINT (dono):** mostrar a tela de ativação do terra (só a chave) e o painel abrindo, antes
-  de empacotar. ⛔ Sem pacote antes disto.
-
-## Fase 4 — Integração (P0)
-
-- [ ] **T021** `[//]` — Suíte da área + **regressão completa contra o HEAD** (comparar as falhas **linha a linha**);
-  acrescentar a prova nova ao `tools/regressao-0130.py` **no mesmo commit** do fix.
-- [ ] **T022** — Commit no **`main`** (commit sozinho, push sozinho — regra do gate). Deploy do lado terra na VPS
-  **a partir do `main`**, com backup; `/api/saude` = 200; teste da área verde no servidor.
-- [ ] **T023** — Bump + pacotes (`LECSOR-Terra-<nova>-x64.exe`, zip, tar.gz) com limpeza conferida **dentro** de
-  cada pacote + publicação da release no GitHub. **CHECKPOINT (dono) para publicar.**
-
-## Fase 5 — Polimento (P1/P2)
-
-- [ ] **T024** — (P1) T010 da rodada 030: o instalador Windows **registrar o serviço** e o endereço público sem
-  passo manual.
-- [ ] **T025** — (P2) Runbook no vault + `README` do instalador com o passo único de ativação.
-- [ ] **T026** — **ACEITE FINAL (dono):** tela real do **Servidor 2** — instalar, digitar **só a chave**, conectar.
-  Teste verde sozinho **não** fecha.
-
-## Resumo
-
-| total | `[//]` | maior cadeia de dependência |
-|---|---|---|
-
-## Bloco B, defeito D3 — a licença é da embarcação (aberto 22/12/2026, no aceite de campo)
-
-- [X] **T027** `[//]` — **Reversa do D3** (FEITO na abertura): defeito registrado no `requirements.md`, escopo e
-  aceite ajustados (**C8** = a mesma chave ativando bordo + terra + um segundo equipamento da mesma embarcação,
-  sem erro de limite; **C9** = chave de outra embarcação continua recusada) e **RN-09** no `clarify.md`.
-- [X] **T028** `[//]` — **Prova VERMELHA** nova (`tests/test-080-a-licenca-e-da-embarcacao.py`) reproduzindo a
-  mensagem *"esta licença já está no limite de computadores"* com a chave já usada pelo bordo. Depende de **T027**.
-- [X] **T029** `[//]` — **Código**: remover o porteiro de computadores na ativação (`ground/api.py:646`) mantendo o
-  REGISTRO em `licenca_usos`; ajustar o que mentiria depois disso (`maquinas_livres` em `ground/api.py:9476` e os
-  rótulos do admin). A identidade (**C9**) fica intacta. Depende de **T028**.
-- [X] **T030** — **Prova VERDE** (T028 verde) + as duas provas do Bloco B seguem verdes; regressão da área.
-- [X] **T031** — Commit no `main` (commit sozinho, push sozinho) + **bump 0.81.0** + pacotes (`LECSOR-Terra-0.81.0-x64.exe`,
-  zip, tar.gz) com a limpeza conferida **dentro** do pacote + release no GitHub.
-- [X] **T032** — **DEPLOY no LADO TERRA (D3b)** feito em 22/12: `main` → `/opt/pipeline/app` (backup
-  `.antes-081/antes-081-1450.tgz`), `pipeline-api` reiniciado (`active`, `/api/saude`=200), `grep` sem o `409` e prova
-  live com duas máquinas → `404 "chave não encontrada"`.
-- [ ] **T033** — **ACEITE (dono)** na tela: mesma chave no bordo, no terra e num segundo equipamento da mesma
-  embarcação, sem erro de limite.
-- [X] **T034** — **Reversa do D4** (versão do app): defeito registrado no `requirements.md` (D4), no `clarify.md`
-  (**RN-10**) e aceite **C10**.
-- [X] **T035** — **Prova VERMELHA** nova (`tests/test-080-a-versao-aparece-nos-apps.py`): a versão tem de aparecer na
-  tela da chave, no admin e no título da janela, e `/api/saude` tem de devolver `versao`.
-- [X] **T036** — **Código**: `/api/saude` com `versao`, selo de versão em `licenca/index.html` e `admin/index.html`,
-  título da janela com o número (`desktop/main.js`).
-- [X] **T037** — **Prova VERDE** (T035 verde) + as provas da licença seguem verdes.
-- [X] **T038** — **FEITO (22/12/2026)**: `main` = `eebf964` (`39f887d` código + `eebf964` bump), pacotes
-  conferidos **dentro** do arquivo (zip e exe do terra: `#versao-app` nas telas, `"versao": versao_do_app()` no
-  `/api/saude`, 0 proibidos) e release **v0.82.0** no ar (id `493029548`, `latest`, 4 assets;
-  `LECSOR-Terra-0.82.0-x64.exe` 172 079 714 B sha256 `4b0be4e9c6f7fcd0db749584656e1036b0e1007d486b80c01087a1ff63fa7216`).
-  **Lado terra re-deployado em 0.82.0** (`VERSION` 0.82.0, `/api/saude.versao` = "0.82.0", serviço `active`).
-
-| 26 | 10 | T012 → T013 → T014 → T015 → T016/T017 → T018/T019 → T020 → T021 → T022 → T023 → T024/T025 → T026 |
-
-- [X] **T039** — **Reversa do D5** (FEITO na abertura): defeito registrado no `requirements.md` (D5, com as linhas
-  medidas), no `clarify.md` (**RN-11**) e aceite **C11/C12/C13**.
-- [X] **T040** — **Prova VERMELHA** nova (`tests/test-080-o-admin-do-terra-nao-pede-login.py`): dois servidores de
-  verdade (o LOCAL do terra encaminhando ao lado terra) — hoje `/api/empresas` e `/api/frota-resumo` respondem 401
-  pela ponte. Depende de **T039**.
-- [X] **T041** — **Codigo**: a ponte local apresenta a chave desta instalacao (`X-LECSOR-Terra-Local`) e o lado terra
-  dispensa a sessao para essa maquina (`_sessao()`), com `/api/empresas` e `/api/frota-resumo` aceitando a dispensa;
-  auditoria do caso. Depende de **T040**.
-- [X] **T042** — **Tela**: erro de autenticacao vira mensagem humana + caminho para entrar (`admin/admin.js`), nunca
-  `JSON.stringify` do corpo cru.
-- [X] **T043** — **Prova VERDE** (T040 verde) + as provas da licenca e da versao seguem verdes.
-- [X] **T044** — **Commit no `main`** (commit sozinho, push sozinho) + **bump 0.83.0** + pacotes conferidos **dentro**
-  do pacote + release no GitHub.
-- [X] **T045** — **Deploy no LADO TERRA** (`/opt/pipeline/app`) com a versao nova + prova ao vivo.
-- [ ] **T046** — **ACEITE (dono)** no Servidor 2: ativar com a chave e abrir admin, dashboard e area do cliente sem
-  login e sem erro; acesso remoto continua pedindo login.
-
-- [X] **T047** — **Reversa do D6** (FEITO): defeito registrado com as medicoes do lado terra (sem linha
-  `sessao_local_*` na auditoria = a prova nao chegou; terra `servidor-2` anunciado em `10.10.100.63:8085`; porta local
-  do pacote 8765), hipotese a confirmar em campo e aceite **C14/C15** + **RN-12**.
-- [X] **T048** — **Medicao em campo**: conferir `http://127.0.0.1:8765/api/saude` (versao e se
-  responde) e qual endereco a janela do app esta abrindo; so' entao fechar a causa.
-- [X] **T049** — **Prova VERMELHA** nova: o painel do papel `terra` NUNCA cai para o lado terra e a espera pelo
-  servidor local e' maior/persistente (`desktop/main.js`), com tela de erro explicita quando ele nao sobe.
-- [X] **T050** — **Codigo**: `urlDe()`/entrada do `terra` sempre no servidor local; espera maior; pagina de erro
-  honesta. Depende de **T049**.
-- [X] **T051** — **Prova VERDE** (T049 verde) + provas do D5/D4/D3 verdes + **deploy do lado terra** com prova ao
-  vivo (`auditoria_acesso` com `sessao_local_do_terra`).
-- [ ] **T052** — **Commit no `main`** + **bump** + pacotes conferidos dentro do pacote + release no GitHub.
-- [ ] **T053** — **ACEITE (dono)** no Servidor 2: abrir o painel e o dashboard sem login e sem erro.
+# 073 — actions (to-do). IDs na ordem de execução. `[//]` = não compartilha arquivo alvo com a tarefa anterior.
+
+## Notas de execução
+
+- A codificação do **Bloco A** saiu **pela via do plano aprovado** (`.hermes/plans/2026-12-22_instalador-do-terra-na-079.md`),
+  com o "prossiga" do dono fechando D0…D5 — inclusive a liberação do caminho legado `desktop/` para esta fatia.
+- O gate do Reversa (`.reversa/reversa-config.json`) segue com `allowLegacyEdits: false` e **sem** `desktop/` em
+  `allowedPaths`: a edição foi feita pelo plano aprovado, e este arquivo registra isso (não se edita o config).
+- **DEFEITO D1 (aceite de campo, 22/12/2026): *"não está abrindo o app terra"*** — a superfície `terra` não
+  existia no mapa `SUPERFICIES` do `desktop/main.js` → `TypeError … 'titulo'` e **nenhuma janela**. Conserto:
+  entrada `terra` no mapa, prova `tests/test-079-superficie-de-cada-instalador.py`, commit `39d543f`.
+- **BLOCO A FECHADO** (instalador + release v0.79.0, id 492845930). O **Bloco B** (o app do terra pede SÓ a
+  chave) nasce do defeito **D2** e é o que esta lista passa a numerar a partir do **T012**.
+- **BLOCO B: nada de código antes do `aprovado` do dono** (checkpoint em T013). A prova vermelha (T014) vem antes
+  do fix, sempre.
+
+## Fase 1 — Preparação (P0) — BLOCO A
+
+- [X] **T001** — Medir o estado: o terra só saía em `.zip` + `instalar-terra.ps1` e `.tar.gz`; o `.exe` NSIS do
+  terra parou na 0.2.8; a pendência está no vault (rodada 030). → `requirements.md`.
+- [X] **T002** — Escrever o plano com D0…D5 e o aceite; receber o "prossiga" do dono.
+  → `.hermes/plans/2026-12-22_instalador-do-terra-na-079.md`.
+- [X] **T003** `[//]` — `desktop/construir-instaladores.sh`: voltar a construir o papel `terra`. Commit `9f30df7`.
+- [X] **T004** `[//]` — `tools/publicar-releases.py`: `instaladores()` com o `.exe` do terra; `VERSOES_PUBLICADAS`;
+  `NOTAS["0.79.0"]`. Commit `9f30df7`.
+- [X] **T005** `[//]` — Bump `0.78.0 → 0.79.0` (`VERSION`, `desktop/package.json`). Commits `9f30df7`, `39d543f`.
+- [X] **T005b** — `desktop/main.js`: superfície `terra` no mapa `SUPERFICIES` (conserto do D1). Commit `39d543f`.
+- [X] **T006** — Build dos 4 artefatos a partir do `main`.
+- [X] **T007** — Limpeza conferida **dentro** de cada pacote (`EXE DO TERRA PRESENTE E LIMPO`; zip/tar.gz
+  `LIMPO E COMPLETO`).
+- [X] **T008** — Prova de que o `.exe` do terra ABRE (janela `LECSOR · entrar`, 0 `TypeError`, CDP).
+- [X] **T009** — Release **v0.79.0** com os 4 assets (id 492845930); os dois `.exe` reenviados após o conserto.
+- [X] **T010** — Registro da rodada (`.reversa/active-requirements.json` + nota no vault) e aceite de bancada.
+- [ ] **T011** — (P1) T010 da rodada 030 — passa a **T022** neste listado.
+
+## Fase 1b — Preparação do BLOCO B (P0)
+
+- [X] **T012** — Medir o fluxo do terra de hoje (defeito **D2**): superfície → `/entrada`, papel `terra` sem
+  `capturaLocal`, `/licenca` só com captura ligada, menu pedindo IP (`desktop/main.js:501`/`:517`). → §2 do
+  `roadmap.md` + tabela do `requirements.md`.
+- [X] **T013** — **CHECKPOINT (dono) CUMPRIDO (22/12/2026):** artefatos entregues e o dono respondeu *"Aprovado.
+  D1: /admin na própria máquina com sessão local dispensada, não /app. Login de acesso remoto inalterado.
+  Prossiga do T014."* → RN-07/RN-08 no `requirements.md`.
+
+## Fase 2 — Testes (P0)
+
+- [X] **T014** — **Prova VERMELHA medida (22/12/2026)** em `tests/test-080-o-terra-so-a-chave.py`
+  (`python tests/test-080-o-terra-so-a-chave.py` → `RC=1`, log em `%LOCALAPPDATA%/Temp/prova-080-vermelha.log`):
+  **6 falhas nomeadas** —
+
+      FALHA a superficie `terra` abre a TELA DA CHAVE (/licenca) e nao o login      (medido: /entrada)
+      FALHA o papel `terra` declara que exige licenca (precisaDeLicenca/licencaLocal no papeis.json)
+      FALHA o configuracao.js propaga o sinal de licenca do papel para o config resolvido
+      FALHA o terra NAO abre hoje a tela de e-mail e senha (entrada/index.html tem campo de senha)
+      FALHA o caminho do terra nao passa pelo menu que pede o endereco IP           (pedirTexto: 2 ocorrencias)
+      FALHA existe caminho NATIVO de ativacao no papel terra (nao so' encaminhar para o lado terra)
+
+  Medições coladas da mesma corrida: `rota medida da superficie terra: /entrada`; `licenca/index.html:
+  {'email': 0, 'senha': 0}` × `entrada/index.html: {'email': 2, 'senha': 3}` (a tela que o terra abre hoje é a
+  que tem os campos que o dono recusou); `_licenca_atender chama o lado terra: True`.
+
+## Fase 3 — Núcleo (P0)
+
+- **NÚCLEO PRONTO (22/12/2026, `main` = `4296d18`)** — T015…T019 feitos e provados, DEPOIS de a prova vermelha
+  existir (T014). Duas provas, ambas verdes no código de hoje:
+  * `tests/test-080-o-terra-so-a-chave.py` (estática: superfície → `/licenca`, papel declara `precisaDeLicenca`,
+    `configuracao.js` propaga, `licenca/index.html` sem e-mail/senha vs `entrada/index.html` com 2/3, caminho do
+    terra fora do menu que pede IP, fecho confere `LECSOR_TERRA_ID` antes de gravar, terra anuncia);
+  * `tests/test-080-o-terra-ativa-com-a-chave.py` (**runtime**, 23 checagens, servidor real em `127.0.0.1:8791`,
+    banco temporário, papel `terra`): (a) máquina nova → tela da chave; (b) chave inválida → 404 escrito e **0 bytes
+    gravados**; (c) chave válida → guarda `terra_id` + **anuncia o próprio endereço** (`http://10.10.100.59:8085`,
+    `terras.estado='anunciado'`); (d)/(d2) chave de OUTRA identidade por `/ativar` **e** por `/trocar` → **403** e a
+    licença atual **intacta** (C5); (e) painel desta máquina abre **sem credencial** (sessão local, RN-07);
+    (f) pedido vindo da rede **não** ganha sessão e o painel remoto dá **401** (RN-08).
+  * **C6 cumprido**: com o núcleo removido (`git stash` só em `desktop/ ground/ licenca/`), a prova de runtime
+    **falha** (`RC=1`, ≥5 FALHA, log `%LOCALAPPDATA%/Temp/prova-080b-vermelha.log`) — ela mede o defeito, não a
+    correção.
+  * **Achados da própria prova, corrigidos no núcleo**: (1) a ativação no papel terra caía no ramo LOCAL
+    (`_base_do_lado_terra()` fica vazio quando o endereço é desta máquina) e a chave era aceita **sem** guardar nada —
+    resolvido com `_assentar_no_terra()`; (2) o anúncio tentava sair por HTTP para si mesmo — agora é local quando
+    esta máquina **é** o diretório; (3) a sessão local do terra quebrava a FK de `usuarios` (`cliente_id ''`) —
+    agora `None`; (4) `/api/licenca` passou a devolver `painel` (`/admin` no terra, `/bordo` na captura) e a tela da
+    chave redireciona para ele, em vez de fixar `/bordo`.
+
+- [X] **T015** `[//]` — `desktop/papeis.json` + `desktop/configuracao.js`: o papel `terra` declara "exige licença"
+  (sem subir captura) e o papel manda sobre config velha da máquina. Prova: `configuracao.js` roda sem Electron.
+- [X] **T016** `[//]` — `desktop/main.js`: com esse sinal, a entrada é a **tela da chave** (`/licenca`) na primeira
+  abertura e o **painel** depois de ativada; o caminho de menu que pede o IP deixa de ser o caminho do terra.
+  Depende de **T015**.
+- [X] **T017** `[//]` — `ground/api.py`: no papel terra, `POST /api/licenca/ativar` **atende em si mesmo** — valida
+  a chave no diretório, resolve o `terra_id` (conferindo identidade), grava com `licenca.gravar()` (atômico +
+  backup), **audita**, e **recusa sem gravar** quando não vale. Depende de **T015**.
+- [X] **T018** `[//]` — `ground/api.py` + `ground/terras.py`: **anúncio automático do endereço** logo após a
+  ativação e na subida do serviço (`terras.anunciar()`), com `pendente` explícito quando não resolve.
+  Depende de **T017**.
+- [X] **T019** `[//]` — **Trocar chave no painel do terra**: rota disponível no papel terra e na tela, validando
+  antes de substituir (`licenca.trocar_chave()`); chave errada **não derruba a atual**. Depende de **T017**.
+- [ ] **T020** — **CHECKPOINT (dono):** mostrar a tela de ativação do terra (só a chave) e o painel abrindo, antes
+  de empacotar. ⛔ Sem pacote antes disto.
+
+## Fase 4 — Integração (P0)
+
+- [ ] **T021** `[//]` — Suíte da área + **regressão completa contra o HEAD** (comparar as falhas **linha a linha**);
+  acrescentar a prova nova ao `tools/regressao-0130.py` **no mesmo commit** do fix.
+- [ ] **T022** — Commit no **`main`** (commit sozinho, push sozinho — regra do gate). Deploy do lado terra na VPS
+  **a partir do `main`**, com backup; `/api/saude` = 200; teste da área verde no servidor.
+- [ ] **T023** — Bump + pacotes (`LECSOR-Terra-<nova>-x64.exe`, zip, tar.gz) com limpeza conferida **dentro** de
+  cada pacote + publicação da release no GitHub. **CHECKPOINT (dono) para publicar.**
+
+## Fase 5 — Polimento (P1/P2)
+
+- [ ] **T024** — (P1) T010 da rodada 030: o instalador Windows **registrar o serviço** e o endereço público sem
+  passo manual.
+- [ ] **T025** — (P2) Runbook no vault + `README` do instalador com o passo único de ativação.
+- [ ] **T026** — **ACEITE FINAL (dono):** tela real do **Servidor 2** — instalar, digitar **só a chave**, conectar.
+  Teste verde sozinho **não** fecha.
+
+## Resumo
+
+| total | `[//]` | maior cadeia de dependência |
+|---|---|---|
+
+## Bloco B, defeito D3 — a licença é da embarcação (aberto 22/12/2026, no aceite de campo)
+
+- [X] **T027** `[//]` — **Reversa do D3** (FEITO na abertura): defeito registrado no `requirements.md`, escopo e
+  aceite ajustados (**C8** = a mesma chave ativando bordo + terra + um segundo equipamento da mesma embarcação,
+  sem erro de limite; **C9** = chave de outra embarcação continua recusada) e **RN-09** no `clarify.md`.
+- [X] **T028** `[//]` — **Prova VERMELHA** nova (`tests/test-080-a-licenca-e-da-embarcacao.py`) reproduzindo a
+  mensagem *"esta licença já está no limite de computadores"* com a chave já usada pelo bordo. Depende de **T027**.
+- [X] **T029** `[//]` — **Código**: remover o porteiro de computadores na ativação (`ground/api.py:646`) mantendo o
+  REGISTRO em `licenca_usos`; ajustar o que mentiria depois disso (`maquinas_livres` em `ground/api.py:9476` e os
+  rótulos do admin). A identidade (**C9**) fica intacta. Depende de **T028**.
+- [X] **T030** — **Prova VERDE** (T028 verde) + as duas provas do Bloco B seguem verdes; regressão da área.
+- [X] **T031** — Commit no `main` (commit sozinho, push sozinho) + **bump 0.81.0** + pacotes (`LECSOR-Terra-0.81.0-x64.exe`,
+  zip, tar.gz) com a limpeza conferida **dentro** do pacote + release no GitHub.
+- [X] **T032** — **DEPLOY no LADO TERRA (D3b)** feito em 22/12: `main` → `/opt/pipeline/app` (backup
+  `.antes-081/antes-081-1450.tgz`), `pipeline-api` reiniciado (`active`, `/api/saude`=200), `grep` sem o `409` e prova
+  live com duas máquinas → `404 "chave não encontrada"`.
+- [ ] **T033** — **ACEITE (dono)** na tela: mesma chave no bordo, no terra e num segundo equipamento da mesma
+  embarcação, sem erro de limite.
+- [X] **T034** — **Reversa do D4** (versão do app): defeito registrado no `requirements.md` (D4), no `clarify.md`
+  (**RN-10**) e aceite **C10**.
+- [X] **T035** — **Prova VERMELHA** nova (`tests/test-080-a-versao-aparece-nos-apps.py`): a versão tem de aparecer na
+  tela da chave, no admin e no título da janela, e `/api/saude` tem de devolver `versao`.
+- [X] **T036** — **Código**: `/api/saude` com `versao`, selo de versão em `licenca/index.html` e `admin/index.html`,
+  título da janela com o número (`desktop/main.js`).
+- [X] **T037** — **Prova VERDE** (T035 verde) + as provas da licença seguem verdes.
+- [X] **T038** — **FEITO (22/12/2026)**: `main` = `eebf964` (`39f887d` código + `eebf964` bump), pacotes
+  conferidos **dentro** do arquivo (zip e exe do terra: `#versao-app` nas telas, `"versao": versao_do_app()` no
+  `/api/saude`, 0 proibidos) e release **v0.82.0** no ar (id `493029548`, `latest`, 4 assets;
+  `LECSOR-Terra-0.82.0-x64.exe` 172 079 714 B sha256 `4b0be4e9c6f7fcd0db749584656e1036b0e1007d486b80c01087a1ff63fa7216`).
+  **Lado terra re-deployado em 0.82.0** (`VERSION` 0.82.0, `/api/saude.versao` = "0.82.0", serviço `active`).
+
+| 26 | 10 | T012 → T013 → T014 → T015 → T016/T017 → T018/T019 → T020 → T021 → T022 → T023 → T024/T025 → T026 |
+
+- [X] **T039** — **Reversa do D5** (FEITO na abertura): defeito registrado no `requirements.md` (D5, com as linhas
+  medidas), no `clarify.md` (**RN-11**) e aceite **C11/C12/C13**.
+- [X] **T040** — **Prova VERMELHA** nova (`tests/test-080-o-admin-do-terra-nao-pede-login.py`): dois servidores de
+  verdade (o LOCAL do terra encaminhando ao lado terra) — hoje `/api/empresas` e `/api/frota-resumo` respondem 401
+  pela ponte. Depende de **T039**.
+- [X] **T041** — **Codigo**: a ponte local apresenta a chave desta instalacao (`X-LECSOR-Terra-Local`) e o lado terra
+  dispensa a sessao para essa maquina (`_sessao()`), com `/api/empresas` e `/api/frota-resumo` aceitando a dispensa;
+  auditoria do caso. Depende de **T040**.
+- [X] **T042** — **Tela**: erro de autenticacao vira mensagem humana + caminho para entrar (`admin/admin.js`), nunca
+  `JSON.stringify` do corpo cru.
+- [X] **T043** — **Prova VERDE** (T040 verde) + as provas da licenca e da versao seguem verdes.
+- [X] **T044** — **Commit no `main`** (commit sozinho, push sozinho) + **bump 0.83.0** + pacotes conferidos **dentro**
+  do pacote + release no GitHub.
+- [X] **T045** — **Deploy no LADO TERRA** (`/opt/pipeline/app`) com a versao nova + prova ao vivo.
+- [ ] **T046** — **ACEITE (dono)** no Servidor 2: ativar com a chave e abrir admin, dashboard e area do cliente sem
+  login e sem erro; acesso remoto continua pedindo login.
+
+- [X] **T047** — **Reversa do D6** (FEITO): defeito registrado com as medicoes do lado terra (sem linha
+  `sessao_local_*` na auditoria = a prova nao chegou; terra `servidor-2` anunciado em `10.10.100.63:8085`; porta local
+  do pacote 8765), hipotese a confirmar em campo e aceite **C14/C15** + **RN-12**.
+- [X] **T048** — **Medicao em campo**: conferir `http://127.0.0.1:8765/api/saude` (versao e se
+  responde) e qual endereco a janela do app esta abrindo; so' entao fechar a causa.
+- [X] **T049** — **Prova VERMELHA** nova: o painel do papel `terra` NUNCA cai para o lado terra e a espera pelo
+  servidor local e' maior/persistente (`desktop/main.js`), com tela de erro explicita quando ele nao sobe.
+- [X] **T050** — **Codigo**: `urlDe()`/entrada do `terra` sempre no servidor local; espera maior; pagina de erro
+  honesta. Depende de **T049**.
+- [X] **T051** — **Prova VERDE** (T049 verde) + provas do D5/D4/D3 verdes + **deploy do lado terra** com prova ao
+  vivo (`auditoria_acesso` com `sessao_local_do_terra`).
+- [ ] **T052** — **Commit no `main`** + **bump** + pacotes conferidos dentro do pacote + release no GitHub.
+- [ ] **T053** — **ACEITE (dono)** no Servidor 2: abrir o painel e o dashboard sem login e sem erro.
+
+## Pedido 3 (D7) — o FRONT PROPRIO do terra — acoes T054..T067
+
+> Estagio: `plan` — **checkpoint do dono** (aprovado + liberacao dos caminhos novos) antes de qualquer codigo.
+
+- [ ] **T054** — **Reversa do D7 (FEITO)**: `requirements.md` D7 + aceite **C16..C24**; `clarify.md` **RN-13..RN-17**;
+  `roadmap.md` (Pedido 3, fases P0/P1/P2); estas acoes. **Pedir o aprovado + a liberacao de gate** dos caminhos novos.
+- [ ] **T055** — Fase 1 / **P0** — Medir o **payload real** das 11 rotas na **instalacao viva** (com a chave do
+  Servidor 2) e fixar no plano o campo que cada bloco consome — nenhum campo inventado. Depende de T054.
+- [ ] **T056** — Fase 1 / **P1** — Fotografar a tela de hoje (o `/admin` que o terra abre) para o antes/depois.
+- [ ] **T057** — Fase 2 / **P0** — **Prova VERMELHA**, nomeada por bloco: (a) o destino do papel `terra` ainda e'
+  `/admin`; (b) a tela inicial **nao** traz os 6 blocos; (c) estado errado nao acusa; (d) a dispensa e' so' local e
+  o remoto continua 401. Depende de T055.
+- [ ] **T058** — Fase 3 / **P0** — **A tela do front do terra** (caminho novo, servida pelo servidor local) com os 6
+  blocos: identidade, bordo/ultimo sinal, cameras/radar (sem video), anuncio/caminho, saude/atualizacao, erros/recusas.
+  Depende de T057.
+- [ ] **T059** — Fase 3 / **P0** — Liga o destino: `licenca/index.html` + `desktop/main.js` mandam o papel `terra`
+  para o front (o `/admin` continua sendo o painel de operacao).
+- [ ] **T060** — Fase 3 / **P0** — **Leituras novas** que a medicao (T055) mostrar como lacuna — uma por ID proprio.
+- [ ] **T061** — Fase 4 / **P0** — Suite da area + regressao **contra o HEAD** (falhas **linha a linha**) + prova
+  nova no harness.
+- [ ] **T062** — Fase 4 / **P0** — **Commit no `main` PRIMEIRO** (escopo inteiro); depois bump **0.85.0** + pacotes
+  conferidos **dentro** de cada pacote + release no GitHub.
+- [ ] **T063** — Fase 4 / **P0** — Deploy do lado terra na VPS **a partir do `main`** + `/api/saude` = 200 +
+  prova ao vivo.
+- [ ] **T064** — Fase 5 / **P1** — Textos em **linguagem humana** (porta liberada / encontro via VPS / tunel).
+- [ ] **T065** — Fase 5 / **P2** — Runbook no vault: o que a tela inicial mostra e como ler cada estado.
+- [ ] **T066** — **ACEITE (dono, Servidor 2)**: instalar, digitar **so' a chave** e ver o front provando embarcacao
+  correta e comunicacao com o bordo; **desligar o bordo** e ver a tela acusar **sem sinal**; chave de outra
+  embarcacao **recusada e visivel**.
+- [ ] **T067** — **Gate**: liberacao dos caminhos novos (front + provas) pelo dono — **RN-16**. Bloqueia T058.
