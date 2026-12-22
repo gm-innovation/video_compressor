@@ -820,7 +820,19 @@ def subir_asset(release_id: int, caminho: pathlib.Path) -> str:
             with urllib.request.urlopen(req, timeout=7200) as r:
                 return f"{r.status} {json.loads(r.read().decode()).get('name')}"
         except urllib.error.HTTPError as e:
-            return f"ERRO {e.code} {e.read().decode()[:200]}"
+            # O GitHub fecha a resposta do upload num redirect que o urllib segue como GET e o destino
+            # responde 404 — e o asset NASCE assim mesmo. Medido na 0.77.0: o `.exe` e o `.tar.gz` sairam
+            # com "ERRO 404" no log e estavam no ar, inteiros, com o `digest` batendo com o sha256 local.
+            # Gritar falha onde o pacote subiu faz o dono republicar em cima do que ja' esta' certo (e o
+            # caminho de reenvio TROCA o asset): aqui a resposta se confere no ESTADO, nao no codigo.
+            corpo = e.read().decode()[:200]
+            _, lista = pedir(f"{API}/releases/{release_id}/assets?per_page=100")
+            achado = next((a for a in (lista if isinstance(lista, list) else [])
+                           if a.get("name") == caminho.name), None)
+            if achado and achado.get("size") == tam and achado.get("state") == "uploaded":
+                return (f"{e.code} na resposta, MAS o asset esta' no ar: {achado['name']} "
+                        f"{achado['size']} B, state={achado['state']}, digest={achado.get('digest')}")
+            return f"ERRO {e.code} {corpo}"
 
 
 def nota_esta_legivel(versao: str) -> str:
