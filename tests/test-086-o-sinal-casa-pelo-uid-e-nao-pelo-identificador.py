@@ -222,9 +222,12 @@ try:
     # de FK IMEDIATA, "filho primeiro, pai depois" estourava; o adiamento ao COMMIT resolve.
     with sqlite3.connect(BANCO) as c:
         cam = c.execute("SELECT embarcacao_id FROM cameras WHERE id='cam-02'").fetchone()
-        dono = c.execute("SELECT uid FROM embarcacoes WHERE id=?", (EMB_ID_NOVO,)).fetchone()
-    print(f"  ...  camera cam-02 agora em {cam[0] if cam else None!r}; uid da embarcacao {dono[0] if dono else None!r}")
+        tem_uid = any(r[1] == "uid" for r in c.execute("PRAGMA table_info(embarcacoes)"))
+        dono = c.execute("SELECT uid FROM embarcacoes WHERE id=?", (EMB_ID_NOVO,)).fetchone() if tem_uid else None
+    print(f"  ...  camera cam-02 agora em {cam[0] if cam else None!r}; uid da embarcacao "
+          f"{dono[0] if dono else None!r} (coluna uid: {tem_uid})")
     ok(bool(cam) and cam[0] == EMB_ID_NOVO, f"a camera do cadastro acompanhou o renomeio (veio {cam[0] if cam else None!r})")
+    ok(tem_uid, "a embarcacao tem a coluna uid (a identidade estavel do D12)")
     ok(bool(dono) and dono[0] == uid_antes, "o uid do cadastro segue o MESMO depois de renomear")
 
     print("\n(4) honestidade: embarcacao SEM entrega nenhuma segue nunca_visto")

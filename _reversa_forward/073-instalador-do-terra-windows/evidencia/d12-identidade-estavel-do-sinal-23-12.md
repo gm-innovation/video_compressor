@@ -79,3 +79,29 @@ no renomeio) e **dois equipamentos na mesma embarcação** (`eq-eng01`/Engenhari
 - Aprendizado do boot: o índice único de `uid` **tem** de ser parcial (`WHERE uid<>''`) — a semente da bancada
   cria embarcações por SQL direto com `uid` vazio e, com índice cheio, o `INSERT OR IGNORE` da segunda linha era
   engolido em silêncio e as câmeras dela morriam em `FOREIGN KEY constraint failed` no boot.
+
+## 6. Build, provas no pacote e release 0.87.2 (23/12/2026)
+
+- **Bump:** `VERSION` e `desktop/package.json` = **0.87.2** (`d6bbfdd`), `VERSOES_PUBLICADAS` + `NOTAS["0.87.2"]`
+  em `tools/publicar-releases.py`.
+- **Build 3 alvos (RC=0):** `RC_MAIN=0`, `RC_TERRAWIN=0`, `RC_TERRALIN=0`.
+- **Correção de embalagem (causa, não contorno):** o pacote levava `ground/status.json` (resto de execução) e o
+  `ground/equipamento.json` **desta** máquina (o uid de quem construiu — identidade de instalador, não do
+  cliente), em todas as versões até a 0.87.1. Agora a limpeza é explícita no build do terra
+  (`construir-instalador-terra*.sh`) e no filtro de `extraResources` do app único (`desktop/package.json`);
+  a medição é feita **no arquivo empacotado** (`verif-pacote-0872.py` → `PACOTE_OK`).
+- **Defeito medido na prova do pacote INSTALADO:** `renomear_identificador` estourava
+  `FOREIGN KEY constraint failed` quando a embarcação **já tinha câmera** — com `foreign_keys=ON` a checagem é
+  imediata e a ordem "filho primeiro, pai depois" aponta o filho para um id que ainda não existe. Correção:
+  `PRAGMA defer_foreign_keys = ON` dentro da transação (a conferência vai para o COMMIT). O `test-086` passou a
+  cadastrar uma câmera na embarcação antes do renomeio e a exigir que ela acompanhe o renomeio.
+- **Provas no pacote instalado (0.87.2, `%LOCALAPPDATA%\Programs\LECSOR-Terra`, api.py 664.237 B md5 `91fe75cde5e7`):**
+  `test-083` verde ("tudo passou"), `test-085` verde e `test-086` **verde** com `LECSOR_PROVA_PAC`.
+- **A/B vermelho (base `94ce6f7`, `worktree`):** `test-086` = **17 falhas — VERMELHO**.
+- **Release publicada:** **`v0.87.2`, id `495080490`**, `draft=false`, `prerelease=false`, `target_commitish=main`,
+  `published_at 2026-12-23T18:57:57Z`, **4 assets `uploaded`** com tamanho idêntico ao build local:
+  - `LECSOR-0.87.2-x64.exe` — 172.103.508 B
+  - `LECSOR-Terra-0.87.2-x64.exe` — 172.103.245 B
+  - `lecsor-terra-0.87.2-windows.zip` — 138.702.665 B
+  - `lecsor-terra-0.87.2-linux-amd64.tar.gz` — 182.382.392 B
+- **Deploy VPS: NÃO feito** (parado; sai do `main` só depois do aceite nas máquinas). A VPS segue em 0.86.1.
