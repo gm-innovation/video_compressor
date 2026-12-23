@@ -1069,10 +1069,27 @@ def retrato_de_saude() -> dict:
         return {"gerado_em": time.strftime("%Y-%m-%dT%H:%M:%S"), "nao_medido": {"retrato": f"{type(e).__name__}: {e}"}}
 
 
+def _identidade_do_equipamento() -> dict:
+    """D12/RN-28: a identidade ESTAVEL deste equipamento (uid + maquina + app). Best-effort: sem ela a
+    entrega continua saindo (o terra cai no equipamento legado derivado da maquina do retrato)."""
+    try:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import equipamento
+        return equipamento.identidade()
+    except Exception as e:  # noqa: BLE001
+        _log(f"aviso: identidade do equipamento indisponivel ({type(e).__name__}: {e})")
+        return {}
+
+
 def entregar_saude(base: str, token: str, emb: str, retrato: dict) -> tuple[int, dict]:
-    """UM POST da saude do bordo. Sem cura, sem politica: e' so' a conversa com o lado terra."""
-    return _http("POST", f"{base}/api/saude-do-bordo",
-                 {"embarcacao_id": emb, "retrato": retrato}, token=token, timeout=60)
+    """UM POST da saude do bordo. Sem cura, sem politica: e' so' a conversa com o lado terra.
+
+    D12/RN-28: o corpo leva `embarcacao_id` (o valor da licenca) MAIS a identidade do equipamento
+    (`equipamento_uid`, `equipamento`, `app`) — o terra casa o sinal pelo uid IMUTAVEL da embarcacao e
+    grava a serie POR EQUIPAMENTO."""
+    corpo = {"embarcacao_id": emb, "retrato": retrato}
+    corpo.update(_identidade_do_equipamento())
+    return _http("POST", f"{base}/api/saude-do-bordo", corpo, token=token, timeout=60)
 
 
 def enviar_saude(base: str, token: str, emb: str, curar: bool = True) -> dict:

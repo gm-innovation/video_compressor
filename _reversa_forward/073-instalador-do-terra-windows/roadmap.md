@@ -325,6 +325,14 @@ O sinal não pode ser casado pelo identificador renomeável: a embarcação prec
 equipamento/app do bordo precisa da **sua** identidade estável, a entrega precisa gravar **por equipamento** e o
 front precisa **listar equipamentos** com estado, último sinal e versão, com **resumo da embarcação**.
 
+**Estado: implementado (F1–F4).** `embarcacoes.uid` imutável + tabela `equipamentos` + apelidos do
+identificador antigo (migração idempotente no boot); entrega por equipamento (`ground/equipamento.py`,
+`entregar_saude` com `equipamento_uid`/`equipamento`/`app`) com ponte legada; `saude_de`/`_tem_saude`/
+`_sinais_com_janela`/`_saude_resumida` e o front do terra casam pelo **uid**; `/terra/dados` e a área da
+embarcação listam equipamentos + resumo. Prova `tests/test-086-...py`: **13 falhas na base `94ce6f7` → verde**;
+`test-085` (D10) verde. Evidência: `evidencia/d12-identidade-estavel-do-sinal-23-12.md`. Pendente: F5 (aviso na
+tela do admin ao renomear) e F6 (espelho Supabase por uid). Release só após o aceite; sem deploy na VPS.
+
 ## §D12.1 Princípios
 1. Identidade ≠ exibição: renomear identificador/nome nunca perde sinal.
 2. Uma embarcação, N equipamentos, N apps: cada um entrega o seu; nada se sobrescreve.

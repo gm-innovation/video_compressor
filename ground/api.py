@@ -286,6 +286,153 @@ def _filhos_de(c: sqlite3.Connection, tabela: str, coluna: str) -> list[tuple[st
     return achados
 
 
+# ==================================================================================================
+# D12/RN-28 (dono, 23/12/2026): IDENTIDADE ESTAVEL x IDENTIFICADOR EXIBIDO
+#
+# Medido no cadastro real: embarcacao que virava "Bancada testes 2" ficava "sem retorno do bordo" com o
+# front em `nunca_visto` — porque a chave da embarcacao ERA o identificador renomeavel e o sinal era
+# casado por ele. Aqui: cada embarcacao tem `uid` IMUTAVEL (nasce igual ao identificador da criacao e
+# nunca muda), o identificador exibido continua renomeavel, e o id antigo vira APELIDO para quem ainda
+# o usa (bordo ativado com o identificador velho). O sinal e' sempre casado pelo uid.
+# ==================================================================================================
+
+_IDENTIDADE_ESTAVEL_OK = False
+SEGUNDOS_ATE_CONSIDERAR_MUDO = 900     # mesmo limiar da tela do terra (`front_do_terra`)
+
+
+def _garantir_identidade_estavel(c) -> None:
+    """Coluna `embarcacoes.uid`, tabela `equipamentos`, apelidos e as colunas por equipamento em
+    `saude_bordo`. IDEMPOTENTE e chamada no boot e antes de casar qualquer sinal."""
+    global _IDENTIDADE_ESTAVEL_OK
+    if _IDENTIDADE_ESTAVEL_OK:
+        return
+    cols = [r[1] for r in c.execute("PRAGMA table_info(embarcacoes)")]
+    if cols and "uid" not in cols:
+        c.execute("ALTER TABLE embarcacoes ADD COLUMN uid TEXT DEFAULT ''")
+        cols = list(cols) + ["uid"]
+    if cols:
+        # A identidade NASCE igual ao identificador da criacao (migracao determinista) e nunca muda.
+        c.execute("UPDATE embarcacoes SET uid=id WHERE uid IS NULL OR uid=''")
+        # INDICE PARCIAL de proposito: linha criada direto no banco (semente/bancada) nasce com uid=''
+        # e o uid dela e' o proprio id — um indice unico cheio faria a SEGUNDA linha com uid='' ser
+        # engolida em silencio por um INSERT OR IGNORE (medido: a embarcacao demo nao entrava e as
+        # cameras dela morriam em "FOREIGN KEY constraint failed" no boot).
+        c.execute("DROP INDEX IF EXISTS idx_embarcacoes_uid")
+        c.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_embarcacoes_uid ON embarcacoes(uid)"
+                  " WHERE uid IS NOT NULL AND uid<>''")
+        c.execute("""CREATE TABLE IF NOT EXISTS embarcacoes_apelidos (
+                       id_antigo TEXT PRIMARY KEY, uid TEXT NOT NULL, em TEXT NOT NULL)""")
+    c.execute("""CREATE TABLE IF NOT EXISTS equipamentos (
+                   uid            TEXT PRIMARY KEY,
+                   embarcacao_uid TEXT NOT NULL,
+                   maquina        TEXT DEFAULT '',
+                   app            TEXT DEFAULT '',
+                   primeira_vez_em TEXT NOT NULL,
+                   ultimo_sinal_em TEXT DEFAULT '',
+                   versao_app     TEXT DEFAULT '')""")
+    c.execute("CREATE INDEX IF NOT EXISTS idx_equipamentos_emb ON equipamentos(embarcacao_uid, ultimo_sinal_em DESC)")
+    cols_b = [r[1] for r in c.execute("PRAGMA table_info(saude_bordo)")]
+    if cols_b:
+        for nome, decl in (("embarcacao_uid", "TEXT DEFAULT ''"), ("equipamento_uid", "TEXT DEFAULT ''"),
+                           ("equipamento", "TEXT DEFAULT ''"), ("app", "TEXT DEFAULT ''")):
+            if nome not in cols_b:
+                c.execute(f"ALTER TABLE saude_bordo ADD COLUMN {nome} {decl}")
+        # a serie antiga e' re-atada ao uid (o id era a identidade no nascimento da linha)
+        c.execute("UPDATE saude_bordo SET embarcacao_uid=embarcacao_id "
+                  "WHERE embarcacao_uid IS NULL OR embarcacao_uid=''")
+        c.execute("CREATE INDEX IF NOT EXISTS idx_saude_bordo_eq ON saude_bordo(embarcacao_uid, equipamento_uid, recebido_em DESC)")
+    _IDENTIDADE_ESTAVEL_OK = True
+
+
+def _uid_no_banco(c, chave: str) -> str:
+    """O uid da embarcacao a partir do identificador exibido (atual), do proprio uid ou de um APELIDO
+    (identificador antigo, de bordo ja' ativado). Sem cadastro, devolve a propria chave: a entrega
+    continua sendo a fonte (D10) e o uid sera' o mesmo quando o cadastro chegar."""
+    chave = (chave or "").strip()
+    if not chave:
+        return ""
+    _garantir_identidade_estavel(c)
+    for sql in ("SELECT uid FROM embarcacoes WHERE id=?",
+                "SELECT uid FROM embarcacoes WHERE uid=?",
+                "SELECT uid FROM embarcacoes_apelidos WHERE id_antigo=?"):
+        linha = c.execute(sql, (chave,)).fetchone()
+        if linha and str(linha[0] or "").strip():
+            return str(linha[0]).strip()
+    return chave
+
+
+def uid_da_embarcacao(embarcacao_id: str) -> str:
+    """A identidade ESTAVEL (uid) desta embarcacao — o que nunca muda quando o identificador muda."""
+    with conexao() as c:
+        return _uid_no_banco(c, embarcacao_id)
+
+
+def equipamentos_da_embarcacao(embarcacao_id: str) -> dict:
+    """D12/RN-28: os EQUIPAMENTOS do bordo desta embarcacao, cada um com estado, ULTIMO SINAL e versao
+    proprios, mais o RESUMO da embarcacao. Uma embarcacao pode ter mais de um equipamento e mais de um
+    app do bordo; a chegada de um NAO apaga a leitura do outro (era o defeito: serie unica por
+    embarcacao, com o hostname solto no retrato)."""
+    agora = dt.datetime.now(dt.timezone.utc)
+    with conexao() as c:
+        uid = _uid_no_banco(c, embarcacao_id)
+        if not uid:
+            return {"uid": "", "equipamentos": [], "resumo": {}}
+        aprendidos = [dict(x) for x in c.execute(
+            "SELECT uid,maquina,app,primeira_vez_em,ultimo_sinal_em,versao_app FROM equipamentos"
+            " WHERE embarcacao_uid=? ORDER BY ultimo_sinal_em DESC", (uid,)).fetchall()]
+        vistos = {a["uid"] for a in aprendidos}
+        for e in [dict(x) for x in c.execute(
+                "SELECT equipamento_uid AS uid, MAX(recebido_em) AS ultimo FROM saude_bordo"
+                " WHERE embarcacao_uid=? AND equipamento_uid<>'' GROUP BY equipamento_uid", (uid,)).fetchall()]:
+            if e["uid"] not in vistos:
+                aprendidos.append({"uid": e["uid"], "maquina": "", "app": "", "primeira_vez_em": "",
+                                   "ultimo_sinal_em": e["ultimo"] or "", "versao_app": ""})
+                vistos.add(e["uid"])
+        saida = []
+        for a in aprendidos:
+            linha = c.execute("""SELECT recebido_em,maquina,versao_app,estado,retrato,equipamento,app
+                                 FROM saude_bordo WHERE embarcacao_uid=? AND equipamento_uid=?
+                                 ORDER BY recebido_em DESC LIMIT 1""", (uid, a["uid"])).fetchone()
+            linha = dict(linha) if linha else {}
+            em = str(linha.get("recebido_em") or a.get("ultimo_sinal_em") or "")
+            idade = None
+            if em:
+                try:
+                    q = dt.datetime.fromisoformat(em.replace("Z", "+00:00"))
+                    if q.tzinfo is None:
+                        q = q.replace(tzinfo=dt.timezone.utc)
+                    idade = max(0.0, (agora - q).total_seconds())
+                except Exception:  # noqa: BLE001
+                    idade = None
+            if not em:
+                estado = "nunca_visto"
+            elif idade is None or idade >= SEGUNDOS_ATE_CONSIDERAR_MUDO:
+                estado = "sem_sinal"
+            else:
+                estado = "conectado"
+            saida.append({
+                "uid": a["uid"],
+                "maquina": str(linha.get("maquina") or a.get("maquina") or ""),
+                "app": str(linha.get("app") or a.get("app") or ""),
+                "estado": estado,
+                "estado_classificado": str(linha.get("estado") or ""),
+                "ultimo_sinal": em,
+                "versao_app": str(linha.get("versao_app") or a.get("versao_app") or ""),
+                "primeira_vez_em": str(a.get("primeira_vez_em") or ""),
+            })
+        ordem = {"ok": 0, "atencao": 1, "alerta": 1, "problema": 2}
+        pior = "ok"
+        for e in saida:
+            pior = max(pior, e["estado_classificado"] or "ok", key=lambda x: ordem.get(x, 0))
+        conectados = sum(1 for e in saida if e["estado"] == "conectado")
+        ultimo = max((e["ultimo_sinal"] for e in saida), default="")
+        return {"uid": uid, "equipamentos": saida,
+                "resumo": {"equipamentos": len(saida), "conectados": conectados,
+                           "mudos": sum(1 for e in saida if e["estado"] == "sem_sinal"),
+                           "nunca_vistos": sum(1 for e in saida if e["estado"] == "nunca_visto"),
+                           "pior": pior, "ultimo_sinal": ultimo}}
+
+
 def renomear_identificador(tabela: str, id_antigo: str, id_novo: str) -> dict:
     """Troca a CHAVE de um cadastro (cliente/embarcacao) numa transacao UNICA.
 
@@ -311,10 +458,23 @@ def renomear_identificador(tabela: str, id_antigo: str, id_novo: str) -> dict:
         campos = [r[1] for r in c.execute(f"PRAGMA table_info({tabela})")]
         if "id" not in campos:
             return {"ok": False, "erro": "cadastro sem chave id"}
+        if tabela == "embarcacoes":
+            _garantir_identidade_estavel(c)
+            c.commit()      # a criacao do esquema abre transacao implicita; o BEGIN IMMEDIATE vem agora
         c.execute("BEGIN IMMEDIATE")
         try:
             for t, col in filhos:
                 c.execute(f"UPDATE {t} SET {col}=? WHERE {col}=?", (novo, antigo))
+            if tabela == "embarcacoes":
+                # D12/RN-28: o uid NUNCA muda. O identificador antigo vira APELIDO — o bordo ativado
+                # com o identificador velho continua resolvendo para a MESMA embarcacao — e a serie ja'
+                # gravada acompanha o renomeio (ela nao tem FK, entao o PRAGMA acima nao a alcanca).
+                _l = c.execute("SELECT uid FROM embarcacoes WHERE id=?", (antigo,)).fetchone()
+                _uid = str(_l[0] or "").strip() if _l else ""
+                if _uid:
+                    c.execute("INSERT OR REPLACE INTO embarcacoes_apelidos (id_antigo,uid,em) VALUES (?,?,?)",
+                              (antigo, _uid, em_iso()))
+                c.execute("UPDATE saude_bordo SET embarcacao_id=? WHERE embarcacao_id=?", (novo, antigo))
             c.execute(f"UPDATE {tabela} SET id=? WHERE id=?", (novo, antigo))
             if not c.execute(f"SELECT 1 FROM {tabela} WHERE id=?", (novo,)).fetchone():
                 raise RuntimeError("o id novo nao ficou gravado")
@@ -3032,9 +3192,12 @@ def _sinais_com_janela(embarcacao_id: str, janela_s: float = JANELA_ALERTA_S) ->
     """
     agora = dt.datetime.now(dt.timezone.utc)
     with conexao() as c:
+        # D12/RN-28: a janela e' lida na identidade ESTAVEL (uid) — o renomeio nao parte a serie.
+        uid = _uid_no_banco(c, embarcacao_id) or embarcacao_id
         linhas = [dict(x) for x in c.execute(
-            "SELECT recebido_em, retrato FROM saude_bordo WHERE embarcacao_id=? "
-            "ORDER BY recebido_em DESC LIMIT 30", (embarcacao_id,)).fetchall()]
+            "SELECT recebido_em, retrato FROM saude_bordo "
+            "WHERE embarcacao_uid=? OR (embarcacao_uid='' AND embarcacao_id=?) "
+            "ORDER BY recebido_em DESC LIMIT 30", (uid, embarcacao_id)).fetchall()]
     ordem = {"ok": 0, "atencao": 1, "alerta": 1, "problema": 2}
     saida: list = []
     posicao: dict = {}
@@ -3096,9 +3259,16 @@ def _saude_resumida(embarcacao_id: str) -> dict:
     _ordem = {"ok": 0, "atencao": 1, "alerta": 1, "problema": 2}
     estado_janela = max((s.get("estado") or "ok" for s in sinais_janela),
                         key=lambda e: _ordem.get(e, 0), default=(at.get("estado") or ""))
+    # D12/RN-28: alem do retrato da embarcacao vao os EQUIPAMENTOS (cada um com estado, ultimo sinal e
+    # versao proprios) e o RESUMO — "uma embarcacao pode ter mais de um equipamento", e a chegada de um
+    # nao pode apagar a leitura do outro.
+    _eq = equipamentos_da_embarcacao(embarcacao_id)
     return {
         "estado": estado_janela, "em": at.get("recebido_em") or "",
         "maquina": at.get("maquina") or "", "versao_app": at.get("versao_app") or "",
+        "embarcacao_uid": _eq.get("uid") or "",
+        "equipamentos": _eq.get("equipamentos") or [],
+        "resumo_equipamentos": _eq.get("resumo") or {},
         "so": r.get("so") or "", "gerado_em": r.get("gerado_em") or "",
         "uptime_s": r.get("uptime_s"),
         "cpu_pct": r.get("cpu_pct"), "memoria_pct": r.get("memoria_pct"),
@@ -3644,8 +3814,15 @@ def classificar_saude(retrato: dict | None, idade_s: float | None) -> dict:
     return {"estado": pior, "pior": pior, "sinais": sinais}
 
 
-def receber_saude_do_bordo(embarcacao_id: str, retrato: dict) -> dict:
-    """Grava o retrato do bordo (ultima + serie) e aplica a retencao de 30 dias."""
+def receber_saude_do_bordo(embarcacao_id: str, retrato: dict,
+                           equipamento_uid: str = "", equipamento: str = "", app: str = "") -> dict:
+    """Grava o retrato do bordo (ultima + serie) e aplica a retencao de 30 dias.
+
+    D12/RN-28 (dono, 23/12/2026): a serie e' POR EQUIPAMENTO e o casamento e' pelo UID IMUTAVEL da
+    embarcacao — renomear o identificador nao pode mais fazer o sinal sumir da tela, e duas maquinas
+    na mesma embarcacao nao se sobrescrevem. Bordo antigo (que so' manda `embarcacao_id`) continua
+    aceito: cai no equipamento derivado da maquina do retrato, marcado como legado.
+    """
     emb = (embarcacao_id or "").strip()
     if not emb:
         return {"erro": "informe a embarcacao"}
@@ -3659,14 +3836,35 @@ def receber_saude_do_bordo(embarcacao_id: str, retrato: dict) -> dict:
     # agora (acabou de chegar, logo nao esta' mudo). Assim a serie tem semaforo para comparar depois.
     estado = classificar_saude(retrato, 0.0).get("estado", "")
     agora = em_iso()
+    uid = ""
+    eq = (equipamento_uid or "").strip()
+    maquina = (equipamento or str(retrato.get("maquina") or "")).strip()
+    if not eq:
+        # bordo ANTIGO (so' manda `embarcacao_id`): o equipamento e' derivado da maquina do retrato e
+        # fica marcado como legado — nada de inventar identidade nova a cada rodada.
+        eq = "legado:" + (maquina.lower() or "sem-maquina")
     with conexao() as c:
-        ant = c.execute("SELECT estado FROM saude_bordo WHERE embarcacao_id=? ORDER BY id DESC LIMIT 1",
-                        (emb,)).fetchone()
+        uid = _uid_no_banco(c, emb) or emb
+        ant = c.execute("SELECT estado FROM saude_bordo WHERE embarcacao_uid=? AND equipamento_uid=?"
+                        " ORDER BY id DESC LIMIT 1", (uid, eq)).fetchone()
         anterior = str(ant[0] or "") if ant else ""
-        c.execute("""INSERT INTO saude_bordo (embarcacao_id,recebido_em,maquina,versao_app,estado,retrato)
-                     VALUES (?,?,?,?,?,?)""",
-                  (emb, agora, str(retrato.get("maquina") or ""), str(retrato.get("versao_app") or ""),
-                   estado, json.dumps(retrato, ensure_ascii=False)))
+        c.execute("""INSERT INTO saude_bordo
+                       (embarcacao_id,recebido_em,maquina,versao_app,estado,retrato,
+                        embarcacao_uid,equipamento_uid,equipamento,app)
+                     VALUES (?,?,?,?,?,?,?,?,?,?)""",
+                  (emb, agora, maquina, str(retrato.get("versao_app") or ""), estado,
+                   json.dumps(retrato, ensure_ascii=False), uid, eq, maquina, (app or "").strip()))
+        # o equipamento fica APRENDIDO nesta embarcacao (a tela lista mesmo quando ele ficar mudo)
+        _ja = c.execute("SELECT 1 FROM equipamentos WHERE uid=?", (eq,)).fetchone()
+        if _ja:
+            c.execute("UPDATE equipamentos SET embarcacao_uid=?, maquina=?, app=?, ultimo_sinal_em=?, "
+                      "versao_app=? WHERE uid=?", (uid, maquina, (app or "").strip(), agora,
+                                                    str(retrato.get("versao_app") or ""), eq))
+        else:
+            c.execute("INSERT INTO equipamentos (uid,embarcacao_uid,maquina,app,primeira_vez_em,"
+                      "ultimo_sinal_em,versao_app) VALUES (?,?,?,?,?,?,?)",
+                      (eq, uid, maquina, (app or "").strip(), agora, agora,
+                       str(retrato.get("versao_app") or "")))
         # retencao: a serie guarda 30 dias; o corte fica registrado (nada some sem explicacao)
         corte = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=30)).isoformat(timespec="seconds")
         cur = c.execute("DELETE FROM saude_bordo WHERE recebido_em < ?", (corte,))
@@ -3678,16 +3876,23 @@ def receber_saude_do_bordo(embarcacao_id: str, retrato: dict) -> dict:
         # acompanhar depois — o numero cru ele ve' na hora, a historia ele so' ve' aqui.
         auditar(None, "saude_do_bordo_mudou", f"{emb}: {anterior or 'sem leitura'} -> {estado}",
                 "computador de captura")
-    return {"ok": True, "embarcacao_id": emb, "recebido_em": agora, "estado": estado, "estado_anterior": anterior}
+    return {"ok": True, "embarcacao_id": emb, "embarcacao_uid": uid, "equipamento_uid": eq,
+            "recebido_em": agora, "estado": estado, "estado_anterior": anterior}
 
 
 def saude_de(embarcacao_id: str, pontos: int = 60) -> dict:
-    """O que o painel mostra: a ULTIMA saude (classificada) e a serie recente, por embarcacao."""
+    """O que o painel mostra: a ULTIMA saude (classificada) e a serie recente, por embarcacao.
+
+    D12/RN-28: o casamento e' pelo UID (imutavel); linhas antigas (sem uid) continuam achadas pelo
+    identificador. Renomear o identificador nao faz mais o sinal sumir da tela.
+    """
     emb = (embarcacao_id or "").strip()
     with conexao() as c:
+        uid = _uid_no_banco(c, emb) or emb
         linhas = [dict(x) for x in c.execute(
             """SELECT recebido_em,maquina,versao_app,retrato FROM saude_bordo
-               WHERE embarcacao_id=? ORDER BY recebido_em DESC LIMIT ?""", (emb, max(1, int(pontos)))).fetchall()]
+               WHERE embarcacao_uid=? OR (embarcacao_uid='' AND embarcacao_id=?)
+               ORDER BY recebido_em DESC LIMIT ?""", (uid, emb, max(1, int(pontos)))).fetchall()]
         cortes = [dict(x) for x in c.execute(
             "SELECT cortado_em,quantos,regra FROM saude_bordo_corte ORDER BY cortado_em DESC LIMIT 5").fetchall()]
     serie = []
@@ -4346,6 +4551,12 @@ def inicializar(semear_demo: bool = False) -> None:
             p for p in (RAIZ / "db").glob("schema*.sql") if p.name != "schema.sql")
         for esquema in esquemas:
             c.executescript(esquema.read_text(encoding="utf-8"))
+        # D12/RN-28: coluna `embarcacoes.uid`, tabela `equipamentos`, apelidos e as colunas por
+        # equipamento em `saude_bordo` — idempotente, roda em instalacao limpa e na que ja' existe.
+        try:
+            _garantir_identidade_estavel(c)
+        except Exception as _e:  # noqa: BLE001
+            print(f"[api] aviso: identidade estavel nao aplicada ({type(_e).__name__}: {_e})", flush=True)
         # 067: a tabela da TRILHA DE AUDITORIA nasce junto com o resto do esquema. Fica aqui,
         # no mesmo lugar em que o banco e' criado, para o banco de um bordo novo ja' sair com ela.
         try:
@@ -6147,7 +6358,14 @@ class Handler(SimpleHTTPRequestHandler):
             q = parse_qs(urlparse(self.path).query)
             emb = (q.get("embarcacao_id", [""])[0] or "").strip()
             if emb:
-                return self._json(200, saude_de(emb), {"Cache-Control": "no-store"})
+                # D12/RN-28: junto com o retrato da embarcacao vao os EQUIPAMENTOS (cada um com estado,
+                # ultimo sinal e versao) e o RESUMO — e' o que a tela do terra mostra.
+                corpo = saude_de(emb)
+                eqs = equipamentos_da_embarcacao(emb)
+                corpo["embarcacao_uid"] = eqs.get("uid") or ""
+                corpo["equipamentos"] = eqs.get("equipamentos") or []
+                corpo["resumo"] = eqs.get("resumo") or {}
+                return self._json(200, corpo, {"Cache-Control": "no-store"})
             # D10/RN-26 (dono, 23/12/2026): a FONTE do sinal e' a ENTREGA. A lista sai da tabela
             # `embarcacoes` MAIS as embarcacoes que ENTREGARAM (`saude_bordo`). Medido no Servidor 2: a
             # instalacao do terra nao carrega o `embarcacao_id` na licenca, a arvore do painel desta
@@ -6168,6 +6386,26 @@ class Handler(SimpleHTTPRequestHandler):
             if entregaram:
                 recente = entregaram[0]["id"]              # ordenado por `recebido_em` DESC
                 corpo["embarcacao_id"] = recente           # quem entregou por ultimo nesta instalacao
+                _melhor = ""
+                for _t in entregaram:                      # o ULTIMO sinal entre TODOS os equipamentos
+                    if _t["em"] and _t["em"] > _melhor:
+                        _melhor, corpo["embarcacao_uid"] = _t["em"], (uid_da_embarcacao(_t["id"]) or "")
+                _eqs = equipamentos_da_embarcacao(recente)
+                corpo["equipamentos"] = _eqs.get("equipamentos") or []
+                corpo["resumo"] = _eqs.get("resumo") or {}
+                _todos = []
+                for _t in entregaram:
+                    _todos += (equipamentos_da_embarcacao(_t["id"]).get("equipamentos") or [])
+                if len({x.get("uid") for x in _todos}) > 1:
+                    # mais de um equipamento entregando aqui: a lista de equipamentos e' a de TODOS
+                    corpo["equipamentos"] = sorted(_todos, key=lambda x: str(x.get("ultimo_sinal") or ""),
+                                                   reverse=True)
+                    corpo["resumo"] = {"equipamentos": len(corpo["equipamentos"]),
+                                       "conectados": sum(1 for x in _todos if x.get("estado") == "conectado"),
+                                       "mudos": sum(1 for x in _todos if x.get("estado") == "sem_sinal"),
+                                       "nunca_vistos": sum(1 for x in _todos if x.get("estado") == "nunca_visto"),
+                                       "pior": (_eqs.get("resumo") or {}).get("pior", "ok"),
+                                       "ultimo_sinal": _melhor}
                 corpo["atual"] = saude_de(recente, pontos=1).get("atual") or {}
             return self._json(200, corpo, {"Cache-Control": "no-store"})
         if rota == "/api/config":
@@ -7630,9 +7868,13 @@ class Handler(SimpleHTTPRequestHandler):
                     return self._json(422, {"erro": "terra_id inexistente na lista de terras"})
                 if not terra_id and terra_url:
                     terra_id = terras_modulo.terra_para_url_legada(c, terra_url, f"Terra de {d['id']}", em_iso())
-                c.execute("INSERT INTO embarcacoes (id,cliente_id,nome,imo,estado,terra_url,terra_id) VALUES (?,?,?,?,?,?,?)",
+                # D12/RN-28: a identidade NASCE aqui (uid = identificador da criacao) e NUNCA muda —
+                # renomear o identificador depois so' muda o que a tela mostra.
+                _garantir_identidade_estavel(c)
+                c.execute("INSERT INTO embarcacoes (id,cliente_id,nome,imo,estado,terra_url,terra_id,uid)"
+                          " VALUES (?,?,?,?,?,?,?,?)",
                           (d["id"], d["cliente_id"], d["nome"], d.get("imo", ""), d.get("estado", "em operacao"),
-                           terra_url, terra_id))
+                           terra_url, terra_id, d["id"]))
             auditar(u, "criar_embarcacao", d["id"], self.client_address[0])
             return self._json(201, {"id": d["id"]})
         if rota.startswith("/api/clientes/") and rota.endswith("/editar"):
@@ -8572,7 +8814,8 @@ class Handler(SimpleHTTPRequestHandler):
             emb = str(d.get("embarcacao_id") or os.environ.get("LECSOR_EMBARCACAO_BORDO") or "").strip()
             retrato = d.get("retrato") if isinstance(d.get("retrato"), dict) else {
                 k: v for k, v in d.items() if k not in ("embarcacao_id", "retrato")}
-            r = receber_saude_do_bordo(emb, retrato)
+            r = receber_saude_do_bordo(emb, retrato, str(d.get("equipamento_uid") or ""),
+                                       str(d.get("equipamento") or ""), str(d.get("app") or ""))
             if r.get("erro"):
                 return self._json(422, r)
             maq = str(retrato.get("maquina") or "")

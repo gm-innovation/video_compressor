@@ -103,6 +103,11 @@ def _bordo(buscar, emb: str = "", entrega: dict | None = None) -> dict:
     saude = (buscar("/api/saude-do-bordo?embarcacao_id=" + emb) if emb
              else (entrega if entrega is not None else buscar("/api/saude-do-bordo"))) or {}
     atual = saude.get("atual") or {}
+    # D12/RN-28 (dono, 23/12/2026): uma embarcacao pode ter MAIS DE UM equipamento (e mais de um app do
+    # bordo). A tela lista cada um com estado, ultimo sinal e versao proprios, e resume a embarcacao —
+    # casado pelo uid IMUTAVEL, entao renomear o identificador nao perde sinal.
+    eqs_bordo = saude.get("equipamentos") or []
+    resumo_bordo = saude.get("resumo") or {}
     em = _txt(item.get("em")) or _txt(atual.get("recebido_em"))
     idade = None
     if em:
@@ -133,6 +138,18 @@ def _bordo(buscar, emb: str = "", entrega: dict | None = None) -> dict:
         "problemas": [{"sinal": _txt(s.get("sinal")), "estado": _txt(s.get("estado")),
                        "o_que_fazer": _txt(s.get("o_que_fazer")), "causa": _txt(s.get("causa"))}
                       for s in problemas],
+        "equipamentos": [{"uid": _txt(e.get("uid")), "maquina": _txt(e.get("maquina")),
+                          "app": _txt(e.get("app")), "estado": _txt(e.get("estado")),
+                          "estado_classificado": _txt(e.get("estado_classificado")),
+                          "ultimo_sinal": _txt(e.get("ultimo_sinal")),
+                          "ultimo_sinal_texto": _quando(_txt(e.get("ultimo_sinal"))),
+                          "versao_app": _txt(e.get("versao_app"))}
+                         for e in eqs_bordo],
+        "resumo": {"equipamentos": resumo_bordo.get("equipamentos") or len(eqs_bordo),
+                   "conectados": resumo_bordo.get("conectados"),
+                   "mudos": resumo_bordo.get("mudos"),
+                   "pior": _txt(resumo_bordo.get("pior")),
+                   "ultimo_sinal": _txt(resumo_bordo.get("ultimo_sinal"))},
     }
 
 
@@ -315,7 +332,7 @@ th{color:var(--texto2);font-weight:600;font-size:12px;text-transform:uppercase;l
 <div id="faixa" class="faixa ok">medindo o estado desta instalação…</div>
 <main class="moldura">
   <section class="plt" id="bl-identidade"><h2>1 · Este terra <em>— de quem ele é</em></h2><dl id="identidade"></dl></section>
-  <section class="plt" id="bl-bordo"><h2>2 · Bordo desta embarcação</h2><dl id="bordo"></dl><div id="bordo_problemas"></div></section>
+  <section class="plt" id="bl-bordo"><h2>2 · Bordo desta embarcação</h2><dl id="bordo"></dl><div id="bordo_equipamentos"></div><div id="bordo_problemas"></div></section>
   <section class="plt largo" id="bl-equipamentos"><h2>3 · Câmeras e radar <em>sem abrir vídeo</em></h2><div id="nota_equip"></div><table><thead><tr>
     <th>Equipamento</th><th>Gravando (bordo)</th><th>Transmitindo (medido aqui)</th><th>O que o terra vê</th></tr></thead>
     <tbody id="equipamentos"></tbody></table></section>
@@ -362,6 +379,25 @@ function desenha(d){
     linha('Equipamento', esc(b.equipamento||'não identificado')) +
     linha('Último sinal de vida', (b.ultimo_sinal_texto ? esc(b.ultimo_sinal_texto)+' <span style="color:var(--texto2)">('+esc(b.ha_quanto)+')</span>' : 'nenhum sinal recebido')) +
     linha('Versão do app do bordo', esc(b.versao_app||'não medida'));
+  // ---- 2b EQUIPAMENTOS DO BORDO (D12/RN-28): uma embarcacao pode ter mais de um
+  const eb = b.equipamentos||[], rb = b.resumo||{};
+  S('bordo_equipamentos').innerHTML = eb.length
+    ? '<table style="margin:8px 0 4px"><thead><tr><th>Equipamento do bordo</th><th>App</th><th>Estado</th>' +
+      '<th>Último sinal</th><th>Versão</th></tr></thead><tbody>' +
+      eb.map(e=>'<tr><td><b>'+esc(e.maquina||'não identificado')+'</b>'+
+        '<div class="mono" style="color:var(--texto2);font-size:11.5px">'+esc(String(e.uid||'').slice(0,12))+'…</div></td>'+
+        '<td>'+esc(e.app||'—')+'</td>'+
+        '<td>'+(e.estado==='conectado' ? selo('reportando','s-ok')
+              : (e.estado==='sem_sinal' ? selo('mudo'+(e.ultimo_sinal_texto?(' desde '+e.ultimo_sinal_texto):''),'s-ruim')
+                 : selo('nunca reportou','s-ruim')))+'</td>'+
+        '<td>'+(e.ultimo_sinal_texto?esc(e.ultimo_sinal_texto):'nenhum')+'</td>'+
+        '<td>'+esc(e.versao_app||'—')+'</td></tr>').join('')+'</tbody></table>'+
+      '<div style="color:var(--texto2);font-size:12px">resumo da embarcação: '+
+      esc(rb.conectados==null?'—':String(rb.conectados))+' conectado(s) de '+
+      esc(rb.equipamentos==null?'—':String(rb.equipamentos))+' equipamento(s)'+
+      (rb.mudos?(' · '+esc(String(rb.mudos))+' mudo(s)'):'')+
+      (rb.pior?(' · pior estado: '+esc(rb.pior)):'')+'</div>'
+    : '<div style="color:var(--texto2);font-size:12.5px;margin-top:6px">nenhum equipamento do bordo reportou ainda</div>';
   const pr = b.problemas||[];
   S('bordo_problemas').innerHTML = pr.length
     ? pr.map(p=>'<div class="recusa" style="border-color:var(--atencao)"><b>'+esc(p.sinal)+' — '+esc(p.estado)+'</b><span>'+esc(p.o_que_fazer)+'</span></div>').join('')
