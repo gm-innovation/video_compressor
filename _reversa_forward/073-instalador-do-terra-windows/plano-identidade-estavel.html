@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>073 D12 — identidade estável da embarcação</title>
+<style>
+ body { color: var(--foreground); font-family: inherit; font-size: 14px; line-height: 1.5; }
+ h1 { font-size: 20px; margin: 0 0 4px; } h2 { font-size: 15px; margin: 20px 0 8px; }
+ .sub { color: var(--muted-foreground); font-size: 12px; margin-bottom: 12px; }
+ .banner { border: 1px solid var(--border); border-left: 4px solid var(--accent); background: var(--card); padding: 10px 12px; border-radius: 6px; margin: 10px 0; }
+ table { border-collapse: collapse; width: 100%; margin: 8px 0; font-size: 12.5px; }
+ th, td { border: 1px solid var(--border); padding: 6px 8px; text-align: left; vertical-align: top; }
+ th { background: var(--card); font-weight: 600; } code { background: var(--card); border: 1px solid var(--border); border-radius: 4px; padding: 0 4px; font-size: 12px; }
+ ul { margin: 6px 0 0 18px; padding: 0; } li { margin: 2px 0; } .muted { color: var(--muted-foreground); }
+</style></head><body>
+
+<h1>Identidade estável da embarcação e do equipamento — 073 D12</h1>
+<div class="sub">Cadastro real: embarcação <b>Notebook</b>, identificador renomeável <code>Bancada testes 2</code> · terra 10.10.100.63:8765 · máquinas 0.87.1 · front <code>nunca_visto</code></div>
+
+<div class="banner"><b>Aguardando "aprovado".</b> Nenhuma linha de código antes disso. Release só validado; deploy da VPS sem aceite não.</div>
+
+<h2>Causa (arquivo:linha)</h2>
+<ul>
+  <li>O <code>id</code> da embarcação <b>é</b> o identificador renomeável: <code>db/schema-fase4.sql:20</code> + <code>ground/api.py:7734</code> → <code>renomear_identificador(&quot;embarcacoes&quot;, …)</code> (<code>ground/api.py:289</code>).</li>
+  <li>O sinal é casado por esse mesmo valor: bordo manda <code>embarcacao_id</code> (<code>ground/agente_de_ordens.py:1074</code>) vindo de <code>licenca.embarcacao()</code> (<code>ground/licenca.py:410</code>); o terra grava em <code>saude_bordo</code> <b>sem</b> <code>REFERENCES</code> (<code>db/schema-transmissao.sql:163</code>) — o sinal <b>não</b> acompanha o renomeio.</li>
+  <li>Renomear → licença e série ficam no valor antigo, o front procura o novo: <b>nunca_visto</b> mesmo com entrega 200.</li>
+  <li>Não existe identidade de equipamento: a série é <b>uma por embarcação</b>; duas máquinas na mesma embarcação <b>se sobrescrevem</b>.</li>
+</ul>
+
+<h2>Modelo corrigido</h2>
+<table>
+  <tr><th>Conceito</th><th>Hoje</th><th>Depois</th></tr>
+  <tr><td>Identidade da embarcação</td><td><code>id</code> renomeável</td><td><code>uid</code> <b>imutável</b>; o <code>id</code> fica só como identificador exibido</td></tr>
+  <tr><td>Sinal</td><td>série única por embarcação</td><td>série <b>por equipamento</b> (embarcação_uid + equipamento_uid)</td></tr>
+  <tr><td>Equipamento</td><td>hostname solto no retrato</td><td><code>equipamento_uid</code> gerado no bordo + máquina + app + versão</td></tr>
+  <tr><td>Licença</td><td>identificador renomeável</td><td><b>uid</b> da embarcação, mesma chave para todos os equipamentos</td></tr>
+  <tr><td>Front <code>/terra/dados</code></td><td>um bloco de bordo</td><td><b>lista de equipamentos</b> (estado, último sinal, versão) + <b>resumo da embarcação</b></td></tr>
+</table>
+<p class="muted">Retrocompatível: bordo antigo que só manda <code>embarcacao_id</code> continua aceito (ponte legada com prazo, registrada); migração existente: <code>uid = id</code> uma vez, com auditoria.</p>
+
+<h2>Prova</h2>
+<ul>
+  <li><b>Vermelho</b> (base atual): cadastro real Notebook/`Bancada testes 2` + <b>dois</b> equipamentos entregando → renomear o identificador ⇒ <code>nunca_visto</code> e equipamentos não separados.</li>
+  <li><b>Verde</b>: renomear <b>não</b> perde sinal; os <b>dois</b> equipamentos aparecem com estado, último sinal e versão próprios; resumo da embarcação fecha; equipamento sem entrega fica <b>mudo</b>.</li>
+</ul>
+
+<h2>Fases</h2>
+<ul>
+  <li><b>F1 (P0)</b> — prova vermelha com o cadastro real e dois equipamentos.</li>
+  <li><b>F2 (P0)</b> — <code>embarcacoes.uid</code> + tabela <code>equipamentos</code> + licença com uid + backfill.</li>
+  <li><b>F3 (P0)</b> — entrega por equipamento (com ponte legada para bordo antigo).</li>
+  <li><b>F4 (P0)</b> — front: lista de equipamentos + resumo da embarcação; <code>test-085</code> revisado.</li>
+  <li><b>F5 (P1)</b> — cadastro/renomear com trilha e aviso de que o sinal não se perde.</li>
+  <li><b>F6 (P1/P2)</b> — espelho Supabase pelo uid; relatórios por equipamento.</li>
+</ul>
+</body></html>

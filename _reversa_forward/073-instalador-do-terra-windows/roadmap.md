@@ -319,3 +319,26 @@ instala) + `tools/verificar-assinaturas.py` no pipeline falhando release sem ass
 Pacote assinado (instaladores + executáveis internos, com timestamp), verificação automática no release,
 prova de instalação limpa com SAC ligado, e nenhuma compra/push/release sem a palavra do dono.
 
+## §D12 Objetivo — identidade estável (dono, 23/12/2026)
+
+O sinal não pode ser casado pelo identificador renomeável: a embarcação precisa de **uid imutável**, cada
+equipamento/app do bordo precisa da **sua** identidade estável, a entrega precisa gravar **por equipamento** e o
+front precisa **listar equipamentos** com estado, último sinal e versão, com **resumo da embarcação**.
+
+## §D12.1 Princípios
+1. Identidade ≠ exibição: renomear identificador/nome nunca perde sinal.
+2. Uma embarcação, N equipamentos, N apps: cada um entrega o seu; nada se sobrescreve.
+3. Licença é da embarcação, mesma chave em todos os equipamentos.
+4. Ponte legada para bordo antigo é explícita, registrada e temporária; migração dos dados é determinística
+   (`uid = id`) e auditada.
+
+## §D12.2 Mapa de prova
+`tests/test-086-o-sinal-casa-pelo-uid-e-nao-pelo-identificador.py` — cadastro real (Notebook / `Bancada testes 2`)
+com **dois equipamentos** entregando na mesma embarcação: vermelho na base atual (`nunca_visto` após renomear,
+equipamentos misturados) → verde (renomear não perde sinal; dois equipamentos com estado/último sinal/versão;
+resumo fecha; equipamento sem entrega fica mudo).
+
+## §D12.3 Critério de pronto
+Vermelho reproduzido e verde obtido; `test-085` (D10) adaptado ao formato por equipamento; regressão de 073 sem
+quebra; release só depois de validado e **deploy da VPS só após o aceite**.
+

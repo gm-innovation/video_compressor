@@ -249,3 +249,27 @@ decisão do Alexandre... Release só depois de validado, sem deploy na VPS."*
   tempo e a mesma identidade de assinatura. **EV não dá mais bypass** (removido em 2024) — não é motivo de compra.
 - **(g)** Release só depois de validado; **deploy da VPS parado** (RN-23).
 
+## RN-28 — identidade estável da embarcação e do equipamento (dono, 23/12/2026 — D12)
+
+Correção do dono, verbatim: *"Causa: casamento de sinal por identificador renomeável. Correção pelo Reversa:
+identidade estável e imutável da embarcação separada de nome/identificador exibido; identidade estável por
+equipamento/app bordo, porque uma embarcação pode ter mais de um equipamento e mais de um app bordo; entrega grava
+sinal por equipamento; front lista equipamentos com estado, último sinal e versão de cada um, com resumo da
+embarcação; licença segue da embarcação, mesma chave em todos."*
+
+- **(a)** **Um uid, um dono**: a embarcação tem identidade **imutável** (`uid`); nome e identificador exibidos são
+  **renomeáveis** e **não** casam sinal. Renomear nunca perde leitura nem histórico.
+- **(b)** **Identidade por equipamento**: uma embarcação pode ter **N equipamentos** e **N apps do bordo**; cada
+  equipamento tem identidade estável própria (gerada no bordo, guardada localmente) — hostname **não** é
+  identidade (muda).
+- **(c)** **Entrega por equipamento**: o retrato é gravado por equipamento, somando sob a embarcação — a chegada de
+  um **não** apaga a leitura do outro.
+- **(d)** **Front por equipamento com resumo**: `/terra/dados` lista cada equipamento (estado, último sinal,
+  versão, máquina, app) e resume a embarcação (pior estado, conectados/mudos, último sinal geral).
+- **(e)** **Licença é da embarcação**, com a **mesma chave** em todos os equipamentos dela.
+- **(f)** **Retrocompatibilidade com prazo**: bordo antigo que só manda `embarcacao_id` continua aceito por uma
+  **ponte legada registrada**; migração dos dados existentes é determinística (`uid = id`), com auditoria.
+- **(g)** Prova **vermelha** com o cadastro real (Notebook / `Bancada testes 2`) e **dois equipamentos** na mesma
+  embarcação; **verde** depois. Honestidade: equipamento sem entrega aparece **mudo**, nunca "conectado" sem sinal.
+- **(h)** Release só depois de validado; **deploy da VPS só com aceite** (RN-23).
+
