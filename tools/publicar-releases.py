@@ -24,7 +24,7 @@ PAPEIS = ("Captura", "Terra", "Admin", "Cliente")
 # Ordem de publicacao: o PRIMEIRO e' o `latest` do GitHub. Nova versao entra na frente.
 # A 0.8.0 nunca chegou a virar release: o que ela trazia (config do bordo vinda de terra e saude do
 # bordo no admin) entrou inteiro na 0.9.0, que e' quem publica. A nota dela fica em NOTAS abaixo.
-VERSOES_PUBLICADAS = ("0.87.2", "0.87.1", "0.87.0", "0.86.1", "0.86.0", "0.85.0", "0.84.0", "0.83.0", "0.82.0", "0.81.0", "0.80.0", "0.79.0", "0.78.0", "0.77.0", "0.76.0", "0.75.0", "0.74.0", "0.73.0", "0.72.0", "0.71.0", "0.70.0", "0.69.0", "0.68.0", "0.67.0", "0.66.0", "0.65.0", "0.64.0", "0.63.0", "0.62.0", "0.61.0", "0.60.0", "0.59.0", "0.58.0", "0.57.0", "0.56.0", "0.55.0", "0.54.0", "0.53.0", "0.52.0", "0.51.0", "0.50.0", "0.49.0", "0.48.0", "0.47.0", "0.46.0", "0.45.0", "0.44.0", "0.43.0", "0.42.0", "0.41.0", "0.40.0", "0.39.0", "0.38.0", "0.37.0", "0.36.0", "0.35.0", "0.34.0", "0.33.0", "0.32.0", "0.31.0", "0.30.0", "0.29.0", "0.28.1", "0.28.0", "0.27.1", "0.27.0", "0.26.0", "0.25.0", "0.24.0", "0.23.0", "0.22.0", "0.21.0", "0.20.0", "0.19.0", "0.18.0", "0.17.0", "0.16.0", "0.15.0", "0.14.0", "0.13.2", "0.13.1", "0.13.0", "0.12.0", "0.11.1", "0.11.0", "0.10.1", "0.10.0", "0.9.1", "0.9.0", "0.7.0", "0.6.10", "0.6.9", "0.6.8", "0.6.7", "0.6.6", "0.6.5", "0.6.4", "0.6.3", "0.6.2", "0.6.1", "0.6.0", "0.5.0", "0.4.1", "0.4.0", "0.3.0", "0.2.9", "0.2.8")
+VERSOES_PUBLICADAS = ("0.87.3", "0.87.2", "0.87.1", "0.87.0", "0.86.1", "0.86.0", "0.85.0", "0.84.0", "0.83.0", "0.82.0", "0.81.0", "0.80.0", "0.79.0", "0.78.0", "0.77.0", "0.76.0", "0.75.0", "0.74.0", "0.73.0", "0.72.0", "0.71.0", "0.70.0", "0.69.0", "0.68.0", "0.67.0", "0.66.0", "0.65.0", "0.64.0", "0.63.0", "0.62.0", "0.61.0", "0.60.0", "0.59.0", "0.58.0", "0.57.0", "0.56.0", "0.55.0", "0.54.0", "0.53.0", "0.52.0", "0.51.0", "0.50.0", "0.49.0", "0.48.0", "0.47.0", "0.46.0", "0.45.0", "0.44.0", "0.43.0", "0.42.0", "0.41.0", "0.40.0", "0.39.0", "0.38.0", "0.37.0", "0.36.0", "0.35.0", "0.34.0", "0.33.0", "0.32.0", "0.31.0", "0.30.0", "0.29.0", "0.28.1", "0.28.0", "0.27.1", "0.27.0", "0.26.0", "0.25.0", "0.24.0", "0.23.0", "0.22.0", "0.21.0", "0.20.0", "0.19.0", "0.18.0", "0.17.0", "0.16.0", "0.15.0", "0.14.0", "0.13.2", "0.13.1", "0.13.0", "0.12.0", "0.11.1", "0.11.0", "0.10.1", "0.10.0", "0.9.1", "0.9.0", "0.7.0", "0.6.10", "0.6.9", "0.6.8", "0.6.7", "0.6.6", "0.6.5", "0.6.4", "0.6.3", "0.6.2", "0.6.1", "0.6.0", "0.5.0", "0.4.1", "0.4.0", "0.3.0", "0.2.9", "0.2.8")
 
 
 def instaladores(versao: str) -> list:
@@ -63,6 +63,32 @@ def instaladores(versao: str) -> list:
     return achados
 
 NOTAS = {
+"0.87.3": """0.87.3 — A SAUDE DO BORDO NASCE E SAI; O TERRA MOSTRA O BORDO DE VERDADE (073 D13 F2-F5 + D14)
+- Defeito medido pelo dono com foto da tela do bordo (23/12/2026): OPERANDO, "Sem medidas de saude ainda",
+  "agente de ordens no ar - ultimo sinal ha 1798054491 s", token presente, radar desligada e o card
+  "Bordo -> terra (retrato)" VERDE — com a entrega de saude NUNCA nascendo.
+- Causa (por arquivo:linha): `enviar_saude` só existia dentro do ramo da flag/ordens — bastava o lado terra
+  recusar a leitura (`agente_de_ordens.py:238-250`, `WinError 10061` nao tratado) para a rodada morrer ANTES
+  da saude (medido: `enviar_saude chamado? False`, `ULTIMA_SAUDE = 0.0`); a pagina do bordo lia `s.estado`/
+  `s.resumo.estado` e `/api/bordo` mandava o retrato cru (`tem estado? False`); e o carimbo vinha em
+  `em_em_segundos` (IDADE) enquanto a tela subtraia de `Date.now()/1000` (EPOCH) — os 1798054491 s.
+- Correcao: a medida e a entrega vem ANTES e FORA do gate da flag (a flag so' decide o que o cliente pediu);
+  conexao recusada nao derruba a rodada e e' NOMEADA no log com o endereco; `/api/bordo` passa a classificar a
+  saude pela MESMA regua do terra (`estado`/`resumo`) e a devolver o resultado da ENTREGA (`ok`, `status`,
+  `em`) — o card de conexao mede a entrega, nunca o token; o carimbo passa a ser `em_idade_s` (IDADE, em
+  segundos) e a tela usa `idadeTexto` (s/min/h/d).
+- D13 F2-F5: a EMPRESA sai do cadastro desta instalacao ou da licenca, com a origem escrita na tela e o
+  MOTIVO quando falta (nunca "nao medida" por 401 de leitura remota); o anel de saude DESTA instalacao e'
+  escrito no papel terra (CPU/disco medidos); todo carimbo sai no FUSO DA MAQUINA (`_quando` com
+  `astimezone()`; o diretorio gravava `19:53+00:00` com o relogio em `16:53`); e sem entrega nenhuma a tela
+  NOMEIA a causa em vez do `nunca_visto` mudo.
+- Prova: `tests/test-088-d14-a-saude-nasce-sai-e-a-tela-conta.py` — VERMELHO na base `646674d` (21 falhas) e
+  verde depois: entrega com flag/ordens recusadas (servidor falso), anel local, resultado da entrega gravado,
+  `/api/bordo` com estado/resumo e entrega, IDADE no carimbo, banco MIGRADO (sem `uid`/`equipamentos`) migrando
+  no boot e recebendo a entrega, front em BORDO CONECTADO com ultimo sinal, empresa/origem, anel do terra e fuso
+  local. `test-085` (D10) e `test-086` (D12) seguem verdes.
+- Deploy na VPS NAO entra: isso e' depois do aceite na tela do Servidor 2.
+""",
 "0.87.2": """0.87.2 — O SINAL CASA PELA IDENTIDADE ESTAVEL DA EMBARCACAO (073 D12)
 - Defeito medido pelo dono com foto do cadastro real (23/12/2026): embarcacao **Notebook**, identificador
   renomeavel **"Bancada testes 2"**, "sem retorno do bordo", terra Servidor 2 em 10.10.100.63:8765, maquinas
