@@ -400,3 +400,29 @@ local e motivo nomeado, anel de saúde no papel terra), `ground/front_do_terra.p
 medida, `_quando` no fuso local) e `bordo/index.html` (`idadeTexto`, card de conexão medindo a entrega).
 **Falta o aceite**: entrega real chegando ao Servidor 2 (a instalação está fora do ar — `:8765` → `http 000`).
 
+## §D15. O token de ingestão segue a EMBARCAÇÃO — aberto (plano em `plano-token-segue-a-embarcacao.md`)
+
+Aceite da 0.87.3 na tela do Servidor 2 (23/12/2026): empresa/disco/fuso/causa **de pé** (D13 F2–F5) e a medida do
+bordo nascendo (D14), mas a entrega **recusada 401 por token** — com a MESMA licença 7UBN nos dois lados.
+
+**Medido por arquivo:linha** (`evidencia/d15-token-de-ingestao-nas-instalacoes-migradas-23-12.md`): o token de
+ingestão é `secrets.token_urlsafe(32)` **por embarcação**, criado em `tokens_ingestao` de quem responde
+(`api.py:643-669`) e entregue pelo diretório em `POST /api/diretorio/token` (`api.py:7190-7202`); a aceitação é
+**o env desta máquina** (`api.py:5463-5469`, `hmac.compare_digest` — sem licença, sem embarcação, sem consulta ao
+diretório). O instalador **distribui** um token dentro do `ambiente.json` do pacote
+(`construir-instaladores.sh:35-45` → `desktop/package.json` `extraResources` → `desktop/servidor.js:64-65`), o da
+embarcação `bancada` — e **nada reconcilia**: a cura no boot só provisiona quando o token está **vazio**
+(`api.py:787-806`), a leitura do arquivo só preenche chave **ausente** (`ferramentas.py:145`) e o 401 na entrega
+só cura o **endereço** (`agente_de_ordens.py:1168` → `licenca.py:629`).
+
+**Medição direta** (rota de LEITURA `GET /api/config-desejada`, que passa pelo mesmo `_token_do_bordo()` e não
+grava nada) contra `10.10.100.63:8765` (0.87.3): token do **pacote** (`bancada`) → **200**; token do
+**diretório** para `Bancada testes 2` → **401**.
+
+**Fases**: F1 o token do arquivo só vale para a embarcação dele — descasado, é descartado e retomado pela chave
+(P0) · F2 401 na entrega retoma o TOKEN e tenta de novo (P0) · F3 o pacote não distribui token de embarcação,
+com portão no build (P0) · F4 a tela diz de qual embarcação é o token e nomeia o descasamento (P1) · F5 prova
+vermelha de instalação migrada com token antigo → verde com entrega aceita e front BORDO CONECTADO (P0).
+
+**Critério de pronto**: `test-089` vermelho e verde; provas de 073 sem quebra; pacote sem token de embarcação;
+entrega aceita e front **BORDO CONECTADO** na tela do Servidor 2. Release só depois; **sem deploy na VPS**.

@@ -356,3 +356,13 @@ idade (`api.py:9625`) e a pagina subtrai como epoch (`bordo/index.html:376-380`)
 `tests/test-088-d14-a-saude-nasce-sai-e-a-tela-conta.py` — **vermelho na base `646674d` (21 falhas)**, verde depois;
 `test-085`/`test-086` sem quebra. Falta o **aceite na tela do Servidor 2** (entrega real): a instalacao estava fora
 do ar (`10.10.100.63:8765` -> `http 000`) no momento da prova.
+
+- **C46** — o token de ingestao e' POR EMBARCACAO e so' vale para a embarcacao da licenca desta instalacao: token
+  de outra embarcacao (o que viaja dentro do pacote) e' descartado e retomado pela chave.
+- **C47** — 401 na entrega retoma o TOKEN pela chave e tenta a MESMA entrega de novo (uma vez), como o D9 ja' faz
+  com o endereco; sem retomada possivel, o log nomeia endereco e motivo.
+- **C48** — o pacote NAO distribui token de ingestao (nem a embarcacao do bordo) no `ambiente.json`; o token nasce
+  na ativacao pela chave, e o build FALHA se o pacote levar credencial de bordo.
+- **C49** — a tela diz de QUAL embarcacao e' o token em uso e NOMEIA o descasamento (nunca 401 mudo).
+- **C50** — prova vermelha de instalacao MIGRADA com token antigo (de outra embarcacao) e verde com o token da
+  embarcacao da licenca: entrega aceita e front BORDO CONECTADO com ultimo sinal; aceite na tela do Servidor 2.

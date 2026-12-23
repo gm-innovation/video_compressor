@@ -1,0 +1,92 @@
+<!doctype html><meta charset=utf-8><title>073 D15 — o token segue a embarcação</title>
+<style>
+body{background:#0d1117;color:#e6edf3;font:15px/1.55 -apple-system,Segoe UI,Roboto,sans-serif;max-width:900px;margin:32px auto;padding:0 20px}
+h1{font-size:22px;color:#fff;border-bottom:1px solid #30363d;padding-bottom:10px}
+h2{font-size:17px;color:#79c0ff;margin-top:26px}
+code{background:#161b22;border:1px solid #30363d;border-radius:4px;padding:1px 5px;font-size:13px;color:#ffa657}
+pre{background:#161b22;border:1px solid #30363d;border-radius:8px;padding:12px;overflow:auto;font-size:13px;color:#a5d6ff}
+.row{font-family:ui-monospace,Consolas,monospace;font-size:13px;color:#c9d1d9;border-bottom:1px solid #21262d;padding:3px 0}
+hr{border:0;border-top:1px solid #30363d;margin:22px 0}
+p{margin:8px 0}
+b{color:#fff}
+</style>
+<h1>073 D15 — o token de ingestão segue a EMBARCAÇÃO (não o arquivo que veio no pacote)</h1>
+
+<p><b>Defeito medido</b> (23/12/2026, aceite da 0.87.3): o bordo gera a medida e entrega; o terra do Servidor 2</p>
+<p>responde <b>401 por token</b> — com a <b>mesma licença 7UBN</b> (<code>Bancada testes 2</code>) nos dois lados. Medido contra a</p>
+<p>tela real (<code>10.10.100.63:8765</code>, 0.87.3): o terra <b>aceita</b> o token que veio <b>dentro do pacote</b></p>
+<p>(<code>desktop/ambiente.json</code>, embarcação <code>bancada</code>, sha256 <code>7ae22f61d4bf…</code> → 200) e <b>recusa</b> o token do</p>
+<p><b>diretório</b> para a embarcação da licença (<code>c9a7df194f72…</code> → 401). Evidência completa, por arquivo:linha:</p>
+<p><code>evidencia/d15-token-de-ingestao-nas-instalacoes-migradas-23-12.md</code>.</p>
+
+<p><b>Causa-raiz</b>: o token de ingestão é <code>secrets.token_urlsafe(32)</code> por <b>embarcação</b> (<code>api.py:643-669</code>) e a</p>
+<p>régua de aceitação é <b>o env desta máquina</b> (<code>api.py:5463-5469</code>) — mas o instalador <b>distribui</b> um token</p>
+<p>(da embarcação <code>bancada</code>) dentro do <code>ambiente.json</code> do pacote, e <b>nada reconcilia</b> esse token com a licença</p>
+<p>da instalação: a cura no boot só provisiona quando está <b>vazio</b> (<code>api.py:787-806</code>), a leitura do arquivo só</p>
+<p>preenche chave <b>ausente</b> (<code>ferramentas.py:145</code>), e o 401 na entrega só cura o <b>endereço</b></p>
+<p>(<code>agente_de_ordens.py:1168</code> → <code>licenca.py:629</code>).</p>
+
+<p><b>Proposta do dono (verbatim)</b>: *&quot;Correção pelo Reversa com prova vermelha de instalação migrada com token</p>
+<p>antigo, verde com entrega aceita e front BORDO CONECTADO. Aceite só na tela do Servidor 2&quot;*.</p>
+
+<hr>
+
+<h2>Fase 1 — o token do arquivo só vale para a embarcação dele (P0)</h2>
+
+<p>- <code>ground/ferramentas.py</code> (<code>carregar_ambiente</code>) e <code>ground/api.py</code> (cura no boot): o <code>LECSOR_TOKEN_INGESTAO</code> do</p>
+<p>  <code>ambiente.json</code> <b>não é adotado</b> quando a embarcação do arquivo/token ≠ o <code>embarcacao_id</code> da licença desta</p>
+<p>  instalação — trata-se como <b>ausente</b> e o token é retomado pela chave.</p>
+<p>- Vale igual para o processo já de pé (o env herdado do pacote não pode continuar valendo).</p>
+<p>- <b>Sinal na tela</b> (o que foi descartado e por quê): &quot;o token em uso é da embarcação <code>bancada</code> e a licença é da</p>
+<p>  <code>Bancada testes 2</code> — retomando o token pela chave&quot;.</p>
+
+<h2>Fase 2 — 401 na entrega retoma o TOKEN e tenta de novo (P0)</h2>
+
+<p>- <code>ground/agente_de_ordens.py</code> (<code>enviar_saude</code>): além de <code>curar_o_endereco_do_terra</code> (D9 — endereço), o 401</p>
+<p>  dispara <b>retomar o token pela chave</b> (diretório, ou local quando esta máquina É o diretório) e <b>uma</b> nova</p>
+<p>  tentativa da MESMA entrega. Sem retomada possível, o log nomeia o endereço e o motivo (como já faz com o</p>
+<p>  endereço).</p>
+<p>- A retomada <b>não</b> troca a embarcação da licença nem adota o terra de outro: só o token <b>daquela</b> licença.</p>
+
+<h2>Fase 3 — o pacote não distribui token de embarcação (P0)</h2>
+
+<p>- <code>desktop/construir-instaladores.sh</code>: o <code>ambiente.json</code> que entra no instalador sai <b>sem</b></p>
+<p>  <code>LECSOR_TOKEN_INGESTAO</code> e sem <code>LECSOR_EMBARCACAO</code> (o pacote continua levando o lado terra/Supabase, que não são</p>
+<p>  credencial de bordo); o token nasce na <b>ativação pela chave</b>.</p>
+<p>- Portão no build: falha se o <code>ambiente.json</code> empacotado levar token de ingestão.</p>
+<p>- O <code>ambiente.json</code> do repositorio/bancada (<code>desktop/ambiente.json</code>) <b>não</b> muda de conteúdo (é entrada de</p>
+<p>  build); o que muda é o que o build <b>empacota</b>.</p>
+
+<h2>Fase 4 — a tela diz de qual embarcação é o token (P1)</h2>
+
+<p>- <code>/api/bordo</code>: <code>token.embarcacao</code> + <code>token.descasa</code> (a embarcação do token ≠ a da licença) e o texto em</p>
+<p>  linguagem simples; <code>/terra/dados</code> (D13) leva o mesmo aviso quando o lado terra for o que recusa.</p>
+<p>- Sem token nenhum o texto continua o de hoje; com token de outra embarcação a tela <b>nomeia</b> o descasamento —</p>
+<p>  nada de 401 mudo.</p>
+
+<h2>Fase 5 — prova vermelha → verde (P0)</h2>
+
+<p>- <code>tests/test-089-o-token-de-ingestao-segue-a-embarcacao.py</code>:</p>
+<p>  1. <b>Vermelho</b> — instalação MIGRADA com <code>ambiente.json</code> de <b>outra</b> embarcação (<code>bancada</code>) + licença 7UBN:</p>
+<p>     o terra de prova responde <b>401</b> e o front fica <code>nunca_visto</code> (o mesmo defeito do dono, reproduzido);</p>
+<p>  2. <b>Verde</b> — com o token da embarcação da licença: entrega <b>200</b>, sinal gravado, front <b>BORDO CONECTADO</b></p>
+<p>     com último sinal e a <b>causa nomeada</b> quando não houver entrega;</p>
+<p>  3. o caminho de <b>401 → retoma o token → entrega</b> provado ponta a ponta (servidor de prova que recusa uma vez</p>
+<p>     e aceita depois da retomada);</p>
+<p>  4. <code>test-085</code>/<code>test-086</code>/<code>test-088</code> sem quebra.</p>
+<p>- <b>Aceite só na tela do Servidor 2</b>: bordo entregando com a chave 7UBN, front em <b>BORDO CONECTADO</b> com último</p>
+<p>  sinal. Release só depois do aceite; <b>sem deploy na VPS</b> até a palavra do dono.</p>
+
+<hr>
+
+<h2>Critério de pronto</h2>
+
+<p><code>test-089</code> vermelho e verde no mesmo arquivo; as provas de 073 seguem verdes; o pacote <b>não</b> leva token de</p>
+<p>embarcação (portão no build); a tela nomeia o descasamento; a entrega do bordo é aceita e o front mostra **BORDO</p>
+<p>CONECTADO** na tela do Servidor 2.</p>
+
+<h2>Fora de escopo (declarado)</h2>
+
+<p>- Trocar o token de uma instalação para o de OUTRA embarcação (a licença manda — nunca se adota o token de outra).</p>
+<p>- Mexer no formato da chave ou no diretório (<code>POST /api/diretorio/token</code> continua como está).</p>
+<p>- Qualquer deploy na VPS (só depois do aceite e da palavra do dono).</p>

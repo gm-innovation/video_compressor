@@ -321,3 +321,23 @@ Decisões:
 - **(f)** O aceite é só com **entrega real chegando ao Servidor 2**; as fases F2–F5 da D13 seguem; release só depois
   de validado e **sem deploy na VPS** (RN-23).
 
+## RN-31 — o token de ingestão segue a EMBARCAÇÃO, não o arquivo do pacote (dono, 23/12/2026)
+
+*"Investigue por arquivo:linha o token de ingestão nas instalações migradas — onde nasce, onde é guardado dos dois
+lados e por que o terra recusa o bordo da mesma licença 7UBN. Correção pelo Reversa com prova vermelha de
+instalação migrada com token antigo, verde com entrega aceita e front BORDO CONECTADO. Aceite só na tela do
+Servidor 2"*.
+
+(a) **A identidade do token é a embarcação.** O token de ingestão nasce **por embarcação**
+(`token_de_ingestao_da_chave`, `api.py:643-669`) e a régua de aceitação é o **env desta máquina**
+(`_token_do_bordo`, `api.py:5463-5469`): dois tokens diferentes da mesma chave = 401, mesmo com a licença certa.
+(b) **O pacote não carrega credencial de bordo.** O `ambiente.json` empacotado leva o token da embarcação de
+quem construiu o pacote (`bancada`) — nenhuma instalação pode adotar credencial que não seja da licença dela.
+(c) **Nada se reconcilia sozinho hoje**: a cura no boot só provisiona token **ausente** (`api.py:787-806`), o
+arquivo só preenche chave **vazia** (`ferramentas.py:145`) e o 401 só cura o **endereço**
+(`agente_de_ordens.py:1168`). O conserto tem de cobrir os três.
+(d) **Nunca se adota o token de outra embarcação**: a licença manda; trocar de token é re-provisionar pela chave
+desta embarcação.
+(e) **A tela nomeia**: com token de outra embarcação, a tela diz qual é a embarcação do token e qual é a da
+licença — nada de 401 mudo.
+(f) **Aceite na tela do Servidor 2**, com entrega real; release só depois, **sem deploy na VPS**.
