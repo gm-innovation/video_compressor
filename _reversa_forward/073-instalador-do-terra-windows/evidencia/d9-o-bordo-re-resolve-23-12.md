@@ -1,8 +1,9 @@
 # D9 — o BORDO re-resolve o endereço quando a entrega é recusada (23/12/2026)
 
 **Feature:** 073-instalador-do-terra-windows · **Defeito:** D9 · **Prioridade:** P0 (T082..T085, T087) + P1 (T086)
-**Estado:** corrigido e provado (vermelho → verde). **Sem bump e sem release** — a versão a publicar sai só depois
-de validado e do **aceite** no Servidor 2 (RN-23).
+**Estado:** corrigido e provado (vermelho → verde). Bump/build 0.87.0 feitos e **release v0.87.0 publicada no
+GitHub por ordem do dono em 23/12/2026** (id `494749370`, 4 assets, `draft=false`, `target_commitish=main`).
+O **deploy da VPS** segue só depois do **aceite** no Servidor 2 (RN-23).
 
 ## 1. Medição de entrada (dono/Muse por SSH, 2026-12-23 11:11)
 
@@ -133,3 +134,23 @@ com `VERSOES_PUBLICADAS = ("0.87.0", ...)` e a nota da 0.87.0 (1 406 chars).
 **A lição das 5 falhas anteriores:** a bancada tinha um processo órfão preso em `:8765`; o app do teste não
 conseguia abrir a porta e a prova media o **processo antigo** (`sou_o_lado_terra=False`, `HTTP 401`). Com a
 bancada limpa, verde — e o mesmo vermelho acontecia na base `7e67e33` (não era regressão).
+
+
+## 8. Release v0.87.0 publicada (ordem do dono, 23/12/2026) — a partir da `main` `20dcaeb`
+
+`bash tools/publicar-releases.sh` = `PUBLICACAO_rc=0`. Conferido na API do GitHub
+(`releases/tags/v0.87.0`): **id `494749370`**, `draft=false`, `prerelease=false`, `published_at 2026-12-23T14:51:56Z`,
+`target_commitish=main`, **4 assets** com `state=uploaded` e o tamanho exato do build local:
+
+| Asset | Bytes |
+|---|---|
+| `LECSOR-0.87.0-x64.exe` | 172 097 800 |
+| `LECSOR-Terra-0.87.0-x64.exe` | 172 097 498 |
+| `lecsor-terra-0.87.0-linux-amd64.tar.gz` | 182 390 301 |
+| `lecsor-terra-0.87.0-windows.zip` | 138 695 483 |
+
+Estado das releases na publicação: v0.87.0 = 4 assets (a mais nova, `latest`); v0.86.1/0.86.0/0.84.0/0.83.0/0.82.0/0.81.0
+= 4; **v0.85.0 = 3 (fica como está, por decisão do dono)**.
+
+Depois disto: o Muse baixa a release, instala no Servidor 2 e no notebook bordo por SSH, mede o pareamento e o dono dá
+o aceite; o **deploy da VPS sai da `main` só depois do aceite**.
