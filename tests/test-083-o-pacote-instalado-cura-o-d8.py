@@ -23,8 +23,12 @@ import urllib.error
 import urllib.request
 
 RAIZ = pathlib.Path("C:/Users/EngenhariaGoogleMari/lecsor-pipeline-video")
-EXE = RAIZ / "desktop" / "dist" / "terra" / "win-unpacked" / "LECSOR-Terra.exe"
-PAC = RAIZ / "desktop" / "dist" / "terra" / "win-unpacked" / "resources" / "servidor" / "ground"
+# Por padrao, o pacote RECEM-CONSTRUIDO (dist/terra/win-unpacked). Para provar no APP INSTALADO
+# (NSIS), aponte LECSOR_PROVA_EXE/LECSOR_PROVA_PAC para %LOCALAPPDATA%\Programs\LECSOR-Terra\...
+EXE = pathlib.Path(os.environ.get("LECSOR_PROVA_EXE")
+                   or RAIZ / "desktop" / "dist" / "terra" / "win-unpacked" / "LECSOR-Terra.exe")
+PAC = pathlib.Path(os.environ.get("LECSOR_PROVA_PAC")
+                   or RAIZ / "desktop" / "dist" / "terra" / "win-unpacked" / "resources" / "servidor" / "ground")
 sys.path.insert(0, str(RAIZ / "ground"))
 LONGE = pathlib.Path(tempfile.mkdtemp(prefix="lecsor-instalada-082-"))
 USR = LONGE / "userdata"
@@ -146,7 +150,7 @@ try:
                    LECSOR_SEM_AMBIENTE="1", ELECTRON_ENABLE_LOGGING="1")
     for k in ("LECSOR_TOKEN_INGESTAO", "LECSOR_ENDERECO_PUBLICO", "LECSOR_PORTA_API", "LECSOR_BIND"):
         env_app.pop(k, None)
-    print("abrindo o APP INSTALADO (LECSOR-Terra.exe do pacote 0.86.1) ...")
+    print(f"abrindo o APP INSTALADO (LECSOR-Terra.exe do pacote {(RAIZ / 'VERSION').read_text(encoding='utf-8').strip()}) ...")
     pa = subprocess.Popen([str(EXE), f"--user-data-dir={USR}"], env=env_app,
                           stdout=log_a, stderr=subprocess.STDOUT)
 

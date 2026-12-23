@@ -99,3 +99,37 @@ número de falhas (A/B na worktree de `7e67e33`).
 1. Bump + build + instalação (0.87.0) e a prova no **pacote/app instalado** com a bancada limpa (`test-083`).
 2. **Aceite no Servidor 2**: bordo do dono pareado com a mesma chave e o front em **BORDO CONECTADO**.
 3. Só então release + deploy (o deploy sai do `main`, depois do commit).
+
+
+## 7. Etapa 0.87.0 (23/12/2026) — bump, build e prova no PACOTE e no APP INSTALADO
+
+`VERSION` = `desktop/package.json` = **0.87.0** (commit `d716bb0`, na `main`); `tools/publicar-releases.py`
+com `VERSOES_PUBLICADAS = ("0.87.0", ...)` e a nota da 0.87.0 (1 406 chars).
+
+**Build (bancada, `RC_MAIN=0`, `RC_TERRAWIN=0`, `RC_TERRALIN=0`):**
+
+| Artefato | Tamanho |
+|---|---|
+| `desktop/dist/unico/LECSOR-0.87.0-x64.exe` | 188 784 640 B |
+| `desktop/dist/terra/LECSOR-Terra-0.87.0-x64.exe` | 172 097 498 B |
+| `desktop/dist/terra-windows/lecsor-terra-0.87.0-windows.zip` | 138 695 483 B |
+| `desktop/dist/terra-linux-amd64/lecsor-terra-0.87.0-linux-amd64.tar.gz` | 182 390 301 B |
+
+**Dentro do pacote (`scratch/verif-pacote-0870.py` = `PACOTE_OK`):** `VERSION` interno = `0.87.0`; **0** `.db`/`.log`,
+**0** `gravacoes/`/`envios/`/`runtime`/`node_modules`; `ground/{api,repasse,licenca,front_do_terra,ferramentas}.py`
+**idênticos** ao repositório (sha256); marcas do D9 presentes (`curar_endereco_do_terra`, `revalidar`,
+`curar_o_bordo_no_boot`, `entregar_saude`/`enviar_saude(curar=True)`, `revalidar=True` no repasse).
+
+**Prova verde no PACOTE (bancada limpa, `rc=0`):** `test-083` = **tudo passou** — md5 do código empacotado `api.py`
+`ed1d2532e98f` = repo, `sou_o_lado_terra=True`, `anuncio de_pe=True faltando=[] token=True`, endereço guardado
+`http://10.10.100.59:8765` (o `8085` fantasma corrigido) e a entrega do bordo com o token = **HTTP 200**.
+
+**Prova verde no APP INSTALADO por NSIS (`rc=0`):** `LECSOR-Terra-0.87.0-x64.exe` instalado em
+`%LOCALAPPDATA%\Programs\LECSOR-Terra` (`VERSION` interna `0.87.0`), payload instalado
+`api.py ed1d2532e98f` / `licenca.py b4643ce85775` / `agente_de_ordens.py 9c84bffe2ea0` / `repasse.py 71f50f42571e`
+= repo; `test-083` com `LECSOR_PROVA_EXE`/`LECSOR_PROVA_PAC` apontando o app instalado = **tudo passou**
+(`sou_o_lado_terra=True`, `de_pe=True`, entrega **HTTP 200**). Bancada limpa: `:8765`/`:8892` livres antes e depois.
+
+**A lição das 5 falhas anteriores:** a bancada tinha um processo órfão preso em `:8765`; o app do teste não
+conseguia abrir a porta e a prova media o **processo antigo** (`sou_o_lado_terra=False`, `HTTP 401`). Com a
+bancada limpa, verde — e o mesmo vermelho acontecia na base `7e67e33` (não era regressão).
