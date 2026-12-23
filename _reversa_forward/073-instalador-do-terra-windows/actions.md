@@ -609,4 +609,17 @@ e `de_pe=true`; notebook bordo curado sozinho (8085 → `10.10.100.63:8765`), en
   quando a árvore tem código não construído; `scratch/limpar-bancada.ps1`.
 - Evidência: `evidencia/d10-o-front-le-o-sinal-da-entrega-23-12.md`.
 
-**Prioridade da fase:** T088..T092 = **P0**. **Sem release até o aceite nas máquinas; deploy da VPS parado (RN-23).**
+### Fase 8.5 — 0.87.1: bump, build, provas no pacote e release (23/12/2026)
+
+- [x] **T093** — bump **0.87.1** (`ba3094a`): `VERSION`, `desktop/package.json`, `VERSOES_PUBLICADAS` + `NOTAS["0.87.1"]`.
+- [x] **T094** — build dos 3 alvos: `RC_MAIN=0`, `RC_TERRAWIN=0`, `RC_TERRALIN=0`; 4 artefatos com tamanho/md5
+  registrados na evidência.
+- [x] **T095** — verificação DENTRO do pacote: `verif-pacote-0871.py` = **`PACOTE_OK`** (sem lixo; código
+  byte a byte = repo; marcas D8/D9/D10).
+- [x] **T096** — provas no APP INSTALADO 0.87.1 (bancada limpa): `test-083` = tudo passou; `test-085` com
+  `LECSOR_PROVA_PAC` = tudo passou (**BORDO CONECTADO** com último sinal, `Engenharia01`, `emb-notebook`).
+- [x] **T097** — release **v0.87.1** publicada a partir do `main`: **id `494851898`**, 4 assets, tamanhos exatos.
+- [ ] **T098** — aceite nas máquinas (Muse instala no Servidor 2 e no notebook e mede o front) — **dono**.
+- [ ] **T099** — deploy da VPS 0.87.1 **depois** do aceite (from `main`).
+
+**Prioridade da fase:** T088..T097 = **P0** (feitos); T098/T099 **P0** aguardando o aceite. **Deploy da VPS parado (RN-23).**

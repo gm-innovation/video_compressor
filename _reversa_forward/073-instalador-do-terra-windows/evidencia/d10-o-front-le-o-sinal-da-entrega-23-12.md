@@ -68,7 +68,46 @@ cópia mede o código da cópia — sem isso o A/B seria falso (mediria a árvor
   comparando coisas diferentes.
 - **`scratch/limpar-bancada.ps1`**: encerra os apps da bancada e libera `8765`/`8892` antes de cada prova.
 
-## 6. Estado
+## 6. 0.87.1 — bump, build, provas no pacote e release
+
+- **Bump `ba3094a`**: `VERSION`, `desktop/package.json` e `tools/publicar-releases.py` (nota da 0.87.1) em
+  **0.87.1**; push em `origin/main`.
+- **Build (3 alvos)**: `construir-instaladores.sh` + `construir-instalador-terra-windows.sh` +
+  `construir-instalador-terra.sh amd64` → `RC_MAIN=0`, `RC_TERRAWIN=0`, `RC_TERRALIN=0`.
+- **Artefatos (tamanho e md5, dos arquivos locais)**:
+
+| Artefato | Bytes | md5 (12) |
+| --- | --- | --- |
+| `desktop/dist/terra/LECSOR-Terra-0.87.1-x64.exe` | 172 098 170 | `1aef9771128c` |
+| `desktop/dist/unico/LECSOR-0.87.1-x64.exe` | 172 098 365 | `62d5c0007e53` |
+| `dist/terra-windows/lecsor-terra-0.87.1-windows.zip` | 138 696 173 | `917b90bd9af6` |
+| `dist/terra-linux-amd64/lecsor-terra-0.87.1-linux-amd64.tar.gz` | 182 383 500 | `0c959ac2d278` |
+
+- **Dentro do pacote**: `scratch/verif-pacote-0871.py` = **`PACOTE_OK`** — `VERSION` interno 0.87.1, nenhum
+  `.db`/`.log`/`gravacoes`/`envios`/`runtime`, `ground/{api,front_do_terra,ferramentas,repasse,licenca,agente_de_ordens}.py`
+  byte a byte = repositório, e as marcas do D10 (leitura da saúde unindo quem ENTREGOU; `corpo["embarcacao_id"]`;
+  `entrega = buscar("/api/saude-do-bordo")`; `_bordo(..., entrega=...)`).
+- **No APP INSTALADO 0.87.1** (bancada limpa, NSIS silencioso, payload em
+  `%LOCALAPPDATA%\Programs\LECSOR-Terra\resources\servidor\ground`): `test-083-o-pacote-instalado-cura-o-d8`
+  = **tudo passou** (`sou_o_lado_terra=True`, `de_pe=True faltando=[] token=True`, endereço medido, entrega
+  do bordo **HTTP 200**, md5 do payload = repo).
+- **Prova do D10 contra o código INSTALADO** (`test-085` com `LECSOR_PROVA_PAC`): **tudo passou** —
+  `front: estado='conectado' ultimo_sinal='2026-12-23T16:03:17+00:00' equipamento='Engenharia01'
+  identidade.embarcacao_id='emb-notebook'`.
+- **Release v0.87.1 publicada no GitHub** (a partir do `main`): **id `494851898`**, `draft=false`,
+  `prerelease=false`, `target_commitish=main`, `published_at 2026-12-23T16:03:52Z`, **4 assets** `state=uploaded`
+  com o tamanho exato do build local:
+
+| Asset (GitHub) | Bytes |
+| --- | --- |
+| `LECSOR-0.87.1-x64.exe` | 172 098 365 |
+| `LECSOR-Terra-0.87.1-x64.exe` | 172 098 170 |
+| `lecsor-terra-0.87.1-windows.zip` | 138 696 173 |
+| `lecsor-terra-0.87.1-linux-amd64.tar.gz` | 182 383 500 |
+
+- **Deploy da VPS NÃO feito** (ordem do dono: só depois do aceite nas máquinas).
+
+## 7. Estado
 
 - **Sem nova release** (ordem do dono: só depois do aceite nas máquinas). **Deploy da VPS parado.**
 - O conserto entra no próximo build/release **depois** do aceite; até lá a bancada mede a árvore de trabalho.
