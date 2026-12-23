@@ -119,6 +119,11 @@ try:
         c.execute("INSERT OR REPLACE INTO clientes (id,nome) VALUES ('emp','Empresa')")
         c.execute("INSERT OR REPLACE INTO embarcacoes (id,cliente_id,nome,estado) VALUES (?,?,?,'em operacao')",
                   (EMB_ID, "emp", EMB_NOME))
+    # A embarcacao TEM camera cadastrada (o caso real: o renomeio tem de arrastar os filhos) — foi
+    # assim que o defeito apareceu na prova contra o pacote INSTALADO.
+    with sqlite3.connect(BANCO) as c:
+        c.execute("INSERT OR REPLACE INTO cameras (id,embarcacao_id,rotulo,fluxo_id,local)"
+                  " VALUES ('cam-02','%s','Cam 02','cam-02','bordo')" % EMB_ID)
     with sqlite3.connect(f"file:{BANCO}?mode=ro", uri=True) as c:
         cols = [r[1] for r in c.execute("PRAGMA table_info(embarcacoes)")]
     print(f"  ...  cadastro: embarcacao id={EMB_ID!r} nome={EMB_NOME!r} colunas com uid={'uid' in cols}")
@@ -212,6 +217,15 @@ try:
     ok((json_de(c_c).get("embarcacao_uid") or "") == uid_antes,
        f"e caiu na MESMA embarcacao (uid {json_de(c_c).get('embarcacao_uid')!r} x {uid_antes!r})")
     ok(len(eqs_dep) == 2, f"o historico continua inteiro (veio {len(eqs_dep)} equipamento(s))")
+
+    # O renomeio tem de arrastar os FILHOS (a camera do cadastro) — com o pai renomeado e a checagem
+    # de FK IMEDIATA, "filho primeiro, pai depois" estourava; o adiamento ao COMMIT resolve.
+    with sqlite3.connect(BANCO) as c:
+        cam = c.execute("SELECT embarcacao_id FROM cameras WHERE id='cam-02'").fetchone()
+        dono = c.execute("SELECT uid FROM embarcacoes WHERE id=?", (EMB_ID_NOVO,)).fetchone()
+    print(f"  ...  camera cam-02 agora em {cam[0] if cam else None!r}; uid da embarcacao {dono[0] if dono else None!r}")
+    ok(bool(cam) and cam[0] == EMB_ID_NOVO, f"a camera do cadastro acompanhou o renomeio (veio {cam[0] if cam else None!r})")
+    ok(bool(dono) and dono[0] == uid_antes, "o uid do cadastro segue o MESMO depois de renomear")
 
     print("\n(4) honestidade: embarcacao SEM entrega nenhuma segue nunca_visto")
     with sqlite3.connect(BANCO) as c:

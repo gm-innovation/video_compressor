@@ -462,6 +462,13 @@ def renomear_identificador(tabela: str, id_antigo: str, id_novo: str) -> dict:
             _garantir_identidade_estavel(c)
             c.commit()      # a criacao do esquema abre transacao implicita; o BEGIN IMMEDIATE vem agora
         c.execute("BEGIN IMMEDIATE")
+        # D12 (medido 23/12/2026, na prova do pacote INSTALADO): "filho primeiro, pai depois" E'
+        # o certo, mas com `foreign_keys=ON` a checagem e' IMEDIATA e o filho apontando para o id
+        # novo (que ainda nao existe) estourava `FOREIGN KEY constraint failed` — renomear uma
+        # embarcacao que ja' tem cameras nunca funcionou de fato. `defer_foreign_keys` adia a
+        # conferencia para o COMMIT, quando o pai ja' tem o id novo. Volta ao normal sozinho no
+        # fim da transacao.
+        c.execute("PRAGMA defer_foreign_keys = ON")
         try:
             for t, col in filhos:
                 c.execute(f"UPDATE {t} SET {col}=? WHERE {col}=?", (novo, antigo))
@@ -480,6 +487,10 @@ def renomear_identificador(tabela: str, id_antigo: str, id_novo: str) -> dict:
                 raise RuntimeError("o id novo nao ficou gravado")
             c.execute("COMMIT")
         except Exception as e:  # noqa: BLE001
+            try:
+                c.execute("PRAGMA defer_foreign_keys = OFF")
+            except sqlite3.Error:
+                pass
             c.execute("ROLLBACK")
             return {"ok": False, "erro": f"nao renomeei (nada foi alterado): {type(e).__name__}: {e}"}
     return {"ok": True, "id": novo, "de": antigo, "mudou": True,
