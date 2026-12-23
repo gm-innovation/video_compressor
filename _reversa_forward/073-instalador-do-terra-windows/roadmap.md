@@ -371,3 +371,23 @@ que não há bordo (P1) + aceite na tela do Servidor 2 (P0).
 **Critério de pronto**: `test-087` vermelho na base atual e verde depois, reproduzindo a instalação migrada;
 regressão de 073 sem quebra; **aceite na tela do Servidor 2**; release só depois e **sem deploy na VPS**.
 
+---
+
+## §D14. A entrega de saúde não nasce no bordo — aberto
+
+**Medição (2026-12-23, bordo real)**: tela OPERANDO · "Sem medidas de saúde ainda" · "agente de ordens no ar ·
+último sinal há **1798054491** s" · token presente · card "Bordo → terra (retrato)" verde.
+
+**Causa medida**: o retrato **mede** (cpu 21,1 % · mem 98,0 % · 1 disco · `nao_medido {}`, psutil 7.2.2 no pacote),
+mas a entrega só é tentada dentro do ramo da flag/ordens (`agente_de_ordens.py:1202`, `:1210-1212`) e a rodada
+estoura antes com a conexão recusada (`ler_flag` → `WinError 10061`) — medido: `enviar_saude chamado? False`; a tela
+descarta a medida porque lê `estado`/`resumo.estado` de um payload que manda `retrato()` (`api.py:9891-9892` ×
+`bordo/index.html:885-887`); e o carimbo troca unidade (`api.py:9625` idade × `bordo/index.html:376-380` epoch).
+
+**Fases (detalhe em `plano-entrega-da-saude-do-bordo.md`)**: F1 entrega nasce sem depender da flag (P0) · F2
+`/api/bordo` manda `estado`/`resumo` (P0) · F3 carimbo na unidade certa (P0) · F4 card de conexão mede a entrega
+(P1) · F5 prova vermelha de instalação migrada sem medidas → verde com entrega no front do terra (P0).
+
+**Critério de pronto**: `test-088` vermelho e verde no mesmo arquivo; `test-085/086/087` sem quebra; F2–F5 da D13
+seguem; **aceite só com entrega real chegando ao Servidor 2**; release só depois e **sem deploy na VPS**.
+

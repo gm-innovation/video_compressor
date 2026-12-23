@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LECSOR · Plano D14 — a entrega de saúde tem de nascer no bordo</title>
+<style>
+:root{--fundo:#0a0f1a;--painel:#111826;--painel2:#0d1420;--borda:#1e293b;--texto:#e6edf7;--texto2:#94a3b8;
+ --marca:#E2604A;--ok:#22c55e;--atencao:#f59e0b;--ruim:#ef4444;--p0:#ef4444;--p1:#f59e0b;--p2:#64748b}
+*{box-sizing:border-box}body{margin:0;background:var(--fundo);color:var(--texto);
+ font:15px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{padding:22px 30px;background:var(--painel);border-bottom:1px solid var(--borda)}
+h1{margin:0 0 6px;font-size:21px}h2{margin:26px 0 8px;font-size:16px}
+.sub{color:var(--texto2);font-size:13px}main{padding:8px 30px 40px;max-width:1000px}
+code{background:var(--painel2);border:1px solid var(--borda);border-radius:4px;padding:1px 5px;font-size:13px}
+table{width:100%;border-collapse:collapse;margin:10px 0 18px;font-size:13.5px}
+th,td{border:1px solid var(--borda);padding:7px 9px;text-align:left;vertical-align:top}
+th{background:var(--painel2);color:var(--texto2);font-weight:600}
+.fase{background:var(--painel);border:1px solid var(--borda);border-left:3px solid var(--marca);border-radius:8px;padding:14px 16px;margin:14px 0}
+.fase h3{margin:0 0 8px;font-size:15px}
+.tag{display:inline-block;font-size:11px;font-weight:700;padding:2px 7px;border-radius:999px;margin-left:8px}
+.p0{background:var(--p0);color:#fff}.p1{background:var(--p1)}.p2{background:var(--p2);color:#fff}
+.rot{color:var(--texto2);font-weight:600;font-size:12.5px;text-transform:uppercase;letter-spacing:.04em}
+.v{color:var(--ruim);font-weight:600}.g{color:var(--ok);font-weight:600}
+ul{margin:6px 0 6px 18px;padding:0}
+</style></head><body>
+<header>
+ <h1>Plano D14 — a entrega de saúde tem de nascer no bordo</h1>
+ <div class="sub">Medido 2026-12-23 no bordo real (OPERANDO · "Sem medidas de saúde ainda" · "último sinal há
+ 1798054491 s" · card do retrato verde com o token presente) · Reversa primeiro · aceite só com entrega real
+ chegando ao Servidor 2 · sem deploy na VPS</div>
+</header>
+<main>
+<h2>1. O que foi medido</h2>
+<table>
+<tr><th>medida</th><th>resultado</th></tr>
+<tr><td>o retrato MEDE nesta instalação (python empacotado + <code>retrato()</code>)</td><td><code>cpu_pct 21.1</code>, <code>memoria_pct 98.0</code>, <code>discos 1</code>, <code>nao_medido {}</code></td></tr>
+<tr><td>o retrato tem <code>estado</code>/<code>resumo</code>?</td><td><code>tem estado? False · tem resumo? False</code></td></tr>
+<tr><td>a entrega nasce com o lado terra mudo? (rodada real, <code>enviar_saude</code> instrumentado)</td>
+ <td class="v">não — o round estoura <code>URLError 10061</code> antes da saúde; <code>enviar_saude chamado? False</code></td></tr>
+<tr><td>psutil no pacote</td><td><code>psutil 7.2.2</code> presente</td></tr>
+</table>
+
+<h2>2. Por que a medida não é gerada · por que o carimbo quebra</h2>
+<table>
+<tr><th>sintoma</th><th>causa</th><th>arquivo:linha</th></tr>
+<tr><td>entrega nunca nasce</td><td><code>enviar_saude</code> só dentro de <code>if flag is not None</code>; no outro ramo a rodada
+ <b>retorna</b> antes do bloco da saúde</td><td><code>agente_de_ordens.py:1202</code> · <code>:1210-1212</code> · <code>:1215-1217</code></td></tr>
+<tr><td>rodada morre antes</td><td>conexão recusada não tratada em <code>ler_flag</code> (<code>WinError 10061</code>); laço engole e o agente fica "no ar"</td>
+ <td><code>agente_de_ordens.py:238-250</code> · <code>:1180</code> · <code>:1265-1272</code></td></tr>
+<tr><td>"Sem medidas de saúde ainda"</td><td>a página lê <code>s.estado</code>/<code>s.resumo.estado</code> e o <code>/api/bordo</code> manda
+ <code>retrato()</code>, que não tem nenhum dos dois</td><td><code>api.py:9891-9892</code> · <code>bordo/index.html:885-887</code> · <code>saude_do_bordo.py:457-505</code></td></tr>
+<tr><td>card do retrato verde de enfeite</td><td><code>ok</code> só com <code>tok.presente</code> — não mede entrega</td><td><code>bordo/index.html:920-924</code></td></tr>
+<tr><td>"há 1798054491 s"</td><td>servidor manda <b>idade</b> em <code>em_em_segundos</code>; a página calcula <code>Date.now()/1000 - desde</code> como se fosse epoch (idade ~0 s ⇒ o número vira o próprio epoch)</td>
+ <td><code>api.py:9613-9626</code> · <code>bordo/index.html:376-380</code> · uso em <code>:926</code></td></tr>
+</table>
+
+<h2>3. Fases</h2>
+<div class="fase"><h3>F1 — A entrega nasce sem depender da flag/ordens <span class="tag p0">P0</span></h3>
+<p><span class="rot">muda</span> a saúde é entregue em toda rodada em que vencer o intervalo, mesmo com o lado terra mudo ou
+ recusando a flag; recusa de conexão é logada com o endereço tentado e não pula a saúde.</p>
+<p><span class="rot">onde</span> <code>agente_de_ordens.py</code> (<code>uma_rodada</code>, <code>ler_flag</code>, <code>enviar_saude</code> com a cura D9).</p>
+<p><span class="rot">prova</span> <span class="v">vermelho</span> hoje: nunca sai · <span class="g">verde</span>: chega com a flag recusada.</p></div>
+
+<div class="fase"><h3>F2 — A tela do bordo lê a medida que existe <span class="tag p0">P0</span></h3>
+<p><span class="rot">muda</span> <code>/api/bordo</code> manda <code>estado</code> + <code>resumo</code> pela MESMA classificação do lado terra;
+ a página usa o retrato quando o estado não vier (nunca inventa número).</p>
+<p><span class="rot">onde</span> <code>api.py</code> (<code>_resumo_do_bordo</code> + classificação de <code>_saude_resumida</code>/<code>saude_de</code>) · <code>bordo/index.html:885-887</code>.</p></div>
+
+<div class="fase"><h3>F3 — Carimbo na unidade certa <span class="tag p0">P0</span></h3>
+<p><span class="rot">muda</span> uma unidade só e explícita; idade legível ("há 3 s"); relógio adiantado vira "agora" com registro no log.</p>
+<p><span class="rot">onde</span> <code>api.py:9613-9626</code> · <code>bordo/index.html:376-380</code> e <code>:926</code>.</p></div>
+
+<div class="fase"><h3>F4 — O card de conexão mede a ENTREGA <span class="tag p1">P1</span></h3>
+<p><span class="rot">muda</span> hora da última entrega aceita (gravada pelo bordo no 200) ou última recusa com motivo — nunca
+ <code>ok</code> por causa do token.</p>
+<p><span class="rot">onde</span> <code>agente_de_ordens.py</code> (<code>ordens/entrega-saude.json</code>) · <code>api.py</code> · <code>bordo/index.html:920-924</code>.</p></div>
+
+<div class="fase"><h3>F5 — Prova vermelha da instalação migrada sem medidas → verde com entrega <span class="tag p0">P0</span></h3>
+<p><span class="rot">roteiro</span> <code>tests/test-088-*.py</code>: instalação migrada + cadastro real + licença + token; lado terra que
+ <b>recusa a flag</b> e aceita <code>POST /api/saude-do-bordo</code>.</p>
+<p><span class="v">vermelho</span> (base atual): nenhum ponto no anel, nenhuma linha no lado terra, tela "Sem medidas de saúde ainda"
+ e carimbo gigante.</p>
+<p><span class="g">verde</span>: medida gerada, entregue, gravada no lado terra e o front do terra mostrando <b>BORDO CONECTADO
+ com último sinal</b>, equipamento identificado e versão.</p></div>
+
+<h2>4. Fora de escopo</h2>
+<ul><li>Deploy na VPS · republicar <code>v0.85.0</code></li>
+<li>Assinatura de código (D11 — decisão do dono)</li>
+<li>Edição em <code>desktop/</code>, <code>entrada/</code>, <code>portal/</code></li></ul>
+</main></body></html>

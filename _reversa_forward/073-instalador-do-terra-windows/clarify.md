@@ -297,3 +297,27 @@ Decisões:
   entrega grava sob o `terra_id` do vínculo.
 - **(g)** **Aceite na tela do Servidor 2**; release só depois de validado; **sem deploy na VPS** (RN-23).
 
+---
+
+## RN-30 — a saúde do bordo tem de nascer e a tela tem de dizer o que mediu (dono, 23/12/2026)
+
+Medição real (bordo com 0.87.2, ver `evidencia/d14-a-entrega-de-saude-nao-nasce-23-12.md`): tela OPERANDO,
+"Sem medidas de saúde ainda", "agente de ordens no ar · último sinal há **1798054491** s", token presente, card
+"Bordo → terra (retrato)" verde — e nenhuma entrega saindo.
+
+Decisões:
+
+- **(a)** A entrega da saúde **não depende** da conversa de flag/ordens: venceu o intervalo, o bordo tenta entregar —
+  com o lado terra mudo, recusando ou apontando outro endereço, a tentativa acontece e o motivo fica no log com o
+  endereço tentado (a cura D9 continua).
+- **(b)** Conexão recusada/sem rota **não** pula a rodada inteira: o que falhou é nomeado e o resto da rodada segue.
+- **(c)** Uma régua só: a classificação da saúde que a tela do bordo mostra é a **mesma** do lado terra; sem estado
+  medido a tela diz "sem medida" com o motivo — nunca um verde de enfeite (o card de conexão do retrato **mede a
+  entrega**: hora da última entrega aceita, ou a última recusa com motivo).
+- **(d)** Carimbo de hora tem **unidade explícita no nome** (`*_segundos` = idade; epoch só se o nome disser epoch) e
+  a tela escreve idade legível; relógio adiantado vira "agora", registrado no log — nunca um número de 57 anos.
+- **(e)** A prova é vermelha em **instalação migrada sem medidas** e verde com medida gerada, **entregue ao lado
+  terra** e o front do terra mostrando **BORDO CONECTADO com último sinal** (equipamento identificado e versão).
+- **(f)** O aceite é só com **entrega real chegando ao Servidor 2**; as fases F2–F5 da D13 seguem; release só depois
+  de validado e **sem deploy na VPS** (RN-23).
+

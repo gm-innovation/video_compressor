@@ -333,3 +333,21 @@ e a medicao real mostra que **nenhuma entrega chegou a esta instalacao** (direto
 - **C39** — todo carimbo de hora do front sai no fuso local da maquina (nao em UTC), com o fuso declarado.
 - **C40** — o bloco do bordo nomeia a CAUSA medida (nenhuma entrega / entrega de outro vaso / casamento por uid
   falhou), e o aceite da fase e' na TELA DO SERVIDOR 2 — release so' depois, **sem deploy na VPS**.
+
+## D14 — a entrega de saude nao nasce no bordo (medicao 2026-12-23)
+
+Medicao em `evidencia/d14-a-entrega-de-saude-nao-nasce-23-12.md`; escopo em `plano-entrega-da-saude-do-bordo.md`.
+Medido: o retrato de saude MEDE nesta instalacao (cpu 21,1 % · mem 98,0 % · 1 disco · `nao_medido {}`, psutil 7.2.2
+no pacote), mas (a) `enviar_saude` so' e' chamado dentro do ramo da flag/ordens (`agente_de_ordens.py:1202`,
+`:1210-1212`) e a rodada estoura antes na conexao recusada (`ler_flag` → `WinError 10061`), (b) `/api/bordo` manda
+`retrato()` (sem `estado`/`resumo`) e a pagina le `estado`/`resumo.estado`, (c) o carimbo troca unidade: servidor manda
+idade (`api.py:9625`) e a pagina subtrai como epoch (`bordo/index.html:376-380`) — "ha 1798054491 s".
+
+- **C41** — a entrega da saude nasce em toda rodada que vence o intervalo, **sem depender** da flag/ordens nem da
+  resposta do lado terra; conexao recusada e' logada com o endereco tentado e nao pula a saude.
+- **C42** — `/api/bordo` manda `estado` e `resumo` da saude pela MESMA classificacao do lado terra (uma regua so');
+  a pagina usa o retrato quando o estado nao vier — nunca inventa numero nem verde de enfeite.
+- **C43** — carimbo de hora com UMA unidade explicita no nome; idade legivel na tela; relogio adiantado vira "agora".
+- **C44** — o card de conexao do retrato mede a ENTREGA (hora da ultima entrega aceita, ou ultima recusa com motivo).
+- **C45** — prova vermelha de instalacao MIGRADA sem medidas e verde com medida gerada, entregue ao lado terra e o
+  front do terra em **BORDO CONECTADO com ultimo sinal**; aceite so' com entrega real chegando ao Servidor 2.
