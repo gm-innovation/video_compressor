@@ -1069,8 +1069,22 @@ def retrato_de_saude() -> dict:
         return {"gerado_em": time.strftime("%Y-%m-%dT%H:%M:%S"), "nao_medido": {"retrato": f"{type(e).__name__}: {e}"}}
 
 
-def enviar_saude(base: str, token: str, emb: str) -> dict:
-    """Manda o retrato para o admin. Falha aqui NAO derruba nada: a captura continua."""
+def entregar_saude(base: str, token: str, emb: str, retrato: dict) -> tuple[int, dict]:
+    """UM POST da saude do bordo. Sem cura, sem politica: e' so' a conversa com o lado terra."""
+    return _http("POST", f"{base}/api/saude-do-bordo",
+                 {"embarcacao_id": emb, "retrato": retrato}, token=token, timeout=60)
+
+
+def enviar_saude(base: str, token: str, emb: str, curar: bool = True) -> dict:
+    """Manda o retrato para o admin. Falha aqui NAO derruba nada: a captura continua.
+
+    D9/RN-25 (dono, 23/12/2026 — *"entrega recusada ou endereco sem escuta dispara nova resolucao no
+    diretorio, atualiza endereco/cache e tenta de novo"*): quando o envio NAO chega (conexao recusada —
+    `WinError 10061` — sem rota, timeout) ou o lado terra recusa, o endereco guardado e' RE-RE SOLVIDO no
+    DIRETORIO (`licenca.curar_endereco_do_terra`) e, se o diretorio apontar outro endereco, a MESMA
+    entrega e' tentada DE NOVO — uma vez. O cache velho nunca mais decide sozinho: era ele que deixava o
+    bordo entregando na porta fantasma (8085) com o terra de pe' em outra (`8765`).
+    """
     global ULTIMA_SAUDE
     ULTIMA_SAUDE = time.time()
     retrato = retrato_de_saude()
@@ -1095,14 +1109,54 @@ def enviar_saude(base: str, token: str, emb: str) -> dict:
     except Exception as e:  # noqa: BLE001
         _log(f"aviso: consumo de rede nao foi registrado ({type(e).__name__}: {e})")
     try:
-        s, r = _http("POST", f"{base}/api/saude-do-bordo", {"embarcacao_id": emb, "retrato": retrato},
-                     token=token, timeout=60)
-        if s != 200:
-            _log(f"aviso: o lado terra recusou a saude do bordo ({s} {r.get('erro')})")
+        s, r = entregar_saude(base, token, emb, retrato)
+        if s == 200:
+            return r if isinstance(r, dict) else {}
+        _log(f"aviso: o lado terra recusou a saude do bordo ({s} {r.get('erro')})")
+    except Exception as e:  # noqa: BLE001
+        _log(f"aviso: nao consegui enviar a saude do bordo em {base} ({type(e).__name__}: {e})")
+    if not curar:
+        return {}
+    curado = curar_o_endereco_do_terra(base, "entrega da saude do bordo recusada")
+    if not curado or curado == base:
+        return {}
+    try:
+        s, r = entregar_saude(curado, token, emb, retrato)
+        if s == 200:
+            _log(f"entreguei a saude do bordo no endereco CURADO {curado} (o antigo era {base})")
+            return r if isinstance(r, dict) else {}
+        _log(f"aviso: o lado terra recusou a saude do bordo no endereco curado ({s} {r.get('erro')})")
         return r if isinstance(r, dict) else {}
     except Exception as e:  # noqa: BLE001
-        _log(f"aviso: nao consegui enviar a saude do bordo ({type(e).__name__}: {e})")
+        _log(f"aviso: tambem nao consegui entregar no endereco curado {curado} "
+             f"({type(e).__name__}: {e})")
         return {}
+
+
+def curar_o_endereco_do_terra(endereco_falho: str, motivo: str) -> str:
+    """D9/RN-25: pede ao DIRETORIO um endereco novo (o cache velho nao decide) e devolve o que vale agora.
+
+    Devolve `""` quando nao ha' diretorio guardado, quando o diretorio nao responde ou quando ele aponta
+    o MESMO endereco que acabou de falhar — nesses casos nao ha' o que tentar de novo. A identidade do
+    terra continua sendo conferida dentro da licenca (curar endereco NAO e' adotar outro terra).
+    """
+    try:
+        import licenca  # noqa: PLC0415
+    except Exception as e:  # noqa: BLE001
+        _log(f"aviso: nao pude resolver o endereco de novo ({type(e).__name__}: {e})")
+        return ""
+    try:
+        curado = licenca.curar_endereco_do_terra(motivo)
+        novo = str((curado or {}).get("endereco") or "").strip().rstrip("/")
+    except Exception as e:  # noqa: BLE001
+        _log(f"aviso: a re-resolucao do endereco no diretorio falhou ({type(e).__name__}: {e})")
+        return ""
+    if not novo or novo == (endereco_falho or "").strip().rstrip("/"):
+        _log(f"aviso: {motivo} em {endereco_falho} e o diretorio nao apontou outro endereco "
+             f"({(curado or {}).get('nota') or novo or 'sem endereco'})")
+        return ""
+    _log(f"entrega recusada em {endereco_falho}: re-resolvi no diretorio -> {novo} ({motivo})")
+    return novo
 
 
 def uma_rodada(base: str, local: str, token: str, emb: str, espera: float) -> int:
@@ -1115,6 +1169,13 @@ def uma_rodada(base: str, local: str, token: str, emb: str, espera: float) -> in
     # A FLAG VEM PRIMEIRO (dono, 19/11/2026): o computador de captura nao recebe conexao nenhuma — ele
     # olha para terra. A fila de ordens continua sendo atendida quando existir (lado terra mais velho).
     flag = ler_flag(base, token, emb)
+    if flag is None:
+        # D9/RN-25: o lado terra nao respondeu — antes de insistir no MESMO endereco guardado, pergunta ao
+        # DIRETORIO onde ele esta' agora (o cache velho nao decide sozinho; sem diretorio, nada muda).
+        curado = curar_o_endereco_do_terra(base, "sem resposta do lado terra (flag)")
+        if curado:
+            base = curado
+            flag = ler_flag(base, token, emb)
     if flag is not None:
         aplicar_flag(flag.get("cameras") or [], local, base, token, emb)
         atender_pedidos(base, token, emb, flag.get("pedidos") or [])
@@ -1123,6 +1184,7 @@ def uma_rodada(base: str, local: str, token: str, emb: str, espera: float) -> in
             aplicar_config(ler_config(base, token, emb), local, base, token, emb)
         if time.time() - ULTIMA_SAUDE >= intervalo_da_saude():
             enviar_saude(base, token, emb)
+            base = base_do_lado_terra() or base   # a entrega pode ter curado o endereco: a rodada segue nele
         vigiar_teto(local)
         time.sleep(intervalo_da_flag())   # olhar de novo em instantes, sem martelar o lado terra
         return 0
@@ -1134,6 +1196,7 @@ def uma_rodada(base: str, local: str, token: str, emb: str, espera: float) -> in
     ordens = j.get("ordens") or []
     if time.time() - ULTIMA_SAUDE >= intervalo_da_saude():
         enviar_saude(base, token, emb)
+        base = base_do_lado_terra() or base       # idem: se curou, a rodada ja' segue no endereco curado
     if ordens:
         _log(f"recebi {len(ordens)} ordem(ns) do lado terra")
     for ordem in ordens:

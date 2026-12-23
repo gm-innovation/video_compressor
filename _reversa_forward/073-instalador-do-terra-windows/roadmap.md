@@ -248,3 +248,33 @@ sai do vermelho (8 falhas medidas: anuncio em `:8085` sem escuta, sem token, sem
 sem entrega) para verde; depois as 7 provas de 073 + `test-080-o-front-do-terra` seguem verdes; release
 so' DEPOIS, com o aceite do dono na tela (bordo Notebook pareado com servidor-2, front BORDO CONECTADO e
 cameras com estado medido).
+
+## §D9 Objetivo — o BORDO re-resolve o endereço do terra quando a entrega é recusada (dono, 23/12/2026)
+
+O bordo guarda o endereço do terra (`licenca.json.endereco` / `terra_cache_endereco`) e **nunca o revisa**: com o
+valor fantasma (`…:8085`) toda entrega morre em `WinError 10061` mesmo com o terra de pé em `:8765` e o diretório
+respondendo. Alvo: **entrega recusada ou endereço sem escuta ⇒ nova resolução no diretório, cache corrigido e a
+mesma entrega tentada de novo**, mais a cura no boot para instalação já ativada.
+
+## §D9.1 Princípios (não negociáveis)
+1. O endereço da chave vence — **mas não é eterno**: ele é revisto quando não há escuta ou a entrega é recusada.
+2. Curar endereço **não** é trocar de terra: identidade continua conferida (`conferir_terra_esperado`).
+3. Nada de endereço inventado: sem diretório e sem cache, o estado é **pendente explícito** (hoje já é assim).
+4. Uma fonte só de endereço (`licenca.base_do_terra`) — `repasse.py` e `agente_de_ordens.py` pela mesma função.
+
+## §D9.2 Fases e prioridades
+| fase | escopo | prioridade |
+|---|---|---|
+| 7.1 | prova vermelha do defeito (`test-084`) | **P0** |
+| 7.2 | cura do endereço (`licenca.curar_endereco_do_terra`) + re-entrega (`agente_de_ordens`) + cura no boot (`api.py`) | **P0** |
+| 7.3 | uma fonte só no `repasse.py` (**P1**) e prova verde + regressão (**P0**) | P0/P1 |
+
+## §D9.3 Mapa de prova
+| prova | o que mede |
+|---|---|
+| `test-084` (nova) | cache fantasma ⇒ entrega recusada (vermelho) ⇒ re-resolve ⇒ entrega **200**, `licenca.json` corrigido, front do terra `BORDO CONECTADO` |
+| regressão | provas de 073, `test-070`, `test-081`, `test-082`, `test-083` seguem `rc=0` |
+
+## §D9.4 Critério de pronto
+`test-084` verde (vermelho → verde) + regressão verde + `arquivo:linha` da causa e do conserto relatados +
+**sem release** até o aceite do dono (RN-23) — o pacote a instalar no aceite é o que contém esta cura.

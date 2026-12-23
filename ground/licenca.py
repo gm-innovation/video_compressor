@@ -499,12 +499,20 @@ def resumo() -> dict:
 # Falar com o lado terra (sempre SAIDA: o bordo pergunta, terra responde).
 # --------------------------------------------------------------------------------------------------
 
-def base_do_terra(destino: str = "") -> str:
+def base_do_terra(destino: str = "", revalidar: bool = False) -> str:
     """Endereco HTTP do lado terra — a mesma conta que o repasse usa, para nao existir duas.
 
     A CHAVE MANDA (D3, rodada 030): quando ela trouxe um endereco, e' ele que vale; o endereco da
     instalacao (`LECSOR_LADO_TERRA_API`/`LECSOR_DESTINO_SRT`) fica como o caso da chave antiga.
+
+    `revalidar=True` (D9/RN-25): quem JA' viu uma entrega RECUSADA (ou nao tem escuta no endereco atual)
+    pede a verificacao ANTES de falar: uma nova resolucao no DIRETORIO e' forcada e o que ela responder
+    passa a valer. Sem diretorio guardado o comportamento antigo e' mantido (nada inventado).
     """
+    if revalidar:
+        curado = curar_endereco_do_terra("revalidacao pedida por quem vai entregar")
+        if curado.get("endereco"):
+            return curado["endereco"]
     da_chave = endereco_do_terra()
     if da_chave:
         return da_chave
@@ -616,3 +624,31 @@ def resolver_terra(buscar=None) -> dict:
     return {"ok": False, "estado": "pendente", "endereco": cache, "terra_id": esperado,
             "caminho": "cache" if cache else "pendente",
             "nota": "endereco pendente: o terra ainda nao se anunciou"}
+
+
+def curar_endereco_do_terra(motivo: str = "", buscar=None) -> dict:
+    """D9/RN-25: forca uma NOVA resolucao no DIRETORIO e espera o resultado (o cache velho NAO decide).
+
+    Diferente do `resolver_terra()` — que aceita o endereco guardado de saida — esta funcao existe para
+    quando a entrega FOI RECUSADA ou o endereco nao tem escuta: o endereco que veio na chave nao e' mais
+    levado em conta, o diretorio e' perguntado de novo e `endereco` + `terra_cache_endereco` sao
+    REGRAVADOS com o que ele responder. A identidade continua conferida dentro do `resolver_terra()`
+    (nunca se adota o terra de outra embarcacao), e SEM diretorio guardado nada e' inventado: devolve o
+    endereco atual com `ok=False`.
+
+    Devolve `{"ok", "endereco", "antes", "mudou", "estado", "caminho", "motivo"}` — `mudou` diz se quem
+    chamou precisa tentar de novo (e' ele quem decide a retentativa, na rodada dele).
+    """
+    lic = ler()
+    antes = str(lic.get("terra_cache_endereco") or lic.get("endereco") or "").strip().rstrip("/")
+    diretorio = str(lic.get("diretorio") or os.environ.get("LECSOR_DIRETORIO_URL")
+                    or "").strip().rstrip("/")
+    if not str(lic.get("chave") or "").strip() or not diretorio:
+        return {"ok": False, "endereco": antes, "antes": antes, "mudou": False, "motivo": motivo,
+                "nota": "sem diretorio guardado: nao ha' de onde resolver o endereco de novo"}
+    resolvido = resolver_terra(buscar=buscar)
+    depois = str(resolvido.get("endereco") or "").strip().rstrip("/")
+    return {"ok": bool(resolvido.get("ok")) and bool(depois), "endereco": depois or antes,
+            "antes": antes, "mudou": bool(depois) and depois != antes, "motivo": motivo,
+            "estado": resolvido.get("estado", ""), "caminho": resolvido.get("caminho", ""),
+            "nota": "" if depois else "o diretorio nao devolveu endereco (nada foi inventado)"}

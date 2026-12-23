@@ -77,13 +77,25 @@ def _estado(fluxo: str, ok: bool, motivo: str = "") -> None:
         pass
 
 
-def _base_do_terra_efetiva() -> str:
+def _base_do_terra_efetiva(revalidar: bool = False) -> str:
     """O endereco do lado terra que VALE: o DA CHAVE manda (D3, rodada 030).
 
     A chave de licenca carrega o endereco da embarcacao (pode ser a nossa VPS, um servidor ou um NAS do
     cliente). Quando ela trouxe um endereco, e' ele que vale em TODO envio do bordo; o endereco da
     instalacao (`LECSOR_LADO_TERRA_API`) fica so' para a chave antiga, sem endereco.
+
+    `revalidar=True` (D9/RN-25): usado quando um envio acabou de ser RECUSADO — antes de insistir no mesmo
+    endereco guardado, o DIRETORIO e' perguntado de novo (`licenca.curar_endereco_do_terra`), que regrava
+    `endereco` + `terra_cache_endereco`. Sem diretorio guardado, o valor antigo e' mantido: nada inventado.
     """
+    if revalidar:
+        try:
+            curado = licenca.curar_endereco_do_terra("revalidacao pedida pelo repasse")
+            novo = str((curado or {}).get("endereco") or "").strip()
+            if novo:
+                return novo
+        except Exception as e:  # noqa: BLE001
+            _log("repasse", f"nao re-resolvi o endereco no diretorio ({type(e).__name__}: {e})")
     try:
         da_chave = licenca.endereco_do_terra()   # noqa: F821 (licenca e' importado no topo)
     except Exception:  # noqa: BLE001
@@ -236,6 +248,10 @@ def anunciar(fluxo: str, destino: str, rotulo: str | None = None) -> dict:
     Sem isto o fluxo chega no mediamtx do lado terra mas nao existe linha em `cameras` la' e
     ninguem ve' nada (foi o "cliente nao recebe o video"). O anuncio e' autenticado pelo token de
     ingestao (nunca por sessao de navegador) e so' cria/atualiza o cadastro da camera.
+
+    D9/RN-25: se o envio nao chegar, o endereco guardado e' RE-RESOLVIDO no DIRETORIO e o MESMO anuncio e'
+    tentado de novo uma vez no endereco curado — era o cache velho que deixava o bordo batendo na porta
+    fantasma com o terra de pe' em outra.
     """
     base = _api_lado_terra(destino)
     token = (os.environ.get("LECSOR_TOKEN_INGESTAO") or "").strip()
@@ -246,18 +262,37 @@ def anunciar(fluxo: str, destino: str, rotulo: str | None = None) -> dict:
     emb = licenca.embarcacao()   # LICENCA deste PC de captura (dono, 19/11/2026); senao o ambiente
     if emb:
         corpo["embarcacao_id"] = emb
+    ok_envio, j = _postar_anuncio(base, corpo, token)
+    if ok_envio:
+        _log(fluxo, f"anunciei ao lado terra: {j.get('id')} em {j.get('embarcacao_id')}")
+        return {"ok": bool(j.get("ok")), "resposta": j}
+    curado = ""
+    try:
+        novo = _base_do_terra_efetiva(revalidar=True).rstrip("/")
+        curado = "" if (not novo or novo == base) else novo
+    except Exception as e:  # noqa: BLE001
+        _log(fluxo, f"nao re-resolvi o endereco no diretorio ({type(e).__name__}: {e})")
+    if curado:
+        _log(fluxo, f"o anuncio falhou em {base}; tentei de novo no endereco curado {curado}")
+        ok_envio, j = _postar_anuncio(curado, corpo, token)
+        if ok_envio:
+            _log(fluxo, f"anunciei ao lado terra (endereco curado): {j.get('id')} em {j.get('embarcacao_id')}")
+            return {"ok": bool(j.get("ok")), "resposta": j, "endereco_curado": curado}
+    _log(fluxo, f"nao consegui anunciar ao lado terra ({base}) — o fluxo chega, mas nao aparece na tela")
+    return {"ok": False, "erro": j.get("erro") or "sem resposta do lado terra", "endereco": base}
+
+
+def _postar_anuncio(base: str, corpo: dict, token: str) -> tuple[bool, dict]:
+    """UM POST do anuncio do cadastro. Devolve `(chegou, resposta)` — sem politica, sem retentativa."""
     dados = json.dumps(corpo).encode("utf-8")
     req = urllib.request.Request(f"{base}/api/cameras/anuncio", data=dados,
                                  headers={"Content-Type": "application/json",
                                           "Authorization": f"Bearer {token}"}, method="POST")
     try:
         with urllib.request.urlopen(req, timeout=10) as r:
-            j = json.loads(r.read() or b"{}")
-        _log(fluxo, f"anunciei ao lado terra: {j.get('id')} em {j.get('embarcacao_id')}")
-        return {"ok": bool(j.get("ok")), "resposta": j}
-    except Exception as e:
-        _log(fluxo, f"nao consegui anunciar ao lado terra ({type(e).__name__}: {e}) — o fluxo chega, mas nao aparece na tela")
-        return {"ok": False, "erro": str(e)}
+            return True, json.loads(r.read() or b"{}")
+    except Exception as e:  # noqa: BLE001
+        return False, {"erro": f"{type(e).__name__}: {e}"}
 
 
 def publicar_cadastro(camera: dict, destino: str | None = None, remover: bool = False) -> dict:

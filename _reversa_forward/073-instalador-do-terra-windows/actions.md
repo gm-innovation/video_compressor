@@ -521,3 +521,53 @@ bordo nao entrega — HTTP 0; front `nunca_visto`).
   `365c048` → 0** com as correcoes, e as 9 provas de 073 + `test-081` seguem `rc=0`.
 - [ ] **T081** — release 0.86.1 (ou a versao que o dono decidir) **so' depois** do aceite no Servidor 2,
   com o bordo de teste dele pareado (a 0.86.0 publicada nao fecha o D8).
+
+## Fase 7 — D9: o BORDO re-resolve o endereço quando a entrega é recusada — ações T082..T087 (23/12/2026)
+
+Medição de entrada (dono/Muse por SSH, 23/12 11:11): terra v0.86.1 `de_pe=true` escutando `10.10.100.63:8765`;
+notebook bordo v0.86.1 com a MESMA chave e `terra_id servidor-2`, mas `licenca.json.endereco` e
+`terra_cache_endereco` = `http://10.10.100.63:8085`; entregas em `WinError 10061`; do próprio notebook, terra
+`:8765` = 200 e diretório/VPS = 200.
+
+### Fase 7.1 — Prova vermelha (P0)
+- [x] **T082** — `tests/test-084-o-bordo-re-resolve-quando-a-entrega-e-recusada.py`: bordo já ativado com
+  `endereco`/`terra_cache_endereco` **fantasma** + diretório respondendo o endereço **real** → mede a entrega
+  RECUSADA (o defeito) e o cache velho intacto. Tem de FALHAR no código atual e passar com o conserto.
+
+### Fase 7.2 — A cura do endereço (P0)
+- [x] **T083** — `ground/licenca.py`: `curar_endereco_do_terra(motivo)` — nova resolução **forçada** no
+  diretório (ignora o cache), confere identidade, grava `endereco` + `terra_cache_endereco` + `terra_id`, devolve
+  `{ok, endereco, mudou, motivo}`; e `base_do_terra(revalidar=...)` para quem quer a cura ANTES de falar.
+- [x] **T084** — `ground/agente_de_ordens.py`: falha de transporte (conexão recusada/timeout) na entrega
+  (`enviar_saude`) **ou** no ciclo (flag/ordens/config) ⇒ curar o endereço e **tentar de novo a mesma chamada uma
+  vez**; o `base` da rodada passa a ser o curado e o resultado fica no log.
+- [x] **T085** — boot: instalação de bordo já ativada com endereço que **não escuta** se cura no boot
+  (`ground/api.py`, simétrico a `retomar_o_terra_no_boot`), medindo a escuta antes (TCP + `/api/saude`) e sem
+  inventar endereço quando o diretório não responde.
+
+### Fase 7.3 — Uma fonte só e prova verde (P1/P0)
+- [x] **T086** — `ground/repasse.py` (`_base_do_terra_efetiva`, `:80`): o push do cadastro usa o endereço
+  curado, pela MESMA função — nada de segunda régua de endereço.
+- [x] **T087** — prova verde: `test-084` verde (re-resolve, entrega 200, front do terra `BORDO CONECTADO` com
+  último sinal) + regressão (provas de 073, `test-070`, `test-081`, `test-082`, `test-083`). **Sem bump e sem
+  release**: a release sai só depois de validado e do aceite (RN-23).
+
+**Prioridade da fase:** T082/T083/T084/T085/T087 = **P0**; T086 = **P1**.
+
+### Resultado da Fase 7 (23/12/2026) — medido, não declarado
+
+- **Vermelho (base `7e67e33`, o defeito do dono):** `test-084` = **6 falhas** — `{}` (a entrega recusada não
+  chega), cache/`endereco` presos em `http://10.10.100.63:8085`, front do terra `sem_sinal`, sem último sinal,
+  e o boot não cura (`veio 'http://10.10.100.63:8085'`).
+- **Verde (código de 073 + D9):** `test-084` = **tudo passou** (11 verificações): o bordo re-resolve no
+  **diretório** (`terras`/`central` da prova aponta o terra real), grava `endereco` **e** `terra_cache_endereco`
+  (`http://127.0.0.1:<porta do terra vivo>`), a MESMA entrega é repetida e o terra responde
+  `{"ok": true, "recebido_em": ...}` — e o front do terra (`/terra/dados`) passa a **`conectado`** com último
+  sinal (`BORDO CONECTADO`).
+- **Cura no boot (T085):** no vermelho o cache do bordo continuava `…:8085`; no verde vira o endereço do terra
+  vivo já no boot da instalação já ativada.
+- **Regressão (mesma árvore):** `test-070`, `test-081`, `test-082`, `test-a-chave-carrega-o-endereco`,
+  `test-anuncio-do-cadastro`, `test-radar-do-gravador-le-o-rele` = `rc=0`. `test-083` (pacote INSTALADO 0.86.1)
+  e o `e2e-o-painel-de-saude` falham **igual na base** (`7e67e33`), com o mesmo número de falhas: **pré-existentes
+  de bancada** (o `test-083` compara o md5 do pacote 0.86.1 com o repo, que está à frente por D9), não regressão.
+- **Sem bump, sem release:** a versão a publicar (0.87.0) sai só depois de validado e do **aceite** no Servidor 2.

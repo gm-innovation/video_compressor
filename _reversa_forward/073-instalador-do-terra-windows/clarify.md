@@ -198,3 +198,19 @@ dele. Ordem: codigo -> prova verde -> commit no `main` -> build -> release -> de
   endereco serve de apoio, nunca de veredito. O endereco GRAVADO e' o que a maquina MEDE de si; endereco
   vindo de fora ("echo" de quem validou) nunca entra. Instalacao ja' ativada tem de se CURAR no boot:
   token pela chave, endereco corrigido e anuncio medido antes de subir — sem passo manual escondido.
+
+## RN-25 — entrega recusada ou endereço SEM ESCUTA dispara NOVA resolução no DIRETÓRIO (dono, 23/12/2026 — D9)
+
+Correção do dono, verbatim: *"entrega recusada ou endereco sem escuta dispara nova resolucao no diretorio,
+atualiza endereco/cache e tenta de novo; cura no boot igual a do terra para instalacao ja ativada com
+endereco fantasma."*
+
+- **(a)** O endereço que veio na chave vence — **mas não é eterno**. Falha de transporte (conexão recusada /
+  `WinError 10061`, timeout) **ou** endereço onde nada escuta ⇒ **`resolver_terra()` forçado** (ignorando o
+  cache), gravando `endereco` **e** `terra_cache_endereco`, e **a mesma entrega é tentada de novo** uma vez.
+- **(b)** Curar ENDEREÇO não é trocar de TERRA: a conferência de identidade continua (`conferir_terra_esperado`);
+  se o diretório responder outro `terra_id`, **não se adota** e o caso vai para a auditoria.
+- **(c)** No **boot**, a instalação de bordo já ativada cujo endereço não escuta se cura — simétrico à cura do
+  terra (`retomar_o_terra_no_boot`, 0.86.1).
+- **(d)** Diretório fora do ar: comportamento atual preservado — segue com o último endereço válido e registra
+  ("diretorio fora do ar; sigo com o ultimo endereco valido"). A cura **nunca** inventa endereço.

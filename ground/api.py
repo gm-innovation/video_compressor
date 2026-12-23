@@ -528,6 +528,40 @@ def endereco_do_diretorio(lic: dict) -> str:
     return alvo or base_do_lado_terra()
 
 
+def curar_o_bordo_no_boot() -> None:
+    """073 D9/RN-25 — a instalacao do BORDO JA' ATIVADA com endereco que NAO ESCUTA se cura no boot.
+
+    Espelho do `retomar_o_terra_no_boot()` para o outro lado da entrega. Medido no notebook do dono
+    (23/12/2026 11:11): bordo v0.86.1, mesma chave, `terra_id servidor-2`, mas `licenca.json.endereco` e
+    `terra_cache_endereco` presos em `http://10.10.100.63:8085` — com o terra de pe' em `:8765` e o
+    diretorio respondendo 200 do proprio notebook. Todas as entregas morriam em `WinError 10061`.
+
+    Aqui nao se inventa endereco: o endereco guardado e' MEDIDO (`escuta_no_endereco`), e so' quando
+    ninguem atende ali e' que o DIRETORIO e' perguntado de novo (`licenca.curar_endereco_do_terra`, que
+    confere a identidade e regrava `endereco` + `terra_cache_endereco`). Best-effort, em segundo plano.
+    """
+    try:
+        if sou_o_lado_terra():
+            return                       # o lado terra tem a cura dele (retomar_o_terra_no_boot)
+        lic = licenca_modulo.ler() or {}
+        if not str(lic.get("chave") or "").strip() or not str(lic.get("diretorio") or "").strip():
+            return                       # sem chave/diretorio nao ha' de onde resolver — nada a fazer
+        aqui = str(lic.get("terra_cache_endereco") or lic.get("endereco") or "").strip()
+        if not aqui:
+            return
+        atende, detalhe = escuta_no_endereco(aqui)
+        if atende:
+            return                       # o endereco guardado responde: nada a curar
+        curado = licenca_modulo.curar_endereco_do_terra("cura no boot (bordo): endereco guardado sem escuta")
+        novo = str((curado or {}).get("endereco") or "").strip()
+        auditar(None, "endereco_do_bordo_curado_no_boot",
+                f"{aqui} -> {novo or 'sem endereco novo'}", detalhe)
+        print(f"[api] bordo: endereco guardado {aqui} nao escutava ({detalhe}); "
+              f"diretorio aponta {novo or 'nada'}", flush=True)
+    except Exception as e:  # noqa: BLE001
+        print(f"[api] aviso: cura do endereco do bordo no boot ({type(e).__name__}: {e})", flush=True)
+
+
 def retomar_o_terra_no_boot() -> None:
     """073 D8 — a instalacao do TERRA JA' ATIVADA se cura no boot (RN-20/RN-21/RN-22).
 
@@ -10141,6 +10175,12 @@ def principal() -> int:
     # fantasma") e SO' ENTAO anuncia, medindo a escuta antes. Em segundo plano: nada disso pode
     # atrasar a tela, e sem isto uma maquina ativada noutra versao ficava "faltando token" para sempre.
     threading.Thread(target=retomar_o_terra_no_boot, daemon=True).start()
+    # 073 D9 (23/12/2026): o outro lado da entrega. A instalacao do BORDO JA' ATIVADA cujo endereco
+    # guardado nao tem escuta (o cache velho preso numa porta onde ninguem atende — medido no notebook do
+    # dono: `8085` fantasma com o terra em `8765`) pergunta de NOVO ao diretorio e regrava o endereco.
+    # Em segundo plano: o boot/tela nao pode esperar por rede, e sem isto a entrega ficaria em
+    # `WinError 10061` para sempre.
+    threading.Thread(target=curar_o_bordo_no_boot, daemon=True).start()
     # VARREDURA DO BORDO (plano de 19/11/2026, Fase 2): no inicio do sistema o app olha a propria maquina,
     # cadastra a camera na embarcacao que o pacote ja' traz e publica em terra. Em segundo plano (nao
     # atrasa o boot) e repetida de tempo em tempo (cabo/USB que entrou depois).
