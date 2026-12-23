@@ -92,12 +92,21 @@ def _base_do_terra_efetiva() -> str:
 
 
 def sou_o_lado_terra() -> bool:
-    """Esta maquina E' o lado terra? (o `ambiente.json` do pacote traz o endereco dele proprio).
+    """Esta maquina E' o lado terra? (o PAPEL do pacote; sem ele, o endereco que ela mede de si).
 
     Numa instalacao que E' o lado terra o anuncio nao tem destino: as cameras desta maquina ja' estao
     no banco que as telas leem. Sem esta checagem a tela mostrava TODA camera como "nao publicada" com
     o motivo "sem lado terra ou sem token" — falso e assustador (medido na VPS, 18/11/2026).
+
+    073 D8 (23/12/2026): o PAPEL manda. O app do terra grava `LECSOR_PAPEL=terra` no ambiente do servidor
+    local (`desktop/configuracao.js:41` -> `desktop/servidor.js:112`), e essa e' a unica fonte que NAO
+    depende de nada gravado antes. Medir so' pelo endereco guardado deixou o terra se declarar BORDO
+    quando o endereco era antigo/em outra porta — o "8085 fantasma" da instalacao do dono: a API escutava
+    na 8765, o `endereco` guardado era `10.10.100.63:8085`, `eh_esta_maquina()` exige IP **e porta**, dava
+    False, e a tela dizia "Anuncio de pe: nao - falta token de ingestao" com o token ja' provisionado.
     """
+    if (os.environ.get("LECSOR_PAPEL") or "").strip().lower() == "terra":
+        return True
     base = _base_do_terra_efetiva()
     if not base:
         return False

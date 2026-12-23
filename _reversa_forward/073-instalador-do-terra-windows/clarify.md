@@ -192,3 +192,9 @@ local e' o "Endereco anunciado" (bloco de conexao) — dois papeis, dois campos,
 
 Nada de publicar release enquanto a prova da rodada ainda vai mudar: o dono instala e o app muda debaixo
 dele. Ordem: codigo -> prova verde -> commit no `main` -> build -> release -> deploy.
+
+- **RN-24 (dono, 23/12/2026 — D8 na maquina instalada)**: o PAPEL da instalacao (`LECSOR_PAPEL=terra`, que o
+  app grava no ambiente do servidor local) e' a fonte de "esta maquina e' o lado terra" — a comparacao de
+  endereco serve de apoio, nunca de veredito. O endereco GRAVADO e' o que a maquina MEDE de si; endereco
+  vindo de fora ("echo" de quem validou) nunca entra. Instalacao ja' ativada tem de se CURAR no boot:
+  token pela chave, endereco corrigido e anuncio medido antes de subir — sem passo manual escondido.

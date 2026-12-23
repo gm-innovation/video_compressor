@@ -505,3 +505,19 @@ bordo nao entrega — HTTP 0; front `nunca_visto`).
   aceite do dono: bordo Notebook pareia com servidor-2 -> front BORDO CONECTADO com ultimo sinal e cameras
   medidas. **Ordem do dono (18/12/2026): commit no `main` PRIMEIRO, deploy DEPOIS, e o deploy sai do
   `main`, nunca da arvore de trabalho.**
+
+### Fase 6 — D8 fechado NA MAQUINA INSTALADA (23/12/2026, medido pelo dono/Muse)
+- [x] **T077** — o PAPEL da instalacao manda em `sou_o_lado_terra()` (`ground/repasse.py:94`): o terra se
+  reconhecia BORDO porque comparava o endereco GRAVADO com o proprio IP:porta e o endereco era o
+  "8085 fantasma" (`eh_esta_maquina()` exige IP **e** porta). Medido no dono: `de_pe=false`,
+  "falta token de ingestao" com a instalacao ativa.
+- [x] **T078** — o endereco GRAVADO passa a ser o que a maquina MEDE de si (`ground/api.py`
+  `_assentar_no_terra`: `"endereco": endereco_anunciavel()`), nunca o eco de quem validou a chave.
+- [x] **T079** — a instalacao JA' ATIVADA se cura no boot (`ground/api.py` `retomar_o_terra_no_boot()`,
+  chamada em `principal()`): provisiona o token que falta pela chave (aqui ou no diretorio), corrige o
+  endereco fantasma e anuncia — medindo a escuta antes. `endereco_do_diretorio()` + `pedir_ao_terra(...,
+  base=)` (`ground/licenca.py:524`) para falar com o DIRETORIO, nao com o endereco gravado.
+- [x] **T080** — prova: `tests/test-082-o-terra-ja-ativado-se-cura-no-boot.py` — **9 falhas na base
+  `365c048` → 0** com as correcoes, e as 9 provas de 073 + `test-081` seguem `rc=0`.
+- [ ] **T081** — release 0.86.1 (ou a versao que o dono decidir) **so' depois** do aceite no Servidor 2,
+  com o bordo de teste dele pareado (a 0.86.0 publicada nao fecha o D8).

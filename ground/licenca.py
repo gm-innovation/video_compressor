@@ -521,13 +521,18 @@ def base_do_terra(destino: str = "") -> str:
         return (os.environ.get("LECSOR_LADO_TERRA_API") or "").strip().rstrip("/")
 
 
-def pedir_ao_terra(caminho_rota: str, corpo: dict, segundos: int = 15) -> dict:
+def pedir_ao_terra(caminho_rota: str, corpo: dict, segundos: int = 15, base: str = "") -> dict:
     """POST para o lado terra. Devolve sempre um dicionario: `{"ok": False, "motivo": ...}` sem rede.
 
     Sem internet NAO e' erro fatal nesta funcao: o chamador decide. Regra do dono (19/11/2026):
     "mante'm tudo normalmente" — o bordo nao para por falta de rede.
+
+    `base` (D8, 23/12/2026): quando quem chama JA' sabe para onde falar (o DIRETORIO guardado, por
+    exemplo), ele passa o endereco. Sem isso vale o `base_do_terra()`, que comeca pelo `endereco`
+    GRAVADO na licenca — e na instalacao do dono esse endereco era o "8085 fantasma", onde nada escuta:
+    o pedido do token de ingestao ia para o vazio e a ativacao nunca parecia completa.
     """
-    base = base_do_terra()
+    base = (base or base_do_terra()).strip().rstrip("/")
     if not base:
         return {"ok": False, "motivo": "sem endereço do lado terra configurado",
                 "sem_rede": True}

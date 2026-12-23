@@ -498,6 +498,135 @@ def token_de_ingestao_da_chave(chave: str, embarcacao_id: str = "") -> dict:
         return {"ok": True, "embarcacao_id": emb, "token": token, "novo": True}
 
 
+def base_do_lado_terra() -> str:
+    """Endereco do lado terra declarado no ambiente — VAZIO quando ele e' esta propria maquina (D8).
+
+    Mesma regra do metodo `_base_do_lado_terra` do Handler (que passa a chamar esta): sem isso o servidor
+    encaminhava as proprias telas para si mesmo (`/admin/` respondia 502, medido 18/11/2026).
+    """
+    base = (os.environ.get("LECSOR_LADO_TERRA_API") or "").strip().rstrip("/")
+    if not base:
+        return ""
+    try:
+        from ferramentas import eh_esta_maquina
+        if eh_esta_maquina(base):
+            return ""
+    except Exception:  # noqa: BLE001
+        pass
+    return base
+
+
+def endereco_do_diretorio(lic: dict) -> str:
+    """Para ONDE esta maquina FALA quando precisa do lado terra/diretorio (D8, 23/12/2026).
+
+    Nao confundir com `licenca.endereco_do_terra()`: aquele e' o endereco GRAVADO nesta instalacao — na
+    maquina do dono ficou o "8085 fantasma" — e usa-lo aqui mandava o pedido do token para uma porta onde
+    ninguem escuta. A ordem e' a do resto do produto (RN-22): o DIRETORIO guardado e, sem ele, o lado
+    terra que o ambiente declara.
+    """
+    alvo = str((lic or {}).get("diretorio") or "").strip().rstrip("/")
+    return alvo or base_do_lado_terra()
+
+
+def retomar_o_terra_no_boot() -> None:
+    """073 D8 — a instalacao do TERRA JA' ATIVADA se cura no boot (RN-20/RN-21/RN-22).
+
+    Por que existe: a ativacao provisiona o token e anuncia, mas quem ativou numa versao anterior (ou com
+    o lado terra fora do ar) ficava com a licenca guardada e SEM token, e nada reparava depois —
+    `_assentar_no_terra` so' roda na ativacao. Medido no PC do terra do dono (23/12/2026): licenca ativa,
+    `sou_o_lado_terra=false`, `de_pe=false` e "falta token de ingestao", com o endereco guardado
+    (`10.10.100.63:8085`) numa porta onde ninguem escuta. Ninguem digita nada: o boot faz tres coisas,
+    so' quando ESTA maquina e' o lado terra e ha' chave ativa:
+
+      1. o TOKEN que falta e' tirado da chave (aqui, quando eu sou o diretorio; senao pedido ao lado
+         terra) e gravado no ambiente da instalacao — o proximo boot ja' le' de la';
+      2. o ENDERECO guardado que nao e' onde esta maquina escuta (porta fantasma) e' corrigido;
+      3. o proprio endereco e' testado (TCP + `/api/saude`) ANTES de anunciar, e o anuncio e' registrado
+         (local, quando eu sou o diretorio; pela rede ao lado terra nos outros casos).
+
+    Best-effort: nada aqui derruba o boot, e cada passo deixa rastro na auditoria.
+    """
+    if not sou_o_lado_terra():
+        return
+    try:
+        lic = licenca_modulo.ler() or {}
+    except Exception:  # noqa: BLE001
+        lic = {}
+    chave = licenca_modulo.normalizar(lic.get("chave", "")) or ""
+    if not chave:
+        return                                   # sem licenca ativa nao ha' o que retomar
+    emb = str(lic.get("embarcacao_id") or "").strip()
+    base = base_do_lado_terra()
+    # Para quem FALAR: o DIRETORIO guardado — nunca o `endereco` gravado desta instalacao (foi o
+    # "8085 fantasma" que fez o pedido do token ir para o vazio e a instalacao ficar "faltando token").
+    alvo = endereco_do_diretorio(lic)
+
+    # 1) o token de ingestao: o que faltou na ativacao entra agora, tirado da CHAVE
+    try:
+        if not (os.environ.get("LECSOR_TOKEN_INGESTAO") or "").strip():
+            eh_eu = False
+            try:
+                from ferramentas import eh_esta_maquina
+                eh_eu = bool(alvo) and eh_esta_maquina(alvo)
+            except Exception:  # noqa: BLE001
+                eh_eu = False
+            if alvo and not eh_eu:
+                r = licenca_modulo.pedir_ao_terra("/api/diretorio/token",
+                                                  {"chave": chave, "embarcacao_id": emb}, base=alvo)
+            else:
+                r = token_de_ingestao_da_chave(chave, emb)
+            token = str((r or {}).get("token") or "").strip()
+            if token:
+                os.environ["LECSOR_TOKEN_INGESTAO"] = token
+                if emb:
+                    os.environ["LECSOR_EMBARCACAO"] = emb
+                try:
+                    import ferramentas as ferramentas_modulo
+                    ferramentas_modulo.gravar_ambiente({"LECSOR_TOKEN_INGESTAO": token,
+                                                        "LECSOR_EMBARCACAO": emb})
+                except Exception as e:  # noqa: BLE001
+                    print("[api] aviso: token retomado no boot nao gravado no ambiente:",
+                          type(e).__name__, e, flush=True)
+                auditar(None, "token_de_ingestao_retomado_no_boot", emb, "127.0.0.1")
+    except Exception as e:  # noqa: BLE001
+        print(f"[api] aviso: retomada do token no boot ({type(e).__name__}: {e})", flush=True)
+
+    # 2) o endereco guardado tem de ser ONDE ESTA MAQUINA ESCUTA (nada de "8085 fantasma")
+    try:
+        onde = endereco_anunciavel()
+    except Exception:  # noqa: BLE001
+        onde = ""
+    if onde and str(lic.get("endereco") or "").strip().rstrip("/") != onde:
+        try:
+            licenca_modulo.gravar({**lic, "endereco": onde, "conferida_em": em_iso()})
+            auditar(None, "endereco_do_terra_corrigido_no_boot",
+                    f"{lic.get('endereco') or '(vazio)'} -> {onde}", "127.0.0.1")
+        except Exception as e:  # noqa: BLE001
+            print("[api] aviso: correcao do endereco no boot:", type(e).__name__, e, flush=True)
+
+    # 3) medir a escuta e ANUNCIAR (nunca anunciar onde nada escuta)
+    try:
+        atende, detalhe = escuta_no_endereco(onde) if onde else (False, "sem endereço medido")
+        if atende and alvo and alvo != onde:
+            # o DIRETORIO e' outra maquina: o anuncio sai pela rede, para ELE (nao para o endereco
+            # gravado desta instalacao)
+            r = licenca_modulo.pedir_ao_terra("/api/diretorio/anunciar",
+                                              {"terra_id": lic.get("terra_id", ""), "chave": chave,
+                                               "endereco": onde}, base=alvo)
+            levantou = bool((r or {}).get("ok"))
+        elif atende:
+            with conexao() as c:
+                r = terras_modulo.anunciar(c, lic.get("terra_id", ""), "", onde, False, em_iso(), chave)
+            levantou = bool((r or {}).get("ok"))
+        else:
+            r, levantou = {"motivo": f"nada escuta em {onde} ({detalhe})"}, False
+        auditar(None, "terra_anunciou_endereco_no_boot" if levantou else "terra_anuncio_pendente_no_boot",
+                f"{lic.get('terra_id','')} {onde or '(sem endereço)'} "
+                f"{(r or {}).get('erro') or (r or {}).get('motivo') or ''}", "127.0.0.1")
+    except Exception as e:  # noqa: BLE001
+        print(f"[api] aviso: anuncio no boot ({type(e).__name__}: {e})", flush=True)
+
+
 # A IMAGEM DO PRODUTO (rodada 048, dono 10/12/2026: a foto da embarcacao e a logo da empresa). O tipo
 # sai da ASSINATURA do arquivo — o que o navegador diz no `Content-Type` nao vale nada (qualquer um
 # escreve "image/png" num .exe). Lista fechada: o resto e' recusado com a lista na mensagem.
@@ -5289,17 +5418,11 @@ class Handler(SimpleHTTPRequestHandler):
         quando o papel e' lado terra), vale vazio: sem isso o servidor encaminhava as proprias telas
         para si mesmo e o `/admin/` respondia 502 (medido 18/11/2026). O `/api/saude` e o `/admin/`
         saem deste mesmo servidor em qualquer caso.
+
+        D8 (23/12/2026): a regra passou a viver em `base_do_lado_terra()` (modulo) porque o boot — fora
+        do Handler — precisa da MESMA resposta em `retomar_o_terra_no_boot()`.
         """
-        base = (os.environ.get("LECSOR_LADO_TERRA_API") or "").strip().rstrip("/")
-        if not base:
-            return ""
-        try:
-            from ferramentas import eh_esta_maquina
-            if eh_esta_maquina(base):
-                return ""
-        except Exception:  # noqa: BLE001
-            pass
-        return base
+        return base_do_lado_terra()
 
     def _encaminhar(self, metodo: str) -> None:
         import http.client
@@ -9532,7 +9655,12 @@ class Handler(SimpleHTTPRequestHandler):
             # esta maquina SABE e' com quem ela falou: o lado terra que eu acabei de consultar — e,
             # quando EU sou o diretorio, o meu proprio endereco medido.
             "diretorio": (lic.get("diretorio") or self._base_do_lado_terra() or endereco_anunciavel()),
-            "endereco": lic.get("endereco", ""),
+            # 073 D8 (23/12/2026): o endereco GUARDADO nesta maquina e' o que ELA mediu de si — o mesmo
+            # que vai ser anunciado. Antes gravava `lic["endereco"]` (o eco de quem validou a chave): o
+            # "8085 fantasma" entrava assim e sobrevivia a re-ativacao; `endereco_do_terra()` o devolvia,
+            # `eh_esta_maquina()` exige IP **e porta** e dava False (8765 x 8085), e o terra se declarava
+            # bordo — `de_pe=false` e "esta maquina envia o cadastro para o lado terra" (medido no dono).
+            "endereco": endereco_anunciavel(),
             "ativada_em": em_iso(), "conferida_em": em_iso(), "origem": "terra"})
         auditar(None, "licenca_guardada_no_terra",
                 f"{guardado.get('licenca_id','')} -> {guardado.get('embarcacao_id','')} "
@@ -9544,7 +9672,8 @@ class Handler(SimpleHTTPRequestHandler):
               if not self._base_do_lado_terra()
               else licenca_modulo.pedir_ao_terra("/api/diretorio/token",
                                                  {"chave": chave,
-                                                  "embarcacao_id": guardado.get("embarcacao_id", "")}))
+                                                  "embarcacao_id": guardado.get("embarcacao_id", "")},
+                                                 base=endereco_do_diretorio(guardado)))
         token = str((tk or {}).get("token") or "").strip()
         if token:
             # O token entra no AMBIENTE desta execucao (o anuncio le' daqui) e no arquivo de ambiente da
@@ -9580,7 +9709,8 @@ class Handler(SimpleHTTPRequestHandler):
                                                  False, em_iso(), chave)
         else:
             anuncio = licenca_modulo.pedir_ao_terra("/api/diretorio/anunciar", {
-                "terra_id": guardado.get("terra_id", ""), "chave": chave, "endereco": onde})
+                "terra_id": guardado.get("terra_id", ""), "chave": chave, "endereco": onde},
+                base=endereco_do_diretorio(guardado))
         auditar(None, "terra_anunciou_endereco" if anuncio.get("ok") else "terra_anuncio_pendente",
                 f"{guardado.get('terra_id','')} {onde or '(sem endereço)'} "
                 f"{anuncio.get('erro') or anuncio.get('motivo') or ''}", self.client_address[0])
@@ -10006,6 +10136,11 @@ def principal() -> int:
     # Publica o cadastro das cameras desta maquina no lado terra (best-effort, em segundo plano: nao
     # pode atrasar o boot da API).
     threading.Thread(target=_publicar_cadastro_no_boot, daemon=True).start()
+    # 073 D8 (23/12/2026): a instalacao do TERRA JA' ATIVADA se cura no boot — provisiona o token que
+    # falta (tirado da chave), corrige um endereco guardado que nao e' onde ela escuta (o "8085
+    # fantasma") e SO' ENTAO anuncia, medindo a escuta antes. Em segundo plano: nada disso pode
+    # atrasar a tela, e sem isto uma maquina ativada noutra versao ficava "faltando token" para sempre.
+    threading.Thread(target=retomar_o_terra_no_boot, daemon=True).start()
     # VARREDURA DO BORDO (plano de 19/11/2026, Fase 2): no inicio do sistema o app olha a propria maquina,
     # cadastra a camera na embarcacao que o pacote ja' traz e publica em terra. Em segundo plano (nao
     # atrasa o boot) e repetida de tempo em tempo (cabo/USB que entrou depois).
