@@ -350,3 +350,24 @@ resumo fecha; equipamento sem entrega fica mudo).
 Vermelho reproduzido e verde obtido; `test-085` (D10) adaptado ao formato por equipamento; regressão de 073 sem
 quebra; release só depois de validado e **deploy da VPS só após o aceite**.
 
+---
+
+## §D13. O aceite que não fechou na máquina real (instalação migrada) — aberto
+
+**Medição (2026-12-23, v0.87.2, Servidor 2 + diretório VPS)**: front mostra `BORDO NUNCA VISTO` (Notebook /
+`Bancada testes 2` / chave `7UBN` / servidor-2 / anúncio de pé); o diretório tem **0 linhas** de `saude_bordo` para
+esse vaso e o único fluxo vivo é `bancada`/`DESKTOP-78DSH57`/`0.74.0`; `empresa=''` ("não medida"); `disco.usado_pct=null`
+("não medido"); o carimbo do anúncio sai em UTC (3h à frente do relógio local). Detalhe e `arquivo:linha`:
+`evidencia/d13-medicao-na-maquina-real-23-12.md`.
+
+**Causa medida**: o casamento D12 não é exercido (não há entrega para casar) — o que quebra é o front **não dizer
+por que**, ler o escopo numa rota remota sem a prova local, não medir o próprio anel no papel terra e imprimir UTC.
+"Onde a entrega grava" numa instalação viva: sob o `terra_id` do vínculo (o `bancada` grava no próprio diretório).
+
+**Fases (detalhe em `plano-aceite-real-do-terra.md`)**: F1 prova vermelha de instalação **migrada** (P0) · F2
+empresa/escopo lidos onde existem (P0) · F3 anel local no papel terra (P1) · F4 fuso local (P0) · F5 a tela diz por
+que não há bordo (P1) + aceite na tela do Servidor 2 (P0).
+
+**Critério de pronto**: `test-087` vermelho na base atual e verde depois, reproduzindo a instalação migrada;
+regressão de 073 sem quebra; **aceite na tela do Servidor 2**; release só depois e **sem deploy na VPS**.
+

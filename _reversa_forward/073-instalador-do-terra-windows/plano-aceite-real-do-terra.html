@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LECSOR · Plano D13 — aceite real do terra</title>
+<style>
+:root{--fundo:#0a0f1a;--painel:#111826;--painel2:#0d1420;--borda:#1e293b;--texto:#e6edf7;--texto2:#94a3b8;
+ --marca:#E2604A;--ok:#22c55e;--atencao:#f59e0b;--ruim:#ef4444;--p0:#ef4444;--p1:#f59e0b;--p2:#64748b}
+*{box-sizing:border-box}body{margin:0;background:var(--fundo);color:var(--texto);
+ font:15px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{padding:22px 30px;background:var(--painel);border-bottom:1px solid var(--borda)}
+h1{margin:0 0 6px;font-size:21px}h2{margin:26px 0 8px;font-size:16px;color:var(--texto)}
+.sub{color:var(--texto2);font-size:13px}main{padding:8px 30px 40px;max-width:1000px}
+code{background:var(--painel2);border:1px solid var(--borda);border-radius:4px;padding:1px 5px;font-size:13px}
+table{width:100%;border-collapse:collapse;margin:10px 0 18px;font-size:13.5px}
+th,td{border:1px solid var(--borda);padding:7px 9px;text-align:left;vertical-align:top}
+th{background:var(--painel2);color:var(--texto2);font-weight:600}
+.fase{background:var(--painel);border:1px solid var(--borda);border-left:3px solid var(--marca);
+ border-radius:8px;padding:14px 16px;margin:14px 0}
+.fase h3{margin:0 0 8px;font-size:15px}
+.tag{display:inline-block;font-size:11px;font-weight:700;padding:2px 7px;border-radius:999px;color:#0a0f1a;margin-left:8px}
+.p0{background:var(--p0);color:#fff}.p1{background:var(--p1)}.p2{background:var(--p2);color:#fff}
+.fase p{margin:6px 0}.rot{color:var(--texto2);font-weight:600;font-size:12.5px;text-transform:uppercase;letter-spacing:.04em}
+.v{color:var(--ruim);font-weight:600}.g{color:var(--ok);font-weight:600}
+ul{margin:6px 0 6px 18px;padding:0}
+</style></head><body>
+<header>
+ <h1>Plano D13 — fechar o aceite na máquina real (instalação migrada)</h1>
+ <div class="sub">Base: medição de 2026-12-23 na v0.87.2 · terra Servidor 2 <code>10.10.100.63:8765</code> · diretório VPS
+ <code>187.127.60.250:8085</code> · Reversa primeiro · release só depois do aceite na tela do Servidor 2 · sem deploy na VPS</div>
+</header>
+<main>
+<h2>1. Medição na máquina real</h2>
+<table>
+<tr><th>onde</th><th>o que mediu</th></tr>
+<tr><td><code>/terra/dados</code> (front)</td><td><code>embarcacao='Notebook'</code>, <code>embarcacao_id='Bancada testes 2'</code>, <code>empresa=''</code>,
+ <code>terra_id='servidor-2'</code>, <code>chave_ultimos4='7UBN'</code>; <code>bordo.estado='nunca_visto'</code>,
+ <code>equipamentos=[]</code>, <code>resumo 0</code>; <code>anuncio_de_pe=true</code>, <code>estado_do_anuncio='pendente'</code>,
+ <code>anunciado_em=''</code>; <code>disco.usado_pct=null</code></td></tr>
+<tr><td><code>/api/bordo/serie</code> (terra)</td><td>"o anel local desta maquina ainda nao tem ponto nenhum de saude"</td></tr>
+<tr><td>direktório (VPS)</td><td><code>saude_bordo</code> de <code>'Bancada testes 2'</code> = <b>0 linhas</b>; único fluxo vivo
+ <code>'bancada'</code>/<code>DESKTOP-78DSH57</code>/<code>0.74.0</code> (194 entregas após 16:00Z, última 19:28:14Z);
+ <code>terras</code>: <code>servidor-2 → http://10.10.100.63:8765</code>, <code>anunciado_em='2026-12-23T19:14:04+00:00'</code></td></tr>
+<tr><td>Servidor 2 durante a investigação</td><td><code>:8765/api/licenca</code> → <code>http 000</code> (fora do ar)</td></tr>
+</table>
+
+<h2>2. Onde quebra (arquivo:linha)</h2>
+<table>
+<tr><th>sintoma do dono</th><th>causa medida</th><th>arquivo:linha</th></tr>
+<tr><td>BORDO NUNCA VISTO</td><td>não é o casamento D12: <b>nenhuma entrega chegou</b> a esta instalação (diretório 0 linhas; anel vazio). O front lê o bordo localmente e cai em <code>nunca_visto</code></td>
+ <td><code>front_do_terra.py:103-104</code>, <code>api.py:9552-9558</code>, <code>front_do_terra.py:126-129</code></td></tr>
+<tr><td>Empresa não medida</td><td>escopo lido de <code>/api/frota-resumo</code> <b>no lado terra</b> sem a prova local (navegador em 10.10.100.63 ≠ loopback) → diretório responde 401 → <code>{}</code>. Prova: <code>empresa=''</code> e <code>embarcacao='Notebook'</code> (esta tem fallback local)</td>
+ <td><code>front_do_terra.py:264,269,270</code>, <code>api.py:9552-9580</code>, <code>api.py:5378-5379</code>, <code>api.py:6147</code></td></tr>
+<tr><td>Disco não medido</td><td>anel local só é escrito pelo agente do <b>bordo</b>; o papel terra não escreve</td>
+ <td><code>api.py:6075-6088</code>, <code>saude_do_bordo.py:516-535</code>, <code>agente_de_ordens.py:1114</code></td></tr>
+<tr><td>Horário do anúncio 3h à frente</td><td>carimbo ISO com offset <code>+00:00</code> impresso com <code>strftime</code>, sem converter ao fuso local</td>
+ <td><code>front_do_terra.py:54-63</code></td></tr>
+</table>
+
+<h2>3. Fases</h2>
+<div class="fase"><h3>F1 — Prova vermelha de instalação MIGRADA <span class="tag p0">P0</span></h3>
+<p><span class="rot">muda</span> <code>tests/test-087-*.py</code> monta a base pela ordem real: schema antigo → cadastro
+<code>Notebook</code>/<code>Bancada testes 2</code> + licença <code>7UBN</code> → <b>entregas antes da migração</b> → boot
+novo (migração) → front.</p>
+<p><span class="rot">prova</span> <span class="v">vermelho</span> na base atual: histórico migrado fica em <code>nunca_visto</code>;
+<span class="g">verde</span> depois: bordo conectado com último sinal.</p>
+<p><span class="rot">onde</span> <code>api.py</code> (bloco D12/RN-28, <code>_garantir_identidade_estavel</code>, <code>_uid_no_banco</code>, <code>_tem_saude</code>).</p></div>
+
+<div class="fase"><h3>F2 — Empresa e escopo: ler onde o dado existe <span class="tag p0">P0</span></h3>
+<p><span class="rot">muda</span> escopo desta instalação lido <b>localmente</b> quando a embarcação existe no cadastro local;
+prova <code>X-LECSOR-Terra-Local</code> na própria tela servida por esta instalação.</p>
+<p><span class="rot">onde</span> <code>api.py:9552-9580</code>, <code>front_do_terra.py:264-271</code>.</p>
+<p><span class="rot">pronto</span> empresa medida quando o diretório conhece; se não, a tela diz <b>qual</b> leitura falhou.</p></div>
+
+<div class="fase"><h3>F3 — Anel local no papel terra (CPU/disco) <span class="tag p1">P1</span></h3>
+<p><span class="rot">muda</span> papel terra registra o próprio ponto de saúde no anel; falha continua <code>pontos: []</code>, sem inventar curva.</p>
+<p><span class="rot">onde</span> <code>api.py</code> (boot/serviço), <code>saude_do_bordo.py</code>.</p></div>
+
+<div class="fase"><h3>F4 — Fuso local em todo carimbo do front <span class="tag p0">P0</span></h3>
+<p><span class="rot">muda</span> <code>_quando</code>/<code>_ha_quanto</code>/<code>agora</code> convertem ao fuso da máquina e o bloco diz o fuso usado; sem data, <code>''</code>.</p>
+<p><span class="rot">onde</span> <code>front_do_terra.py:54-63</code>.</p></div>
+
+<div class="fase"><h3>F5 — A tela diz POR QUE não há bordo + aceite no Servidor 2 <span class="tag p1">P1</span><span class="tag p0">aceite P0</span></h3>
+<p><span class="rot">muda</span> bloco do bordo nomeia a causa medida: nenhuma entrega recebida (com última recusa/motivo) ·
+ entrega de outro vaso · casamento por uid falhou.</p>
+<p><span class="rot">aceite</span> na tela do Servidor 2: bordo pareado com estado, último sinal e versão; empresa e disco medidos;
+ horário no fuso local. Release só depois, <b>sem deploy na VPS</b>.</p></div>
+
+<h2>4. Fora de escopo</h2>
+<ul><li>Deploy na VPS · republicar <code>v0.85.0</code></li>
+<li>Assinatura de código (D11) — decisão do dono pendente</li>
+<li>Edição em <code>desktop/</code>, <code>entrada/</code>, <code>portal/</code></li></ul>
+</main></body></html>

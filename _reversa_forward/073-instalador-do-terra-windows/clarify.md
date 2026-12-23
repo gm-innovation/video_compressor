@@ -273,3 +273,27 @@ embarcação; licença segue da embarcação, mesma chave em todos."*
   embarcação; **verde** depois. Honestidade: equipamento sem entrega aparece **mudo**, nunca "conectado" sem sinal.
 - **(h)** Release só depois de validado; **deploy da VPS só com aceite** (RN-23).
 
+---
+
+## RN-29 — o front do terra diz o que MEDIU, onde mediu, no fuso da máquina (dono, 23/12/2026)
+
+Medição real (v0.87.2 no Servidor 2, ver `evidencia/d13-medicao-na-maquina-real-23-12.md`): `BORDO NUNCA VISTO`
+com o anúncio de pé; `empresa` vazia ("não medida") com o nome da embarcação presente; `disco.usado_pct=null` ("não
+medido"); carimbo do anúncio **3h à frente** do relógio local.
+
+Decisões:
+
+- **(a)** A prova da D12 passa a exigir **instalação MIGRADA real** (schema antigo + cadastro real + entregas ANTES
+  da migração + boot novo). Cadastro novo inventado **não** serve de prova.
+- **(b)** O escopo/empresa desta instalação é lido **onde o dado existe** (cadastro local quando houver); falha de
+  leitura remota é **nomeada na tela**, nunca vira "não medido" por efeito de `401`.
+- **(c)** No papel **terra** o próprio anel de saúde é escrito — CPU/disco medidos; sem medição, `pontos: []` (a
+  honestidade da RN-14 continua valendo: nunca inventar curva).
+- **(d)** Todo carimbo de hora do front sai no **fuso local** da máquina, com o fuso declarado; sem data, vazio.
+- **(e)** Quando não há sinal do bordo, o bloco do bordo nomeia a **causa medida**: nenhuma entrega recebida (com a
+  última recusa/motivo), entrega de outro vaso, ou casamento por uid falhou — "nunca visto" deixa de ser o mesmo
+  texto para casos diferentes.
+- **(f)** Continua valendo: o casamento do sinal é pelo **uid imutável** da embarcação (RN-28) e por equipamento; a
+  entrega grava sob o `terra_id` do vínculo.
+- **(g)** **Aceite na tela do Servidor 2**; release só depois de validado; **sem deploy na VPS** (RN-23).
+

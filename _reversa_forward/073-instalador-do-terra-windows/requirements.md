@@ -315,3 +315,21 @@ Aceite (novos):
   muda para **BORDO CONECTADO** com ultimo sinal; as cameras aparecem com estado medido.
 - **C35** — prova vermelha ANTES (`tests/test-081-o-terra-anuncia-onde-escuta.py`) reproduzindo o anuncio sem
   escuta e o token ausente; verde depois; release so' com a prova verde.
+
+## D13 — o aceite que nao fechou na maquina real (instalacao migrada, medicao 2026-12-23)
+
+Medicao e `arquivo:linha` em `evidencia/d13-medicao-na-maquina-real-23-12.md`; escopo em
+`plano-aceite-real-do-terra.md`. Situacao: a 0.87.2 mostra `BORDO NUNCA VISTO` no Servidor 2 com o anuncio de pe —
+e a medicao real mostra que **nenhuma entrega chegou a esta instalacao** (diretorio: 0 linhas para
+`Bancada testes 2`), que o front **nao diz isso**, que a empresa sai de leitura remota sem prova local
+("nao medida"), que o anel local so' e' escrito no papel bordo (disco "nao medido") e que `_quando` imprime UTC
+(horario do anuncio 3h a frente).
+
+- **C36** — a prova da D12 tem de reproduzir **instalacao MIGRADA real** (schema antigo -> cadastro real ->
+  entregas ANTES da migracao -> boot novo), nunca cadastro novo inventado; vermelho antes, verde depois.
+- **C37** — `empresa` e escopo desta instalacao sao lidos ONDE o dado existe (cadastro local quando houver);
+  quando a leitura remota falhar a tela nomeia a falha — nunca "nao medida" por efeito de 401.
+- **C38** — no papel terra o proprio anel de saude e' escrito (CPU/disco medidos); falha continua `pontos: []`.
+- **C39** — todo carimbo de hora do front sai no fuso local da maquina (nao em UTC), com o fuso declarado.
+- **C40** — o bloco do bordo nomeia a CAUSA medida (nenhuma entrega / entrega de outro vaso / casamento por uid
+  falhou), e o aceite da fase e' na TELA DO SERVIDOR 2 — release so' depois, **sem deploy na VPS**.
