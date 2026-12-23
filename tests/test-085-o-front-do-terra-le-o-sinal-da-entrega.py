@@ -38,7 +38,13 @@ import urllib.request
 # A raiz vem do PROPRIO arquivo: a prova roda identica numa copia do repositorio (o A/B vermelho na
 # base so' e' honesto porque o codigo do terra e' o da copia, nao o da arvore de trabalho).
 RAIZ = pathlib.Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(RAIZ / "ground"))
+# A prova roda contra a ARVORE de trabalho por padrao e, com `LECSOR_PROVA_PAC`, contra o codigo
+# EMPACOTADO/INSTALADO (o mesmo do app do dono) — a fonte do sinal tem de valer no que foi empacotado.
+PAC = pathlib.Path(os.environ["LECSOR_PROVA_PAC"]) if os.environ.get("LECSOR_PROVA_PAC") else None
+FONTE = PAC or (RAIZ / "ground")
+sys.path.insert(0, str(FONTE))
+CASA = PAC.parent.parent if PAC else RAIZ      # para o api.py achar o servidor/tools do pacote
+print(f"codigo sob prova: {'PACOTE ' + str(PAC) if PAC else 'arvore de trabalho'}")
 LONGE = pathlib.Path(tempfile.mkdtemp(prefix="lecsor-d10-"))
 BANCO = str(LONGE / "terra.db")
 LIC = str(LONGE / "licenca.json")
@@ -105,7 +111,7 @@ env = dict(os.environ, LECSOR_BANCO=BANCO, LECSOR_BIND="127.0.0.1", LECSOR_PORTA
            PYTHONUNBUFFERED="1")
 log = open(LONGE / "terra.log", "wb")
 print(f"subindo o TERRA (Servidor 2) em {BASE} — licença SEM embarcacao_id, chave {lm.normalizar(CHAVE)}")
-p = subprocess.Popen([sys.executable, str(RAIZ / "ground" / "api.py"), str(PORTA)], cwd=str(RAIZ),
+p = subprocess.Popen([sys.executable, str(FONTE / "api.py"), str(PORTA)], cwd=str(CASA),
                      env=env, stdout=log, stderr=subprocess.STDOUT)
 try:
     for _ in range(80):
