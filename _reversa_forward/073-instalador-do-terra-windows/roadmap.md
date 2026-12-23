@@ -278,3 +278,23 @@ mesma entrega tentada de novo**, mais a cura no boot para instalação já ativa
 ## §D9.4 Critério de pronto
 `test-084` verde (vermelho → verde) + regressão verde + `arquivo:linha` da causa e do conserto relatados +
 **sem release** até o aceite do dono (RN-23) — o pacote a instalar no aceite é o que contém esta cura.
+
+## §D10 Objetivo — a entrega do bordo é a fonte do sinal que o front do terra lê (dono, 23/12/2026)
+
+Com a 0.87.0 instalada nas máquinas, o bordo entrega (200, `saude_bordo` gravado) e o `/terra/dados` do terra
+continua `nunca_visto`/`sem_sinal`, `ultimo_sinal` vazio, equipamentos sem estado. Alvo: o front lê o sinal **onde
+ele chega** — a entrega — e não a licença/árvore local do terra.
+
+## §D10.1 Princípios (não negociáveis)
+1. A entrega é a fonte: quem entregou aparece na leitura da saúde **mesmo** que a licença não carregue
+   `embarcacao_id` e a árvore do painel local esteja vazia.
+2. Uma fonte só: o front resolve a embarcação da licença **ou** da entrega — nunca de um terceiro lugar.
+3. Honestidade: sem entrega não há retrato; `conectado` exige último sinal medido.
+
+## §D10.2 Mapa de prova
+`tests/test-085-o-front-do-terra-le-o-sinal-da-entrega.py` — **7 falhas na base `20dcaeb`** → **0** com o conserto
+(`conectado` + `ultimo_sinal` + `equipamento=Engenharia01` + `embarcacao_id` vindo da entrega).
+
+## §D10.3 Critério de pronto
+Verde a prova acima; as provas de 073 e as do front sem regressão; **nenhuma release** até o aceite nas máquinas
+(Muse mede os dois lados) e **deploy da VPS parado**.

@@ -571,3 +571,42 @@ notebook bordo v0.86.1 com a MESMA chave e `terra_id servidor-2`, mas `licenca.j
   e o `e2e-o-painel-de-saude` falham **igual na base** (`7e67e33`), com o mesmo número de falhas: **pré-existentes
   de bancada** (o `test-083` compara o md5 do pacote 0.86.1 com o repo, que está à frente por D9), não regressão.
 - **Sem bump, sem release:** a versão a publicar (0.87.0) sai só depois de validado e do **aceite** no Servidor 2.
+
+## Fase 8 — D10: o front lê o sinal da ENTREGA — ações T088..T092 (23/12/2026)
+
+Medição de entrada (aceite da 0.87.0, dono/Muse por SSH, 23/12 12:09): terra Servidor 2 com `sou_o_lado_terra=true`
+e `de_pe=true`; notebook bordo curado sozinho (8085 → `10.10.100.63:8765`), entregas ok (cam-02, placa USB, envios);
+**mas** `/terra/dados` no terra seguia `bordo.estado=nunca_visto`, `ultimo_sinal` vazio e equipamentos sem estado.
+
+### Fase 8.1 — Prova vermelha (P0)
+- [x] **T088** — `tests/test-085-o-front-do-terra-le-o-sinal-da-entrega.py`: terra ativado **sem**
+  `embarcacao_id` na licença + banco sem a embarcação do bordo + bordo ENTREGANDO (200) ⇒ o front tem de mostrar
+  o sinal. Medido: **7 falhas na base `20dcaeb`** (`sem_sinal`, `ultimo_sinal` vazio, a leitura sem
+  `embarcacao_id` sem a embarcação que entregou) e **tudo passou** com o conserto.
+
+### Fase 8.2 — A fonte do sinal (P0)
+- [x] **T089** — `ground/api.py`, rota `GET /api/saude-do-bordo` sem `embarcacao_id`: a lista passa a incluir as
+  embarcações que **ENTREGARAM** (`saude_bordo`) e o corpo ganha `embarcacao_id` + `atual` (o retrato mais recente
+  que chegou aqui).
+- [x] **T090** — `ground/front_do_terra.py`: `montar_dados` resolve a embarcação pela licença **e, quando ela não
+  traz, pelo que entregou**; `_bordo(buscar, emb, entrega)` usa o `atual` da entrega quando não há `embarcacao_id`.
+
+### Fase 8.3 — Prova verde e honestidade (P0)
+- [x] **T091** — verde: `test-085` = `conectado` com `ultimo_sinal`, `equipamento=Engenharia01`,
+  `identidade.embarcacao_id` preenchida **pela entrega**; sem entrega o estado continua honesto.
+- [x] **T092** — regressão: `test-080-o-front-do-terra`, `test-081`, `test-082`, `test-083`, `test-084`,
+  `test-a-chave-carrega-o-endereco`, `test-anuncio-do-cadastro` **sem regressão** (mesmo resultado de antes).
+
+### Fase 8.4 — Resultado (23/12/2026)
+
+- Vermelho na base **`20dcaeb`** (cópia do repositório, código antes do conserto): **7 falhas** —
+  `sem_sinal`, `ultimo_sinal` vazio, `nunca_visto`, e a leitura sem `embarcacao_id` sem a embarcação que entregou.
+- Verde com o conserto: **tudo passou** — `conectado` + `ultimo_sinal`, `equipamento=Engenharia01`,
+  `identidade.embarcacao_id` **vinda da entrega**.
+- Regressão (bancada limpa): `test-080`, `test-081`, `test-082`, `test-083` (app 0.87.0 instalado),
+  `test-084`, `test-085`, `test-a-chave-carrega-o-endereco`, `test-anuncio-do-cadastro` — **todos rc=0**.
+- Correções de processo: guarda de bancada limpa no `test-083`; md5 do pacote marcado **PULADO com motivo**
+  quando a árvore tem código não construído; `scratch/limpar-bancada.ps1`.
+- Evidência: `evidencia/d10-o-front-le-o-sinal-da-entrega-23-12.md`.
+
+**Prioridade da fase:** T088..T092 = **P0**. **Sem release até o aceite nas máquinas; deploy da VPS parado (RN-23).**

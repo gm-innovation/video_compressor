@@ -6148,11 +6148,28 @@ class Handler(SimpleHTTPRequestHandler):
             emb = (q.get("embarcacao_id", [""])[0] or "").strip()
             if emb:
                 return self._json(200, saude_de(emb), {"Cache-Control": "no-store"})
+            # D10/RN-26 (dono, 23/12/2026): a FONTE do sinal e' a ENTREGA. A lista sai da tabela
+            # `embarcacoes` MAIS as embarcacoes que ENTREGARAM (`saude_bordo`). Medido no Servidor 2: a
+            # instalacao do terra nao carrega o `embarcacao_id` na licenca, a arvore do painel desta
+            # maquina sai vazia — e o front (`/terra/dados`) ficava em "nunca_visto"/"sem_sinal" com o
+            # bordo ENTREGANDO (200, linha em `saude_bordo`). O `atual` do topo e' o retrato mais recente
+            # que CHEGOU nesta instalacao e `embarcacao_id` diz de quem ele e': e' isto que o front le'.
             with conexao() as c:
                 embs = [dict(x) for x in c.execute("SELECT id,nome FROM embarcacoes ORDER BY nome").fetchall()]
-            return self._json(200, {"embarcacoes": [
-                dict(saude_de(e["id"], pontos=1), nome=e["nome"]) for e in embs]},
-                {"Cache-Control": "no-store"})
+                entregaram = [dict(x) for x in c.execute(
+                    "SELECT embarcacao_id AS id, MAX(recebido_em) AS em FROM saude_bordo"
+                    " WHERE embarcacao_id<>'' GROUP BY embarcacao_id ORDER BY em DESC").fetchall()]
+            vistos = {e["id"] for e in embs}
+            for t in entregaram:
+                if t["id"] not in vistos:
+                    embs.append({"id": t["id"], "nome": ""})
+                    vistos.add(t["id"])
+            corpo = {"embarcacoes": [dict(saude_de(e["id"], pontos=1), nome=e["nome"]) for e in embs]}
+            if entregaram:
+                recente = entregaram[0]["id"]              # ordenado por `recebido_em` DESC
+                corpo["embarcacao_id"] = recente           # quem entregou por ultimo nesta instalacao
+                corpo["atual"] = saude_de(recente, pontos=1).get("atual") or {}
+            return self._json(200, corpo, {"Cache-Control": "no-store"})
         if rota == "/api/config":
             # A tela do admin publica e ve a configuracao (desejada x aplicada) por embarcacao.
             q = parse_qs(urlparse(self.path).query)

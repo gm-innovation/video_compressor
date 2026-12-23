@@ -48,6 +48,19 @@ BASE_D = f"http://127.0.0.1:{PORTA_D}"
 BASE_APP = "http://127.0.0.1:8765"
 
 
+def porta_ocupada(porta: int) -> tuple[bool, str]:
+    """A bancada esta' LIMPA? Um processo preso na porta faz a prova medir o processo ANTIGO (medido em
+    23/12/2026: `sou_o_lado_terra=False` + 401 porque o app do teste nao conseguia abrir o :8765)."""
+    s = socket.socket()
+    try:
+        s.settimeout(1.0)
+        if s.connect_ex(("127.0.0.1", porta)) == 0:
+            return True, "alguem JA' escuta em 127.0.0.1:%d" % porta
+    finally:
+        s.close()
+    return False, ""
+
+
 def ok(cond: bool, rotulo: str) -> None:
     print(f"  {'OK  ' if cond else 'FALHA'} {rotulo}")
     if not cond:
@@ -102,9 +115,38 @@ def md5(p: pathlib.Path) -> str:
     return _hl.md5(p.read_bytes()).hexdigest() if p.exists() else "(ausente)"
 
 
-for nome in ("api.py", "repasse.py", "licenca.py"):
-    ok(md5(PAC / nome) == md5(RAIZ / "ground" / nome) and md5(PAC / nome) != "(ausente)",
-       f"{nome} empacotado == repo ({md5(PAC / nome)[:12]})")
+# O md5 so' compara o pacote com o REPOSITORIO DA MESMA VERSAO. Quando a arvore de trabalho ja' esta' a
+# frente (codigo novo ainda sem build), a comparacao nao diz nada: marca PULADO em vez de falha — o que
+# nao pode e' dar VERDE comparando versoes diferentes.
+VER_REPO = (RAIZ / "VERSION").read_text(encoding="utf-8").strip()
+VER_PAC = ""
+try:
+    for cand in PAC.rglob("VERSION"):
+        VER_PAC = cand.read_text(encoding="utf-8").strip()
+        break
+    if not VER_PAC:
+        VER_PAC = (PAC.parent / "VERSION").read_text(encoding="utf-8").strip()
+except OSError:
+    VER_PAC = ""
+print(f"versao do pacote: {VER_PAC!r} | versao do repositorio: {VER_REPO!r}")
+try:
+    sujo = subprocess.run(["git", "-C", str(RAIZ), "status", "--porcelain", "ground"],
+                          capture_output=True, text=True, timeout=20).stdout.strip()
+except Exception:  # noqa: BLE001
+    sujo = ""
+if VER_PAC and VER_PAC != VER_REPO:
+    print(f"  PULADO o md5: o pacote e' o {VER_PAC} e o repositorio ja' esta' no {VER_REPO} "
+          f"(codigo novo ainda sem build) — refaca o build e rode de novo")
+elif sujo:
+    print("  PULADO o md5: a arvore de trabalho tem codigo NAO construido neste pacote "
+          "(git status em ground/):")
+    for l in sujo.splitlines()[:6]:
+        print("    " + l)
+    print("    — refaca o build e rode de novo para comparar de verdade")
+else:
+    for nome in ("api.py", "repasse.py", "licenca.py"):
+        ok(md5(PAC / nome) == md5(RAIZ / "ground" / nome) and md5(PAC / nome) != "(ausente)",
+           f"{nome} empacotado == repo ({md5(PAC / nome)[:12]})")
 
 pc = subprocess.Popen([sys.executable, str(RAIZ / "ground" / "api.py"), str(PORTA_D)], cwd=str(RAIZ),
                       env=dict(os.environ, LECSOR_BANCO=BANCO_D, LECSOR_BIND="127.0.0.1",
@@ -150,6 +192,11 @@ try:
                    LECSOR_SEM_AMBIENTE="1", ELECTRON_ENABLE_LOGGING="1")
     for k in ("LECSOR_TOKEN_INGESTAO", "LECSOR_ENDERECO_PUBLICO", "LECSOR_PORTA_API", "LECSOR_BIND"):
         env_app.pop(k, None)
+    ocupada, motivo = porta_ocupada(8765)
+    if ocupada:
+        print(f"RESULTADO: 1 falha(s) — VERMELHO\n  - bancada suja: {motivo} — encerre o processo preso "
+              f"na porta e rode de novo (a prova mediria o processo antigo)")
+        sys.exit(1)
     print(f"abrindo o APP INSTALADO (LECSOR-Terra.exe do pacote {(RAIZ / 'VERSION').read_text(encoding='utf-8').strip()}) ...")
     pa = subprocess.Popen([str(EXE), f"--user-data-dir={USR}"], env=env_app,
                           stdout=log_a, stderr=subprocess.STDOUT)

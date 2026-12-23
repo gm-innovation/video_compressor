@@ -89,7 +89,7 @@ def _ha_quanto(iso: str) -> str:
 SEGUNDOS_ATE_CONSIDERAR_MUDO = 180
 
 
-def _bordo(buscar, emb: str = "") -> dict:
+def _bordo(buscar, emb: str = "", entrega: dict | None = None) -> dict:
     resumo = buscar("/api/frota-resumo" + (("?embarcacao=" + emb) if emb else "")) or {}
     escopo = resumo.get("escopo") or {}
     itens = resumo.get("embarcacoes") or []
@@ -97,7 +97,11 @@ def _bordo(buscar, emb: str = "") -> dict:
     # A LEITURA do retrato do bordo e' POR EMBARCACAO (a rota devolve `atual` com a embarcacao pedida;
     # sem o parametro ela devolve a lista da frota e a tela nao acha o bordo DESTA embarcacao — medido em
     # 22/12/2026 na prova `test-081`: o bordo entregava e a tela continuava em "BORDO NUNCA VISTO").
-    saude = buscar("/api/saude-do-bordo" + (("?embarcacao_id=" + emb) if emb else "")) or {}
+    # D10/RN-26 (dono, 23/12/2026): quando esta instalacao nao sabe a embarcacao (a licenca do Servidor 2
+    # nao carrega `embarcacao_id`), o sinal vem de QUEM ENTREGOU — a LISTAGEM ja' carrega o `atual` do
+    # retrato mais recente e de quem ele e' (`entrega`, lida uma vez em `montar_dados`).
+    saude = (buscar("/api/saude-do-bordo?embarcacao_id=" + emb) if emb
+             else (entrega if entrega is not None else buscar("/api/saude-do-bordo"))) or {}
     atual = saude.get("atual") or {}
     em = _txt(item.get("em")) or _txt(atual.get("recebido_em"))
     idade = None
@@ -231,7 +235,12 @@ def montar_dados(buscar) -> dict:
     # O escopo do resumo tem de ser ESTA embarcacao: a licenca e' quem diz qual e'.
     lic = buscar("/api/licenca") or {}
     emb = _txt(lic.get("embarcacao_id"))
-    bordo = _bordo(buscar, emb)
+    # D10/RN-26: sem a embarcacao na licenca, ela vem da ENTREGA (a fonte do sinal). UMA leitura so'.
+    entrega = None
+    if not emb:
+        entrega = buscar("/api/saude-do-bordo") or {}
+        emb = _txt(entrega.get("embarcacao_id"))
+    bordo = _bordo(buscar, emb, entrega)
     escopo = ((buscar("/api/frota-resumo" + (("?embarcacao=" + emb) if emb else "")) or {}).get("escopo") or {})
     identidade = {
         "papel": "terra",

@@ -214,3 +214,17 @@ endereco fantasma."*
   terra (`retomar_o_terra_no_boot`, 0.86.1).
 - **(d)** Diretório fora do ar: comportamento atual preservado — segue com o último endereço válido e registra
   ("diretorio fora do ar; sigo com o ultimo endereco valido"). A cura **nunca** inventa endereço.
+
+## RN-26 — a ENTREGA do bordo é a fonte do sinal que o front do terra lê (dono, 23/12/2026 — D10)
+
+Correção do dono, verbatim: *"Defeito: entrega chega e front nao ve. Corrigir a fonte do sinal que o front le,
+com prova vermelha reproduzindo entrega ok + nunca_visto e verde com bordo conectado e ultimo sinal."*
+
+- **(a)** A leitura `GET /api/saude-do-bordo` **sem** `embarcacao_id` devolve a **união** das embarcações
+  conhecidas (`embarcacoes`) com as que **ENTREGARAM** (`saude_bordo`), e no topo `embarcacao_id` + `atual` do
+  **retrato mais recente que chegou nesta instalação**. A tela nunca fica cega para quem entregou.
+- **(b)** O front resolve a embarcação **da licença, se houver; senão do que ENTREGOU** (`/api/saude-do-bordo`), e
+  usa-a nos blocos de bordo, equipamentos e escopo. Uma leitura só, sem segunda régua.
+- **(c)** Nada é inventado: sem entrega não há retrato; `conectado` continua exigindo último sinal medido
+  (`nunca_visto`/`sem_sinal` seguem valendo quando não há sinal).
+- **(d)** Sem release até o aceite nas máquinas; o deploy da VPS segue parado (RN-23).
