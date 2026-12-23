@@ -60,7 +60,14 @@
           "*.py",
           "*.json",
           "*.yml",
-          "*.sql"
+          "*.sql",
+          "!status.json",
+          "!equipamento.json",
+          "!licenca.json",
+          "!*.log",
+          "!*.db",
+          "!*.db-wal",
+          "!*.db-shm"
         ]
       },
       {

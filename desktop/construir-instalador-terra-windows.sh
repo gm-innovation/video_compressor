@@ -44,6 +44,12 @@ cp -a "$RAIZ/VERSION" "$SAIDA/servidor/VERSION"
 for lixo in ground/envios ground/medicoes-hd ground/gravacoes ground/hd ground/ordens \
             ground/relatorio-cenario2 ground/.repasse analytics/midia analytics/saida \
             board/.cache; do rm -rf "$SAIDA/servidor/$lixo"; done
+
+# ESTADO DE EXECUCAO nao viaja no pacote (dono, 23/12/2026, rodada D12): `ground/status.json` (resto de
+# execucao) e `ground/equipamento.json` (o uid DESTE computador — identidade de quem instalou, nao do
+# cliente) sairam dentro de todos os pacotes ate' a 0.87.1. O app cria o que precisar no primeiro uso.
+rm -f "$SAIDA/servidor/ground/status.json" "$SAIDA/servidor/ground/equipamento.json" \
+      "$SAIDA/servidor/ground/ambiente.json" "$SAIDA/servidor/ground/licenca.json" 2>/dev/null || true
 find "$SAIDA/servidor" -type d -name __pycache__ -prune -exec rm -rf {} + 2>/dev/null || true
 find "$SAIDA/servidor" -type f \( -name '*.db' -o -name '*.db-wal' -o -name '*.db-shm' \
      -o -name '*.log' -o -name 'log-*.txt' -o -name '*.mp4' -o -name '*.mkv' -o -name '*.ts' \
