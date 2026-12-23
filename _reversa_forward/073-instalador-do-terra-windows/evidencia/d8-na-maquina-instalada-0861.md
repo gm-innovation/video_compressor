@@ -69,3 +69,30 @@ Regressão: as 9 provas de 073 + `test-081` seguem `rc=0` (mesma rodada).
 
 Falta: **aceite do dono no Servidor 2** (bordo de teste com a chave do terra pareando, front
 BORDO CONECTADO) e, só depois, `release 0.86.1` (T081).
+
+## Prova NA MAQUINA INSTALADA (literal) — 23/12/2026
+
+Instalado o **próprio instalador** (`desktop/dist/terra/LECSOR-Terra-0.86.1-x64.exe`, NSIS, em silêncio
+`/S`; registro em `HKCU\...\Uninstall\e4bfcd8d-…`) → o app ficou em
+`C:\Users\EngenhariaGoogleMari\AppData\Local\Programs\LECSOR-Terra\LECSOR-Terra.exe`, com o payload
+em `...\LECSOR-Terra\resources\servidor\ground\` (md5 dos três `.py` **igual** ao repo:
+`api.py 9139d82d82aa`, `repasse.py 33ff00fde5c5`, `licenca.py 06cb7db592b5`).
+
+A mesma prova `test-083`/`prova-instalada-082.py`, agora apontada para o app **instalado**, contra um lado
+terra local e com a licença do dono (endereço fantasma `10.10.100.63:8085`, sem token):
+
+```
+OK o app instalado subiu e responde em 127.0.0.1:8765
+OK sou_o_lado_terra=True
+OK papel='esta máquina é o lado terra: o cadastro daqui já é o que as telas leem'
+OK de_pe=True faltando=[] token=True
+OK endereco guardado: 'http://10.10.100.59:8765' (antes 'http://10.10.100.63:8085') — sem o 8085 fantasma
+OK token guardado (43 caracteres)
+OK o bordo entrega COM o token no endereco anunciado (HTTP 200)
+RESULTADO: tudo passou
+```
+
+Nota de bancada: a primeira tentativa usou `/D=<caminho>` por MSYS e o NSIS gravou o caminho com as
+barras comidas (`C:UsersEngenharia…LECSOR-Terra-0861`), que passou a ser lembrado em
+`HKCU\Software\e4bfcd8d-1993-5299-a5d9-301e19f9fcc2\InstallLocation`; os dois ramos de registro foram
+removidos e a instalação limpa foi refeita sem `/D`, no destino padrão. Nada disso é defeito do produto.
