@@ -24,7 +24,7 @@ PAPEIS = ("Captura", "Terra", "Admin", "Cliente")
 # Ordem de publicacao: o PRIMEIRO e' o `latest` do GitHub. Nova versao entra na frente.
 # A 0.8.0 nunca chegou a virar release: o que ela trazia (config do bordo vinda de terra e saude do
 # bordo no admin) entrou inteiro na 0.9.0, que e' quem publica. A nota dela fica em NOTAS abaixo.
-VERSOES_PUBLICADAS = ("0.86.1", "0.86.0", "0.85.0", "0.84.0", "0.83.0", "0.82.0", "0.81.0", "0.80.0", "0.79.0", "0.78.0", "0.77.0", "0.76.0", "0.75.0", "0.74.0", "0.73.0", "0.72.0", "0.71.0", "0.70.0", "0.69.0", "0.68.0", "0.67.0", "0.66.0", "0.65.0", "0.64.0", "0.63.0", "0.62.0", "0.61.0", "0.60.0", "0.59.0", "0.58.0", "0.57.0", "0.56.0", "0.55.0", "0.54.0", "0.53.0", "0.52.0", "0.51.0", "0.50.0", "0.49.0", "0.48.0", "0.47.0", "0.46.0", "0.45.0", "0.44.0", "0.43.0", "0.42.0", "0.41.0", "0.40.0", "0.39.0", "0.38.0", "0.37.0", "0.36.0", "0.35.0", "0.34.0", "0.33.0", "0.32.0", "0.31.0", "0.30.0", "0.29.0", "0.28.1", "0.28.0", "0.27.1", "0.27.0", "0.26.0", "0.25.0", "0.24.0", "0.23.0", "0.22.0", "0.21.0", "0.20.0", "0.19.0", "0.18.0", "0.17.0", "0.16.0", "0.15.0", "0.14.0", "0.13.2", "0.13.1", "0.13.0", "0.12.0", "0.11.1", "0.11.0", "0.10.1", "0.10.0", "0.9.1", "0.9.0", "0.7.0", "0.6.10", "0.6.9", "0.6.8", "0.6.7", "0.6.6", "0.6.5", "0.6.4", "0.6.3", "0.6.2", "0.6.1", "0.6.0", "0.5.0", "0.4.1", "0.4.0", "0.3.0", "0.2.9", "0.2.8")
+VERSOES_PUBLICADAS = ("0.87.0", "0.86.1", "0.86.0", "0.85.0", "0.84.0", "0.83.0", "0.82.0", "0.81.0", "0.80.0", "0.79.0", "0.78.0", "0.77.0", "0.76.0", "0.75.0", "0.74.0", "0.73.0", "0.72.0", "0.71.0", "0.70.0", "0.69.0", "0.68.0", "0.67.0", "0.66.0", "0.65.0", "0.64.0", "0.63.0", "0.62.0", "0.61.0", "0.60.0", "0.59.0", "0.58.0", "0.57.0", "0.56.0", "0.55.0", "0.54.0", "0.53.0", "0.52.0", "0.51.0", "0.50.0", "0.49.0", "0.48.0", "0.47.0", "0.46.0", "0.45.0", "0.44.0", "0.43.0", "0.42.0", "0.41.0", "0.40.0", "0.39.0", "0.38.0", "0.37.0", "0.36.0", "0.35.0", "0.34.0", "0.33.0", "0.32.0", "0.31.0", "0.30.0", "0.29.0", "0.28.1", "0.28.0", "0.27.1", "0.27.0", "0.26.0", "0.25.0", "0.24.0", "0.23.0", "0.22.0", "0.21.0", "0.20.0", "0.19.0", "0.18.0", "0.17.0", "0.16.0", "0.15.0", "0.14.0", "0.13.2", "0.13.1", "0.13.0", "0.12.0", "0.11.1", "0.11.0", "0.10.1", "0.10.0", "0.9.1", "0.9.0", "0.7.0", "0.6.10", "0.6.9", "0.6.8", "0.6.7", "0.6.6", "0.6.5", "0.6.4", "0.6.3", "0.6.2", "0.6.1", "0.6.0", "0.5.0", "0.4.1", "0.4.0", "0.3.0", "0.2.9", "0.2.8")
 
 
 def instaladores(versao: str) -> list:
@@ -63,6 +63,21 @@ def instaladores(versao: str) -> list:
     return achados
 
 NOTAS = {
+"0.87.0": """0.87.0 — O BORDO RE-RESOLVE O ENDERECO QUANDO A ENTREGA E' RECUSADA (073 D9)
+- Defeito medido no dono (23/12/2026, por SSH): bordo v0.86.1 com a MESMA chave e `terra_id servidor-2`, mas
+  `licenca.json.endereco` e `terra_cache_endereco` presos em `http://10.10.100.63:8085` (onde nada escutava) —
+  com o terra de pe' em `:8765` e o diretorio (VPS) respondendo 200. TODA entrega morria em `WinError 10061`.
+  O cache velho nunca expirava nem se corrigia: nem em uso, nem no boot.
+- A ENTREGA RECUSADA (conexao recusada/timeout) dispara NOVA resolucao no DIRETORIO, que regrava `endereco` +
+  `terra_cache_endereco` (+ `terra_id`) e repete a MESMA entrega UMA vez, no endereco curado.
+- Instalacao de BORDO ja' ativada com endereco que nao escuta se CURA no boot (espelho da cura do terra),
+  medindo a escuta antes (TCP + /api/saude); sem diretorio/chave, nada e' inventado.
+- Curar endereco NAO e' trocar de terra: a identidade continua conferida — outro `terra_id` vai para auditoria.
+- O anuncio do cadastro (repasse) usa o endereco curado pela MESMA funcao: uma fonte so' de endereco.
+- Provas: tests/test-084-o-bordo-re-resolve-quando-a-entrega-e-recusada.py (6 falhas vermelhas na base -> 0:
+  re-resolve, entrega aceita pelo terra, cache/endereco corrigidos, front do terra "conectado" com ultimo sinal
+  e o boot curando o fantasma) + regressao das provas de 073/test-070/test-081/test-082 verdes.
+""",
 "0.86.1": """0.86.1 — O TERRA JA' ATIVADO SE CURA NO BOOT (073 D8, fecho na maquina instalada)
 - O PAPEL da instalacao manda: `LECSOR_PAPEL=terra` faz `sou_o_lado_terra()` verdadeiro (antes o terra se
   declarava BORDO porque comparava o endereco GRAVADO com o proprio IP:porta, e o endereco era o
