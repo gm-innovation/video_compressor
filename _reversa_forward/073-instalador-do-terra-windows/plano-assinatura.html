@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>073 — assinatura de código (decisão pendente)</title>
+<style>
+  body { color: var(--foreground); font-family: inherit; font-size: 14px; line-height: 1.5; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  h2 { font-size: 15px; margin: 22px 0 8px; color: var(--foreground); }
+  .sub { color: var(--muted-foreground); font-size: 12px; margin-bottom: 14px; }
+  .banner { border: 1px solid var(--border); border-left: 4px solid var(--accent); background: var(--card);
+            padding: 10px 12px; border-radius: 6px; margin: 12px 0; }
+  table { border-collapse: collapse; width: 100%; margin: 8px 0 4px; font-size: 12.5px; }
+  th, td { border: 1px solid var(--border); padding: 6px 8px; text-align: left; vertical-align: top; }
+  th { background: var(--card); font-weight: 600; }
+  .rec { border: 1px solid var(--border); background: var(--card); border-radius: 6px; padding: 10px 12px; }
+  code { background: var(--card); border: 1px solid var(--border); border-radius: 4px; padding: 0 4px; font-size: 12px; }
+  ul { margin: 6px 0 0 18px; padding: 0; }
+  li { margin: 2px 0; }
+  .p0 { color: var(--foreground); font-weight: 600; }
+  .muted { color: var(--muted-foreground); }
+</style></head><body>
+
+<h1>Assinatura de código na 073 — Controle Inteligente bloqueia a instalação</h1>
+<div class="sub">Servidor 2: <code>LECSOR-Terra-0.87.1-x64.exe</code> bloqueado por falta de assinatura · plano proposto em 23/12/2026</div>
+
+<div class="banner"><b>Aguardando decisão do Alexandre.</b> Nenhuma compra de certificado e nenhum código de produção antes do “aprovado”.
+Release só depois de validado; deploy da VPS parado.</div>
+
+<h2>O que o defeito é, de fato</h2>
+<ul>
+  <li>SAC (Controle Inteligente) bloqueia app <b>sem assinatura válida</b>; com assinatura de uma CA do Microsoft Trusted Root Program, deixa rodar.</li>
+  <li>SmartScreen é outro mecanismo: mesmo assinado, avisa até acumular reputação (<span class="muted">semanas / centenas de instalações</span>).</li>
+  <li><b>EV não dá mais bypass</b> do SmartScreen (removido em 2024) — não vale o preço maior para este defeito.</li>
+</ul>
+
+<h2>Rotas reais (custos verificados em 23/12/2026)</h2>
+<table>
+  <tr><th>Rota</th><th>Custo</th><th>Empresa brasileira pode?</th><th>Resolve</th></tr>
+  <tr><td><b>Azure Artifact Signing</b> (ex-Trusted Signing)</td><td>US$ 9,99/mês (Basic, 5.000 assinaturas) · US$ 99,99/mês (Premium)</td><td><b>Não</b> — só EUA/Canadá/UE/Reino Unido (+ lista ampliada) com 3+ anos de histórico fiscal</td><td>Bloqueio do SAC + nome do editor; SmartScreen acumula reputação</td></tr>
+  <tr><td><b>OV de CA</b> (SSL.com, Sectigo, DigiCert, Certum)</td><td>US$ 129–696/ano + chave em hardware: eSigner US$ 15/mês, YubiKey US$ 249–379, HSM próprio (atestação US$ 75–1.500)</td><td><b>Sim</b> — mundial; exige verificação da empresa (registro, endereço físico, telefone com callback, e-mail no domínio)</td><td><b>Bloqueio do SAC</b> + nome verificado do editor; reputação acumula com o tempo</td></tr>
+  <tr><td><b>EV</b></td><td>US$ 349–1.272/ano (Microsoft: US$ 400+)</td><td>Sim (verificação estendida, existência operacional)</td><td>Nada além do OV para o SmartScreen desde 2024</td></tr>
+  <tr><td><b>ICP-Brasil (e-CNPJ)</b></td><td>—</td><td>—</td><td><b>Descartada</b>: Code Signing = “No” na lista de participantes e raízes ICP-Brasil desativadas em ago/2025</td></tr>
+</table>
+
+<h2>Estado medido do pacote 0.87.1 (sem assinatura)</h2>
+<table>
+  <tr><th>Pacote</th><th>exe/dll</th><th>Assinados</th><th>Sem assinatura</th></tr>
+  <tr><td>Bordo (<code>unico/win-unpacked</code>)</td><td>21</td><td>11</td><td><b>10</b></td></tr>
+  <tr><td>Terra (<code>terra/win-unpacked</code>)</td><td>21</td><td>11</td><td><b>10</b></td></tr>
+  <tr><td>Terra instalado</td><td>22</td><td>11</td><td><b>11</b> (inclui o desinstalador)</td></tr>
+</table>
+<div class="sub">Sem assinatura: <code>LECSOR(-Terra).exe</code>, <code>ffmpeg.exe</code>, <code>ffprobe.exe</code>, <code>mediamtx.exe</code>, <code>elevate.exe</code>, <code>ffmpeg.dll</code>, <code>libEGL.dll</code>, <code>libGLESv2.dll</code>, <code>vk_swiftshader.dll</code>, <code>vulkan-1.dll</code> + desinstalador + os 2 instaladores. Assinados: Python portátil (PSF) e runtimes da Microsoft.</div>
+
+<h2>Recomendação</h2>
+<div class="rec"><b>OV de CA com assinatura na nuvem</b> — SSL.com OV US$ 129/ano + eSigner US$ 15/mês ≈ <b>US$ 309/ano</b> (ou Certum ~€209/ano com SimplySign incluído). É a rota que atende empresa brasileira e resolve o bloqueio do SAC. Azure é mais barata, mas indisponível para nós; EV não acrescenta.</div>
+
+<h2>Fases</h2>
+<ul>
+  <li><span class="p0">Fase 1 (P0)</span> — decisão do dono + dados de identidade da empresa (CNPJ, endereço, telefone, e-mail no domínio) + compra só após “aprovado”.</li>
+  <li><span class="p0">Fase 2 (P0)</span> — chave em nuvem/token (nunca no agente) + script de assinatura com <b>timestamp RFC 3161</b> de todos os PE do pacote.</li>
+  <li><span class="p0">Fase 3 (P0)</span> — verificação programática no pipeline: falha o release se algum exe/dll não estiver <code>Valid</code> ou sem timestamp.</li>
+  <li><span class="p0">Fase 4 (P0)</span> — prova de instalação limpa em máquina com <b>SAC ligado</b> (esta bancada está com SAC desligado: <code>VerifiedAndReputablePolicyState = 0</code>).</li>
+  <li><span class="p0">Fase 5 (P1/P2)</span> — acompanhar reputação do SmartScreen por release (semanas) · calendário de renovação · EV só se edital exigir.</li>
+</ul>
+
+</body></html>

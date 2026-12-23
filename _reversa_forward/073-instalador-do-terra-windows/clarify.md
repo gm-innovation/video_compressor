@@ -228,3 +228,24 @@ com prova vermelha reproduzindo entrega ok + nunca_visto e verde com bordo conec
 - **(c)** Nada é inventado: sem entrega não há retrato; `conectado` continua exigindo último sinal medido
   (`nunca_visto`/`sem_sinal` seguem valendo quando não há sinal).
 - **(d)** Sem release até o aceite nas máquinas; o deploy da VPS segue parado (RN-23).
+
+## RN-27 — assinatura de código é pré-requisito de instalação (dono, 23/12/2026 — D11)
+
+Correção do dono, verbatim: *"o Controle Inteligente de Aplicativos do Windows bloqueou a instalação do
+LECSOR-Terra 0.87.1 por falta de assinatura digital... Cliente em campo vai bater no mesmo bloqueio, então
+assinatura de código entra na 073 pelo Reversa antes de qualquer código... Nenhuma compra de certificado sem
+decisão do Alexandre... Release só depois de validado, sem deploy na VPS."*
+
+- **(a)** Enquanto o pacote não for assinado, **instalação em Windows 11 com SAC ligado pode ser bloqueada** —
+  é defeito de entrega, não de código. Assinatura entra na 073 como requisito de release.
+- **(b)** Assinar **instaladores** (bordo e terra), **desinstalador** e **executáveis internos** (incluindo os de
+  terceiros embarcados), sempre **com timestamp RFC 3161**.
+- **(c)** O pipeline de release **verifica** a assinatura de cada PE (válida + timestamp + signatário esperado) e
+  **falha** o release quando faltar — prova programática, nunca a olho.
+- **(d)** Prova de aceitação: **instalação limpa em máquina com Controle Inteligente ligado**
+  (`VerifiedAndReputablePolicyState = 1`), com o vermelho (pacote sem assinatura → bloqueio) documentado antes.
+- **(e)** **Nenhuma compra** de certificado sem decisão explícita do dono; rota escolhida registrada em evidência.
+- **(f)** SmartScreen (aviso de reputação) é **outro** mecanismo e não se resolve por certificado: acumula com o
+  tempo e a mesma identidade de assinatura. **EV não dá mais bypass** (removido em 2024) — não é motivo de compra.
+- **(g)** Release só depois de validado; **deploy da VPS parado** (RN-23).
+

@@ -298,3 +298,24 @@ ele chega** — a entrega — e não a licença/árvore local do terra.
 ## §D10.3 Critério de pronto
 Verde a prova acima; as provas de 073 e as do front sem regressão; **nenhuma release** até o aceite nas máquinas
 (Muse mede os dois lados) e **deploy da VPS parado**.
+
+## §D11 Objetivo — assinatura de código (dono, 23/12/2026)
+
+Instalar em campo (Windows 11 com Controle Inteligente de Aplicativos ligado) exige assinatura Authenticode
+válida de CA do Microsoft Trusted Root Program — hoje o pacote não tem nenhuma assinatura nossa (medido: 10 de 21
+exe/dll sem assinatura + instaladores + desinstalador).
+
+## §D11.1 Princípios
+1. Assinatura é requisito de **release**, verificada no pipeline (arquivo:status), não "a olho".
+2. Timestamp RFC 3161 em tudo (a assinatura sobrevive à expiração do certificado).
+3. Nenhuma compra nem código antes do "aprovado" do dono; rota escolhida com custo e exigências registradas.
+4. SmartScreen ≠ SAC: assinatura resolve o **bloqueio**; o **aviso** depende de reputação acumulada no tempo.
+
+## §D11.2 Mapa de prova
+Prova de instalação limpa em máquina com SAC em imposição (vermelho: sem assinatura bloqueia; verde: assinado
+instala) + `tools/verificar-assinaturas.py` no pipeline falhando release sem assinatura/timestamp.
+
+## §D11.3 Critério de pronto
+Pacote assinado (instaladores + executáveis internos, com timestamp), verificação automática no release,
+prova de instalação limpa com SAC ligado, e nenhuma compra/push/release sem a palavra do dono.
+
