@@ -110,10 +110,10 @@ com `VERSOES_PUBLICADAS = ("0.87.0", ...)` e a nota da 0.87.0 (1 406 chars).
 
 | Artefato | Tamanho |
 |---|---|
-| `desktop/dist/unico/LECSOR-0.87.0-x64.exe` | 188 784 640 B |
-| `desktop/dist/terra/LECSOR-Terra-0.87.0-x64.exe` | 172 097 498 B |
-| `desktop/dist/terra-windows/lecsor-terra-0.87.0-windows.zip` | 138 695 483 B |
-| `desktop/dist/terra-linux-amd64/lecsor-terra-0.87.0-linux-amd64.tar.gz` | 182 390 301 B |
+| `desktop/dist/unico/LECSOR-0.87.0-x64.exe` | 172 097 800 B (md5 `221cbb3bc851`) |
+| `desktop/dist/terra/LECSOR-Terra-0.87.0-x64.exe` | 172 097 498 B (md5 `2df04ffc933a`) |
+| `desktop/dist/terra-windows/lecsor-terra-0.87.0-windows.zip` | 138 695 483 B (md5 `c1169b7727f3`) |
+| `desktop/dist/terra-linux-amd64/lecsor-terra-0.87.0-linux-amd64.tar.gz` | 182 390 301 B (md5 `1de0508ebe78`) |
 
 **Dentro do pacote (`scratch/verif-pacote-0870.py` = `PACOTE_OK`):** `VERSION` interno = `0.87.0`; **0** `.db`/`.log`,
 **0** `gravacoes/`/`envios/`/`runtime`/`node_modules`; `ground/{api,repasse,licenca,front_do_terra,ferramentas}.py`
