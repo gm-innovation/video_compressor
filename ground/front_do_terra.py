@@ -52,12 +52,17 @@ def _txt(v) -> str:
 
 
 def _quando(iso: str) -> str:
-    """'2026-12-22T14:26:00+00:00' -> '22/12 14:26' (o fuso do proprio instante). Nunca chuta: sem data, ''."""
+    """'2026-12-22T14:26:00+00:00' -> '22/12 14:26' no FUSO DESTA MAQUINA. Nunca chuta: sem data, ''."""
     bruto = _txt(iso)
     if not bruto:
         return ""
     try:
         q = dt.datetime.fromisoformat(bruto.replace("Z", "+00:00"))
+        # D13/RN-29(d) (dono, 23/12/2026 — "horário do anúncio três horas à frente"): o carimbo saía em
+        # UTC. O diretório guarda `19:14:04+00:00` e a tela mostrava `19:14` com o relógio local em
+        # `16:14`. `astimezone()` sem argumento converte para o fuso da máquina.
+        if q.tzinfo is not None:
+            q = q.astimezone()
         return q.strftime("%d/%m %H:%M")
     except Exception:  # noqa: BLE001
         return bruto[:16]
@@ -126,8 +131,21 @@ def _bordo(buscar, emb: str = "", entrega: dict | None = None) -> dict:
         estado = "sem_sinal"
     else:
         estado = "conectado"
+    # D13/RN-29(e) (dono, 23/12/2026): "nunca visto" era o MESMO texto para "nenhuma entrega chegou" e
+    # "chegou e o casamento falhou". A causa é MEDIDA com o que esta instalação sabe — e nada é adivinhado.
+    if estado == "nunca_visto":
+        if not emb:
+            causa = "esta instalação não sabe a qual embarcação pertence (licença sem embarcação)"
+        else:
+            causa = (f"nenhuma entrega chegou para a embarcação {emb!r}: o retrato do bordo desta "
+                     f"instalação está vazio")
+    elif estado == "sem_sinal":
+        causa = ("a última entrega é antiga: o bordo parou de reportar (confira o app do bordo e a rede)")
+    else:
+        causa = ""
     return {
         "estado": estado,
+        "causa": causa,
         "equipamento": _txt(item.get("maquina")) or _txt(atual.get("maquina")),
         "versao_app": _txt(item.get("versao_app")),
         "ultimo_sinal": em,
@@ -258,10 +276,21 @@ def montar_dados(buscar) -> dict:
         entrega = buscar("/api/saude-do-bordo") or {}
         emb = _txt(entrega.get("embarcacao_id"))
     bordo = _bordo(buscar, emb, entrega)
-    escopo = ((buscar("/api/frota-resumo" + (("?embarcacao=" + emb) if emb else "")) or {}).get("escopo") or {})
+    _fr = buscar("/api/frota-resumo" + (("?embarcacao=" + emb) if emb else "")) or {}
+    escopo = (_fr.get("escopo") or {})
+    # D13/RN-29(b) (dono, 23/12/2026 — "Empresa não medida"): a empresa sai do escopo, do CADASTRO desta
+    # instalação ou da LICENÇA, e a tela diz DE ONDE veio; sem nenhuma das três, diz o MOTIVO da leitura
+    # que falhou — nunca "não medida" por efeito de 401.
+    _empresa = _txt(escopo.get("empresa_nome")) or _txt(lic.get("cliente_nome"))
+    _empresa_onde = ("cadastro" if _txt(escopo.get("empresa_nome"))
+                     else ("licença" if _txt(lic.get("cliente_nome")) else ""))
+    _empresa_falta = "" if _empresa else (_txt(_fr.get("_erro"))
+                                          or "nem no cadastro desta instalação nem na licença")
     identidade = {
         "papel": "terra",
-        "empresa": _txt(escopo.get("empresa_nome")),
+        "empresa": _empresa,
+        "empresa_onde": _empresa_onde,
+        "empresa_falta": _empresa_falta,
         "embarcacao": _txt(escopo.get("embarcacao_nome")) or _txt(lic.get("embarcacao_nome")),
         "embarcacao_id": emb,
         "chave_ultimos4": _txt(lic.get("chave_ultimos4")) or (_txt(lic.get("chave"))[-4:]),
@@ -362,7 +391,9 @@ function desenha(d){
   S('pilula_txt').textContent = (TEXTO_BORDO[b.estado] || 'BORDO INDEFINIDO') + quando;
   // ---- 1 identidade
   S('identidade').innerHTML =
-    linha('Empresa', esc(id.empresa || 'não medida')) +
+    linha('Empresa', (id.empresa
+      ? esc(id.empresa) + (id.empresa_onde ? ' <span style="color:var(--texto2)">('+esc(id.empresa_onde)+')</span>' : '')
+      : 'não medida' + (id.empresa_falta ? ' <span style="color:var(--texto2)">('+esc(id.empresa_falta)+')</span>' : ''))) +
     linha('Embarcação', '<b>'+esc(id.embarcacao || 'não medida')+'</b>') +
     linha('Chave da embarcação', '<span class="mono">···· '+esc(id.chave_ultimos4||'????')+'</span> '+
       '<a href="/licenca" style="color:var(--marca)">trocar chave</a>') +
@@ -377,7 +408,7 @@ function desenha(d){
     linha('Estado', b.estado==='conectado' ? selo('reportando agora','s-ok')
         : (b.estado==='sem_sinal' ? selo('sem sinal desde '+esc(b.ultimo_sinal_texto||'—'),'s-ruim') : selo('nunca reportou','s-ruim'))) +
     linha('Equipamento', esc(b.equipamento||'não identificado')) +
-    linha('Último sinal de vida', (b.ultimo_sinal_texto ? esc(b.ultimo_sinal_texto)+' <span style="color:var(--texto2)">('+esc(b.ha_quanto)+')</span>' : 'nenhum sinal recebido')) +
+    linha('Último sinal de vida', (b.ultimo_sinal_texto ? esc(b.ultimo_sinal_texto)+' <span style="color:var(--texto2)">('+esc(b.ha_quanto)+')</span>' : 'nenhum sinal recebido'+(b.causa ? ' <span style="color:var(--texto2)">— '+esc(b.causa)+'</span>' : ''))) +
     linha('Versão do app do bordo', esc(b.versao_app||'não medida'));
   // ---- 2b EQUIPAMENTOS DO BORDO (D12/RN-28): uma embarcacao pode ter mais de um
   const eb = b.equipamentos||[], rb = b.resumo||{};

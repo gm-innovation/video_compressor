@@ -241,7 +241,14 @@ def ler_flag(base: str, token: str, emb: str):
     Devolve `None` quando o lado terra ainda nao tem a rota (`/api/estado-desejado`) — nesse caso o
     agente cai na pergunta antiga das ordens, para nao parar em pe' com um lado terra mais velho.
     """
-    s, j = _http("GET", f"{base}/api/estado-desejado?embarcacao_id={emb}", token=token, timeout=30)
+    try:
+        s, j = _http("GET", f"{base}/api/estado-desejado?embarcacao_id={emb}", token=token, timeout=30)
+    except Exception as e:  # noqa: BLE001
+        # D14/RN-30(b) (dono, 23/12/2026): CONEXAO RECUSADA nao pode derrubar a rodada inteira — era
+        # este o `WinError 10061` medido que impedia a SAUDE (que vem depois) de nascer. O que falhou
+        # fica nomeado no log, com o endereco tentado.
+        _log(f"aviso: nao alcancei o lado terra em {base} ({type(e).__name__}: {e})")
+        return None
     if s == 404 or (s == 422 and "rota" in str(j.get("erro") or "").lower()):
         return None
     if s != 200:
@@ -1059,6 +1066,27 @@ def marcar_vivo() -> None:
         pass
 
 
+def caminho_da_entrega() -> Path:
+    """Onde o bordo grava o RESULTADO da ultima entrega da saude (D14/RN-30(c))."""
+    trocado = (os.environ.get("LECSOR_ENTREGA_SAUDE_ESTADO") or "").strip()
+    return Path(trocado) if trocado else (LOG_DIR.parent / "entrega-saude.json")
+
+
+def _registrar_entrega(ok: bool, status: int, motivo: str, base: str) -> None:
+    """Grava o resultado da entrega — e' o que a tela do bordo desenha no card de conexao.
+
+    D14/RN-30(c) (dono, 23/12/2026): o card "Bordo -> terra (retrato)" ficava VERDE so' porque o token
+    existia, com a entrega nunca tendo saido. Falhar aqui NUNCA derruba a captura.
+    """
+    try:
+        caminho_da_entrega().parent.mkdir(parents=True, exist_ok=True)
+        caminho_da_entrega().write_text(json.dumps({
+            "em": time.strftime("%Y-%m-%dT%H:%M:%S"), "ok": bool(ok), "status": int(status),
+            "motivo": str(motivo or ""), "base": str(base or "")}, ensure_ascii=False), encoding="utf-8")
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def retrato_de_saude() -> dict:
     """O retrato montado NO BORDO. Sem segredo nenhum; import tardio para o agente nao pesar no boot."""
     try:
@@ -1128,10 +1156,13 @@ def enviar_saude(base: str, token: str, emb: str, curar: bool = True) -> dict:
     try:
         s, r = entregar_saude(base, token, emb, retrato)
         if s == 200:
+            _registrar_entrega(True, s, "", base)
             return r if isinstance(r, dict) else {}
         _log(f"aviso: o lado terra recusou a saude do bordo ({s} {r.get('erro')})")
+        _registrar_entrega(False, s, str((r or {}).get("erro") or ""), base)
     except Exception as e:  # noqa: BLE001
         _log(f"aviso: nao consegui enviar a saude do bordo em {base} ({type(e).__name__}: {e})")
+        _registrar_entrega(False, 0, f"{type(e).__name__}: {e}", base)
     if not curar:
         return {}
     curado = curar_o_endereco_do_terra(base, "entrega da saude do bordo recusada")
@@ -1141,12 +1172,15 @@ def enviar_saude(base: str, token: str, emb: str, curar: bool = True) -> dict:
         s, r = entregar_saude(curado, token, emb, retrato)
         if s == 200:
             _log(f"entreguei a saude do bordo no endereco CURADO {curado} (o antigo era {base})")
+            _registrar_entrega(True, s, "", curado)
             return r if isinstance(r, dict) else {}
         _log(f"aviso: o lado terra recusou a saude do bordo no endereco curado ({s} {r.get('erro')})")
+        _registrar_entrega(False, s, str((r or {}).get("erro") or ""), curado)
         return r if isinstance(r, dict) else {}
     except Exception as e:  # noqa: BLE001
         _log(f"aviso: tambem nao consegui entregar no endereco curado {curado} "
              f"({type(e).__name__}: {e})")
+        _registrar_entrega(False, 0, f"{type(e).__name__}: {e}", curado)
         return {}
 
 
@@ -1183,6 +1217,12 @@ def uma_rodada(base: str, local: str, token: str, emb: str, espera: float) -> in
     # proibe nao sai no ar nem por um instante.
     if time.time() - ULTIMA_LICENCA >= intervalo_da_licenca():
         conferir_licenca(local)
+    # D14/RN-30(a) (dono, 23/12/2026 — "a entrega de saude nunca nasce no bordo"): a SAUDE e' entregue
+    # ANTES e INDEPENDENTE da conversa da flag/ordens. Antes ela so' saia dentro do ramo `flag is not
+    # None` (ou depois de o `/api/ordens` responder 200): com o lado terra mudo a medida nao nascia.
+    if time.time() - ULTIMA_SAUDE >= intervalo_da_saude():
+        enviar_saude(base, token, emb)
+        base = base_do_lado_terra() or base   # a entrega pode ter curado o endereco: a rodada segue nele
     # A FLAG VEM PRIMEIRO (dono, 19/11/2026): o computador de captura nao recebe conexao nenhuma — ele
     # olha para terra. A fila de ordens continua sendo atendida quando existir (lado terra mais velho).
     flag = ler_flag(base, token, emb)
@@ -1199,9 +1239,6 @@ def uma_rodada(base: str, local: str, token: str, emb: str, espera: float) -> in
         publicar_catalogo(base, token, emb)
         if time.time() - ULTIMA_CONFIG >= intervalo_da_config():
             aplicar_config(ler_config(base, token, emb), local, base, token, emb)
-        if time.time() - ULTIMA_SAUDE >= intervalo_da_saude():
-            enviar_saude(base, token, emb)
-            base = base_do_lado_terra() or base   # a entrega pode ter curado o endereco: a rodada segue nele
         vigiar_teto(local)
         time.sleep(intervalo_da_flag())   # olhar de novo em instantes, sem martelar o lado terra
         return 0
@@ -1211,9 +1248,6 @@ def uma_rodada(base: str, local: str, token: str, emb: str, espera: float) -> in
         _log(f"aviso: o lado terra recusou a pergunta das ordens ({s} {j.get('erro')})")
         return 0
     ordens = j.get("ordens") or []
-    if time.time() - ULTIMA_SAUDE >= intervalo_da_saude():
-        enviar_saude(base, token, emb)
-        base = base_do_lado_terra() or base       # idem: se curou, a rodada ja' segue no endereco curado
     if ordens:
         _log(f"recebi {len(ordens)} ordem(ns) do lado terra")
     for ordem in ordens:

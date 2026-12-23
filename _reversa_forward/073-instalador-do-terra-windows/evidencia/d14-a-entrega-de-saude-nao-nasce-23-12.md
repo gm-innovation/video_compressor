@@ -36,6 +36,28 @@ e `bordo/index.html:376-380` (`segundos(desde)`) calcula `Date.now()/1000 - desd
 Com idade ≈ 0 s o número exibido vira aproximadamente o próprio epoch: **1798054491 s** = epoch de 23/12/2026 — é
 exatamente o valor da foto (a idade foi ~0,0 s, então `now - 0`). Uso do valor: `bordo/index.html:926`.
 
+## 3.1 PROVA (fechada na árvore — `tests/test-088-d14-a-saude-nasce-sai-e-a-tela-conta.py`)
+
+A/B rodado de verdade: **vermelho na base `646674d` (21 falhas)** e **verde na árvore** (tudo passou),
+sem quebra em `test-085` (D10) e `test-086` (D12).
+
+| o que a prova mede | base | árvore |
+|---|---|---|
+| a saúde é ENTREGUE com o lado terra recusando flag e ordens (servidor falso: flag 500, ordens 500, saúde 200) | entrega 0 | entrega 1, com CPU/memória/disco medidos |
+| o ponto fica no anel local do bordo | sem ponto | 1 ponto |
+| o resultado da entrega é gravado (`ok` + hora) | `{}` | `{'ok': True, 'status': 200, 'em': …}` |
+| `/api/bordo` traz `estado`/`resumo` da saúde medida | `None` | `problema`/`medido: True` (8 sinais) |
+| `/api/bordo` traz o resultado da ENTREGA no card de conexão | `{}` | `medido: True, ok: True` |
+| carimbo do agente em IDADE (s) e a tela usando `idadeTexto` | `None` / `segundos(…)` | `12,6 s` / `idadeTexto(ag.em_idade_s …)` |
+| TERRA migrado (banco sem `uid`/`equipamentos`, migrado no boot) recebe a entrega | `[422]` | `[200]` |
+| front do terra: BORDO CONECTADO com último sinal | `sem_sinal` / `''` | `conectado` / `23/12 16:53` |
+| D13-F2 empresa (cadastro desta instalação ou licença) + de onde veio | `''` / nada | `Empresa` / `licença` |
+| D13-F3 anel de saúde no papel terra (disco medido) | 0 ponto | 1 ponto (`hd do radar`, 83,1 %) |
+| D13-F4 carimbo no fuso da máquina (diretório grava `19:53+00:00`) | UTC `19:53` | local `16:53` |
+| D13-F5 a tela nomeia a causa sem entrega | `''` | "nenhuma entrega chegou para a embarcação '…'" |
+
+Também medido: o boot **migra** o banco envelhecido (a coluna `uid` e a tabela `equipamentos` voltam).
+
 ## 4. Correção (escopo D14, Reversa — ver `plano-entrega-da-saude-do-bordo.md`)
 
 F1 (P0) a entrega nasce sem depender de flag/ordens + conexão recusada não derruba a rodada · F2 (P0) `/api/bordo`

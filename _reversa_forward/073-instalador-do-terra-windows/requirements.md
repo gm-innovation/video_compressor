@@ -351,3 +351,8 @@ idade (`api.py:9625`) e a pagina subtrai como epoch (`bordo/index.html:376-380`)
 - **C44** — o card de conexao do retrato mede a ENTREGA (hora da ultima entrega aceita, ou ultima recusa com motivo).
 - **C45** — prova vermelha de instalacao MIGRADA sem medidas e verde com medida gerada, entregue ao lado terra e o
   front do terra em **BORDO CONECTADO com ultimo sinal**; aceite so' com entrega real chegando ao Servidor 2.
+
+**Estado D13/D14 (23/12/2026)**: C36–C45 implementados e provados na arvore por
+`tests/test-088-d14-a-saude-nasce-sai-e-a-tela-conta.py` — **vermelho na base `646674d` (21 falhas)**, verde depois;
+`test-085`/`test-086` sem quebra. Falta o **aceite na tela do Servidor 2** (entrega real): a instalacao estava fora
+do ar (`10.10.100.63:8765` -> `http 000`) no momento da prova.

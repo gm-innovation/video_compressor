@@ -733,6 +733,25 @@ def curar_o_bordo_no_boot() -> None:
         print(f"[api] aviso: cura do endereco do bordo no boot ({type(e).__name__}: {e})", flush=True)
 
 
+def _anel_da_saude_do_terra_em_loop() -> None:
+    """D13/RN-29(c) (dono, 23/12/2026 — "disco não medido"): o ANEL local da saúde só era escrito pelo
+    AGENTE DO BORDO; numa instalação com papel TERRA ele ficava vazio e a própria tela do terra dizia
+    "não medido" / "sem série" (o `/api/bordo/serie` respondia "o anel local desta maquina ainda nao tem
+    ponto nenhum de saude"). Aqui a instalação do terra mede a si mesma — a MESMA função do bordo — e
+    guarda o ponto no mesmo anel. Falhar aqui não derruba nada.
+    """
+    while True:
+        try:
+            import saude_do_bordo
+            r = saude_do_bordo.retrato()
+            if not (r.get("nao_medido") or {}).get("retrato"):
+                saude_do_bordo.registrar_historico(r)
+        except Exception as e:  # noqa: BLE001
+            print(f"[api] aviso: nao guardei o ponto da saude desta instalacao ({type(e).__name__}: {e})",
+                  flush=True)
+        time.sleep(60.0)
+
+
 def retomar_o_terra_no_boot() -> None:
     """073 D8 — a instalacao do TERRA JA' ATIVADA se cura no boot (RN-20/RN-21/RN-22).
 
@@ -9548,6 +9567,12 @@ class Handler(SimpleHTTPRequestHandler):
         """
         import http.client
         daqui = f"http://127.0.0.1:{self.server.server_port}"
+        # D13/RN-29(b) (dono, 23/12/2026 — "Empresa não medida" na tela do Servidor 2): o ESCOPO desta
+        # instalação (a empresa) era lido SÓ no lado terra e a prova local (`X-LECSOR-Terra-Local`) só
+        # ia quando quem pedia era loopback — o navegador do dono bate no IP da máquina, o diretório
+        # responde 401 e a empresa ficava vazia enquanto o nome da embarcação (que tem fallback local)
+        # aparecia. Agora o escopo é lido ONDE O DADO EXISTE: nesta instalação primeiro, no lado terra
+        # depois — e a prova vai sempre (é a licença desta máquina, lida no servidor, para a tela dela).
         propria = any(rota == r or rota.startswith(r + "?") or rota.startswith(r + "/")
                       for r in ("/api/licenca", "/api/saude", "/api/sistema", "/api/bordo/serie",
                                 # O RETRATO DO BORDO e' medido AQUI: quem RECEBE a entrega do bordo e'
@@ -9556,36 +9581,59 @@ class Handler(SimpleHTTPRequestHandler):
                                 # terra e' so' o diretorio (a VPS), daria nada: a tela ficava em "BORDO
                                 # NUNCA VISTO" com o bordo entregando (073 D8, medido em 22/12/2026).
                                 "/api/saude-do-bordo"))
-        base = daqui if propria else (self._base_do_lado_terra() or daqui)
-        alvo = urlparse(base)
-        if not alvo.hostname:
-            return {}
-        cab = {"Host": alvo.netloc, "X-LECSOR-Ponte": socket.gethostname(), "Accept": "application/json",
-               "Accept-Encoding": "identity"}
-        if self._local():
-            try:
-                chave = str((licenca_modulo.ler() or {}).get("chave") or "").strip()
-                if chave:
-                    cab["X-LECSOR-Terra-Local"] = chave
-            except Exception:  # noqa: BLE001
-                pass
-        cn = None
-        try:
-            cn = http.client.HTTPConnection(alvo.hostname, alvo.port or 80, timeout=20)
-            cn.request("GET", rota, headers=cab)
-            r = cn.getresponse()
-            texto = r.read()
-            if r.status != 200:
-                return {}
-            return json.loads(texto or b"{}")
-        except Exception:  # noqa: BLE001
-            return {}
-        finally:
-            if cn is not None:
+        eh_escopo = rota.startswith("/api/frota-resumo")
+        base = daqui if (propria or eh_escopo) else (self._base_do_lado_terra() or daqui)
+
+        def _uma(qual: str, com_prova: bool) -> tuple[dict, str]:
+            """Uma leitura HTTP. Devolve (dados, motivo da falha) — o motivo NUNCA se perde."""
+            alvo = urlparse(qual)
+            if not alvo.hostname:
+                return {}, "endereço sem host"
+            cab = {"Host": alvo.netloc, "X-LECSOR-Ponte": socket.gethostname(),
+                   "Accept": "application/json", "Accept-Encoding": "identity"}
+            if com_prova:
                 try:
-                    cn.close()
+                    chave = str((licenca_modulo.ler() or {}).get("chave") or "").strip()
+                    if chave:
+                        cab["X-LECSOR-Terra-Local"] = chave
                 except Exception:  # noqa: BLE001
                     pass
+            cn = None
+            try:
+                cn = http.client.HTTPConnection(alvo.hostname, alvo.port or 80, timeout=20)
+                cn.request("GET", rota, headers=cab)
+                r = cn.getresponse()
+                texto = r.read()
+                if r.status != 200:
+                    return {}, f"HTTP {r.status}"
+                return json.loads(texto or b"{}"), ""
+            except Exception as e:  # noqa: BLE001
+                return {}, f"{type(e).__name__}"
+            finally:
+                if cn is not None:
+                    try:
+                        cn.close()
+                    except Exception:  # noqa: BLE001
+                        pass
+
+        dados, erro = _uma(base, self._local())
+        if eh_escopo:
+            if dados:
+                dados = dict(dados)
+                dados["_de"] = "esta instalação"
+                return dados
+            outro = self._base_do_lado_terra() or ""
+            if outro and urlparse(outro).hostname != urlparse(base).hostname:
+                do_terra, erro_terra = _uma(outro, True)
+                if do_terra:
+                    do_terra = dict(do_terra)
+                    do_terra["_de"] = "lado terra"
+                    return do_terra
+                erro = erro_terra or erro
+        if not dados and erro:
+            # o front NOMEIA a falha (RN-29(b)): nunca "não medido" por efeito de 401.
+            return {"_erro": erro, "_rota": rota}
+        return dados
 
     @staticmethod
     def _ler_json_do_bordo(caminho: Path):
@@ -9613,16 +9661,22 @@ class Handler(SimpleHTTPRequestHandler):
         em = str((d or {}).get("em") or "")
         rodadas = (d or {}).get("rodadas")
         if not em:
-            return {"no_ar": False, "em": "", "em_em_segundos": None, "rodadas": None,
+            return {"no_ar": False, "em": "", "em_em_segundos": None, "em_idade_s": None,
+                    "rodadas": None,
                     "motivo": "o agente de ordens ainda não deu sinal nesta máquina"}
         try:
             quando = dt.datetime.strptime(em, "%Y-%m-%dT%H:%M:%S")
-            idade = (dt.datetime.now() - quando).total_seconds()
+            idade = max(0.0, (dt.datetime.now() - quando).total_seconds())
         except Exception:  # noqa: BLE001
-            return {"no_ar": False, "em": em, "em_em_segundos": None, "rodadas": rodadas,
+            return {"no_ar": False, "em": em, "em_em_segundos": None, "em_idade_s": None,
+                    "rodadas": rodadas,
                     "motivo": "não consegui ler a hora do último sinal do agente"}
         no_ar = idade <= 180.0
-        return {"no_ar": no_ar, "em": em, "em_em_segundos": round(idade, 1), "rodadas": rodadas,
+        # D14/RN-30(d) (dono, 23/12/2026 — "último sinal há 1798054491 s"): `em_em_segundos` é a IDADE
+        # do último sinal, NUNCA um epoch; o nome explícito (`em_idade_s`) entra junto para a unidade
+        # ficar dita no nome. Relógio adiantado vira 0 — idade negativa não existe.
+        return {"no_ar": no_ar, "em": em, "em_em_segundos": round(idade, 1),
+                "em_idade_s": round(idade, 1), "rodadas": rodadas,
                 "motivo": "" if no_ar else f"o agente não dá sinal há {int(idade)} s"}
 
     @staticmethod
@@ -9879,6 +9933,27 @@ class Handler(SimpleHTTPRequestHandler):
                        else (ag.get("motivo") or "sem sinal ainda"))},
         ]
 
+    def _entrega_da_saude_do_bordo(self) -> dict:
+        """O RESULTADO da última entrega da saúde gravado pelo agente (D14/RN-30(c)).
+
+        Lê o mesmo arquivo que o agente escreve (`ordens/entrega-saude.json`). Sem arquivo a resposta é
+        `medido: false` — a tela diz "nenhuma entrega medida ainda", nunca um verde de enfeite.
+        """
+        d = self._ler_json_do_bordo(self._caminho_do_estado_do_agente("entrega-saude.json",
+                                                                      "LECSOR_ENTREGA_SAUDE_ESTADO"))
+        em = str((d or {}).get("em") or "")
+        idade = None
+        if em:
+            try:
+                idade = max(0.0, (dt.datetime.now()
+                                  - dt.datetime.strptime(em, "%Y-%m-%dT%H:%M:%S")).total_seconds())
+            except Exception:  # noqa: BLE001
+                idade = None
+        return {"medido": bool(em), "ok": bool((d or {}).get("ok")), "em": em,
+                "idade_segundos": round(idade, 1) if idade is not None else None,
+                "status": (d or {}).get("status"), "motivo": str((d or {}).get("motivo") or ""),
+                "base": str((d or {}).get("base") or "")}
+
     def _resumo_do_bordo(self) -> dict:
         lic = licenca_modulo.resumo()
         token = bool((os.environ.get("LECSOR_TOKEN_INGESTAO") or "").strip())
@@ -9893,6 +9968,23 @@ class Handler(SimpleHTTPRequestHandler):
             saude = dict(saude_do_bordo.retrato() or {})
         except Exception as e:  # noqa: BLE001
             saude = {"nao_medido": {"retrato": f"{type(e).__name__}: {e}"}}
+        # D14/RN-30(c) (dono, 23/12/2026 — "Sem medidas de saúde ainda" com a máquina medida): a tela do
+        # bordo lê `estado`/`resumo.estado` e o retrato não tem nenhum dos dois — a medida nascia e era
+        # DESCARTADA. Entra a MESMA classificação do lado terra (`classificar_saude`), sobre a medida
+        # desta própria máquina (idade 0 s).
+        try:
+            if (saude.get("nao_medido") or {}).get("retrato"):
+                saude["estado"], saude["sinais"] = "problema", []
+                saude["resumo"] = {"estado": "problema", "pior": "problema", "medido": False,
+                                   "motivo": str((saude.get("nao_medido") or {}).get("retrato") or "")}
+            else:
+                _cl = classificar_saude(saude, 0.0)
+                saude["estado"] = str(_cl.get("estado") or "")
+                saude["sinais"] = list(_cl.get("sinais") or [])
+                saude["resumo"] = {"estado": saude["estado"], "pior": str(_cl.get("pior") or ""),
+                                   "medido": True, "sinais": len(saude["sinais"])}
+        except Exception as e:  # noqa: BLE001
+            saude["resumo"] = {"estado": "", "medido": False, "motivo": f"{type(e).__name__}: {e}"}
         lic_publica = {k: lic.get(k) for k in ("tem", "ativada", "embarcacao_id", "embarcacao_nome",
                                                "cliente_id", "cliente_nome", "validade_tipo",
                                                "validade_em", "estado", "texto", "motivo",
@@ -9913,6 +10005,9 @@ class Handler(SimpleHTTPRequestHandler):
             "publicadas": list(varredura.get("publicadas") or []),
             "no_ar": self._no_ar_do_bordo(),
             "saude": saude,
+            # D14/RN-30(c): o card de conexão do bordo mede a ENTREGA (última aceita / última recusa)
+            # — nunca o simples fato de o token existir.
+            "entrega_saude": self._entrega_da_saude_do_bordo(),
             # O CONSUMO DE INTERNET DO MES (dono, 11/12/2026: "quanto esta consumindo de internet no
             # mes"): o livro-diario do `ground/consumo_de_rede.py`, alimentado na MESMA rodada da saude.
             "internet": self._internet_do_bordo(),
@@ -10446,6 +10541,10 @@ def principal() -> int:
     # fantasma") e SO' ENTAO anuncia, medindo a escuta antes. Em segundo plano: nada disso pode
     # atrasar a tela, e sem isto uma maquina ativada noutra versao ficava "faltando token" para sempre.
     threading.Thread(target=retomar_o_terra_no_boot, daemon=True).start()
+    # 073 D13/RN-29(c): no papel TERRA ninguém escrevia o anel da saúde (o disco saía "não medido" e a
+    # série, "sem série"). A própria instalação passa a medir a si mesma; o bordo já tem o agente.
+    if (os.environ.get("LECSOR_PAPEL") or "").strip().lower() != "bordo":
+        threading.Thread(target=_anel_da_saude_do_terra_em_loop, daemon=True).start()
     # 073 D9 (23/12/2026): o outro lado da entrega. A instalacao do BORDO JA' ATIVADA cujo endereco
     # guardado nao tem escuta (o cache velho preso numa porta onde ninguem atende — medido no notebook do
     # dono: `8085` fantasma com o terra em `8765`) pergunta de NOVO ao diretorio e regrava o endereco.

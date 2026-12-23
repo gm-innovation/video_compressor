@@ -373,7 +373,7 @@ regressão de 073 sem quebra; **aceite na tela do Servidor 2**; release só depo
 
 ---
 
-## §D14. A entrega de saúde não nasce no bordo — aberto
+## §D14. A entrega de saúde não nasce no bordo — implementado (F1–F5) e provado (23/12/2026)
 
 **Medição (2026-12-23, bordo real)**: tela OPERANDO · "Sem medidas de saúde ainda" · "agente de ordens no ar ·
 último sinal há **1798054491** s" · token presente · card "Bordo → terra (retrato)" verde.
@@ -390,4 +390,13 @@ descarta a medida porque lê `estado`/`resumo.estado` de um payload que manda `r
 
 **Critério de pronto**: `test-088` vermelho e verde no mesmo arquivo; `test-085/086/087` sem quebra; F2–F5 da D13
 seguem; **aceite só com entrega real chegando ao Servidor 2**; release só depois e **sem deploy na VPS**.
+
+**Estado (23/12/2026)**: F1–F5 implementadas com F2–F5 da D13. Prova
+`tests/test-088-d14-a-saude-nasce-sai-e-a-tela-conta.py`: **vermelho na base `646674d` (21 falhas)** e **verde na
+árvore**; `test-085` (D10) e `test-086` (D12) seguem verdes. Onde mudou: `ground/agente_de_ordens.py` (saúde antes e
+independente da flag; `ler_flag` tolera conexão recusada; `ordens/entrega-saude.json`), `ground/api.py`
+(`estado`/`resumo` no `/api/bordo`, `entrega_saude`, `em_idade_s`, escopo lido nesta instalação primeiro com a prova
+local e motivo nomeado, anel de saúde no papel terra), `ground/front_do_terra.py` (empresa com origem/motivo, causa
+medida, `_quando` no fuso local) e `bordo/index.html` (`idadeTexto`, card de conexão medindo a entrega).
+**Falta o aceite**: entrega real chegando ao Servidor 2 (a instalação está fora do ar — `:8765` → `http 000`).
 

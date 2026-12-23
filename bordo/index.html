@@ -373,10 +373,16 @@ function hora(iso) {
                                      second: '2-digit' });
 }
 
-function segundos(desde) {
-  if (!desde) return null;
-  const s = Math.max(0, Math.round(Date.now() / 1000 - Number(desde)));
-  return s;
+/* D14/RN-30(d) (dono, 23/12/2026 — "último sinal há 1798054491 s"): este valor é IDADE em SEGUNDOS,
+   NUNCA um epoch. A versão anterior subtraía de `Date.now()/1000` como se fosse epoch e escrevia o
+   próprio epoch na tela. Sem unidade, sem número: devolve null. */
+function idadeTexto(segundos) {
+  if (segundos === null || segundos === undefined || isNaN(Number(segundos))) return null;
+  const s = Math.max(0, Math.round(Number(segundos)));
+  if (s < 60) return s + ' s';
+  if (s < 3600) return Math.round(s / 60) + ' min';
+  if (s < 86400) return Math.round(s / 3600) + ' h';
+  return Math.round(s / 86400) + ' d';
 }
 
 function numero(v, casas, sufixo) {
@@ -463,10 +469,12 @@ async function carregar() {
   // ----- agente de ordens ----------------------------------------------------------------------
   const ag = d.agente || {};
   selo($('selo-agente'), ag.no_ar ? 'no ar' : 'sem sinal', ag.no_ar ? 'ok' : 'ruim');
-  const seg = segundos(ag.em_em_segundos);
+  /* D14/RN-30(d): a ficha do agente escrevia 'há 1798054491 s' porque tratava a IDADE como epoch.
+     `idadeTexto` já diz a unidade (s/min/h/d). */
+  const seg = idadeTexto(ag.em_idade_s ?? ag.em_em_segundos);
   ficha($('ficha-agente'), [
     ['Estado', ag.no_ar ? 'no ar (obedece o que o cliente pedir)' : 'sem sinal nesta máquina'],
-    ['Último sinal', ag.em ? (hora(ag.em) + (seg === null ? '' : '  (há ' + seg + ' s)')) : '—'],
+    ['Último sinal', ag.em ? (hora(ag.em) + (seg === null ? '' : '  (há ' + seg + ')')) : '—'],
     ['Rodadas', ag.rodadas === null || ag.rodadas === undefined ? '—' : String(ag.rodadas)],
     ['Motivo', ag.motivo || '—'],
   ]);
@@ -896,7 +904,8 @@ function pintarDashboardDoBordo(d) {
   const h2 = document.createElement('h2');
   h2.textContent = estado === 'ok' ? 'Máquina saudável'
     : (estado === 'problema' ? 'Máquina com problema'
-      : (estado === 'alerta' ? 'Máquina em atenção' : 'Sem medidas de saúde ainda'));
+      : ((estado === 'atencao' || estado === 'alerta') ? 'Máquina em atenção'
+        : ((s.resumo && s.resumo.medido === false) ? 'Sem medidas de saúde ainda' : 'Estado não medido')));
   const q = document.createElement('p'); q.className = 'quando';
   q.textContent = (lic.embarcacao_nome || lic.embarcacao_id || 'máquina sem licença') +
     ' · agente de ordens ' + (ag.no_ar ? 'no ar' : 'sem sinal') +
@@ -916,14 +925,25 @@ function pintarDashboardDoBordo(d) {
   const de = document.createElement('span'); de.className = 'de'; de.textContent = 'o terra nunca abre conexão para cá';
   h3.appendChild(de); cardConc.appendChild(h3);
   const caixa = document.createElement('div'); caixa.className = 'dash-diag';
-  caixa.appendChild(conexaoDoBordo('Bordo → terra (retrato)', tok.presente ? 'ok' : 'problema',
-    terra.texto || (tok.presente ? 'enviando o cadastro desta máquina' : 'falta o token de ingestão no pacote')));
+  /* D14/RN-30(c) (dono, 23/12/2026): este card era VERDE só porque o token existia — com a entrega
+     nunca tendo saído. Agora ele mede a ENTREGA: hora da última aceita, ou a última recusa com o motivo. */
+  const ent = d.entrega_saude || {};
+  const entIdade = idadeTexto(ent.idade_segundos);
+  caixa.appendChild(conexaoDoBordo('Bordo → terra (retrato)',
+    !tok.presente ? 'problema' : (ent.medido ? (ent.ok ? 'ok' : 'problema') : 'atencao'),
+    !tok.presente ? (terra.texto || 'falta o token de ingestão no pacote')
+      : (ent.medido
+          ? (ent.ok ? ('última entrega aceita' + (entIdade ? ' há ' + entIdade : '')
+                      + (ent.status ? ' (HTTP ' + ent.status + ')' : ''))
+                    : ('entrega recusada' + (ent.status ? ' (HTTP ' + ent.status + ')' : '')
+                      + (ent.motivo ? ': ' + ent.motivo : '')))
+          : 'nenhuma entrega medida ainda')));
   caixa.appendChild(conexaoDoBordo('Bordo → terra (vídeo)', transmite ? 'ok' : 'atencao',
     transmite ? (transmite + ' fluxo(s) subindo agora') : 'nada no ar: só sobe o que o cliente ou o admin pedir'));
   caixa.appendChild(conexaoDoBordo('Terra → bordo', 'ok',
     'sem porta aberta nesta máquina: eu pergunto as ordens, ninguém entra'));
   caixa.appendChild(conexaoDoBordo('Agente de ordens', ag.no_ar ? 'ok' : 'problema',
-    ag.no_ar ? ('no ar' + (ag.em ? ' · último sinal há ' + (segundos(ag.em_em_segundos) ?? '?') + ' s' : ''))
+    ag.no_ar ? ('no ar' + (ag.em ? ' · último sinal há ' + (idadeTexto(ag.em_idade_s ?? ag.em_em_segundos) ?? '?') : ''))
              : ('sem sinal nesta máquina' + (ag.motivo ? ' — ' + ag.motivo : ''))));
   /* O APP ABRE JUNTO COM O WINDOWS? (dono, 26/11/2026: "o app precisa sempre ligar automaticamente junto
      com o computador"). Quem mede é o próprio app (registro do Windows) e ele passa por ambiente para o
