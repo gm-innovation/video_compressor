@@ -96,3 +96,36 @@ Nota de bancada: a primeira tentativa usou `/D=<caminho>` por MSYS e o NSIS grav
 barras comidas (`C:UsersEngenharia…LECSOR-Terra-0861`), que passou a ser lembrado em
 `HKCU\Software\e4bfcd8d-1993-5299-a5d9-301e19f9fcc2\InstallLocation`; os dois ramos de registro foram
 removidos e a instalação limpa foi refeita sem `/D`, no destino padrão. Nada disso é defeito do produto.
+
+## Release 0.86.1 publicada e deploy na VPS (23/12/2026, autorizado pelo dono: "prossiga com release e deploy")
+
+Ordem cumprida: código → provas verdes → **commit no `main`** (`63b4bab`, `548d8c2`, `e886052`, `d1271aa`)
+→ build dos 4 pacotes (`RC_MAIN=0`, `RC_TERRA_LINUX=0`, `RC_TERRA_WIN=0`) → verificação DENTRO do pacote
+(`verif-pacote-0861.py`: `PACOTE_OK`) → **release** → **deploy**.
+
+**Release v0.86.1 (id `494645539`, não é rascunho) — 4 assets, conferidos NA FONTE (API do GitHub):**
+
+| asset | tamanho | envio |
+|---|---|---|
+| `LECSOR-0.86.1-x64.exe` | 172,1 MB | 201 em 145 s |
+| `LECSOR-Terra-0.86.1-x64.exe` | 172,1 MB | 201 em 146 s |
+| `lecsor-terra-0.86.1-linux-amd64.tar.gz` | 182,4 MB | 201 em 166 s |
+| `lecsor-terra-0.86.1-windows.zip` | 138,7 MB | 201 em 80 s |
+
+**Deploy na VPS `187.127.60.250`** (`deploy-0861.sh`, `tar VERSION ground/*.py` = 36 `.py`):
+backup `/opt/pipeline/backup.antes-0861` → cópia para `/opt/pipeline/app` → `py_compile` OK →
+`pipeline-api` **active** → `/admin` `/app` `/api/saude` = **200** → `POST /api/diretorio/token` = **403**
+(era 404) → **`VERSION no ar: 0.86.1`**.
+
+Prova de que o código NO AR é o corrigido (md5 **igual** ao repositório, medido por SSH):
+
+```
+9139d82d82aa8ee09d1450f81cb07d1e  /opt/pipeline/app/ground/api.py
+33ff00fde5c51f8d30ee5c6c7506d5e2  /opt/pipeline/app/ground/repasse.py
+06cb7db592b5da5bfbe454f9930c7157  /opt/pipeline/app/ground/licenca.py
+```
+marcas vivas no arquivo servido: `retomar_o_terra_no_boot` ×3, `endereco_do_diretorio` ×4,
+`"endereco": endereco_anunciavel()` ×1, `LECSOR_PAPEL` ×2 em `repasse.py`.
+
+Nota de bancada: o `deploy-0861.sh` chegou com CRLF e o `bash` da VPS recusou (`syntax error near
+unexpected token`) — corrigido com `sed -i 's/\r$//'`; o script local foi ajustado depois.
