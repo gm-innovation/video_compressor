@@ -103,3 +103,41 @@ a pasta de acervo do usuário (`%LOCALAPPDATA%\LECSOR`) foi esvaziada ANTES, par
   publicado: **o vermelho está medido na máquina, não simulado**.
 
 O verde (a 0.90.0 corrigida por cima, com blocos presentes) entra abaixo quando o build estiver feito.
+
+## 28/12/2026 — PROVA VERDE real (0.90.0) e a armadilha que ela pegou
+
+Instalador `desktop/dist/LECSOR-0.90.0-x64.exe` (16:19, sha256 `45804e216066bde1a7e5cd004064c8bebbcf76387154026469ac489554c8e645`) rodado **POR CIMA** de uma
+instalacao com acervo, com o alvo/cena do `prova/prova-instalacao-por-cima.py`:
+
+| medicao | antes | depois |
+|---|---|---|
+| blocos em `<app>\resources\servidor\ground\hd` | 6 arquivos / 47.185.921 bytes | pasta do app ZERADA (o instalador substituiu, como sempre) |
+| blocos em `%LOCALAPPDATA%\LECSOR\hd` | (nao existia) | **6 arquivos / 47.185.921 bytes** (`indice.json`, 2 da cam1, 2 do radar, + o `.mp4` de 13 MB) |
+| marcador `preservado-na-atualizacao.txt` | — | **presente** — `na_atualizacao=1`, `de=<app>\...\hd`, `para=%LOCALAPPDATA%\LECSOR\hd`, `robocopy_rc=1` |
+| `VERSION` instalada | 0.90.0 (por cima de 0.90.0) | 0.90.0 |
+
+`[5] blocos de ANTES que NAO reapareceram (nome/tamanho/sha256): **0 de 6**` → `PROVA: VERDE — o acervo de antes aparece depois, com os mesmos nomes e tamanhos`.
+Vermelho equivalente, medido com o instalador PUBLICADO da 0.89.0 (asset `959511693`, sha256 `a5723adb…`): **6 de 6 blocos perdidos**. Mesma cena, um reprova, o outro preserva.
+
+### A armadilha que SO' a prova real pegou (e por que o nsh mudou)
+
+A primeira tentativa da prova verde **TRAVOU o instalador**: ele ficou parado minutos dentro do `customInit`, com o acervo intacto na origem e
+`%LOCALAPPDATA%\LECSOR\hd` ja' criada e VAZIA. Causa medida (`arquivo:linha`): o `customInit` contava arquivos com
+`nsExec::ExecToStack 'cmd /c dir /b /s /a-d "$R1" | find /c /v ""'` e o **`find.exe` desta maquina pendura esperando o fim da entrada** —
+medido direto na bancada: `cmd /c echo. | find /c /v ""` **nao retorna em 20 s**. O `nsExec` fica esperando o processo que nunca termina e o
+instalador nao anda; a prova em codigo (`test-099`) passava, porque o `find` estava certo no papel.
+
+Conserto (`desktop/build/installer.nsh`, provado no `test-099`):
+- **nada de `dir`/`find` no instalador** — o codigo do nsh nao conta arquivo com eles (prova (6b) do `test-099`);
+- o MOVE usa `"$SYSDIR\robocopy.exe"` (o binario do proprio Windows), nao `cmd /c robocopy`;
+- **quem CONTA** os blocos preservados e' o APP, na subida, medindo a pasta de destino (`preservado_na_atualizacao()`), que e' exatamente o que o
+  dono pediu ("o app, na subida, ... declara quantos blocos foram preservados na atualizacao");
+- o marcador guarda o que o instalador sabe: `de`, `para`, `robocopy_rc`.
+
+Observacao honesta da bancada: a **primeira** instalacao (alvo limpo, `/S /D=`) saiu com codigo `3221225477` (`0xC0000005`) e **sem `VERSION`** — a
+instalacao por cima na mesma cena saiu `0` com `VERSION 0.90.0`. Fica registrado como esta' medido.
+
+### Testes da area depois do conserto
+
+`test-099-o-instalador-preserva-o-acervo.py` — **31 provas, VERDE** (inclui as 4 medicoes reais do `robocopy /MOVE` e a regra do `find`).
+`test-escolha-do-disco-e-cota-do-hd.py` — verde (`_pasta_do_usuario()/"hd-config.json"`, `not _dentro_da_instalacao`).

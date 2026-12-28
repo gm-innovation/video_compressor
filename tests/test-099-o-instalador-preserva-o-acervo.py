@@ -94,15 +94,21 @@ for trecho, rotulo in (
     ("$LOCALAPPDATA\\LECSOR\\hd", "destino FORA da pasta do aplicativo (`%LOCALAPPDATA%\\LECSOR\\hd`)"),
     ("Rename \"$R1\"", "reserva por `Rename` (mesmo volume) se o robocopy nao conseguir"),
     ("preservado-na-atualizacao.txt", "escreve o marcador da preservacao ao lado do acervo"),
-    ("arquivos_antes=$R3", "o marcador guarda quantos arquivos havia ANTES"),
-    ("arquivos_depois=$R4", "o marcador guarda quantos ha' DEPOIS"),
+    ("robocopy.exe", "o robocopy e' o do proprio Windows (`$SYSDIR\\robocopy.exe`), nao um `cmd /c robocopy`"),
+    ("robocopy_rc=$R3", "o marcador registra com que codigo o robocopy saiu"),
     ("log-preservacao.txt", "registra a preservacao no log do usuario"),
 ):
     ok(trecho in t_nsh, rotulo)
 ok("RMDir" not in t_nsh and "Delete " not in t_nsh and "DEL " not in t_nsh.upper().replace("DELETE ", ""),
    "o nsh NAO tem nenhuma remocao (`RMDir`/`Delete`) — nunca apaga bloco, em nenhuma versao de origem")
-i_conf, i_rob, i_ren = (linha_de(t_nsh, "IfFileExists \"$R1\\*.*\""), linha_de(t_nsh, "robocopy"),
-                        linha_de(t_nsh, "Rename \"$R1\""))
+# 28/12/2026: `cmd /c ... | find /c /v ""` TRAVOU o instalador na prova real (o find.exe pendura) — a regra
+# fica provada aqui: nada de `find` nem de `dir` contando arquivo dentro do instalador.
+codigo_nsh = "\n".join(l for l in t_nsh.splitlines() if not l.strip().startswith(";"))   # so' o CODIGO
+ok("find /c" not in codigo_nsh and "dir /b" not in codigo_nsh,
+   "o CODIGO do nsh NAO conta arquivo com `dir`/`find` (foi isso que travou o instalador na prova real de 28/12)")
+i_conf = next((i for i, l in enumerate(codigo_nsh.splitlines(), 1) if "IfFileExists" in l and "$R1" in l), -1)
+i_rob = next((i for i, l in enumerate(codigo_nsh.splitlines(), 1) if "robocopy.exe\"" in l), -1)
+i_ren = next((i for i, l in enumerate(codigo_nsh.splitlines(), 1) if 'Rename "$R1"' in l), -1)
 ok(0 < i_conf < i_rob, f"so' entra na preservacao se EXISTIR acervo com arquivo (`IfFileExists` linha {i_conf}, "
    f"robocopy linha {i_rob}) — sem acervo, o instalador segue igual")
 
