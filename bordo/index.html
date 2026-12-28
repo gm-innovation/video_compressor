@@ -1093,6 +1093,21 @@ function pintarPainel(d, s) {
     painel.appendChild(av);
   }
 
+  /* 074/RN-02: acervo ABANDONADO fora da pasta escolhida — tamanho e caminho na tela, nada e' movido nem
+     apagado; a decisao e' do dono (sem sessao e sem timer). */
+  const acervoAbandonado = gt.acervo_abandonado || d.acervo_abandonado || {};
+  if (acervoAbandonado.existe) {
+    const avAb = document.createElement('div');
+    avAb.className = 'fraco';
+    avAb.setAttribute('data-acervo-abandonado', 'sim');
+    avAb.style.color = '#ffc86b';
+    avAb.textContent = 'acervo abandonado — ' + deBytes(acervoAbandonado.bytes || 0) + ' em ' +
+      (acervoAbandonado.arquivos || 0) + ' arquivo(s) fora da pasta de gravação: ' +
+      (acervoAbandonado.pastas || []).map((p) => p.caminho + ' (' + p.gb + ' GB)').join(' · ') +
+      ' — nada foi movido nem apagado: a decisão é do dono';
+    painel.appendChild(avAb);
+  }
+
   /* 2) GRAVANDO AGORA — medida do gravador (`gravando`), nunca o desejo do admin. */
   painel.appendChild(tile('Gravando agora', gravando.length + ' de ' + ac.lista.length, 'câmeras',
     ac.lista.length ? (gravando.length ? 'ok' : 'atencao') : 'neutro',

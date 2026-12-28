@@ -9968,6 +9968,9 @@ class Handler(SimpleHTTPRequestHandler):
             import gravacao_continua
             tot = dict(gravacao_continua.total_gravado() or {})
             tot["alerta_de_disco"] = dict(gravacao_continua.alerta_de_disco(tot) or {})
+            # 074/RN-02: o acervo abandonado vai NOMEADO na tela (tamanho e caminho) — nada e' movido nem
+            # apagado: a decisao e' do dono, e o bordo so' alerta.
+            tot["acervo_abandonado"] = dict(gravacao_continua.acervo_abandonado() or {})
             return tot
         except Exception as e:  # noqa: BLE001
             return {"ok": False, "motivo": f"nao consegui medir o total gravado ({type(e).__name__}: {e})"}

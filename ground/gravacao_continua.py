@@ -739,10 +739,18 @@ def acervo_fora_do_aplicativo() -> bool:
 
 
 def migrar_acervo_antigo() -> dict:
-    """Move o acervo que ficou na pasta do APLICATIVO (padrao ate' a 0.34.0) para a pasta fixa.
+    """Move o acervo que ficou na pasta do APLICATIVO (padrao ate' a 0.34.0) — SO' COM DECISAO DECLARADA.
 
-    Nada e' apagado: os blocos sao MOVIDOS. Idempotente — a segunda vez nao acha o que mover.
+    O dono decidiu em 28/12/2026 (074/RN-02): acervo abandonado ALERTA, nao migra automatico. A migracao
+    so' acontece com `LECSOR_MIGRAR_ACERVO_ANTIGO=1` declarado, e fica registrada no log. Sem a variavel,
+    o boot MEDE o acervo abandonado e avisa — nada e' movido.
     """
+    if not (os.environ.get(_ENV_MIGRAR_ACERVO) or "").strip():
+        ab = acervo_abandonado(forcar=True)
+        if ab.get("existe"):
+            _log("acervo abandonado (alerta, nada movido): %s" % ab.get("texto"))
+        return {"ok": True, "moveram": 0, "alerta": bool(ab.get("existe")), "acervo_abandonado": ab,
+                "motivo": "sem decisao declarada (%s=1) — so' alerta, nada e' movido (074/RN-02)" % _ENV_MIGRAR_ACERVO}
     alvo = diretorio()
     antigo = PASTA_ANTIGA_DO_ACERVO
     try:
@@ -1506,6 +1514,122 @@ def alerta_de_disco(total: dict | None = None) -> dict:
             "limiar_aviso": LIMIAR_DE_AVISO_DE_DISCO, "limiar_critico": LIMIAR_CRITICO_DE_DISCO}
 
 
+# O ACERVO ABANDONADO (074/RN-02, dono em 28/12/2026): acervo que ficou FORA da pasta de gravacao escolhida
+# ALERTA (tamanho e caminho na tela do bordo e no admin) e ESPERA decisao. Nao migra automatico e nao
+# expurga sem decisao declarada e registrada. Foi o defeito medido: 85,74 GB (30/11 a 07/12) parados em
+# `%LOCALAPPDATA%\LECSOR\hd` depois que a pasta mudou para `resources/servidor/ground/hd` — fora da cota,
+# fora do painel, sem expurgo e sem alerta, ate' o disco lotar.
+_ENV_MIGRAR_ACERVO = "LECSOR_MIGRAR_ACERVO_ANTIGO"   # a DECISAO declarada (migrar). Sem ela, so' alerta.
+MIDIAS_DO_ACERVO = {".mp4", ".ts", ".mkv", ".mov"}   # o que e' GRAVACAO (uma pasta so' com log nao e' acervo)
+_CACHE_ABANDONADO: dict = {"em": 0.0, "dados": None}
+SEGUNDOS_DE_CACHE_DO_ABANDONADO = 60.0
+
+
+def _pastas_vigiadas_do_acervo() -> list[pathlib.Path]:
+    """Onde o acervo pode ter ficado para tras: o padrao antigo (dentro do pacote) e a pasta do usuario."""
+    cands: list[pathlib.Path] = [PASTA_ANTIGA_DO_ACERVO, _pasta_do_acervo()]
+    try:
+        base = (os.environ.get("LOCALAPPDATA") or os.environ.get("APPDATA") or "").strip()
+        if base:
+            for p in pathlib.Path(base).glob("LECSOR/*hd*"):
+                if p.is_dir():
+                    cands.append(p)
+    except OSError:
+        pass
+    vistas: list[pathlib.Path] = []
+    for c in cands:
+        try:
+            rc = c.resolve()
+        except OSError:
+            rc = c
+        if rc not in vistas:
+            vistas.append(rc)
+    return vistas
+
+
+def _dentro(filho: pathlib.Path, pai: pathlib.Path) -> bool:
+    """`filho` esta' DENTRO de `pai` (ou e' o proprio)? Sem levantar excecao para o chamador."""
+    try:
+        filho.resolve().relative_to(pai.resolve())
+        return True
+    except (ValueError, OSError):
+        return False
+
+
+def acervo_abandonado(forcar: bool = False) -> dict:
+    """Acervo que FICOU PARA TRAS, medido: tamanho, caminho, quantos arquivos e de que datas (074/RN-02).
+
+    NAO move e NAO apaga NADA — quem decide e' o dono (a migracao automatica so' acontece com
+    `LECSOR_MIGRAR_ACERVO_ANTIGO=1` declarado, e fica registrada no log). A varredura e' cacheada por
+    `SEGUNDOS_DE_CACHE_DO_ABANDONADO` para nao pesar no `/api/bordo` (a meta da Fase 4).
+    """
+    agora = time.time()
+    ant = _CACHE_ABANDONADO.get("dados")
+    if not forcar and ant is not None and (agora - float(_CACHE_ABANDONADO.get("em") or 0.0)) < SEGUNDOS_DE_CACHE_DO_ABANDONADO:
+        return dict(ant)
+    atual = diretorio()
+    pastas: list[dict] = []
+    for c in _pastas_vigiadas_do_acervo():
+        # a pasta escolhida (nem quem esta' dentro dela) nunca conta como abandono; e se a pasta escolhida
+        # esta' DENTRO do candidato (a raiz do pacote), o candidato tambem nao e' abandono.
+        if _dentro(c, atual) or _dentro(atual, c):
+            continue
+        try:
+            if not c.is_dir():
+                continue
+        except OSError:
+            continue
+        arquivos = 0
+        midias = 0
+        bytes_ = 0
+        bytes_midia = 0
+        primeiro = ""
+        ultimo = ""
+        try:
+            for p in c.rglob("*"):
+                try:
+                    if not p.is_file():
+                        continue
+                    st = p.stat()
+                except OSError:
+                    continue
+                arquivos += 1
+                bytes_ += int(st.st_size or 0)
+                marca = time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(st.st_mtime))
+                if not primeiro or marca < primeiro:
+                    primeiro = marca
+                if marca > ultimo:
+                    ultimo = marca
+                if p.suffix.lower() in MIDIAS_DO_ACERVO:
+                    midias += 1
+                    bytes_midia += int(st.st_size or 0)
+        except OSError:
+            continue
+        # SEM MIDIA nao e' acervo (uma pasta com so' `ligada.txt` e log nao e' acervo abandonado).
+        if not midias or not bytes_midia:
+            continue
+        pastas.append({"caminho": str(c), "arquivos": arquivos, "midias": midias, "bytes": bytes_midia,
+                       "bytes_no_disco": bytes_, "gb": _gb(bytes_midia),
+                       "primeiro": primeiro, "ultimo": ultimo})
+    total = sum(int(p["bytes"]) for p in pastas)
+    arqs = sum(int(p["arquivos"]) for p in pastas)
+    dado: dict = {"ok": True, "existe": bool(pastas), "pastas": pastas, "n_pastas": len(pastas),
+                  "arquivos": arqs, "bytes": total, "gb": _gb(total),
+                  "pasta_escolhida": str(atual),
+                  "decisao_declarada": bool((os.environ.get(_ENV_MIGRAR_ACERVO) or "").strip()),
+                  "variavel_da_decisao": _ENV_MIGRAR_ACERVO,
+                  "regra": "alerta e espera a decisao do dono — nao migra automatico e nao expurga (074/RN-02)"}
+    if pastas:
+        dado["texto"] = ("ACERVO ABANDONADO fora da pasta de gravacao: %s GB em %s arquivo(s) — %s. "
+                         "Nada foi movido nem apagado: decida migrar (marque %s=1), expurgar ou ignorar."
+                         % (_gb(total), arqs,
+                            " · ".join("%s (%s GB, %s arq.)" % (p["caminho"], p["gb"], p["arquivos"]) for p in pastas),
+                            _ENV_MIGRAR_ACERVO))
+    _CACHE_ABANDONADO["em"] = agora
+    _CACHE_ABANDONADO["dados"] = dict(dado)
+    return dado
+
+
 def manter_anel(quantos: int = 0) -> list[str]:
     """Espaco acabou ou a cota estourou? Apaga os blocos mais antigos de TODAS as cameras e segue gravando.
 
@@ -1742,6 +1866,9 @@ def rodar(uma_vez: bool = False) -> int:
     mig = migrar_acervo_antigo()
     if mig.get("moveram"):
         _log(f"acervo antigo migrado: {mig['moveram']} bloco(s) de {mig.get('de')} para {mig.get('para')}")
+    _ab = acervo_abandonado()
+    if _ab.get("existe"):
+        _log("ACERVO ABANDONADO (alerta): %s" % _ab.get("texto"))
     proc = None
     while True:
         # O DESEJO manda (dono, 26/11/2026): desligou na tela, o laco sai e o gravador para — sem
