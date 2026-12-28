@@ -88,3 +88,9 @@ depois do aceite, com o registro do id e dos tamanhos (nunca instalador solto).
   da 073 registradas (084–088 verdes; 083 vermelho igual na base, dívida D-074-1). **T6.4** P1 aceite na
   bancada e **T6.5** P2 release (id + tamanhos) — **dependem do aceite do dono na máquina**; a release não
   sai antes dele.
+
+## Fase 6 — fechamento (28/12/2026)
+- **T6.4 (P1 aceite)** — release **0.88.0** publicada (id **501035701**, 4 assets com sha256 conferido) e lado
+  terra da VPS em 0.88.0 com prova no arquivo SERVIDO; a bancada instala pelo GitHub e o **aceite e' do dono**.
+- **T6.5 (P2 release)** — FECHADA: id, tamanhos e digests em `evidencia/28-12-release-0.88.0-e-deploy.md`.
+  Deploy feito **do `main`** (`f5637ea`), depois do commit.

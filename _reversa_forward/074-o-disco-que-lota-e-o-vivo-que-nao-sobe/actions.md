@@ -132,3 +132,13 @@
 - **T098** evidência do git do "Sem medidas de saúde ainda" (v0.74.0 × main) — arquivada.
 - **T099** regressões da 073 registradas (084–088 verdes; 083 vermelho igual na base → D-074-1).
 - **T100** aceite na bancada (dono) e release no GitHub (id + tamanhos) — ABERTOS, na ordem do roadmap.
+
+## Fase 6 — release e deploy (28/12/2026)
+- **T101** bump **0.88.0** (`f5637ea`, VERSION + package.json + nota/VERSOES_PUBLICADAS) com push.
+- **T102** build dos 4 artefatos (EXIT=0) e verificacao DENTRO do pacote (14 marcas da 074, VERSION 0.88.0,
+  0 arquivo proibido).
+- **T103** release **v0.88.0 id 501035701** (latest, draft=false) com os 4 assets `uploaded` e `digest` sha256
+  igual ao local; registrado o efeito colateral do asset `lecsor-terra-0.87.3-windows.zip` trocado pelo publicador.
+- **T104** deploy do lado terra na VPS (17 arquivos, backup `backup.antes-088`, py_compile, restart):
+  `/api/saude` 200 versao 0.88.0, `/bordo` e `/api/bordo` 200, hashes IDENTICOS nos arquivos servidos e no disco.
+- **T105** aceite na bancada — ABERTO (dono, instala pelo GitHub).
