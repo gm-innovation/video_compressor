@@ -610,6 +610,31 @@ def cota_bytes() -> int | None:
     return int(max(COTA_MINIMA_GB, float(c)) * 1024 * 1024 * 1024)
 
 
+def _dentro_da_instalacao(p) -> bool:
+    """A pasta cai DENTRO do aplicativo instalado (ou de `resources/`/`servidor/` do pacote)?
+
+    074/F8 (dono, 28/12/2026): o instalador substitui `$INSTDIR` inteiro, entao qualquer acervo ali dentro e'
+    apagado na atualizacao — foi o que aconteceu no aceite da 0.88.0 (`resources/servidor/ground/hd`, ~19 GB
+    de blocos de 26-28/12). Por isso a escolha RECUSA esse caminho, com motivo nomeado, e o padrao sai para a
+    pasta do usuario (`_pasta_do_acervo()`).
+    """
+    try:
+        caminho = pathlib.Path(p).resolve()
+    except OSError:
+        return False
+    for raiz in (RAIZ, RAIZ / "resources", RAIZ / "servidor"):
+        try:
+            r = raiz.resolve()
+        except OSError:
+            continue
+        try:
+            caminho.relative_to(r)
+            return True
+        except ValueError:
+            continue
+    return False
+
+
 def definir_escolha(disco: str, cota_gb) -> dict:
     """Grava a escolha do admin (disco + cota em GB) e leva o DESEJO junto para o disco novo.
 
@@ -633,7 +658,15 @@ def definir_escolha(disco: str, cota_gb) -> dict:
             return {"ok": False, "motivo": f"o disco {disco!r} nao existe nesta maquina"}
         pasta = raiz / PASTA_NO_DISCO
     else:
-        pasta = RAIZ / "ground" / "hd"
+        # 074/F8 (dono, 28/12/2026): a escolha SEM disco caia em `RAIZ/ground/hd`, DENTRO do pacote — e a
+        # instalacao/atualizacao substitui essa pasta inteira (MEDIDO no aceite da 0.88.0: ~19 GB de blocos
+        # de 26-28/12 apagados e o acervo recomecando do zero as 12:41). Agora vai para FORA do aplicativo.
+        pasta = _pasta_do_acervo()
+    if _dentro_da_instalacao(pasta):
+        return {"ok": False, "motivo": (
+            f"recuso gravar o acervo dentro da pasta do aplicativo ({pasta}): a instalacao/atualizacao "
+            f"substitui essa pasta e as gravacoes iriam junto — escolha um disco ou uma pasta fora da "
+            f"instalacao")}
     try:
         pasta.mkdir(parents=True, exist_ok=True)
         CONFIG_DO_HD.parent.mkdir(parents=True, exist_ok=True)
@@ -761,8 +794,11 @@ def migrar_acervo_antigo() -> dict:
             return {"ok": True, "moveram": 0, "motivo": "o acervo ja' esta' no lugar certo"}
     except OSError:
         return {"ok": True, "moveram": 0, "motivo": "nao deu para comparar as pastas"}
+    # 074/F8 (dono, 28/12/2026): a migracao so' olhava `bloco-*.mp4` do nivel de cima e deixava para tras
+    # as subpastas por camera e os indices — o acervo que sobreviveu no aceite da 0.88.0 NAO pode perder
+    # arquivo nenhum. Agora move TUDO o que o acervo antigo tem, preservando a estrutura de pastas.
     try:
-        arquivos = sorted(antigo.glob("bloco-*.mp4"))
+        arquivos = sorted(p for p in antigo.rglob("*") if p.is_file())
     except OSError:
         return {"ok": True, "moveram": 0, "motivo": "sem acervo antigo"}
     if not arquivos:
@@ -773,17 +809,22 @@ def migrar_acervo_antigo() -> dict:
         return {"ok": False, "moveram": 0, "motivo": f"nao consegui criar {alvo}: {e}"}
     moveram = 0
     for a in arquivos:
-        destino = alvo / a.name
+        try:
+            rel = a.relative_to(antigo)
+        except ValueError:
+            continue
+        destino = alvo / rel
         if destino.exists():
             continue
         try:
+            destino.parent.mkdir(parents=True, exist_ok=True)
             shutil.move(str(a), str(destino))
             moveram += 1
         except OSError as e:
-            _log(f"aviso: nao consegui mover o bloco {a.name} do acervo antigo ({e})")
+            _log(f"aviso: nao consegui mover {rel} do acervo antigo ({e})")
     if moveram:
-        _log(f"acervo MIGRADO de {antigo} para {alvo}: {moveram} bloco(s) — a atualizacao nao apaga mais")
-    return {"ok": True, "moveram": moveram, "de": str(antigo), "para": str(alvo)}
+        _log(f"acervo MIGRADO de {antigo} para {alvo}: {moveram} arquivo(s) — a atualizacao nao apaga mais")
+    return {"ok": True, "moveram": moveram, "de": str(antigo), "para": str(alvo), "destino": str(alvo)}
 
 
 def indice(nome: str = "") -> list[dict]:

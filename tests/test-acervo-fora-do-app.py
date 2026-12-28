@@ -47,7 +47,8 @@ def exige(cond, nome: str, detalhe: str = "") -> None:
 def main() -> int:
     import gravacao_continua as g
 
-    guardados = {k: os.environ.get(k) for k in ("LECSOR_HD_DIR", "LECSOR_HD_CONFIG")}
+    guardados = {k: os.environ.get(k) for k in ("LECSOR_HD_DIR", "LECSOR_HD_CONFIG",
+                                                      "LECSOR_MIGRAR_ACERVO_ANTIGO")}
     guardados["CONFIG_DO_HD"] = g.CONFIG_DO_HD
     guardados["PASTA_ANTIGA_DO_ACERVO"] = g.PASTA_ANTIGA_DO_ACERVO
     try:
@@ -77,6 +78,10 @@ def main() -> int:
                 (antigo / nome).write_bytes(b"x" * 32)
             g.PASTA_ANTIGA_DO_ACERVO = antigo
             os.environ["LECSOR_HD_DIR"] = str(novo)
+            # 074/RN-02 (dono, 28/12/2026): a migracao automatica ACABOU — sem a decisao declarada o boot
+            # alerta e espera ("nao migra automatico e nao expurga sem decisao declarada e registrada").
+            # Esta prova e' da MIGRACAO, entao DECLARA a decisao (era o unico jeito de medir o movimento).
+            os.environ["LECSOR_MIGRAR_ACERVO_ANTIGO"] = "1"
             r = g.migrar_acervo_antigo()
             exige(r.get("moveram") == 2, "os 2 blocos foram MOVIDOS", str(r))
             exige(sorted(p.name for p in novo.glob("bloco-*.mp4")) ==

@@ -875,6 +875,34 @@ function tile(rotulo, valor, unidade, estado, pe, largura) {
   return d;
 }
 
+/* motivosDaAtencao:inicio */
+function motivosDaAtencao(s, proc) {
+  /* 074/F8 (dono, 28/12/2026): *"se está em atenção, o motivo tem que estar nomeado na mesma linha; se não
+     há motivo, não é atenção"*. Os motivos saem SÓ do que foi MEDIDO: os `sinais` do `classificar_saude` que
+     vieram no `/api/bordo` (cada um com o que fazer) e os processos com erro nomeado. Nada é estimado aqui. */
+  const fora = [];
+  s = s || {};
+  for (const sg of (s.sinais || [])) {
+    const est = String(sg.estado || '');
+    if (est !== 'atencao' && est !== 'alerta' && est !== 'problema') continue;
+    const o = String(sg.o_que_fazer || '').trim();
+    if (!o || o === 'ok') continue;
+    const v = (sg.valor === null || sg.valor === undefined || sg.valor === '')
+      ? '' : ' (' + sg.valor + String(sg.unidade || '') + ')';
+    fora.push(String(sg.sinal || 'sinal') + v + ': ' + o);
+  }
+  if ((s.resumo || {}).medido === false) {
+    const m = String((s.resumo || {}).motivo || '').trim();
+    fora.push('sem medida de saúde desta máquina' + (m ? ': ' + m : ''));
+  }
+  const comErro = (proc || []).filter((p) => String((p && p.erro) || '').trim());
+  if (comErro.length) {
+    fora.push(comErro.length + ' fluxo(s) com erro nomeado: ' + String(comErro[0].erro).slice(0, 80));
+  }
+  return fora;
+}
+/* motivosDaAtencao:fim */
+
 /* O CABEÇALHO E O DIAGNÓSTICO DE CONEXÕES DESTA MÁQUINA — a mesma primeira dobra do painel do admin.
    Tudo sai do que o `/api/bordo` já devolve: nada é medido aqui e nada é estimado. */
 function pintarDashboardDoBordo(d) {
@@ -891,21 +919,29 @@ function pintarDashboardDoBordo(d) {
   const grav = d.gravacao || {};
   const app = d.app || {};
   const estado = s.estado || (s.resumo && s.resumo.estado) || '';
-  const tom = TOM_DO_ESTADO[estado === 'problema' ? 'ruim' : (estado === 'ok' ? 'ok'
-    : (estado === 'alerta' ? 'atencao' : 'neutro'))];
   const transmite = proc.filter((p) => p.estado === 'transmitindo' || p.estado === 'transmitindo e gravando').length;
   const gravando = proc.filter((p) => p.gravando || p.estado === 'gravando' || p.estado === 'transmitindo e gravando').length;
 
   topo.innerHTML = '';
+  /* 074/F8: a ATENÇÃO tem de dizer POR QUE, na MESMA linha. Sem motivo medido não é atenção — é "Estado
+     não medido", e o ponto não fica verde (era o defeito do aceite de 28/12: ponto verde, "em atenção" e
+     nada transmitindo, sem motivo nenhum escrito). */
+  const motivos = motivosDaAtencao(s, proc);
+  const cuidado = estado === 'atencao' || estado === 'alerta' || estado === 'problema';
+  const titulo = estado === 'ok' ? 'Máquina saudável'
+    : (cuidado ? (motivos.length ? (estado === 'problema' ? 'Máquina com problema' : 'Máquina em atenção')
+                                 : 'Estado não medido')
+      : ((s.resumo && s.resumo.medido === false) ? 'Sem medidas de saúde ainda' : 'Estado não medido'));
+  const semMotivo = cuidado && !motivos.length;
+  const tom = semMotivo ? 'neutro'
+    : TOM_DO_ESTADO[estado === 'problema' ? 'ruim' : (estado === 'ok' ? 'ok'
+      : (estado === 'alerta' ? 'atencao' : 'neutro'))];
   const tit = document.createElement('div'); tit.className = 'titulo';
   const pt = document.createElement('span'); pt.className = 'dash-ponto ' + tom;
   tit.appendChild(pt);
   const bloco = document.createElement('div');
   const h2 = document.createElement('h2');
-  h2.textContent = estado === 'ok' ? 'Máquina saudável'
-    : (estado === 'problema' ? 'Máquina com problema'
-      : ((estado === 'atencao' || estado === 'alerta') ? 'Máquina em atenção'
-        : ((s.resumo && s.resumo.medido === false) ? 'Sem medidas de saúde ainda' : 'Estado não medido')));
+  h2.textContent = titulo;
   const q = document.createElement('p'); q.className = 'quando';
   q.textContent = (lic.embarcacao_nome || lic.embarcacao_id || 'máquina sem licença') +
     ' · agente de ordens ' + (ag.no_ar ? 'no ar' : 'sem sinal') +
@@ -914,7 +950,8 @@ function pintarDashboardDoBordo(d) {
     (gravando || grav.ligada ? ' · gravação full-time ativa' : '') +
     ' · abre com o Windows ' + (app.abre_com_windows === true ? 'sim'
       : (app.abre_com_windows === false ? 'NÃO' : 'sem medida')) +
-    ' · esta tela se atualiza sozinha a cada 10 s';
+    ' · esta tela se atualiza sozinha a cada 10 s' +
+    (motivos.length ? ' · atenção: ' + motivos.join(' · ') : '');
   bloco.append(h2, q);
   tit.appendChild(bloco);
   topo.appendChild(tit);
@@ -1123,13 +1160,15 @@ function pintarPainel(d, s) {
   /* 074: o ENCODER VIGENTE e o TETO de envios — "teto de 2" nunca aparece sem explicacao. */
   const enc = d.encode || {};
   if (enc.texto || enc.encoder) {
-    const encLinha = document.createElement('div');
-    encLinha.className = 'fraco';
-    encLinha.setAttribute('data-encoder', enc.encoder || (enc.hardware ? 'h264_qsv' : 'libx264'));
-    encLinha.style.color = enc.hardware ? '#7ee2a8' : '#ffc86b';
-    encLinha.textContent = String(enc.texto || ('encoder vigente: ' + (enc.encoder_nome || enc.encoder) +
-      ' — teto de ' + (enc.teto || '?') + ' envios'));
-    painel.appendChild(encLinha);
+    /* 074/F8 (dono, 28/12/2026): esta linha nasceu SOLTA entre os cards (texto verde fora da grade,
+       quebrando a tela — foto do dono em 28/12 12:48). Agora e' um CARD, no MESMO padrao dos tiles, com o
+       encoder vigente E o teto vigente escritos ("teto de N" nunca aparece sem explicacao). */
+    const encTile = tile('Encoder', enc.hardware ? 'QuickSync (hardware)' : 'Software (CPU)', 'ao vivo',
+      enc.hardware ? 'ok' : 'atencao',
+      String(enc.texto || ('encoder vigente: ' + (enc.encoder_nome || enc.encoder) +
+        ' — teto de ' + (enc.teto || '?') + ' envios ao vivo ao mesmo tempo')));
+    encTile.setAttribute('data-encoder', enc.encoder || (enc.hardware ? 'h264_qsv' : 'libx264'));
+    painel.appendChild(encTile);
   }
 
   /* 2) GRAVANDO AGORA — medida do gravador (`gravando`), nunca o desejo do admin. */

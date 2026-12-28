@@ -24,7 +24,7 @@ PAPEIS = ("Captura", "Terra", "Admin", "Cliente")
 # Ordem de publicacao: o PRIMEIRO e' o `latest` do GitHub. Nova versao entra na frente.
 # A 0.8.0 nunca chegou a virar release: o que ela trazia (config do bordo vinda de terra e saude do
 # bordo no admin) entrou inteiro na 0.9.0, que e' quem publica. A nota dela fica em NOTAS abaixo.
-VERSOES_PUBLICADAS = ("0.88.0", "0.87.3", "0.87.2", "0.87.1", "0.87.0", "0.86.1", "0.86.0", "0.85.0", "0.84.0", "0.83.0", "0.82.0", "0.81.0", "0.80.0", "0.79.0", "0.78.0", "0.77.0", "0.76.0", "0.75.0", "0.74.0", "0.73.0", "0.72.0", "0.71.0", "0.70.0", "0.69.0", "0.68.0", "0.67.0", "0.66.0", "0.65.0", "0.64.0", "0.63.0", "0.62.0", "0.61.0", "0.60.0", "0.59.0", "0.58.0", "0.57.0", "0.56.0", "0.55.0", "0.54.0", "0.53.0", "0.52.0", "0.51.0", "0.50.0", "0.49.0", "0.48.0", "0.47.0", "0.46.0", "0.45.0", "0.44.0", "0.43.0", "0.42.0", "0.41.0", "0.40.0", "0.39.0", "0.38.0", "0.37.0", "0.36.0", "0.35.0", "0.34.0", "0.33.0", "0.32.0", "0.31.0", "0.30.0", "0.29.0", "0.28.1", "0.28.0", "0.27.1", "0.27.0", "0.26.0", "0.25.0", "0.24.0", "0.23.0", "0.22.0", "0.21.0", "0.20.0", "0.19.0", "0.18.0", "0.17.0", "0.16.0", "0.15.0", "0.14.0", "0.13.2", "0.13.1", "0.13.0", "0.12.0", "0.11.1", "0.11.0", "0.10.1", "0.10.0", "0.9.1", "0.9.0", "0.7.0", "0.6.10", "0.6.9", "0.6.8", "0.6.7", "0.6.6", "0.6.5", "0.6.4", "0.6.3", "0.6.2", "0.6.1", "0.6.0", "0.5.0", "0.4.1", "0.4.0", "0.3.0", "0.2.9", "0.2.8")
+VERSOES_PUBLICADAS = ("0.89.0", "0.88.0", "0.87.3", "0.87.2", "0.87.1", "0.87.0", "0.86.1", "0.86.0", "0.85.0", "0.84.0", "0.83.0", "0.82.0", "0.81.0", "0.80.0", "0.79.0", "0.78.0", "0.77.0", "0.76.0", "0.75.0", "0.74.0", "0.73.0", "0.72.0", "0.71.0", "0.70.0", "0.69.0", "0.68.0", "0.67.0", "0.66.0", "0.65.0", "0.64.0", "0.63.0", "0.62.0", "0.61.0", "0.60.0", "0.59.0", "0.58.0", "0.57.0", "0.56.0", "0.55.0", "0.54.0", "0.53.0", "0.52.0", "0.51.0", "0.50.0", "0.49.0", "0.48.0", "0.47.0", "0.46.0", "0.45.0", "0.44.0", "0.43.0", "0.42.0", "0.41.0", "0.40.0", "0.39.0", "0.38.0", "0.37.0", "0.36.0", "0.35.0", "0.34.0", "0.33.0", "0.32.0", "0.31.0", "0.30.0", "0.29.0", "0.28.1", "0.28.0", "0.27.1", "0.27.0", "0.26.0", "0.25.0", "0.24.0", "0.23.0", "0.22.0", "0.21.0", "0.20.0", "0.19.0", "0.18.0", "0.17.0", "0.16.0", "0.15.0", "0.14.0", "0.13.2", "0.13.1", "0.13.0", "0.12.0", "0.11.1", "0.11.0", "0.10.1", "0.10.0", "0.9.1", "0.9.0", "0.7.0", "0.6.10", "0.6.9", "0.6.8", "0.6.7", "0.6.6", "0.6.5", "0.6.4", "0.6.3", "0.6.2", "0.6.1", "0.6.0", "0.5.0", "0.4.1", "0.4.0", "0.3.0", "0.2.9", "0.2.8")
 
 
 def instaladores(versao: str) -> list:
@@ -63,6 +63,32 @@ def instaladores(versao: str) -> list:
     return achados
 
 NOTAS = {
+"0.89.0": """0.89.0 — O ACEITE DA 0.88.0 REPROVOU: A INSTALACAO APAGAVA AS GRAVACOES (rodada 074, fase 8, 28/12/2026)
+- Defeito medido no aceite da 0.88.0, na bancada: a pasta escolhida de gravacao caia DENTRO da pasta do
+  aplicativo (`resources/servidor/ground/hd`) e o instalador substitui a pasta inteira — os ~19 GB de blocos
+  de 26 a 28/12 sumiram e o acervo recomecou do zero as 12:41 ("75,2 MB desde 28/12 12:41:46"). Em cliente
+  real isso e' perda de gravacao em TODA atualizacao.
+- Causa (por arquivo:linha): a escolha SEM disco caia em `RAIZ/ground/hd`, dentro do pacote
+  (`gravacao_continua.py:636`); nenhuma escolha era recusada por cair na instalacao; o `extraResources` levava
+  `../ground` inteiro para `servidor/ground` (`desktop/package.json:57-58`); e a migracao declarada so' movia
+  `bloco-*.mp4` do nivel de cima, deixando subpastas por camera e indices para tras (`:766-786`).
+- Correcao: o acervo nasce FORA do aplicativo (padrao `%LOCALAPPDATA%\\LECSOR\\hd`); escolher a pasta ou o
+  disco do aplicativo e' RECUSADO com motivo nomeado; o pacote nao leva a pasta `hd` (filtro `!hd`, `!hd/**`);
+  e a migracao declarada move TUDO o que o acervo antigo tem, preservando a estrutura e contando antes/depois.
+- Na tela do bordo: o encoder vigente e o teto vigente passaram a ser um CARD (estavam soltos entre os cards,
+  quebrando a grade — foto do dono em 28/12 12:48) e a ATENCAO agora nomeia o MOTIVO na mesma linha; sem motivo
+  medido a tela diz "Estado nao medido" e o ponto nao fica verde.
+- Provas (vermelho antes do fix, verde depois): `test-097-o-instalador-nao-apaga-as-gravacoes.py` (escolha sem
+  disco dentro do pacote -> fora dele; escolher a pasta do app recusado com motivo; filtro do pacote sem `!hd`
+  -> com `!hd`/`!hd/**`; migracao `moveram=2` de 4 com 2 arquivos presos -> `moveram=4` de 4) e
+  `test-098-o-encoder-e-a-atencao-na-tela-do-bordo.py` (encoder solto -> card com `data-encoder`; "Maquina em
+  atencao" sem motivo -> motivo medido ou "Estado nao medido"; a funcao `motivosDaAtencao` rodada de verdade no
+  node). Sintaxe do front conferida com `node --check` (rc=0).
+- Aceite: instalacao POR CIMA da 0.88.0 numa bancada COM blocos, medindo os MESMOS blocos (datas e tamanhos)
+  depois, e prova de tela no pacote instalado.
+- Fora desta rodada, por ordem do dono: a D15 (token de ingestao por embarcacao) e a divida D-074-1 (os 19
+  vermelhos pre-existentes, diagnosticados um a um com evidencia).
+""",
 "0.88.0": """0.88.0 — O DISCO QUE LOTA E O VIVO QUE NAO SOBE (rodada 074, incidente de 28/12/2026)
 - Defeito medido no bordo DESKTOP-78DSH57 (v0.74.0), com o acervo real: o painel dizia 45,4/50 GB de cota
   enquanto `ground/hd` tinha 95,82 GB; 24.012 fragmentos de menos de 100 KB de 26 a 28/12 com o ffmpeg

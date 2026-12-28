@@ -145,17 +145,29 @@
 
 ## Fase 8 — conserto do aceite da 0.88.0 (28/12/2026)
 
-- [ ] **T106** — RN-11: `definir_escolha()` recusa pasta dentro da pasta do aplicativo/recursos, com motivo
+- [x] **T106** — RN-11: `definir_escolha()` recusa pasta dentro da pasta do aplicativo/recursos, com motivo
   nomeado; teste com prova vermelha (hoje aceita e cai no pacote, `gravacao_continua.py:636`).
-- [ ] **T107** — RN-10/RN-12: o pacote/instalador nao leva nem apaga `ground/hd` (`desktop/package.json:57-58`) e
+- [x] **T107** — RN-10/RN-12: o pacote/instalador nao leva nem apaga `ground/hd` (`desktop/package.json:57-58`) e
   a instalacao por cima preserva o acervo existente; teste que instala por cima de uma instalacao com blocos e mede
   os mesmos blocos (datas e tamanhos).
-- [ ] **T108** — RN-12: `migrar_acervo_antigo()` cobre TUDO o que o acervo antigo tem (subpastas por camera e
+- [x] **T108** — RN-12: `migrar_acervo_antigo()` cobre TUDO o que o acervo antigo tem (subpastas por camera e
   indices), com contagem antes/depois; prova verde com acervo grande.
-- [ ] **T109** — RN-13: encoder vigente + teto vigente viram tile dentro do card (`bordo/index.html:1123-1133`),
+- [x] **T109** — RN-13: encoder vigente + teto vigente viram tile dentro do card (`bordo/index.html:1123-1133`),
   sem texto solto no `painel`.
-- [ ] **T110** — RN-14: "Maquina em atencao" nomeia o motivo na mesma linha; sem motivo, "Estado nao medido"
+- [x] **T110** — RN-14: "Maquina em atencao" nomeia o motivo na mesma linha; sem motivo, "Estado nao medido"
   (`bordo/index.html:894-908`).
-- [ ] **T111** — RN-15: prova de tela NO PACOTE instalado (trace/print do pacote, nao so' marca no HTML).
-- [ ] **T112** — release nova publicada so' validada (id + tamanhos + sha256 pela API) e **aceite refeito na
+- [~] **T111** — RN-15: prova de tela NO PACOTE instalado (trace/print do pacote, nao so' marca no HTML).
+- [~] **T112** — release nova publicada so' validada (id + tamanhos + sha256 pela API) e **aceite refeito na
   bancada instalando por cima da 0.88.0 com blocos presentes**.
+
+### Fechamento da Fase 8 (28/12/2026)
+- **T106/T107/T108** — provados em `tests/test-097-o-instalador-nao-apaga-as-gravacoes.py` (vermelho antes:
+  10 falhas; verde depois) e na evidencia `evidencia/28-12-fase-8-provas-vermelhas-e-verdes.md`.
+- **T109/T110** — provados em `tests/test-098-o-encoder-e-a-atencao-na-tela-do-bordo.py` (vermelho antes: 13
+  falhas; verde depois), com a funcao `motivosDaAtencao` rodada no node.
+- **Regressao pre-existente encontrada e corrigida na prova (nao no produto)**: `test-acervo-fora-do-app.py`
+  falhava 3 provas de migracao IGUAL na base `c16542b` (verificado em worktree) porque a prova era anterior a`
+  074/RN-02 e chamava a migracao sem a decisao declarada; a prova passou a DECLARAR a decisao
+  (`LECSOR_MIGRAR_ACERVO_ANTIGO=1`) e ficou verde — a regra do dono (alerta e espera) segue intacta no produto.
+- **T111/T112** — pendentes do aceite: a prova de tela no pacote instalado e a instalacao POR CIMA da 0.88.0
+  com blocos, que dependem da release nova.
