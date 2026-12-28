@@ -3265,6 +3265,36 @@ def _sinais_com_janela(embarcacao_id: str, janela_s: float = JANELA_ALERTA_S) ->
     return saida
 
 
+def _divergencia_de_id_do_bordo(embarcacao_id: str, camera_id: str) -> str:
+    """A camera que o TERRA tem no cadastro e o BORDO nao publica (074/F5, dono 28/12/2026).
+
+    Devolve o MOTIVO (texto para a tela) quando ha' BASE MEDIDA para afirmar a divergencia, e "" quando
+    nao ha' (ai' o pedido segue: nao se inventa divergencia) ou quando a camera esta' no bordo. O que o
+    bordo publica: o cadastro dele (`banco.camera_ids`), as publicadas da varredura e as ingestoes por
+    camera (`individual`). A regua e' o ULTIMO RETRATO — o dono: *"a grade so' pede camera que existe e
+    esta' publicada"* (pedir o que nao existe e' o que estourava timeout na API local do bordo, 09:47).
+    """
+    try:
+        at = (saude_de(embarcacao_id, pontos=1) or {}).get("atual") or {}
+        r = at.get("retrato") or {}
+    except Exception:  # noqa: BLE001
+        return ""
+    if not r:
+        return ""
+    ids = {str(x) for x in ((r.get("banco") or {}).get("camera_ids") or [])}
+    ids |= {str(x) for x in ((r.get("varredura") or {}).get("publicadas") or [])}
+    ids |= {str(x.get("camera_id") or "") for x in (r.get("individual") or []) if isinstance(x, dict)}
+    ids.discard("")
+    if not ids:
+        return ""      # o bordo nao declarou camera nenhuma: sem base para recusar (nao se inventa)
+    if str(camera_id) in ids:
+        return ""
+    return (f"divergencia de ID: a maquina de captura ({at.get('maquina') or 'sem nome'}) nao publica a "
+            f"camera '{camera_id}' — o cadastro das duas pontas esta' desalinhado, entao NADA foi pedido "
+            f"ao bordo (era assim que 'ligar' estourava timeout na API local). Ela publica: "
+            + ", ".join(sorted(ids)))
+
+
 def _saude_resumida(embarcacao_id: str) -> dict:
     """A saude do bordo DAQUELA embarcacao, para a area unica (sem a serie inteira).
 
@@ -8409,6 +8439,11 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._json(422, {"erro": "esta camera esta desativada"})
             if not pode_ver_camera(u, cam):
                 return self._json(403, {"erro": "esta camera nao e' da sua empresa"})
+            # 074/F5 (dono, 28/12/2026): a grade so' PEDE camera que existe e esta' publicada no bordo.
+            # A recusa e' NOMEADA (o que o bordo publica vai junto) e nada sai para o bordo.
+            _div = _divergencia_de_id_do_bordo(cam["embarcacao_id"], cam_id)
+            if _div:
+                return self._json(409, {"erro": _div, "divergencia_de_id": True, "camera_id": cam_id})
             # O LIMITE DO OBSERVADOR E' DE TIPO, NAO DE PAPEL (rodada 053): ele pede o radar de oleo e a
             # camera FLIR de qualquer embarcacao de qualquer empresa — e NENHUMA outra camera. Sem esta
             # checagem o `pode_ver_camera` (que para ele e' "tudo") deixaria o observador abrir uma camera

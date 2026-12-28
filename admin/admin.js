@@ -4754,7 +4754,10 @@ function abrirPlayerAoVivo(c, emb) {
   dlg.appendChild(corpo);
   document.body.appendChild(dlg);
 
-  const ligar = () => {
+  /* 074/F5 (dono, 28/12/2026): *"'conectando" so' conta sessao com VIVO MEDIDO no mediamtx"*. O aviso
+     de "conectando…" passa a exigir a medida (`medido` = o caminho esta' pronto no mediamtx, `ready` com
+     trilhas); sem ela a janela diz a verdade — nao ha' vivo medido ainda. */
+  const ligar = (medido) => {
     const id = 'adm-cam-' + c.id;
     v.dataset.admId = id;
     /* 062 (dono, 14/12/2026): este aviso dizia "no ar" ANTES de qualquer quadro — era ele o verde em
@@ -4766,12 +4769,17 @@ function abrirPlayerAoVivo(c, emb) {
       aviso.textContent = 'no ar — a transmissão para quando você fechar esta janela';
     }, { once: true });
     aviso.className = 'aviso-ao-vivo';
-    aviso.textContent = 'conectando… — a transmissão para quando você fechar esta janela';
+    aviso.textContent = medido
+      ? 'conectando… — a transmissão para quando você fechar esta janela'
+      : 'sem vivo medido no mediamtx ainda — a máquina de captura foi pedida e a imagem sobe em alguns segundos';
     try { window.Video.ligar(id, c.id, v); } catch (e) { /* sem player: fica o aviso */ }
   };
-  if (c.no_ar) ligar();
+  /* `c.no_ar` e' a medida do mediamtx (caminho pronto com trilhas) vinda da arvore: e' o que autoriza o
+     "conectando…". Sem a medida, a janela espera e so' chama o ligar quando a medida chegar (o tique). */
+  if (c.no_ar) ligar(true);
   else {
-    aviso.textContent = 'aguardando o bordo ligar esta câmera… (a imagem sobe em alguns segundos)';
+    aviso.textContent = 'sem vivo medido no mediamtx ainda — a máquina de captura foi pedida e a imagem ' +
+      'sobe em alguns segundos';
     ligarCameraNoAdmin(c.id, null, null);
   }
   const tique = setInterval(async () => {
@@ -4788,7 +4796,7 @@ function abrirPlayerAoVivo(c, emb) {
     const procurar = (cams) => { for (const x of (cams || [])) if (x.id === c.id) achada = x; };
     for (const e of (arv.empresas || [])) for (const b of (e.embarcacoes || [])) procurar(b.cameras);
     for (const b of (arv.embarcacoes_sem_empresa || [])) procurar(b.cameras);
-    if (achada && achada.no_ar) ligar();
+    if (achada && achada.no_ar) ligar(true);   /* so' aqui a medida chegou: agora sim, "conectando…" */
   }, 4000);
 
   let fechou = false;

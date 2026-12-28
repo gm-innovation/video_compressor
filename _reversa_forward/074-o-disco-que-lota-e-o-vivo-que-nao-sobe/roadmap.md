@@ -74,3 +74,9 @@ depois do aceite, com o registro do id e dos tamanhos (nunca instalador solto).
   publica `divergencias_de_id` no retrato. **T5.3** o terra leva ao painel (`api._saude_resumida`).
   **T5.4** a grade e o painel do admin desenham a linha NOMEADA (`data-divergencia-id`), sem sessão e sem
   timer. **T5.5** prova `test-095` (base 11 falhas; árvore 12 verdes). FECHADA.
+
+## Fase 5, segunda metade (P0) — a grade só pede o publicado e o "conectando" com vivo medido (28/12/2026)
+- **T5.6** `camera_ids` no retrato do bordo. **T5.7** `api._divergencia_de_id_do_bordo()` + recusa 409
+  NOMEADA em `POST /api/transmissao/iniciar` sem criar sessão. **T5.8** a janela ao vivo só escreve
+  "conectando…" com a medida do mediamtx. **T5.9** prova `test-096` (base: 201 e sessão criada; árvore:
+  409 nomeado e zero sessão). FECHADA.

@@ -120,3 +120,9 @@
 - **D-074-2**: `test-stand-by-do-captura.py` era instável por FALTA DE ISOLAMENTO da própria prova (nome de
   fluxo fixo + contagem de ffmpeg da máquina inteira). Conserto neste commit (nome único por execução);
   queda por CARGA com a máquina compartilhada segue registrada como ambiente.
+
+## Fase 5, segunda metade (28/12/2026)
+- **T093** `camera_ids` no `_banco_resumo()` do bordo — feito.
+- **T094** `_divergencia_de_id_do_bordo()` + recusa 409 nomeada na rota de iniciar transmissão — feito.
+- **T095** `ligar(medido)` na janela ao vivo (conectando só com vivo medido) — feito.
+- **T096** prova **`test-096`** — vermelho na base (201 com sessão criada), verde na árvore — feito.

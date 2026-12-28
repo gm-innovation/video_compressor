@@ -445,6 +445,13 @@ def _banco_resumo() -> dict:
             return {
                 "ok": True,
                 "cameras": contar("SELECT count(*) FROM cameras WHERE ativo=1"),
+                # 074/F5 (dono, 28/12/2026: "a grade do terra so' pede camera que existe e esta'
+                # publicada"): os IDS das cameras DESTA maquina sobem no retrato (nada de segredo: id de
+                # cadastro, que ja' aparece nas telas). E' a base medida para o terra recusar, sem pedir,
+                # a camera que o bordo nao tem — foi pedindo o que nao existe que "ligar" estourou timeout
+                # na API local as 09:47 de 28/12.
+                "camera_ids": [str(r[0]) for r in con.execute(
+                    "SELECT id FROM cameras WHERE ativo=1 ORDER BY id").fetchall()],
                 "ingestoes_no_ar": contar("SELECT count(*) FROM ingestoes WHERE estado IN " + ESTADOS_NO_AR),
                 # ENVIOS MORTOS (rodada 031, 08/12/2026): a linha em 'erro' NAO e' "no ar" e nao pode
                 # sumir da conta. O dono leu 25 "no ar" na tela com zero fluxo vivo — o numero mentia.
