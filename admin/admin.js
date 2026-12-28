@@ -3516,6 +3516,19 @@ async function telaSaudeDoBordo(t) {
          + (atual.versao_app ? ' · versão ' + atual.versao_app : ''))
       : 'este computador de captura nunca reportou';
     caixa.appendChild(sub);
+    /* 074/RN-02: o ACERVO ABANDONADO aparece no ADMIN, com tamanho e caminho — nada e' movido nem
+       apagado sem decisao declarada e registrada. O dado vem no retrato que o bordo manda. */
+    const acervoAb = (((atual.retrato || {}).gravacao) || {}).acervo_abandonado || {};
+    if (acervoAb.existe) {
+      const avAb = document.createElement('p'); avAb.className = 'nota';
+      avAb.setAttribute('data-acervo-abandonado', 'sim');
+      avAb.style.color = '#eab308';
+      avAb.textContent = 'acervo abandonado — ' + (acervoAb.gb || 0) + ' GB em ' + (acervoAb.arquivos || 0) +
+        ' arquivo(s) fora da pasta de gravação: ' +
+        (acervoAb.pastas || []).map((p) => p.caminho + ' (' + p.gb + ' GB)').join(' · ') +
+        ' — nada foi movido nem apagado: a decisão é do dono';
+      caixa.appendChild(avAb);
+    }
     caixa.appendChild(tabela([{ rotulo: 'Sinal', campo: 'sinal' },
       { rotulo: 'Estado', valor: (l) => seloDeSaude(l.estado) },
       { rotulo: 'Valor', campo: 'valor' }, { rotulo: 'Limiar', campo: 'limiar' },

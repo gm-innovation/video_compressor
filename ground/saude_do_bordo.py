@@ -238,6 +238,30 @@ def _mesmo_volume(a, b) -> bool:
         return False
 
 
+def _gravacao() -> dict:
+    """A GRAVACAO desta maquina contra a cota e o ACERVO ABANDONADO (074/RN-02) — o que o ADMIN le.
+
+    Leve de proposito (o retrato sobe de 10 em 10 s): a varredura do acervo abandonado e' cacheada no
+    `gravacao_continua`, e o TOTAL gravado (que varre todos os blocos) NAO entra aqui — esse fica no
+    `/api/bordo`, que e' a tela do bordo.
+    """
+    try:
+        if str(RAIZ / "ground") not in sys.path:
+            sys.path.insert(0, str(RAIZ / "ground"))
+        import gravacao_continua as gc
+        esc = {}
+        try:
+            esc = dict(gc.escolha() or {})
+        except Exception:  # noqa: BLE001
+            esc = {}
+        ab = dict(gc.acervo_abandonado() or {})
+        return {"pasta": str(gc.diretorio()), "cota_gb": esc.get("cota_gb"),
+                "acervo_abandonado": ab, "acervo_abandonado_gb": ab.get("gb"),
+                "acervo_abandonado_existe": bool(ab.get("existe"))}
+    except Exception as e:  # noqa: BLE001
+        return {"nao_medido": f"{type(e).__name__}: {e}"}
+
+
 def _discos() -> list:
     """Onde o produto grava: o HD do radar (o anel da gravacao continua) e o disco do aplicativo.
 
@@ -496,6 +520,9 @@ def retrato() -> dict:
         "agente": _agente(),
         "mediamtx": _mediamtx(),
         "banco": _banco_resumo(),
+        # A GRAVACAO E O ACERVO ABANDONADO (074/RN-02): vai no retrato porque e' o ADMIN que tem de ver o
+        # tamanho e o caminho do acervo que ficou fora da pasta escolhida.
+        "gravacao": _gravacao(),
         "envios_mortos": _envios_mortos(),
         # VARREDURA DO BORDO (Fase 2, 19/11/2026): o que o app achou nesta maquina sozinho — quantos
         # dispositivos viu, o que cadastrou e o que ficou sem publicar. Sem segredo: so' contagem e id.

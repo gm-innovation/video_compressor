@@ -50,6 +50,10 @@ os.environ["LECSOR_HD_DIR"] = str(MIDIA)
 os.environ["LECSOR_HD_CONFIG"] = str(CONFIG)
 os.environ["LECSOR_GRAVACAO_CONTINUA"] = "0"
 os.environ.pop("LECSOR_MIGRAR_ACERVO_ANTIGO", None)
+# A pasta ANTIGA DO PACOTE (padrao ate' a 0.34.0) aponta para um temp: e' o que permite provar a MIGRACAO
+# declarada com blocos de verdade, sem escrever na pasta do produto.
+ANTIGO = CASA / "pacote" / "ground" / "hd"
+os.environ["LECSOR_HD_ANTIGO_DIR"] = str(ANTIGO)
 
 import gravacao_continua as g  # noqa: E402
 
@@ -124,7 +128,10 @@ ok("decisao declarada" in str(mig.get("motivo") or "") or mig.get("alerta") is T
    "e diz por que: sem decisao declarada — so' alerta")
 ok(retrato(CASA) == antes, "o acervo continua onde estava (nada sumiu, nada foi para outro lugar)")
 
-print("\n(4) com a decisao DECLARADA o caminho de migracao e' retomado (e registrado)")
+print("\n(4) com a decisao DECLARADA a MIGRACAO acontece de verdade (blocos movidos) e fica registrada")
+grava(ANTIGO / "bloco-20261130-100000.mp4", 100 * MB)
+grava(ANTIGO / "bloco-20261130-110000.mp4", 100 * MB)
+print(f"  ...  acervo antigo do pacote: {len(list(ANTIGO.glob('bloco-*.mp4')))} blocos em {ANTIGO}")
 os.environ["LECSOR_MIGRAR_ACERVO_ANTIGO"] = "1"
 try:
     mig2 = g.migrar_acervo_antigo()
@@ -155,6 +162,31 @@ ok("data-acervo-abandonado" in front, "o painel do bordo marca o acervo abandona
 ok("nada foi movido nem apagado" in front, "o painel diz, na tela, que nada foi movido nem apagado")
 api = (RAIZ / "ground" / "api.py").read_text(encoding="utf-8")
 ok("acervo_abandonado" in api, "o `/api/bordo` publica o acervo abandonado (vai para o admin)")
+
+print("\n(8) o RETRATO do bordo leva a gravacao e o acervo abandonado (e' o que o ADMIN le)")
+try:
+    import saude_do_bordo as sdb
+    retrato = sdb.retrato()
+    gre = retrato.get("gravacao") or {}
+    abr = gre.get("acervo_abandonado") or {}
+    print(f"  ...  retrato['gravacao'] -> pasta={gre.get('pasta')} existe={abr.get('existe')} "
+          f"gb={abr.get('gb')} pastas={[q.get('caminho') for q in (abr.get('pastas') or [])]}")
+    ok(bool(gre) and "nao_medido" not in gre, "o retrato traz a gravacao MEDIDA")
+    ok(abr.get("existe") is True, "o retrato leva o acervo abandonado declarado (o admin tem o dado)")
+    ok(any(REAL_ABANDONADO == str(pathlib.Path(q.get("caminho", "")).resolve())
+           for q in (abr.get("pastas") or [])), "com o caminho de verdade no retrato")
+except Exception as e:  # noqa: BLE001
+    print(f"  ...  MEDIDO: nao consegui medir o retrato ({type(e).__name__}: {e})")
+    falhas.append(f"o retrato do bordo nao leva o acervo abandonado ({type(e).__name__})")
+
+print("\n(9) a TELA DO ADMIN mostra o acervo abandonado (tamanho e caminho)")
+adm = (RAIZ / "admin" / "admin.js").read_text(encoding="utf-8")
+ok("data-acervo-abandonado" in adm, "a tela do admin marca o acervo abandonado (data-acervo-abandonado)")
+ok("acervo abandonado" in adm and "acervo_abandonado" in adm,
+   "a tela do admin le o acervo abandonado do retrato")
+ok("nada foi movido nem apagado" in adm, "a tela do admin diz que nada foi movido nem apagado")
+ok('"retrato": retrato' in (RAIZ / "ground" / "api.py").read_text(encoding="utf-8"),
+   "o terra entrega o retrato inteiro na leitura da tela (o admin alcanca `gravacao`)")
 
 shutil.rmtree(MIDIA, ignore_errors=True)
 shutil.rmtree(CASA, ignore_errors=True)

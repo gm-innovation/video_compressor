@@ -712,7 +712,10 @@ def _pasta_do_acervo() -> pathlib.Path:
     return pathlib.Path.home() / ".local" / "share" / "lecsor" / "hd"
 
 
-PASTA_ANTIGA_DO_ACERVO = RAIZ / "ground" / "hd"   # o padrao ate' a 0.34.0 (DENTRO do pacote)
+# O padrao ate' a 0.34.0 (DENTRO do pacote). `LECSOR_HD_ANTIGO_DIR` troca o caminho — e' o que permite a
+# prova da MIGRACAO declarada sem escrever na pasta do produto (test-091, item 4).
+PASTA_ANTIGA_DO_ACERVO = pathlib.Path((os.environ.get("LECSOR_HD_ANTIGO_DIR") or "").strip()
+                                      or (RAIZ / "ground" / "hd"))
 
 
 def diretorio() -> pathlib.Path:
