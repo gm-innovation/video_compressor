@@ -126,3 +126,38 @@ depois do aceite, com o registro do id e dos tamanhos (nunca instalador solto).
 4. Encoder/teto dentro de card, provado NA TELA DO PACOTE instalado.
 5. "Maquina em atencao" com motivo nomeado, ou "Estado nao medido".
 6. Release nova no GitHub id + tamanhos + sha256 conferidos; aceite refeito na bancada.
+
+## Fase 9 — o aceite da 0.89.0: o instalador preserva o acervo (28/12/2026)
+
+### P0
+- **T9.1 — o instalador preserva ANTES de instalar.** `desktop/build/installer.nsh`
+  (`!macro customInit`, que roda no `.onInit` — `installer.nsi:72-73`, antes da secao de instalacao,
+  `installer.nsi:87`, com `$INSTDIR` ja' resolvido pelo `initMultiUser`): se
+  `<app>/resources/servidor/ground/hd` tem arquivo, move TUDO com `robocopy /E /MOVE` para
+  `%LOCALAPPDATA%\LECSOR\hd` (`Rename` como reserva se o robocopy nao conseguir), escreve o marcador
+  `preservado-na-atualizacao.txt` (`de`, `para`, `arquivos_antes`, `arquivos_depois`) e o log
+  `%LOCALAPPDATA%\LECSOR\log-preservacao.txt`. O nsh **nao tem uma remocao sequer** (`RMDir`/`Delete`):
+  **nunca apaga bloco, em nenhuma versao de origem.** (Sem `.ps1`: o proprio NSIS resolve, e o
+  `robocopy` e' o que move arvore inteira por `arquivo:linha` verificavel.)
+- **T9.2 — o pacote carrega a regra.** `desktop/package.json`: `nsis.include = installer.nsh`.
+- **T9.3 — o app aponta a escolha e declara.** `ground/gravacao_continua.py`: `preservado_na_atualizacao()`;
+  a escolha passa a morar em `%LOCALAPPDATA%\LECSOR\hd-config.json` (RN-18); `diretorio()` nunca devolve
+  caminho dentro da instalacao (RN-19); o boot aponta a escolha para o acervo preservado, loga e declara
+  quantos blocos foram preservados; `/api/bordo` e o painel do bordo publicam a declaracao.
+
+### P1
+- **T9.4 — a declaracao na tela**: linha `data-acervo-preservado` no painel do bordo e campo no `/api/bordo`.
+
+### P2
+- **T9.5 — prova REAL de instalacao por cima** (`tests/test-099-o-instalador-preserva-o-acervo.py`): arvore de
+  instalacao com blocos de verdade -> roda o instalador NSIS do pacote EM SILENCIO por cima -> mede os MESMOS
+  blocos (nomes e tamanhos) no destino e a declaracao do app instalado; o mesmo roteiro com a 0.89.0 (sem o
+  conserto) tem de mostrar o acervo **apagado** (o vermelho).
+- **T9.6 — release nova so' validada** + aceite refeito na bancada por Muse instalando por cima com blocos.
+
+### Critério de pronto (§11)
+1. Instalar por cima de uma instalacao com blocos: os MESMOS blocos (nomes e tamanhos) continuam la'.
+2. Vermelho medido na 0.89.0 (o instalador apaga) e verde na corrigida.
+3. O app instalado aponta a escolha para o acervo preservado e declara quantos blocos preservou (log + painel).
+4. Depois de instalar por cima: Cam1 e Radar gravando, sem freio.
+5. Release nova publicada so' validada; aceite refeito na bancada com blocos presentes.

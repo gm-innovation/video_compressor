@@ -293,8 +293,14 @@ def main() -> int:  # noqa: C901
     exigir(g._config_do_hd() == tmp / "escolha-no-usuario.json",
            "`LECSOR_HD_CONFIG` tira a escolha da pasta de instalacao (o app aponta para a pasta do usuario)")
     os.environ.pop("LECSOR_HD_CONFIG", None)
-    exigir(g._config_do_hd() == g.RAIZ / "ground" / "hd" / "config.json",
-           "sem a variavel (bancada), a escolha volta para a pasta do codigo")
+    # 074/F9 (RN-18/RN-19): o padrao DEIXOU de ser a pasta do aplicativo. Ate' a 0.89.0, sem a variavel
+    # a escolha caia em `<app>/ground/hd/config.json` — DENTRO do pacote, e a atualizacao (que substitui a
+    # pasta do app antes de o app subir) levava a escolha junto, junto com o acervo. Agora o padrao e' a
+    # pasta do USUARIO, e `diretorio()` nunca devolve caminho dentro da instalacao.
+    exigir(g._config_do_hd() == g._pasta_do_usuario() / "hd-config.json",
+           "sem a variavel, a escolha vai para a pasta do USUARIO (`%LOCALAPPDATA%/LECSOR/hd-config.json`)")
+    exigir(not g._dentro_da_instalacao(g._config_do_hd()),
+           "e NUNCA para dentro da pasta do aplicativo (a atualizacao nao leva a escolha junto)")
 
     shutil.rmtree(tmp, ignore_errors=True)
     print()

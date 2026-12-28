@@ -90,3 +90,27 @@ depois push sozinho. Escopo aprovado não se fatia sem palavra do Alexandre."*
 *"release nova pelo GitHub so' validada, e o aceite refeito na bancada instalando por cima da 0.88.0 com blocos
 presentes"* — ou seja: instalar a release nova **por cima** de uma bancada que TEM blocos e medir que os MESMOS
 blocos (datas e tamanhos) continuam la'.
+
+## Defeito medido no ACEITE da 0.89.0 (Muse, 28/12/2026 13:55) — conserto DESTA rodada (Fase 9)
+
+| # | defeito | medição que a sustenta | estado |
+|---|---|---|---|
+| 4 | **O instalador apaga o acervo ANTES de o app subir** (P0): a migracao da Fase 8 roda na subida do app, e o instalador substitui a pasta do aplicativo antes disso | bancada: **138 blocos / 1,01 GB** em `resources/servidor/ground/hd` antes; **zero blocos** na pasta antiga, pasta nova vazia, `gravacao_total` zerado e gravador da Cam1 **em freio por erro de I/O** depois de instalar a 0.89.0 por cima. No codigo: `migrar_acervo_antigo()` e' chamada pelo APP (`ground/gravacao_continua.py:787`) e o instalador NSIS substitui `$INSTDIR` antes de qualquer codigo Python rodar; a escolha mora DENTRO do pacote por padrao (`_config_do_hd()` -> `RAIZ/ground/hd/config.json`, `:537-542`) | **aberto** |
+
+## Requisitos do aceite da 0.89.0 (RN-16 a RN-20)
+
+- **RN-16** — O **instalador** preserva: antes de substituir a pasta do aplicativo, se existir
+  `<app>/resources/servidor/ground/hd` com blocos, ele MOVE esse acervo para fora da pasta do app
+  (`%LOCALAPPDATA%\LECSOR\hd`) e **so' entao** instala. **Nunca apaga bloco em atualizacao, em nenhuma
+  versao de origem.**
+- **RN-17** — O **app**, na subida, encontra o acervo preservado, **aponta a escolha para ele** e **declara no
+  painel e no log quantos blocos foram preservados na atualizacao**.
+- **RN-18** — A escolha (`config.json`) deixa de morar dentro do pacote: passa para a pasta do usuario
+  (`%LOCALAPPDATA%\LECSOR\hd-config.json`), com o caminho antigo lido como resgate.
+- **RN-19** — `diretorio()` **nunca** aponta para dentro da instalacao: se a escolha cair la' (ou nao existir
+  mais), o app usa o acervo preservado / a pasta do usuario — e' o que evita o **freio por erro de I/O** depois
+  da atualizacao.
+- **RN-20** — **Prova de verdade, nao simulada**: instalar a versao nova **POR CIMA** de uma instalacao com
+  blocos presentes e medir os **mesmos blocos** (nomes e tamanhos) depois. **Vermelho na 0.89.0 atual, verde na
+  corrigida.** Prova de migracao em processo separado **nao** fecha o item. Depois de instalar por cima: **Cam1
+  e Radar gravando, sem freio**.

@@ -284,6 +284,12 @@ def garantir() -> dict:
     0203 mediu como vermelho — a segunda camera encontrava o pid da primeira de pe' e nao subia nada, e
     um desejo unico fazia "desligar a flir" desligar o radar.
     """
+    # 074/F9: antes de subir gravador nenhum, o app ve' se a ATUALIZACAO preservou acervo — e, se sim,
+    # aponta a escolha para ele e declara (log) quantos blocos foram salvos.
+    try:
+        assumir_acervo_preservado()
+    except Exception as e:  # noqa: BLE001
+        _log(f"aviso: nao consegui tratar o acervo preservado na atualizacao ({type(e).__name__}: {e})")
     cameras = cameras_de_gravacao()
     if len(cameras) == 1:
         return _garantir_uma()
@@ -534,9 +540,28 @@ def gravando_agora(nome: str = "") -> bool:
 # pacote. Por isso a escolha vai para a pasta do USUARIO (`LECSOR_HD_CONFIG`, que o app aponta — mesma
 # ideia do banco em `LECSOR_BANCO`); sem a variavel (bancada), vale a pasta do codigo. Nada do que foi
 # gravado e' movido (D3).
+def _pasta_do_usuario() -> pathlib.Path:
+    """A pasta do USUARIO do produto (`%LOCALAPPDATA%\\LECSOR`) — FORA do aplicativo.
+
+    074/F9 (dono, 28/12/2026): e' onde moram a ESCOLHA e o acervo PRESERVADO na atualizacao — a
+    instalacao substitui a pasta do aplicativo e nada daqui vai junto.
+    """
+    if os.name == "nt":
+        base = (os.environ.get("LOCALAPPDATA") or os.environ.get("APPDATA") or "").strip()
+        if base:
+            return pathlib.Path(base) / "LECSOR"
+    return pathlib.Path.home() / ".local" / "share" / "lecsor"
+
+
 def _config_do_hd() -> pathlib.Path:
+    """Onde a ESCOLHA (disco, pasta, cota e cameras) e' gravada.
+
+    074/F9 (dono, 28/12/2026): era `RAIZ/ground/hd/config.json` — DENTRO do pacote, e a atualizacao
+    substitui a pasta do aplicativo: a escolha do admin ia embora junto com o acervo. Agora mora na pasta
+    do USUARIO (`%LOCALAPPDATA%\\LECSOR\\hd-config.json`); o caminho antigo continua sendo LIDO (resgate).
+    """
     v = (os.environ.get("LECSOR_HD_CONFIG") or "").strip()
-    return pathlib.Path(v) if v else (RAIZ / "ground" / "hd" / "config.json")
+    return pathlib.Path(v) if v else (_pasta_do_usuario() / "hd-config.json")
 
 
 CONFIG_DO_HD = _config_do_hd()
@@ -546,7 +571,9 @@ COTA_MINIMA_GB, COTA_MAXIMA_GB = 0.1, 100000.0
 
 
 def _ler_escolha() -> dict:
-    for caminho in (CONFIG_DO_HD, _PADRAO_DO_PACOTE):
+    # 074/F9: alem da escolha de agora, sao LIDOS (resgate) o `config.json` que veio junto com o acervo
+    # PRESERVADO na atualizacao e o caminho antigo (dentro do pacote) — a escolha do admin nao se perde.
+    for caminho in (CONFIG_DO_HD, _pasta_do_acervo() / "config.json", _PADRAO_DO_PACOTE):
         try:
             d = json.loads(caminho.read_text(encoding="utf-8"))
         except Exception:
@@ -752,12 +779,24 @@ PASTA_ANTIGA_DO_ACERVO = pathlib.Path((os.environ.get("LECSOR_HD_ANTIGO_DIR") or
 
 
 def diretorio() -> pathlib.Path:
-    """Onde os blocos ficam AGORA: o override de bancada, a escolha do admin ou a pasta do usuario."""
+    """Onde os blocos ficam AGORA: o override de bancada, a escolha do admin ou a pasta do usuario.
+
+    074/F9 (RN-19): NUNCA devolve caminho DENTRO da instalacao. Depois de uma atualizacao, uma escolha
+    antiga que apontava para dentro da pasta do aplicativo deixava o gravador gravando num caminho que
+    nao existe mais — era o freio por erro de I/O medido na bancada em 28/12 13:55. Quando isso acontece,
+    o app cai para o acervo PRESERVADO (ou para a pasta do usuario) e declara.
+    """
     amb = (os.environ.get("LECSOR_HD_DIR") or "").strip()
     if amb:
         return pathlib.Path(amb)
     p = str(escolha().get("pasta") or "").strip()
-    return pathlib.Path(p) if p else _pasta_do_acervo()
+    d = pathlib.Path(p) if p else _pasta_do_acervo()
+    if _dentro_da_instalacao(d):
+        pres = preservado_na_atualizacao()
+        if pres.get("existe"):
+            return pathlib.Path(str(pres.get("para")))
+        return _pasta_do_acervo()
+    return d
 
 
 def acervo_fora_do_aplicativo() -> bool:
@@ -825,6 +864,88 @@ def migrar_acervo_antigo() -> dict:
     if moveram:
         _log(f"acervo MIGRADO de {antigo} para {alvo}: {moveram} arquivo(s) — a atualizacao nao apaga mais")
     return {"ok": True, "moveram": moveram, "de": str(antigo), "para": str(alvo), "destino": str(alvo)}
+
+
+MARCADOR_DA_PRESERVACAO = "preservado-na-atualizacao.txt"
+
+
+def preservado_na_atualizacao() -> dict:
+    """O que o INSTALADOR preservou ANTES de substituir a pasta do aplicativo (074/F9).
+
+    O instalador (NSIS, `customInit`) move `<app>/resources/servidor/ground/hd` para
+    `%LOCALAPPDATA%\\LECSOR\\hd` e escreve ao lado o marcador `preservado-na-atualizacao.txt`
+    (`de=`, `para=`, `arquivos_antes=`, `arquivos_depois=`). Aqui o app LE' esse marcador, conta o que
+    chegou e declara quantos blocos foram preservados — no log e na tela. Sem marcador: `{"existe": False}`
+    (nada a declarar; nada e' inventado).
+    """
+    marcador = _pasta_do_acervo() / MARCADOR_DA_PRESERVACAO
+    dados: dict = {}
+    try:
+        for linha in marcador.read_text(encoding="utf-8", errors="replace").splitlines():
+            if "=" in linha:
+                k, v = linha.split("=", 1)
+                dados[k.strip()] = v.strip()
+    except Exception:  # noqa: BLE001
+        return {"existe": False}
+    if not dados:
+        return {"existe": False}
+    destino = pathlib.Path(dados.get("para") or _pasta_do_acervo())
+    try:
+        arquivos = [p for p in destino.rglob("*") if p.is_file() and p.name != MARCADOR_DA_PRESERVACAO
+                    and not p.name.endswith(".log")]
+    except OSError:
+        arquivos = []
+    blocos = [p for p in arquivos if p.suffix.lower() in (".mp4", ".mkv", ".ts", ".flv")]
+    bytes_ = sum((p.stat().st_size for p in arquivos if p.exists()), 0)
+    quando = ""
+    try:
+        quando = dt.datetime.fromtimestamp(marcador.stat().st_mtime).astimezone().isoformat(timespec="seconds")
+    except OSError:
+        pass
+    return {"existe": True, "de": dados.get("de") or "", "para": str(destino),
+            "arquivos_antes": _inteiro(dados.get("arquivos_antes")), "arquivos": len(arquivos),
+            "blocos": len(blocos), "bytes": bytes_, "gb": round(bytes_ / (1024 ** 3), 3), "quando": quando,
+            "texto": (f"acervo PRESERVADO na atualizacao: {len(blocos)} bloco(s) / {len(arquivos)} arquivo(s) "
+                      f"({round(bytes_ / (1024 ** 3), 3)} GB) em {destino} — o instalador tirou do aplicativo "
+                      f"antes de substituir a pasta")}
+
+
+def _inteiro(v) -> int:
+    try:
+        return int(str(v).strip())
+    except (TypeError, ValueError):
+        return 0
+
+
+def assumir_acervo_preservado() -> dict:
+    """Aponta a escolha para o acervo PRESERVADO na atualizacao e DECLARA quantos blocos foram salvos.
+
+    074/F9 (dono, 28/12/2026): *"o app, na subida, encontra o acervo preservado, aponta a escolha para ele e
+    declara no painel/log quantos blocos foram preservados na atualizacao"*. Roda na subida (o `garantir()`
+    chama). Se nao ha' marcador, nao faz nada e nao inventa nada.
+    """
+    pres = preservado_na_atualizacao()
+    if not pres.get("existe"):
+        return pres
+    destino = pathlib.Path(str(pres.get("para")))
+    atual = str(escolha().get("pasta") or "").strip()
+    precisa = (not atual) or _dentro_da_instalacao(atual) or pathlib.Path(atual) != destino
+    if precisa:
+        try:
+            CONFIG_DO_HD.parent.mkdir(parents=True, exist_ok=True)
+            conjunto = _ler_escolha()
+            disco = destino.drive + "\\" if destino.drive else ""
+            conjunto.update({"disco": disco, "pasta": str(destino),
+                             "cota_gb": conjunto.get("cota_gb"),
+                             "origem": "preservado-na-atualizacao",
+                             "em": dt.datetime.now().astimezone().isoformat(timespec="seconds")})
+            CONFIG_DO_HD.write_text(json.dumps(conjunto, ensure_ascii=False, indent=1), encoding="utf-8")
+            pres["escolha_apontada"] = str(destino)
+        except Exception as e:  # noqa: BLE001
+            pres["escolha_apontada"] = ""
+            pres["aviso"] = f"nao consegui apontar a escolha ({type(e).__name__}: {e})"
+    _log("acervo preservado na atualizacao: %s" % pres.get("texto"))
+    return pres
 
 
 def indice(nome: str = "") -> list[dict]:

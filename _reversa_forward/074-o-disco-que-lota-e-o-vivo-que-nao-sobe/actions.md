@@ -171,3 +171,32 @@
   (`LECSOR_MIGRAR_ACERVO_ANTIGO=1`) e ficou verde — a regra do dono (alerta e espera) segue intacta no produto.
 - **T111/T112** — pendentes do aceite: a prova de tela no pacote instalado e a instalacao POR CIMA da 0.88.0
   com blocos, que dependem da release nova.
+
+## Fase 9 — o instalador que apaga o acervo antes de o app subir (28/12/2026)
+
+- [x] **T113** — `desktop/build/installer.nsh` com `!macro customInit`: preservar
+  `<app>/resources/servidor/ground/hd` ANTES de substituir a pasta do app (`robocopy /E /MOVE` para
+  `%LOCALAPPDATA%\LECSOR\hd`, `Rename` de reserva, marcador `preservado-na-atualizacao.txt` + log, nunca
+  apagar bloco) — `customInit` roda no `.onInit` (`installer.nsi:72-73`) antes da secao de instalacao (`:87`).
+- [x] **T114** — `desktop/package.json`: `nsis.include = installer.nsh` (o pacote carrega a regra).
+- [x] **T115** — `ground/gravacao_continua.py`: `preservado_na_atualizacao()`; escolha FORA do pacote
+  (`%LOCALAPPDATA%\LECSOR\hd-config.json`, com o `config.json` do acervo preservado lido como resgate);
+  `diretorio()` nunca dentro da instalacao (RN-19); o boot (`garantir()`) aponta a escolha, loga e declara.
+- [x] **T116** — `/api/bordo` publica `acervo_preservado` (`ground/api.py:10030`) e o painel do bordo tem a
+  linha `data-acervo-preservado` (`bordo/index.html:1154`).
+- [ ] **T117** — `tests/test-099-o-instalador-preserva-o-acervo.py`: instalacao por cima REAL (instalador em
+  silencio), nomes e tamanhos medidos; vermelho na 0.89.0, verde na corrigida.
+- [ ] **T118** — release nova so' validada + aceite refeito na bancada (Muse) instalando por cima com blocos.
+
+## Registros da Fase 9 (28/12/2026)
+
+- **D-074-3 (dívida pré-existente, medida nesta rodada)** — `tests/test-acervo-continuo-no-bordo.py` reprova
+  **2 provas IGUAIS na base `2de0921` e na árvore corrigida** ("com `apagar=False` o appender anexou o bloco que
+  fechou (bloco-20261201-100004.ts)" e "e o indice cresceu"). Vermelho igual na base prova que **não é da
+  074/F9** — não prova que está tudo bem: fica nomeado aqui para o diagnóstico um a um (junto da D-074-1).
+- **`test-escolha-do-disco-e-cota-do-hd.py`** — a prova da escolha foi ATUALIZADA para o requisito novo
+  (RN-18/RN-19): sem `LECSOR_HD_CONFIG`, a escolha vai para a pasta do USUÁRIO e **nunca** para dentro da pasta
+  do aplicativo (até a 0.89.0 ia para `<app>/ground/hd/config.json` e a atualização levava junto). O resgate da
+  escolha antiga continua provado no mesmo teste.
+- **Suíte da área (12 provas, uma a uma, máquina ociosa)**: 10 `rc=0`; os 2 vermelhos são o pré-existente acima
+  (D-074-3) e a prova da escolha — atualizada — que volta a `rc=0` (conferida isolada).

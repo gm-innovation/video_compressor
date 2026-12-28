@@ -1145,6 +1145,21 @@ function pintarPainel(d, s) {
     painel.appendChild(avAb);
   }
 
+  /* 074/RN-17: o acervo PRESERVADO na atualizacao — o instalador tirou os blocos do aplicativo antes de
+     substituir a pasta, e o app declara quantos foram salvos (o numero vem medido, nao e' estimado). */
+  const acervoPreservado = gt.acervo_preservado || d.acervo_preservado || {};
+  if (acervoPreservado.existe) {
+    const avPr = document.createElement('div');
+    avPr.className = 'fraco';
+    avPr.setAttribute('data-acervo-preservado', 'sim');
+    avPr.style.color = '#7ee787';
+    avPr.textContent = 'acervo preservado na atualização — ' + (acervoPreservado.blocos || 0) + ' bloco(s) / ' +
+      (acervoPreservado.arquivos || 0) + ' arquivo(s) (' + (acervoPreservado.gb || 0) + ' GB) em ' +
+      (acervoPreservado.para || '') + ' — nada foi apagado na atualização' +
+      (acervoPreservado.quando ? ' (' + acervoPreservado.quando + ')' : '');
+    painel.appendChild(avPr);
+  }
+
   /* 074/F3: o gravador EM FREIO aparece na tela com a tentativa, o motivo nomeado e a espera. */
   const grav = d.gravador || {};
   if (grav.freio) {

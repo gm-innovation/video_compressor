@@ -241,7 +241,7 @@
    "note": "PAUSADA em 18/12/2026 para abrir a 069 a pedido do dono. Aberta: T018 (aceite de campo do monitoramento em tempo real, <= 2 ciclos = <= 20 s) — depende de ele atualizar o app de bordo com o release 0.75.0 (publicado em 18/12/2026, id 487851940). T017 (branch/PR) fechado: PR #2 mergeado em b39c67d e deploy do lado terra feito na VPS."
   }
  ],
- "note": "Fases 1-7 publicadas na 0.88.0 (release id 501035701) e o aceite na bancada REPROVOU por dois P0: a instalacao apagou as gravacoes (acervo dentro da pasta do app) e o texto do encoder esta' solto entre os cards. Fase 8 aberta para o conserto; a D15 e a D-074-1 ficam de fora da Fase 8 (ordem do dono).",
+ "note": "Fases 1-8 publicadas (0.88.0/0.89.0) e o aceite da 0.89.0 REPROVOU pelo mesmo defeito: o instalador substitui a pasta do aplicativo ANTES de o app subir, entao a migracao da Fase 8 nunca encontra o acervo (138 blocos / 1,01 GB apagados na bancada em 28/12 13:55). Fase 9 aberta: o INSTALADOR preserva o acervo antes de instalar (RN-16..RN-20). D15 e D-074-1 fora.",
  "hermes-plan": ".hermes/plans/2026-12-22-terra-so-a-chave-da-licenca.md",
  "closed-features": [
   {

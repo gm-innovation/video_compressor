@@ -10025,6 +10025,9 @@ class Handler(SimpleHTTPRequestHandler):
             # 074/RN-02: o acervo abandonado vai NOMEADO na tela (tamanho e caminho) — nada e' movido nem
             # apagado: a decisao e' do dono, e o bordo so' alerta.
             tot["acervo_abandonado"] = dict(gravacao_continua.acervo_abandonado() or {})
+            # 074/RN-17: o que o INSTALADOR preservou na atualizacao vai NOMEADO na tela e no log — quantos
+            # blocos foram salvos antes de a pasta do aplicativo ser substituida. Sem marcador: nao declara.
+            tot["acervo_preservado"] = dict(gravacao_continua.preservado_na_atualizacao() or {})
             return tot
         except Exception as e:  # noqa: BLE001
             return {"ok": False, "motivo": f"nao consegui medir o total gravado ({type(e).__name__}: {e})"}
