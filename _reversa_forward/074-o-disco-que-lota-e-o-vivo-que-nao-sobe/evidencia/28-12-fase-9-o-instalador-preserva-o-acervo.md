@@ -141,3 +141,28 @@ instalacao por cima na mesma cena saiu `0` com `VERSION 0.90.0`. Fica registrado
 
 `test-099-o-instalador-preserva-o-acervo.py` — **31 provas, VERDE** (inclui as 4 medicoes reais do `robocopy /MOVE` e a regra do `find`).
 `test-escolha-do-disco-e-cota-do-hd.py` — verde (`_pasta_do_usuario()/"hd-config.json"`, `not _dentro_da_instalacao`).
+
+## 28/12/2026 — build da release 0.90.0 e a prova verde no artefato CANÔNICO
+
+Os 4 artefatos saíram do build com o `installer.nsh` corrigido (o build completo anterior, de 15:56, carregava o
+nsh com `dir|find` e foi **superado**):
+
+| artefato | tamanho | hora |
+|---|---|---|
+| `desktop/dist/unico/LECSOR-0.90.0-x64.exe` | 172.121.240 B | 16:31 |
+| `desktop/dist/terra/LECSOR-Terra-0.90.0-x64.exe` | 172.121.047 B | 16:31 |
+| `dist/terra-linux-amd64/lecsor-terra-0.90.0-linux-amd64.tar.gz` | 182.397.725 B | 16:32 |
+| `dist/terra-windows/lecsor-terra-0.90.0-windows.zip` | 138.721.014 B | 16:33 |
+
+`INSTALADORES_EXIT=0`, `TERRA_LINUX_EXIT=0`, `TERRA_WIN_EXIT=0` no `090-build2.log`.
+
+**A prova por cima, rodada no exe CANÔNICO** (o que vai para o cliente): `desktop/dist/unico/LECSOR-0.90.0-x64.exe`,
+172.121.240 bytes, sha256 `b9198a0adb61a5ae1d0bc1ea18508c2b7677e9e7f67eb8b5eaf66ac1011347c3` —
+`[1] instalacao limpa: exit=0 | VERSION 0.90.0`; 6 blocos / 47.185.921 bytes antes na pasta do app; instalação por
+cima `exit=0` com `VERSION 0.90.0`; **os 6 blocos em `%LOCALAPPDATA%\LECSOR\hd`**, marcador presente
+(`na_atualizacao=1`, `de`/`para`/`robocopy_rc=1`); `blocos de ANTES que NAO reapareceram: 0 de 6` →
+`PROVA: VERDE`. (O `exit=3221225477` da primeira tentativa de instalação limpa **não** se repetiu: agora `exit=0`.)
+
+Nota honesta: `%LOCALAPPDATA%` (e a pasta `desktop/`) são os DESTA bancada de engenharia — a prova mede o
+comportamento do instalador, não o acervo de cliente. O freio por I/O depois da atualização (Cam1 e Radar gravando,
+sem freio) é do **aceite na bancada** (`DESKTOP-78DSH57`), com as câmeras de verdade.

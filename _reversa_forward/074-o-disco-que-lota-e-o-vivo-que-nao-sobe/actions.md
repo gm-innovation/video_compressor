@@ -184,9 +184,9 @@
   `diretorio()` nunca dentro da instalacao (RN-19); o boot (`garantir()`) aponta a escolha, loga e declara.
 - [x] **T116** — `/api/bordo` publica `acervo_preservado` (`ground/api.py:10030`) e o painel do bordo tem a
   linha `data-acervo-preservado` (`bordo/index.html:1154`).
-- [ ] **T117** — `tests/test-099-o-instalador-preserva-o-acervo.py`: instalacao por cima REAL (instalador em
+- [x] **T117** — `tests/test-099-o-instalador-preserva-o-acervo.py`: instalacao por cima REAL (instalador em
   silencio), nomes e tamanhos medidos; vermelho na 0.89.0, verde na corrigida.
-- [ ] **T118** — release nova so' validada + aceite refeito na bancada (Muse) instalando por cima com blocos.
+- [ ] **T118** — release 0.90.0 criada (`501373279`, 28/12 16:36) e assets subindo; falta o aceite na bancada por Muse + release nova so' validada + aceite refeito na bancada (Muse) instalando por cima com blocos.
 
 ## Registros da Fase 9 (28/12/2026)
 
@@ -200,3 +200,17 @@
   escolha antiga continua provado no mesmo teste.
 - **Suíte da área (12 provas, uma a uma, máquina ociosa)**: 10 `rc=0`; os 2 vermelhos são o pré-existente acima
   (D-074-3) e a prova da escolha — atualizada — que volta a `rc=0` (conferida isolada).
+
+## Resíduos nomeados do `robocopy /MOVE` (dono, 28/12/2026) — dívida nomeada, NÃO bloqueia o aceite
+
+- **D-074-4 — colisão com MESMO nome e MESMO tamanho e destino mais novo**: o robocopy classifica o arquivo como
+  "same", **não copia** e **remove o da origem**. Medido em 28/12/2026 (bancada): o que sobra no destino são os
+  arquivos iguais do destino. Se o CONTEÚDO diferir com o mesmo tamanho (bytes diferentes), a perda é **silenciosa**.
+  Ordem do dono: tratar **depois** do aceite, como dívida nomeada.
+- **D-074-5 — arquivo travado (`ERRO 32 (0x00000020)`) na reserva por `Rename`**: o bloco travado **chega inteiro ao
+  destino** (a cópia acontece antes de a exclusão da origem falhar — medido: 3 MB e 4 MB íntegros), mas a reserva
+  `Rename`/`move` **falha com o handle aberto** (`0 dir(s) movido(s)`, exit 1) e só funciona depois que ele fecha.
+  Ordem do dono: tratar **depois** do aceite, como dívida nomeada.
+
+Ambos ficam **fora** do aceite e fora das outras dívidas: não se misturam com a **D15** (token de ingestão por
+embarcação) nem com a **D-074-1** (os 19 vermelhos pré-existentes) nem com a **D-074-3**.
