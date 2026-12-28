@@ -198,6 +198,22 @@ PRESET_ENCODE = os.environ.get("LECSOR_PRESET", "veryfast").strip() or "veryfast
 ENCODER_PEDIDO = (os.environ.get("LECSOR_ENCODE") or "h264_qsv").strip().lower()
 _qsv_ok: bool | None = None        # None = ainda nao sondado
 
+# 074 (dono, 28/12/2026 — MEDIDO no bordo `DESKTOP-78DSH57`): TIMEOUT DA SONDA NAO E' "QuickSync
+# INDISPONIVEL". Na subida do app, sob carga, a sonda do `h264_qsv` estourou timeout UMA vez; o resultado
+# ficou cacheado pelo processo inteiro (sem retry), o teto caiu para o do software (2) e o bordo passou a
+# RECUSAR envio — a Cam1 foi recusada com Radar e Cam2 no ar e a CPU foi a 100% por software. Rodando a
+# MESMA sonda a mao (28/12, 10:41) ela passa em 890 ms (720p em 857 ms), driver Intel UHD 31.0.101.2140:
+# o hardware estava bom — quem falhou foi a sonda. Agora: RETRY com espera, RE-SONDA antes de recusar envio
+# por teto, e so' declara indisponivel com erro REAL e REPETIDO, nomeado no log.
+SONDAGENS_DA_SONDA = max(1, int(os.environ.get("LECSOR_SONDAGENS_QSV") or 3))
+ESPERAS_DA_SONDA = tuple(float(x) for x in (os.environ.get("LECSOR_ESPERAS_DA_SONDA") or "0.5,1.5").split(","))
+# espera (s) entre as tentativas da sonda (`LECSOR_ESPERAS_DA_SONDA` encurta na prova)
+SONDA_TIMEOUT_S = max(5, int(os.environ.get("LECSOR_SONDA_TIMEOUT") or 30))
+_qsv_motivo: str = ""              # por que o software esta' no lugar do hardware (nomeado)
+_qsv_ultimo_erro: str = ""
+_qsv_sondagens: int = 0            # quantas tentativas de sonda ja' rodaram
+_qsv_quando: float = 0.0
+
 # O ORCAMENTO DE CARGA DO BORDO (feature 063, Fase 3 — o dono: *"se colocarmos mais duas cameras
 # gravando e transmitindo junto com o radar de oleo, provavelmente vai travar tudo"*). O numero NAO e'
 # chute: MEDIDO no bordo `DESKTOP-78DSH57` (14/12/2026) com o QuickSync, 7 s de rajada por degrau e o
@@ -218,34 +234,89 @@ def max_envios() -> int:
     return MAX_ENVIOS_QSV if _qsv_funciona() else MAX_ENVIOS_SOFTWARE
 
 
-def _qsv_funciona() -> bool:
-    """Sonda o `h264_qsv` UMA vez por processo: existe e encoda de verdade nesta maquina?
+def _qsv_funciona(forcar: bool = False) -> bool:
+    """O `h264_qsv` existe e encoda DE VERDADE nesta maquina? Sonda COM RETRY (074).
 
-    E' a garantia do "se houver problema, volta para o software": em vez de apostar no driver, o
-    proprio bordo testa o encoder com 0,2 s de imagem sintetica antes de confiar nele.
+    Timeout NAO e' resposta: a sonda roda ate' `SONDAGENS_DA_SONDA` vezes com espera entre as tentativas, e
+    so' declara o hardware INDISPONIVEL quando o erro e' REAL e REPETIDO — nomeado no log. Uma tentativa que
+    passa (mesmo a ultima) vale: o defeito de 28/12 foi a primeira estourar sob carga e o "nao" ficar
+    cacheado pelo processo inteiro.
     """
-    global _qsv_ok
-    if _qsv_ok is not None:
+    global _qsv_ok, _qsv_motivo, _qsv_ultimo_erro, _qsv_sondagens, _qsv_quando
+    if _qsv_ok is not None and not forcar:
         return _qsv_ok
     if ENCODER_PEDIDO != "h264_qsv":
-        _qsv_ok = False
-        print(f"[encode] por software: LECSOR_ENCODE={ENCODER_PEDIDO!r} pediu", flush=True)
+        _qsv_ok, _qsv_motivo = False, f"LECSOR_ENCODE={ENCODER_PEDIDO!r} pediu software"
+        print(f"[encode] por software: {_qsv_motivo}", flush=True)
         return False
-    try:
-        p = subprocess.run([caminho_ffmpeg(), "-hide_banner", "-loglevel", "error", "-f", "lavfi",
-                            "-i", "testsrc=duration=0.2:size=320x240:rate=10", "-c:v", "h264_qsv",
-                            "-f", "null", "-"], capture_output=True, timeout=30)
-        _qsv_ok = p.returncode == 0
-        if _qsv_ok:
-            print("[encode] h264_qsv OK: uso o QuickSync (hardware)", flush=True)
-        else:
-            print("[encode] h264_qsv NAO subiu "
-                  f"(rc={p.returncode}): volto para libx264 — "
-                  f"{p.stderr.decode(errors='replace')[:200].strip()}", flush=True)
-    except Exception as e:  # noqa: BLE001
-        _qsv_ok = False
-        print(f"[encode] h264_qsv indisponivel ({type(e).__name__}: {e}): volto para libx264", flush=True)
-    return _qsv_ok
+    ultimo = ""
+    for n in range(1, SONDAGENS_DA_SONDA + 1):
+        _qsv_sondagens += 1
+        try:
+            p = subprocess.run([caminho_ffmpeg(), "-hide_banner", "-loglevel", "error", "-f", "lavfi",
+                                "-i", "testsrc=duration=0.2:size=320x240:rate=10", "-c:v", "h264_qsv",
+                                "-f", "null", "-"], capture_output=True, timeout=SONDA_TIMEOUT_S)
+            if p.returncode == 0:
+                _qsv_ok, _qsv_motivo, _qsv_quando = True, "", time.time()
+                print(f"[encode] h264_qsv OK (sonda {n}/{SONDAGENS_DA_SONDA}): uso o QuickSync (hardware)",
+                      flush=True)
+                return True
+            ultimo = f"rc={p.returncode}: {p.stderr.decode(errors='replace')[:200].strip()}"
+        except subprocess.TimeoutExpired:
+            ultimo = (f"timeout de {SONDA_TIMEOUT_S}s na sonda (sob carga na subida NAO significa "
+                      "QuickSync indisponivel)")
+        except Exception as e:  # noqa: BLE001
+            ultimo = f"{type(e).__name__}: {e}"
+        print(f"[encode] sonda do h264_qsv {n}/{SONDAGENS_DA_SONDA} falhou — {ultimo}", flush=True)
+        if n < SONDAGENS_DA_SONDA:
+            time.sleep(ESPERAS_DA_SONDA[min(n - 1, len(ESPERAS_DA_SONDA) - 1)])
+    _qsv_ok = False
+    _qsv_ultimo_erro = ultimo
+    _qsv_quando = time.time()
+    _qsv_motivo = f"sonda do h264_qsv falhou {SONDAGENS_DA_SONDA}x seguidas: {ultimo}"
+    print(f"[encode] h264_qsv INDISPONIVEL — {_qsv_motivo}: volto para libx264 (o teto de envios cai)",
+          flush=True)
+    return False
+
+
+def resondar_antes_de_recusar() -> dict:
+    """Antes de RECUSAR envio por teto, RE-SONDA o hardware (074) e devolve o estado do encode.
+
+    Era o buraco do incidente: com o QuickSync declarado fora por causa de UMA sonda que estourou, o teto
+    ficava em 2 pelo resto do processo e o envio era recusado sem segunda chance.
+    """
+    if _qsv_ok is False:
+        print("[encode] recusa por teto: re-sondando o h264_qsv antes de recusar", flush=True)
+        _qsv_funciona(forcar=True)
+    return estado_do_encode()
+
+
+def estado_do_encode(sondar: bool = False) -> dict:
+    """O ENCODER VIGENTE, o motivo da queda (se houver) e o TETO vigente — o que a tela tem de declarar.
+
+    Pedido do dono (28/12/2026): *"a tela do bordo e a recusa por teto declaram encoder vigente (QuickSync
+    ou software), motivo da queda se houver, e teto vigente. 'Teto de 2' nunca aparece sem explicacao."*
+
+    NAO dispara sonda por padrao: quem chama e' a tela (`/api/bordo`) e ela nao pode esperar 30 s de sonda.
+    """
+    if sondar and _qsv_ok is None:
+        _qsv_funciona()
+    medido = _qsv_ok is not None
+    qsv = bool(_qsv_ok)
+    if os.environ.get("LECSOR_MAX_ENVIOS"):
+        teto = max(1, int(os.environ["LECSOR_MAX_ENVIOS"]))
+    else:
+        teto = MAX_ENVIOS_QSV if qsv else MAX_ENVIOS_SOFTWARE
+    return {"encoder": "h264_qsv" if qsv else "libx264", "medido": medido,
+            "encoder_nome": "QuickSync (hardware)" if qsv else "software (libx264)",
+            "hardware": bool(qsv), "encoder_pedido": ENCODER_PEDIDO,
+            "teto": teto, "teto_hardware": MAX_ENVIOS_QSV, "teto_software": MAX_ENVIOS_SOFTWARE,
+            "motivo": _qsv_motivo or "", "ultimo_erro": _qsv_ultimo_erro,
+            "sondagens": _qsv_sondagens, "quando": _qsv_quando,
+            "texto": ("encoder vigente: " + ("QuickSync (hardware)" if qsv else "software (libx264)")
+                      + ("" if medido else " (sonda ainda nao rodou nesta subida)")
+                      + f" — teto de {teto} envio(s) ao vivo ao mesmo tempo"
+                      + ("" if qsv else f" · motivo da queda: {_qsv_motivo or 'sonda ainda nao rodou'}"))}
 
 
 def codec_do_envio(pedido: str = "") -> str:
@@ -1405,9 +1476,15 @@ def ao_vivo(*, tipo: str = "camera", dispositivo: str | None = None, resolucao: 
     _teto = max_envios()
     _ja = envios_vivos(exceto_camera=str(camera_id or fluxo_id or ""))
     if _ja >= _teto:
-        return {"erro": (f"o bordo esta' no teto de carga ({_teto} envios ao vivo ao mesmo tempo, "
-                         f"ja' sao {_ja}): pare um envio antes de ligar outro — a gravacao do HD segue "
-                         f"normal")}
+        # 074: a recusa por teto e' o ULTIMO recurso. O teto do software (2) so' vale se o hardware
+        # REALMENTE nao subiu — entao re-sonda ANTES de recusar (a sonda pode ter falhado sob carga).
+        _est = resondar_antes_de_recusar()
+        _teto = int(_est.get("teto") or _teto)
+        if _ja >= _teto:
+            return {"erro": (f"o bordo esta' no teto de carga ({_teto} envios ao vivo ao mesmo tempo, "
+                             f"ja' sao {_ja}): pare um envio antes de ligar outro — a gravacao do HD segue "
+                             f"normal. Encoder vigente: {_est.get('encoder_nome')} (teto {_teto})"
+                             + (f" · motivo do software: {_est.get('motivo')}" if _est.get("motivo") else ""))}
     if tipo == "rede":
         # CAMERA IP: o endereco ja' vem apontado pelo cadastro DESTE PC (dono, 25/11/2026) e a
         # credencial sai do arquivo local. Sem segredo configurado aqui, nao sobe: a tela diz o que falta.

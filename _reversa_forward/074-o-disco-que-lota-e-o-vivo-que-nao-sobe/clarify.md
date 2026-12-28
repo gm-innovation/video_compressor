@@ -92,3 +92,14 @@ número livre e registra isso no actions."* → provas da 074 = `test-090` em di
 (g) **Operacional de hoje** (separado da correção) — limpar do cadastro da embarcação `bancada` as câmeras que não
 existem no PC (`cam-01`, `cam-02`, a webcam `0408` do notebook), **com registro do que foi removido**. *"A correção
 da fase 5 impede a mistura de voltar; a limpeza de hoje não substitui a correção."*
+
+
+## RN-10/RN-11 (adendo do dono, 28/12/2026)
+- **RN-10 (verbatim)** — *"Timeout da sonda não é 'QuickSync indisponível': retry com backoff e re-sonda
+  antes de recusar envio por teto. Só declara indisponível com erro real repetido, nomeado no log."*
+- **RN-11 (verbatim)** — *"A tela do bordo e a recusa por teto declaram encoder vigente (QuickSync ou
+  software), motivo da queda se houver, e teto vigente. 'Teto de 2' nunca aparece sem explicação."*
+- **RN-12 (verbatim)** — *"Não resolve por LECSOR_MAX_ENVIOS=6 no ambiente: isso só levanta o teto com
+  encode por software e CPU já em 100%. O conserto é a sonda e a declaração, não o número."*
+- **Aceite** — bancada com **Cam1, Cam2 e Radar** transmitindo ao mesmo tempo junto com a gravação, sem
+  recusa por teto.

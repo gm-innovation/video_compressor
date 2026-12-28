@@ -1108,6 +1108,18 @@ function pintarPainel(d, s) {
     painel.appendChild(avAb);
   }
 
+  /* 074: o ENCODER VIGENTE e o TETO de envios — "teto de 2" nunca aparece sem explicacao. */
+  const enc = d.encode || {};
+  if (enc.texto || enc.encoder) {
+    const encLinha = document.createElement('div');
+    encLinha.className = 'fraco';
+    encLinha.setAttribute('data-encoder', enc.encoder || (enc.hardware ? 'h264_qsv' : 'libx264'));
+    encLinha.style.color = enc.hardware ? '#7ee2a8' : '#ffc86b';
+    encLinha.textContent = String(enc.texto || ('encoder vigente: ' + (enc.encoder_nome || enc.encoder) +
+      ' — teto de ' + (enc.teto || '?') + ' envios'));
+    painel.appendChild(encLinha);
+  }
+
   /* 2) GRAVANDO AGORA — medida do gravador (`gravando`), nunca o desejo do admin. */
   painel.appendChild(tile('Gravando agora', gravando.length + ' de ' + ac.lista.length, 'câmeras',
     ac.lista.length ? (gravando.length ? 'ok' : 'atencao') : 'neutro',

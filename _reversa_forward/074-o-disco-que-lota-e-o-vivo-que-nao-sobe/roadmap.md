@@ -48,3 +48,11 @@ o C5 e disco cheio simulado para o C3/C4 (`tests/test-089-…` em diante). **P0*
 (`test-083`…`test-088`) sem quebra. **P1** — Aceite na máquina real com as duas câmeras gravando, painel sem
 "conferindo…" eterno, cota total conferindo com o disco e simulação de disco enchendo. **P2** — Release no GitHub só
 depois do aceite, com o registro do id e dos tamanhos (nunca instalador solto).
+
+
+## Fase 7 (P0, adendo aprovado 28/12/2026) — o QuickSync que caiu por timeout de sonda
+- **T7.1** `_qsv_funciona()` com retry + backoff; timeout não decide; indisponível só com erro real repetido
+  nomeado no log. **T7.2** `resondar_antes_de_recusar()` no `ao_vivo` **antes** do retorno de recusa por
+  teto. **T7.3** `estado_do_encode()` no `/api/bordo` + linha no painel (`data-encoder`); a recusa declara
+  encoder/motivo/teto. **T7.4** prova `test-092` (vermelho na base: timeout na 1ª tentativa derruba o teto
+  para 2; verde: teto volta a 6 com o QuickSync). **Aceite** na bancada com as 3 fontes + gravação.

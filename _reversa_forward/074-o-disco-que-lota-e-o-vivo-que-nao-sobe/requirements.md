@@ -49,3 +49,12 @@ depois push sozinho. Escopo aprovado não se fatia sem palavra do Alexandre."*
 - **C9** — Prova **vermelha** de cada defeito antes da correção e **verde** depois; as provas da 073 seguem sem
   quebra; aceite na máquina real (PC de captura com as duas câmeras gravando, painel abrindo sem "conferindo…"
   eterno, cota total conferindo com o disco e simulação de disco enchendo gerando alerta antes de lotar).
+
+
+## C10–C12 (adendo aprovado em 28/12/2026 — QuickSync)
+- **C10** — Timeout da sonda **não** é "QuickSync indisponível": a sonda faz **retry com backoff** e só
+  declara o hardware fora com **erro real e repetido**, nomeado no log.
+- **C11** — Antes de **recusar envio por teto**, o bordo **re-sonda** o hardware; o teto do software só vale
+  com o hardware realmente fora.
+- **C12** — A **tela do bordo** e a **recusa por teto** declaram **encoder vigente** (QuickSync ou software),
+  **motivo da queda** (se houver) e **teto vigente** — "teto de 2" nunca aparece sem explicação.

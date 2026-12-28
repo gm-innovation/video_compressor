@@ -9958,6 +9958,14 @@ class Handler(SimpleHTTPRequestHandler):
                 "status": (d or {}).get("status"), "motivo": str((d or {}).get("motivo") or ""),
                 "base": str((d or {}).get("base") or "")}
 
+    def _encode_do_bordo(self) -> dict:
+        """O encoder vigente desta maquina (QuickSync ou software), o motivo da queda e o teto (074)."""
+        try:
+            import ingestao
+            return dict(ingestao.estado_do_encode() or {})
+        except Exception as e:  # noqa: BLE001
+            return {"ok": False, "motivo": f"nao consegui medir o encoder ({type(e).__name__}: {e})"}
+
     def _gravacao_total_do_bordo(self) -> dict:
         """O TOTAL gravado na pasta escolhida, somando TODAS as cameras, contra a cota (074/RN-01).
 
@@ -10041,6 +10049,9 @@ class Handler(SimpleHTTPRequestHandler):
             "gravacoes": self._gravacoes_do_bordo(),
             # 074: a cota e' do TOTAL (soma de todas as cameras) — e' esta a conta que o painel mostra.
             "gravacao_total": self._gravacao_total_do_bordo(),
+            # 074: o ENCODER VIGENTE, o motivo da queda e o TETO de envios — a tela do bordo declara
+            # (nunca "teto de 2" sem explicacao). Nao dispara sonda: le' o que ja' foi medido.
+            "encode": self._encode_do_bordo(),
             "desempenho": self._desempenho_do_bordo(),
             "configuracao": self._configuracao_do_bordo(),
         }

@@ -80,3 +80,12 @@
 - [ ] **T061** — Aceite na máquina real (`DESKTOP-78DSH57`): 2 de 2 câmeras gravando, painel sem "conferindo…"
   eterno, cota total conferindo com o disco, simulação de disco enchendo com alerta antes de lotar.
 - [ ] **T062** — Bump + release no GitHub **só depois do aceite**, com id e tamanhos registrados.
+
+
+## Adendo 28/12/2026 — QuickSync (Fase 7)
+- **T070** sonda com retry/backoff (`SONDAGENS_DA_SONDA`, `ESPERAS_DA_SONDA`) e motivo nomeado — feito.
+- **T071** re-sonda antes da recusa por teto (`resondar_antes_de_recusar`) — feito.
+- **T072** `estado_do_encode` no `/api/bordo` + painel (`data-encoder`) + recusa declarando encoder/motivo/
+  teto — feito.
+- **T073** prova **`test-092`** (o próximo numero livre depois do 091; `test-089` segue reservado à D15) —
+  vermelho na base, verde na árvore — feito. `test-063` sem quebra.
