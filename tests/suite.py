@@ -5,6 +5,7 @@ passam. Aqui eles entram num runner de verdade, para que "os testes passaram" se
 (`python -m unittest`), e não a leitura de um print solto.
 
     python -m unittest discover -s tests -p 'suite.py' -t .
+    LECSOR_SUITE_APENAS='test-090*.py,test-08*.py' python -m unittest discover -s tests -p 'suite.py' -t .
 """
 from __future__ import annotations
 
@@ -17,6 +18,13 @@ from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent.parent
 TESTES = sorted(p for p in (RAIZ / "tests").glob("test-*.py") if p.is_file())
+
+# RODADA DA AREA ALTERADA (074): a suite inteira roda cada script em sequencia e leva HORAS (medido em
+# 28/12/2026: 3 testes em ~13 min). `LECSOR_SUITE_APENAS` (globs separados por virgula) roda um SUBCONJUNTO
+# pelo MESMO runner — o registro diz qual subconjunto rodou; a suite inteira segue rodando a parte.
+_APENAS = [g.strip() for g in (os.environ.get("LECSOR_SUITE_APENAS") or "").split(",") if g.strip()]
+if _APENAS:
+    TESTES = [p for p in TESTES if any(p.match(g) for g in _APENAS)]
 
 
 class TestesDoSistema(unittest.TestCase):
