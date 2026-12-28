@@ -1399,51 +1399,194 @@ def anexar_fechados(apagar: bool = True) -> list[dict]:
     return anexados
 
 
-def manter_anel(quantos: int = 1) -> list[str]:
-    """Espaco acabou? Apaga o bloco MAIS ANTIGO e segue gravando (anel). Devolve o que saiu."""
+# ============================================================== 074 · A COTA E' DO TOTAL, NAO DA CAMERA
+# MEDIDO em 28/12/2026 (ordem do dono): com a cota de 50 GB o produto gravou 95,82 GB — 45,3 GB na pasta
+# plana do radar + 50,54 GB em `blocos/cam-...37f` — porque a cota era cobrada POR CAMERA. A cota que o
+# admin escolhe vale para a PASTA ESCOLHIDA, somando TODAS as cameras (074/D1 · RN-01).
+LIMIAR_DE_AVISO_DE_DISCO = 90.0      # a partir daqui o painel avisa (antes de lotar)
+LIMIAR_CRITICO_DE_DISCO = 97.0
+TETO_DE_APAGADOS_POR_CHAMADA = 200   # o anel apaga no MESMO passo, mas nunca sem teto
+
+
+def _gb(bytes_: int | None) -> float:
+    return round((int(bytes_ or 0)) / 1e9, 2)
+
+
+def pastas_de_gravacao() -> list[str]:
+    """As CAMERAS que gravam nesta instalacao, sem nome repetido e sem pasta repetida (074)."""
+    vistas: list[str] = []
+    pastas: set[str] = set()
+    for c in (cameras_de_gravacao() or []):
+        nome = str(c or "").strip()
+        if not nome:
+            continue
+        try:
+            chave = str(pasta_dos_blocos(nome))
+        except Exception:  # noqa: BLE001 — camera sem pasta nao some da conta das outras
+            continue
+        if chave in pastas:
+            continue
+        pastas.add(chave)
+        vistas.append(nome)
+    return vistas
+
+
+def _blocos_de_todas() -> list[dict]:
+    """Os blocos de TODAS as cameras que gravam, com `camera` e `caminho` — do mais antigo ao mais novo.
+
+    E' a lista do anel NOVO (074): a regua e' o total gravado, entao quem sai e' o bloco mais antigo de
+    QUALQUER camera — nao o da camera que estourou a propria cota (que era o defeito).
+    """
+    todos: list[dict] = []
+    for nome in pastas_de_gravacao():
+        try:
+            base = pasta_dos_blocos(nome)
+            for b in blocos(nome):
+                todos.append(dict(b, camera=nome, caminho=str(base / str(b.get("arquivo") or ""))))
+        except Exception as e:  # noqa: BLE001
+            _log("aviso: nao consegui listar os blocos de %r (%s: %s)" % (nome, type(e).__name__, e))
+    todos.sort(key=lambda b: (str(b.get("inicio") or ""), str(b.get("arquivo") or "")))
+    return todos
+
+
+def total_gravado() -> dict:
+    """O TOTAL gravado na pasta escolhida, somando TODAS as cameras — a REGUA da cota (074/RN-01)."""
+    por_camera: dict[str, dict] = {}
+    total = 0
+    blocos_total = 0
+    for nome in pastas_de_gravacao():
+        try:
+            bs = blocos(nome)
+        except Exception as e:  # noqa: BLE001 — uma camera que nao responde nao zera a conta das outras
+            por_camera[nome] = {"blocos": 0, "bytes": 0, "erro": f"{type(e).__name__}: {e}"}
+            continue
+        b = sum(int(x.get("bytes") or 0) for x in bs)
+        por_camera[nome] = {"blocos": len(bs), "bytes": b, "pasta": str(pasta_dos_blocos(nome)),
+                            "gb": _gb(b)}
+        total += b
+        blocos_total += len(bs)
+    cota = cota_bytes()
+    esc = escolha()
+    return {"bytes": total, "gb": _gb(total), "blocos": blocos_total, "cameras": por_camera,
+            "n_cameras": len(por_camera), "pasta": str(diretorio()),
+            "cota_bytes": cota, "cota_gb": esc.get("cota_gb"),
+            "cota_pct": (round(100.0 * total / cota, 1) if cota else None),
+            "excedeu": bool(cota and total > cota),
+            "excedeu_gb": (_gb(total - cota) if (cota and total > cota) else 0.0)}
+
+
+def alerta_de_disco(total: dict | None = None) -> dict:
+    """O disco esta' enchendo? Faixas de AVISO (90%) e CRITICO (97%) com o que OCUPA nomeado (074/RN-03).
+
+    Nada de aviso generico: diz quanto e' gravacao (e contra a cota), quanto a cota excedeu e quanto e' de
+    FORA da gravacao — o dono pediu "alerta antes de lotar" com o que ocupa nomeado.
+    """
+    try:
+        uso = shutil.disk_usage(diretorio())
+    except OSError as e:
+        return {"ok": False, "motivo": f"nao consegui medir o disco ({type(e).__name__})"}
+    pct = (100.0 * uso.used / uso.total) if uso.total else 0.0
+    tot = dict(total) if isinstance(total, dict) and total else total_gravado()
+    gravado = int(tot.get("bytes") or 0)
+    cota = tot.get("cota_bytes")
+    excedeu = int(max(0, gravado - cota)) if cota else 0
+    fora = int(max(0, uso.used - gravado))
+    nivel = ("critico" if pct >= LIMIAR_CRITICO_DE_DISCO
+             else "aviso" if pct >= LIMIAR_DE_AVISO_DE_DISCO else "ok")
+    texto = ("disco em %s%% (%s GB livres de %s GB) — gravacao: %s GB%s%s"
+             % (round(pct, 1), _gb(uso.free), _gb(uso.total), _gb(gravado),
+                (" (a cota e' %s GB)" % tot.get("cota_gb")) if cota else " (sem cota escolhida)",
+                (" · %s GB ACIMA da cota" % _gb(excedeu)) if excedeu else ""))
+    return {"ok": True, "nivel": nivel, "texto": texto,
+            "usado_pct": round(pct, 1), "livre_gb": _gb(uso.free), "total_gb": _gb(uso.total),
+            "gravado_bytes": gravado, "gravado_gb": _gb(gravado),
+            "cota_gb": tot.get("cota_gb"), "cota_pct": tot.get("cota_pct"),
+            "excedeu_bytes": excedeu, "excedeu_gb": _gb(excedeu),
+            "fora_da_gravacao_gb": _gb(fora),
+            "limiar_aviso": LIMIAR_DE_AVISO_DE_DISCO, "limiar_critico": LIMIAR_CRITICO_DE_DISCO}
+
+
+def manter_anel(quantos: int = 0) -> list[str]:
+    """Espaco acabou ou a cota estourou? Apaga os blocos mais antigos de TODAS as cameras e segue gravando.
+
+    DUAS REGUAS (074): a COTA e' do TOTAL gravado na pasta escolhida (soma de todas as cameras — RN-01) e o
+    espaco LIVRE tem de respeitar a reserva do sistema. `quantos=0` (padrao) = apaga o que precisar ate' o
+    alvo caber, com teto por chamada (nao adianta apagar UM bloco por chamada se a escrita e' mais rapida —
+    foi assim que o disco lotou, RN-03).
+    """
     d = diretorio()
-    fora = []
+    fora: list[str] = []
     if not d.exists():
         return fora
+    teto = TETO_DE_APAGADOS_POR_CHAMADA if not quantos else max(1, int(quantos))
     if acervo_ligado():
-        # O ACERVO CONTINUO (010): o anel e' pela FRENTE do arquivo (`recortar`), nao "um bloco" — e'
-        # o que o dono pediu. O limite e' a cota do admin quando ha' uma; senao, o espaco livre menos
-        # a reserva do sistema (as mesmas duas travas do anel de blocos).
+        # O ACERVO CONTINUO (010): o anel e' pela FRENTE do arquivo (`recortar`), nao "um bloco". A regua
+        # continua sendo o TOTAL: as cameras mais antigas cedem ate' o conjunto caber na cota.
+        cota = cota_bytes()
         try:
             uso = shutil.disk_usage(d)
         except OSError:
             return fora
-        limite = cota_bytes() or max(0, uso.free - reserva_bytes())
-        if limite:
+        if not cota and uso.free >= reserva_bytes():
+            return fora
+        try:
+            tot = total_gravado()
+        except Exception:  # noqa: BLE001
+            return fora
+        restante = int(tot.get("bytes") or 0)
+        falta_livre = int(max(0, reserva_bytes() - uso.free))
+        for nome in sorted(tot.get("cameras") or {}, key=lambda c: str((tot["cameras"][c] or {}).get("pasta"))):
+            if restante <= 0:
+                break
+            if (cota and restante <= int(cota)) or (not cota and falta_livre <= 0):
+                break
+            b_cam = int((tot.get("cameras") or {}).get(nome, {}).get("bytes") or 0)
+            if not b_cam:
+                continue
+            # a camera mais antiga cede ate o conjunto caber: ela fica com o que sobra depois das outras.
+            alvo_cam = (max(0, int(cota) - (restante - b_cam)) if cota
+                        else max(0, b_cam - falta_livre))
             try:
-                r = _acervo().recortar(d, camera(), int(limite))
+                r = _acervo().recortar(d, nome, int(alvo_cam))
                 if r.get("soltos"):
-                    fora.append("acervo: %d trecho(s) pela frente" % r["soltos"])
+                    fora.append("acervo(%s): %d trecho(s) pela frente" % (nome, r["soltos"]))
+                    restante = restante - b_cam + int(alvo_cam)
             except Exception as e:  # noqa: BLE001
-                _log("aviso: falhei no anel do acervo (%s: %s)" % (type(e).__name__, e))
+                _log("aviso: falhei no anel do acervo de %r (%s: %s)" % (nome, type(e).__name__, e))
         return fora
-    for _ in range(max(1, quantos)):
+    alvo = 0
+    try:
+        uso = shutil.disk_usage(d)
+    except OSError:
+        return fora
+    cota = cota_bytes()
+    if cota:
         try:
-            uso = shutil.disk_usage(d)
+            alvo += max(0, int(total_gravado().get("bytes") or 0) - int(cota))
+        except Exception:  # noqa: BLE001
+            pass
+    if uso.free < reserva_bytes():
+        alvo += reserva_bytes() - uso.free
+    if alvo <= 0:
+        return fora
+    for b in _blocos_de_todas():
+        if alvo <= 0 or len(fora) >= teto:
+            break
+        caminho = pathlib.Path(str(b.get("caminho") or ""))
+        try:
+            tam = int(pathlib.Path(caminho).stat().st_size)
         except OSError:
-            return fora
-        # DOIS LIMITES (dono, 27/11/2026): o espaço que NÃO pode acabar no disco (reserva do sistema, como
-        # sempre) e a COTA que o admin escolheu para a gravação ("quanto dele será utilizado"). O que passar
-        # de qualquer um dos dois faz sair o bloco MAIS ANTIGO — o anel, nunca a gravação parada.
-        if uso.free >= reserva_bytes():
-            cota = cota_bytes()
-            if not cota or sum(b["bytes"] for b in blocos()) <= cota:
-                return fora
-        alvo = _mais_antigo()
-        if not alvo:
-            return fora
+            continue
         try:
-            alvo.unlink()
-            fora.append(alvo.name)
-            _log(f"anel: espaco no fim — apaguei o bloco mais antigo ({alvo.name})")
+            caminho.unlink()
         except OSError as e:
-            _log(f"aviso: nao consegui apagar o bloco {alvo.name} ({e})")
-            return fora
+            _log(f"aviso: nao consegui apagar o bloco {caminho.name} ({e})")
+            continue
+        alvo -= tam
+        fora.append(caminho.name)
+        _log("anel: %s — apaguei o bloco mais antigo (%s, camera %s)"
+             % ("a cota do total estourou" if cota and alvo >= 0 else "espaco no fim",
+                caminho.name, b.get("camera")))
     return fora
 
 

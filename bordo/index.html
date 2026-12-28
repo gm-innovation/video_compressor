@@ -1059,18 +1059,39 @@ function pintarPainel(d, s) {
   const transmite = proc.filter((p) => TRANSMITINDO[p.estado]);
   const gravando = ac.lista.filter((g) => g.gravando === true);
   const net = d.internet || {};
+  /* 074: a cota do admin vale para a PASTA INTEIRA (soma de TODAS as cameras). O por-camera e' detalhe. */
+  const gt = d.gravacao_total || {};
+  const alertaDisco = gt.alerta_de_disco || d.alerta_de_disco || {};
+  const cotaPct = (gt.cota_pct === null || gt.cota_pct === undefined) ? null : Number(gt.cota_pct);
   const cameras = Math.max(ac.lista.length, indiv.length, 1);
 
-  /* 1) GRAVADO NO TOTAL — o pedido: "no total, não só no dia". */
-  painel.appendChild(tile('Gravado no total', deBytes(ac.bytes), null,
-    ac.bytes ? 'ok' : 'neutro',
-    ac.lista.length
-      ? (ac.blocos ? ac.blocos + ' blocos' : 'sem bloco ainda') +
-        (ac.desde ? ' · desde ' + hora(ac.desde) : '') +
-        ' · ' + ac.lista.length + ' câmera(s) gravando full-time'
-      : 'nenhuma câmera marcada para gravar — quem marca é o admin',
-    (ac.lista.length && ac.lista[0].cota_usada_pct !== null && ac.lista[0].cota_usada_pct !== undefined)
-      ? ac.lista[0].cota_usada_pct : null));
+  /* 1) GRAVADO NO TOTAL — a cota e' do TOTAL (074/RN-01), nunca da camera sozinha. */
+  const totalTxt = (gt.ok === false)
+    ? String(gt.motivo || 'não consegui medir o total gravado')
+    : (deBytes(gt.bytes !== undefined ? gt.bytes : ac.bytes) +
+       (gt.cota_gb ? ' de ' + gt.cota_gb + ' GB da cota' : '') +
+       (gt.excedeu ? ' — ACIMA da cota em ' + deBytes(gt.excedeu_gb * 1e9) : ''));
+  painel.appendChild(tile('Gravado no total', deBytes(gt.bytes !== undefined ? gt.bytes : ac.bytes),
+    gt.cota_gb ? ('cota ' + gt.cota_gb + ' GB') : null,
+    (gt.excedeu || gt.ok === false) ? 'atencao' : (ac.bytes ? 'ok' : 'neutro'),
+    (ac.lista.length
+      ? (gt.blocos !== undefined ? gt.blocos : ac.blocos) + ' blocos' +
+        (ac.desde ? ' · desde ' + hora(ac.desde) : '') + ' · ' + ac.lista.length +
+        ' câmera(s) gravando full-time · ' + totalTxt
+      : 'nenhuma câmera marcada para gravar — quem marca é o admin'),
+    cotaPct));
+
+  /* 074/RN-03: o alerta de disco aparece ANTES de lotar, nomeando o que ocupa. */
+  if (alertaDisco && alertaDisco.nivel && alertaDisco.nivel !== 'ok') {
+    const av = document.createElement('div');
+    av.className = 'fraco';
+    av.setAttribute('data-alerta-disco', alertaDisco.nivel);
+    av.style.color = alertaDisco.nivel === 'critico' ? '#ff8674' : '#ffc86b';
+    av.textContent = (alertaDisco.nivel === 'critico' ? 'DISCO CRÍTICO — ' : 'aviso de disco — ') +
+      String(alertaDisco.texto || '') + (alertaDisco.fora_da_gravacao_gb !== undefined
+        ? ' · fora da gravação: ' + alertaDisco.fora_da_gravacao_gb + ' GB' : '');
+    painel.appendChild(av);
+  }
 
   /* 2) GRAVANDO AGORA — medida do gravador (`gravando`), nunca o desejo do admin. */
   painel.appendChild(tile('Gravando agora', gravando.length + ' de ' + ac.lista.length, 'câmeras',
@@ -1276,6 +1297,17 @@ function pintarAcervo(d, s) {
   d = d || {}; s = s || {};
   alvo.innerHTML = '';
   const ac = acervoDe(d);
+  const gtA = d.gravacao_total || {};
+  if (gtA.ok !== false && gtA.cota_gb) {
+    const l0 = document.createElement('div'); l0.className = 'vol';
+    const n0 = document.createElement('b');
+    n0.textContent = 'Cota do total: ' + (gtA.gb !== undefined ? gtA.gb : '?') + ' de ' + gtA.cota_gb +
+      ' GB (' + (gtA.cota_pct !== null && gtA.cota_pct !== undefined ? gtA.cota_pct : '?') + '%)' +
+      (gtA.excedeu ? ' — ACIMA da cota' : '');
+    n0.style.color = gtA.excedeu ? '#ff8674' : '';
+    l0.appendChild(n0);
+    alvo.appendChild(l0);
+  }
   if (!ac.lista.length) {
     const vazio = document.createElement('div');
     vazio.className = 'fraco';

@@ -9811,6 +9811,10 @@ class Handler(SimpleHTTPRequestHandler):
         for nome in nomes:
             try:
                 g = dict(gravacao_continua.resumo(nome) or {})
+                # 074/RN-01: a cota vale para o TOTAL gravado (soma de todas as cameras). O
+                # `cota_usada_pct` desta camera continua vindo, mas como DETALHE — quem manda no painel
+                # e' o `gravacao_total` (o defeito medido em 28/12/2026: 95,82 GB com a cota "respeitada").
+                g["cota_detalhe"] = True
             except Exception as e:  # noqa: BLE001 — uma camera que nao responde nao some da lista
                 g = {"camera": nome, "ligada": True, "gravando": False,
                      "motivo": f"nao consegui ler o gravador desta camera ({type(e).__name__})"}
@@ -9954,6 +9958,20 @@ class Handler(SimpleHTTPRequestHandler):
                 "status": (d or {}).get("status"), "motivo": str((d or {}).get("motivo") or ""),
                 "base": str((d or {}).get("base") or "")}
 
+    def _gravacao_total_do_bordo(self) -> dict:
+        """O TOTAL gravado na pasta escolhida, somando TODAS as cameras, contra a cota (074/RN-01).
+
+        E' a regua do painel: a cota do admin vale para a pasta inteira. Vem junto o alerta de disco por
+        faixas (074/RN-03) — o aviso ANTES de lotar, nomeando o que ocupa.
+        """
+        try:
+            import gravacao_continua
+            tot = dict(gravacao_continua.total_gravado() or {})
+            tot["alerta_de_disco"] = dict(gravacao_continua.alerta_de_disco(tot) or {})
+            return tot
+        except Exception as e:  # noqa: BLE001
+            return {"ok": False, "motivo": f"nao consegui medir o total gravado ({type(e).__name__}: {e})"}
+
     def _resumo_do_bordo(self) -> dict:
         lic = licenca_modulo.resumo()
         token = bool((os.environ.get("LECSOR_TOKEN_INGESTAO") or "").strip())
@@ -10018,6 +10036,8 @@ class Handler(SimpleHTTPRequestHandler):
             # AS DUAS (ou N) GRAVACOES — o painel do bordo le' daqui (dono, 08/12/2026: a tela mostrava
             # "1 processo ativo" porque so' existia o `gravacao`, de UMA camera).
             "gravacoes": self._gravacoes_do_bordo(),
+            # 074: a cota e' do TOTAL (soma de todas as cameras) — e' esta a conta que o painel mostra.
+            "gravacao_total": self._gravacao_total_do_bordo(),
             "desempenho": self._desempenho_do_bordo(),
             "configuracao": self._configuracao_do_bordo(),
         }
