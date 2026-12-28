@@ -52,8 +52,14 @@ Verificacao DENTRO do pacote (nao no relatorio do build):
 - `tests/test-acervo-fora-do-app.py` (prova anterior a 074/RN-02) chamava a migracao sem a decisao declarada e
   falhava 3 provas **igual na base `c16542b`** (verificado em worktree); a prova passou a DECLARAR a decisao
   (`LECSOR_MIGRAR_ACERVO_ANTIGO=1`) e ficou verde — o produto nao mudou.
-- Suite da area (subconjunto pelo MESMO runner) verde: `test-088/090/091/092/093/095/096/097/098` +
-  `test-062/063/064/065/069/070/079/080` rodados depois do ajuste (log `f8-iniciais.log`).
+- Suite da area (subconjunto pelo MESMO runner) verde: `test-088/090/091/092/093/095/096/097/098`
+  (`LECSOR_SUITE_APENAS`, `Ran 1 test in 70.347s`, **OK**, rc=0) e, **rodados UM A UM com a maquina ociosa**,
+  os 16 primeiros da suite por ordem alfabetica (`test-062`, `063`, `064`, `065`, `069` x3, `070`, `079`,
+  `080` x6): **16 de 16 rc=0** (log `f8-iniciais.log`).
+- **Leitura honesta**: a varredura da suite inteira feita ENQUANTO o build, o publicador e as provas rodavam
+  ao mesmo tempo deu 15 vermelhos nesses mesmos scripts — com a maquina ociosa eles passam. E' o mesmo efeito
+  ja' registrado na Fase 6 ("com 3 copias ao mesmo tempo, vermelho nas tres"): concorrencia nao e' defeito do
+  codigo. O unico vermelho REAL foi o `test-062` acima, corrigido.
 
 ## 6. O que continua aberto
 - **Aceite na bancada (dono)**: instalar a **0.89.0** POR CIMA da 0.88.0 numa bancada **COM blocos** e medir os
