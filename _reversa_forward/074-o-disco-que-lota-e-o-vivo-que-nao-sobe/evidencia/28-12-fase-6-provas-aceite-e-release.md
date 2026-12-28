@@ -16,14 +16,28 @@
 O acervo grande simulado do C5 e o disco cheio do C3/C4 estão dentro das provas (`test-094` monta
 24.012 + 2.400 arquivos; `test-093` escreve o erro real de disco cheio no log do gravador).
 
-## 2. A 0.74.0 tinha o "Sem medidas de saúde ainda" e o `main` não — evidência do git
+## 2. O "Sem medidas de saúde ainda" da 0.74.0 × o `main` — evidência do git (corrigida)
+
+**v0.74.0** (`bordo/index.html:894`) — QUALQUER estado fora de ok/problema/alerta caía na frase:
+```js
+  h2.textContent = estado === 'ok' ? 'Máquina saudável'
+    : (estado === 'problema' ? 'Máquina com problema'
+      : (estado === 'alerta' ? 'Máquina em atenção' : 'Sem medidas de saúde ainda'));
 ```
-$ git show v0.74.0:bordo/index.html | grep -n "Sem medidas de saúde ainda"
-894:      : (estado === 'alerta' ? 'Máquina em atenção' : 'Sem medidas de saúde ainda'));
-$ grep -rn "Sem medidas de saúde ainda" bordo/index.html     # main: NADA
+É o defeito do dono: com a máquina MEDIDA, um estado `atencao` (ou vazio) escrevia "Sem medidas de saúde
+ainda".
+
+**`main`** (`bordo/index.html:905-908`) — a frase só aparece quando a medida realmente falta, e `atencao`
+tem texto próprio:
+```js
+  h2.textContent = estado === 'ok' ? 'Máquina saudável'
+    : (estado === 'problema' ? 'Máquina com problema'
+      : ((estado === 'atencao' || estado === 'alerta') ? 'Máquina em atenção'
+        : ((s.resumo && s.resumo.medido === false) ? 'Sem medidas de saúde ainda' : 'Estado não medido')));
 ```
-No `main` a string só sobrevive no COMENTÁRIO que explica o conserto (`ground/api.py:10046`,
-D14/RN-30(c)). A prova de tela é o `test-088` (D14) — verde na árvore.
+Correção de rumo do relatório: a string **existe** no `main` — o que mudou é a CONDIÇÃO (só com
+`resumo.medido === false`), e o estado `atencao` deixou de cair nela. A prova de tela é o `test-088` (D14),
+verde na árvore; o comentário que explica o conserto está em `ground/api.py:10046`.
 
 ## 3. Regressões da 073 (`test-083`…`test-088`) — sem quebra
 - `test-084`, `test-085`, `test-086`, `test-087`, `test-088`: verdes na árvore.
