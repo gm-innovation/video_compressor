@@ -1170,22 +1170,66 @@ def pedaco_do_acervo(nome: str, camera_: str = "") -> bytes | None:
         return None
 
 
+# O CACHE DO ACERVO (074/F4, dono 28/12/2026). O `/api/bordo` estourava o timeout porque CADA requisicao
+# VARRE a pasta de blocos varias vezes — 3 `resumo()` por requisicao e 4 `blocos()` por `resumo` (11,86 s
+# MEDIDOS com 24.012 blocos simulados, e 90 s na maquina real). A lentidao deixou de ser so' de tela: em
+# 28/12 as 09:47 o RADAR falhou porque "ligar a camera estourou timeout na API local". Agora a varredura e'
+# UMA por janela curta e TODOS os chamadores da mesma janela leem dela; `limpar_cache_do_acervo()` invalida
+# quando o anel, a gravacao ou o acervo continuo mexem na pasta.
+SEGUNDOS_DE_CACHE_DO_ACERVO = 5.0
+_CACHE_BLOCOS: dict = {"varreduras": 0}
+_CACHE_TOTAL: dict = {"em": 0.0, "dados": None}
+
+
+def limpar_cache_do_acervo() -> None:
+    """Esquece as varreduras do acervo (o anel e a gravacao chamam quando mexem na pasta)."""
+    for k in [k for k in _CACHE_BLOCOS if k != "varreduras"]:
+        _CACHE_BLOCOS.pop(k, None)
+    _CACHE_TOTAL.update({"em": 0.0, "dados": None})
+
+
+def estatisticas_do_acervo() -> dict:
+    """Quantas VARREDURAS da pasta o processo ja' fez (e' o que a prova da F4 mede)."""
+    return {"varreduras": int(_CACHE_BLOCOS.get("varreduras") or 0),
+            "cache_segundos": SEGUNDOS_DE_CACHE_DO_ACERVO}
+
+
 def blocos(nome: str = "") -> list[dict]:
-    """Os blocos que existem AGORA, do mais antigo para o mais novo (com tamanho e quando fecharam)."""
+    """Os blocos que existem AGORA, do mais antigo para o mais novo (com tamanho e quando fecharam).
+
+    074/F4: a varredura da pasta e' CACHEADa por `SEGUNDOS_DE_CACHE_DO_ACERVO` — o `/api/bordo` chamava
+    `blocos()` 12 vezes por requisicao (3 `resumo()` x 4) e cada uma varria a pasta inteira.
+    """
+    chave = str(pasta_dos_blocos(nome))
+    agora = time.time()
+    it = _CACHE_BLOCOS.get(chave)
+    if it is not None and (agora - float(it.get("em") or 0.0)) < SEGUNDOS_DE_CACHE_DO_ACERVO:
+        return [dict(b) for b in (it.get("valores") or [])]
     d = pasta_dos_blocos(nome)
     if not d.exists():
+        _CACHE_BLOCOS[chave] = {"em": agora, "valores": []}
         return []
     saida = []
-    # os dois conteineres: o `.mp4` (fragmentado, a 0.42.0) e o `.ts` (o acervo continuo da feature 010)
-    for p in sorted(list(d.glob("bloco-*.mp4")) + list(d.glob("bloco-*.ts"))):
-        quando = _quando(p.name)
+    # os dois conteineres: o `.mp4` (fragmentado, a 0.42.0) e o `.ts` (o acervo continuo da feature 010).
+    # 074/F4: UMA leitura de diretorio (`os.scandir`), nao dois `glob` — com 24.012 blocos os dois globs
+    # varriam a pasta duas vezes, e o `entry.stat()` do scandir ja' vem do proprio directory read.
+    nomes = []
+    try:
+        with os.scandir(d) as it_:
+            for e in it_:
+                try:
+                    if e.is_file() and e.name.startswith("bloco-") and e.name.endswith((".mp4", ".ts")):
+                        nomes.append((e.name, e.stat()))
+                except OSError:
+                    continue
+    except OSError as e:
+        _log(f"aviso: nao consegui ler a pasta de blocos {d} ({type(e).__name__}: {e})")
+        nomes = []
+    for nome_arq, st in sorted(nomes):
+        quando = _quando(nome_arq)
         if not quando:
             continue
-        try:
-            st = p.stat()
-        except OSError:
-            continue
-        saida.append({"arquivo": p.name, "inicio": quando.isoformat(timespec="seconds"),
+        saida.append({"arquivo": nome_arq, "inicio": quando.isoformat(timespec="seconds"),
                       "bytes": st.st_size, "fim": dt.datetime.fromtimestamp(st.st_mtime).isoformat(timespec="seconds")})
     # O ARQUIVO UNICO (010): o trecho que ja' entrou no acervo continua sendo visto pelo catalogo e
     # pela fita mesmo depois que o bloco saiu do disco (a sombra apaga o bloco depois de anexar).
@@ -1195,6 +1239,8 @@ def blocos(nome: str = "") -> list[dict]:
             saida.append(t)
             vistos.add(t["arquivo"])
     saida.sort(key=lambda b: (str(b.get("inicio") or ""), str(b.get("arquivo") or "")))
+    _CACHE_BLOCOS[chave] = {"em": agora, "valores": [dict(b) for b in saida]}
+    _CACHE_BLOCOS["varreduras"] = int(_CACHE_BLOCOS.get("varreduras") or 0) + 1
     return saida
 
 
@@ -1461,7 +1507,14 @@ def _blocos_de_todas() -> list[dict]:
 
 
 def total_gravado() -> dict:
-    """O TOTAL gravado na pasta escolhida, somando TODAS as cameras — a REGUA da cota (074/RN-01)."""
+    """O TOTAL gravado na pasta escolhida, somando TODAS as cameras — a REGUA da cota (074/RN-01).
+
+    074/F4: cacheado por `SEGUNDOS_DE_CACHE_DO_ACERVO` (a mesma janela do `blocos()`), porque o teto e o
+    alerta de disco pedem este numero a cada tela e a conta varria todas as cameras de novo.
+    """
+    _c = _CACHE_TOTAL.get("dados")
+    if _c is not None and (time.time() - float(_CACHE_TOTAL.get("em") or 0.0)) < SEGUNDOS_DE_CACHE_DO_ACERVO:
+        return json.loads(json.dumps(_c))
     por_camera: dict[str, dict] = {}
     total = 0
     blocos_total = 0
@@ -1478,12 +1531,14 @@ def total_gravado() -> dict:
         blocos_total += len(bs)
     cota = cota_bytes()
     esc = escolha()
-    return {"bytes": total, "gb": _gb(total), "blocos": blocos_total, "cameras": por_camera,
+    dado = {"bytes": total, "gb": _gb(total), "blocos": blocos_total, "cameras": por_camera,
             "n_cameras": len(por_camera), "pasta": str(diretorio()),
             "cota_bytes": cota, "cota_gb": esc.get("cota_gb"),
             "cota_pct": (round(100.0 * total / cota, 1) if cota else None),
             "excedeu": bool(cota and total > cota),
             "excedeu_gb": (_gb(total - cota) if (cota and total > cota) else 0.0)}
+    _CACHE_TOTAL.update({"em": time.time(), "dados": json.loads(json.dumps(dado))})
+    return dado
 
 
 def alerta_de_disco(total: dict | None = None) -> dict:
@@ -1793,6 +1848,8 @@ def manter_anel(quantos: int = 0) -> list[str]:
         _log("anel: %s — apaguei o bloco mais antigo (%s, camera %s)"
              % ("a cota do total estourou" if cota and alvo >= 0 else "espaco no fim",
                 caminho.name, b.get("camera")))
+    if fora:
+        limpar_cache_do_acervo()      # o anel mexeu na pasta: a proxima leitura varre de novo (074/F4)
     return fora
 
 

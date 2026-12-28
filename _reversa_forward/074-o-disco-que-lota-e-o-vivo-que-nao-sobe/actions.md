@@ -96,3 +96,10 @@
 - **T082** `onfail=ignore` no ramo do rele' do tee — feito.
 - **T083** prova **`test-093`** (proximo numero livre depois do 092) — vermelho na base, verde na arvore —
   feito.
+
+## Fase 4 — o `/api/bordo` em tempo de tela (28/12/2026)
+- **T084** cache do acervo (5 s) em `blocos()`/`total_gravado()` + `estatisticas_do_acervo()` — feito.
+- **T085** `blocos()` em UMA leitura de diretorio (`os.scandir` + `entry.stat()`) — feito.
+- **T086** `limpar_cache_do_acervo()` chamado pelo anel (nao deixar numero velho na tela) — feito.
+- **T087** prova **`test-094`** (o caminho de UMA requisicao com o acervo grande) — vermelho na base
+  (13,15 s) e verde na arvore (0,94 s) — feito.

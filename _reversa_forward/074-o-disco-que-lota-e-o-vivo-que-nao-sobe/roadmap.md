@@ -62,3 +62,9 @@ depois do aceite, com o registro do id e dos tamanhos (nunca instalador solto).
   lido do log do ffmpeg. **T3.3** `estado_do_gravador()` no `/api/bordo` + painel (`data-gravador`).
   **T3.4** `onfail=ignore` no ramo do rele' do tee (falha do SRT nao mata a gravacao local). **T3.5** prova
   `test-093` (A/B: base 0,05 s entre subidas sem estado; arvore 0,46/0,85 s com freio). FECHADA.
+
+## Fase 4 (P0) — o `/api/bordo` em tempo de tela (28/12/2026)
+- **T4.1** cache do acervo por janela (`SEGUNDOS_DE_CACHE_DO_ACERVO=5,0`) em `blocos()`/`total_gravado()`.
+  **T4.2** `blocos()` com UMA leitura de diretorio (`os.scandir`, nao dois `glob`). **T4.3**
+  `limpar_cache_do_acervo()` no anel. **T4.4** prova `test-094` com o acervo GRANDE (24.012 fragmentos +
+  2.400 blocos): base 13,15 s/22,39 s; arvore 0,94 s/0,02 s (< 2 s). FECHADA.
