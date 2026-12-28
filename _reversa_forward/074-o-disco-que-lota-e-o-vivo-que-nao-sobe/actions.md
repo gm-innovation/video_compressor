@@ -126,3 +126,9 @@
 - **T094** `_divergencia_de_id_do_bordo()` + recusa 409 nomeada na rota de iniciar transmissão — feito.
 - **T095** `ligar(medido)` na janela ao vivo (conectando só com vivo medido) — feito.
 - **T096** prova **`test-096`** — vermelho na base (201 com sessão criada), verde na árvore — feito.
+
+## Fase 6 (28/12/2026)
+- **T097** inventário das provas C1…C8 (vermelho na base, verde na árvore) — arquivado.
+- **T098** evidência do git do "Sem medidas de saúde ainda" (v0.74.0 × main) — arquivada.
+- **T099** regressões da 073 registradas (084–088 verdes; 083 vermelho igual na base → D-074-1).
+- **T100** aceite na bancada (dono) e release no GitHub (id + tamanhos) — ABERTOS, na ordem do roadmap.

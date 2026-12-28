@@ -80,3 +80,11 @@ depois do aceite, com o registro do id e dos tamanhos (nunca instalador solto).
   NOMEADA em `POST /api/transmissao/iniciar` sem criar sessão. **T5.8** a janela ao vivo só escreve
   "conectando…" com a medida do mediamtx. **T5.9** prova `test-096` (base: 201 e sessão criada; árvore:
   409 nomeado e zero sessão). FECHADA.
+
+## Fase 6 — provas, aceite e release (28/12/2026)
+- **T6.1** inventário C1…C8 vermelho/verde por prova (arquivado em
+  `evidencia/28-12-fase-6-provas-aceite-e-release.md`). **T6.2** evidência do git de que a 0.74.0 tinha o
+  "Sem medidas de saúde ainda" e o `main` não (`git show v0.74.0:bordo/index.html:894`). **T6.3** regressões
+  da 073 registradas (084–088 verdes; 083 vermelho igual na base, dívida D-074-1). **T6.4** P1 aceite na
+  bancada e **T6.5** P2 release (id + tamanhos) — **dependem do aceite do dono na máquina**; a release não
+  sai antes dele.
