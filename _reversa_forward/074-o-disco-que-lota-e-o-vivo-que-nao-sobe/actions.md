@@ -214,3 +214,32 @@
 
 Ambos ficam **fora** do aceite e fora das outras dívidas: não se misturam com a **D15** (token de ingestão por
 embarcação) nem com a **D-074-1** (os 19 vermelhos pré-existentes) nem com a **D-074-3**.
+
+## Fase 10 (28/12/2026) — aceite da 0.90.0: acervo aprovado, operacao reprovada (dois P0)
+
+- [x] **T119 (P0) — ÓRFÃOS DA VERSÃO ANTERIOR.** Medido por Muse em 28/12 16:56: instalar por cima com o app
+  aberto e gravando deixou os **dois `gravacao_continua.py` da 0.89.0 (13:56)** vivos como órfãos; o ffmpeg
+  antigo do radar seguiu com o dispositivo e o gravador novo entrou em **freio (tentativa 93, espera 120 s,
+  erro de I/O no muxer morrendo em 2 s)**; limpo às 16:58 depois de Muse matar os órfãos. Causa por
+  `arquivo:linha`: o gravador sobe por `Popen` desacoplado (`ground/gravacao_continua.py:2146`, re-spawn
+  `:413`, identidade em `gravador[-<camera>].pid` + `ground/processos.py`), e nem o instalador (que encerra o
+  app, não os filhos `python.exe` da pasta antiga) nem a subida do app tratam órfão de outra versão.
+  Correção: **F10.1** o instalador encerra a árvore antes de substituir (`customInit`); **F10.2** o app
+  identifica e encerra órfão de outra versão antes de gravar, declarando no log/painel; **F10.3** prova real
+  por cima com o app aberto (zero processo antigo, gravador no ar sem freio, blocos novos das duas câmeras);
+  **F10.4** prova em código (vermelho na 0.90.0 / verde na corrigida).
+- [x] **T120 (P0) — TEXTO SOLTO NO PAINEL (de novo).** Foto do dono: `"acervo preservado na atualização"` e
+  `"gravador EM FREIO"` **soltos entre os cards**, e o card do encoder com o texto quebrado
+  (`"QuickSync (hardware) ao vivo"`). Causa por `arquivo:linha`: `bordo/index.html:1154-1158` (`avPr`) e
+  `:1168-1171` (`gLinha`) criam `div.fraco` fora do padrão `tile(...)`; o encoder (`:1177-1186`) parte o rótulo.
+  Correção: **F10.5** os dois viram CARD no padrão dos demais e o texto do encoder vira uma frase única;
+  **F10.6** prova de TELA no pacote instalado (não só marca no HTML).
+- Plano: `.hermes/plans/2026-12-28-074-fase-10-orfaos-e-textos-na-grade.md` — **v2, texto do dono de 28/12** (substitui a v1 onde houver conflito): casamento pela pasta+usuário da instalação, **três sinais** de identidade no app (sem os três, não encerra e declara a dúvida) e espera do dispositivo liberar antes de subir o gravador novo. **Aguarda `aprovado`.**
+- **Não mistura** com D15, D-074-1, D-074-4 e D-074-5.
+
+### Fase 10 — o que foi implementado e provado (28/12/2026, 17:0x)
+- **T119 [x]** — `desktop/build/encerrar-arvore.ps1` (NOVO) + `desktop/build/installer.nsh` (`EncerrarArvoreDoApp` no `customInit`, antes de preservar; registra `versao-anterior.txt` e `arvore-encerrada.json`); `ground/gravacao_continua.py` (`orfaos_de_outra_versao` / `encerrar_orfaos_de_outra_versao` / `orfaos_encerrados`, chamados na subida **antes** do pidfile; com processo preso, freio nomeado e `return 3`); `ground/api.py` (`_orfaos_do_bordo` + campo `orfaos` no `/api/bordo`); `bordo/index.html` (card "Órfãos da versão anterior"). Provas: `tests/test-100-...` (**VERDE**, inclui o vermelho na 0.90.0 medido pelo git e o caso negativo de outra pasta rodando de verdade) e `tests/test-101-...` (**VERDE**, os três sinais e os negativos).
+- **T120 [x]** — `bordo/index.html`: os quatro avisos (`data-alerta-disco`, `data-acervo-abandonado`, `data-acervo-preservado`, `data-gravador`) viram **card `tile`** dentro da grade; encoder em **frase única**. Prova: `tests/test-102-...` (**VERDE**, painel renderizado em Chromium) + print `prova/f10-5-painel-em-cards.png`.
+- **Medido no caminho (dois defeitos do próprio conserto, corrigidos)**: (a) o PowerShell 5.1 lê `.ps1` sem BOM como ANSI — acento dentro de string parte o parser (script e nsh agora **ASCII puro**); (b) o `-f` do PowerShell formata só o último pedaço de uma string concatenada — a frase saía com `{0}` literal.
+- **Ainda do dono (não fechado aqui)**: **F10.3** (P0, prova real por cima com o app aberto e gravando na bancada) e **F10.6** (P1, prova de tela no **pacote instalado**). Evidência: `28-12-fase-10-orfaos-e-textos-na-grade.md`.
+- Plano: `.hermes/plans/2026-12-28-074-fase-10-orfaos-e-textos-na-grade.md` (v2, aprovado por "prossiga").

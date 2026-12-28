@@ -843,7 +843,10 @@ function estadoDe(v, par) {
 }
 
 const ICONE_DO_TILE = { 'CPU': '⚙', 'Memória': '🧠', 'Disco': '💾', 'Rede (subindo)': '📶',
-  'Gravado no total': '💾', 'Gravando agora': '⏺', 'Transmitindo agora': '📡', 'Internet no mês': '🌐' };
+  'Gravado no total': '💾', 'Gravando agora': '⏺', 'Transmitindo agora': '📡', 'Internet no mês': '🌐',
+  /* 074/F10.5: os quatro avisos que nasceram SOLTOS na grade agora sao CARD — cada um com o seu icone. */
+  'Acervo preservado': '✅', 'Acervo fora da pasta': '📂', 'Gravador': '⏺', 'Encoder': '🎚',
+  'Órfãos da versão anterior': '🧹' };
 const TOM_DO_ESTADO = { ok: 'ok', atencao: 'atencao', ruim: 'problema', neutro: 'neutro' };
 const COR_DO_FUNDO = { ok: '#0f2a1a', atencao: '#2a2310', problema: '#2a1214' };
 const COR_DA_BARRA = { ok: '#22c55e', atencao: '#f59e0b', problema: '#ef4444' };
@@ -1120,13 +1123,13 @@ function pintarPainel(d, s) {
 
   /* 074/RN-03: o alerta de disco aparece ANTES de lotar, nomeando o que ocupa. */
   if (alertaDisco && alertaDisco.nivel && alertaDisco.nivel !== 'ok') {
-    const av = document.createElement('div');
-    av.className = 'fraco';
+    /* 074/F10.5 (dono, 28/12/2026): era `div.fraco` SOLTA entre os cards (foto do dono), quebrando a grade.
+       Agora e' CARD no MESMO padrao `tile` dos demais: nada de texto solto na grade. */
+    const avFrase = String(alertaDisco.texto || '') + (alertaDisco.fora_da_gravacao_gb !== undefined
+      ? ' · fora da gravação: ' + alertaDisco.fora_da_gravacao_gb + ' GB' : '');
+    const av = tile('Disco', alertaDisco.nivel === 'critico' ? 'CRÍTICO' : 'em atenção', 'disco',
+      alertaDisco.nivel === 'critico' ? 'ruim' : 'atencao', avFrase);
     av.setAttribute('data-alerta-disco', alertaDisco.nivel);
-    av.style.color = alertaDisco.nivel === 'critico' ? '#ff8674' : '#ffc86b';
-    av.textContent = (alertaDisco.nivel === 'critico' ? 'DISCO CRÍTICO — ' : 'aviso de disco — ') +
-      String(alertaDisco.texto || '') + (alertaDisco.fora_da_gravacao_gb !== undefined
-        ? ' · fora da gravação: ' + alertaDisco.fora_da_gravacao_gb + ' GB' : '');
     painel.appendChild(av);
   }
 
@@ -1134,14 +1137,12 @@ function pintarPainel(d, s) {
      apagado; a decisao e' do dono (sem sessao e sem timer). */
   const acervoAbandonado = gt.acervo_abandonado || d.acervo_abandonado || {};
   if (acervoAbandonado.existe) {
-    const avAb = document.createElement('div');
-    avAb.className = 'fraco';
-    avAb.setAttribute('data-acervo-abandonado', 'sim');
-    avAb.style.color = '#ffc86b';
-    avAb.textContent = 'acervo abandonado — ' + deBytes(acervoAbandonado.bytes || 0) + ' em ' +
+    /* 074/F10.5: CARD (nao texto solto) — o aviso do acervo abandonado mora na grade como os demais. */
+    const avAb = tile('Acervo fora da pasta', deBytes(acervoAbandonado.bytes || 0), 'abandonado', 'atencao',
       (acervoAbandonado.arquivos || 0) + ' arquivo(s) fora da pasta de gravação: ' +
       (acervoAbandonado.pastas || []).map((p) => p.caminho + ' (' + p.gb + ' GB)').join(' · ') +
-      ' — nada foi movido nem apagado: a decisão é do dono';
+      ' — nada foi movido nem apagado: a decisão é do dono');
+    avAb.setAttribute('data-acervo-abandonado', 'sim');
     painel.appendChild(avAb);
   }
 
@@ -1149,27 +1150,43 @@ function pintarPainel(d, s) {
      substituir a pasta, e o app declara quantos foram salvos (o numero vem medido, nao e' estimado). */
   const acervoPreservado = gt.acervo_preservado || d.acervo_preservado || {};
   if (acervoPreservado.existe) {
-    const avPr = document.createElement('div');
-    avPr.className = 'fraco';
+    /* 074/F10.5 (dono, 28/12/2026): este texto nasceu SOLTO na grade (verde, entre os cards) e quebrava a
+       tela — foto do dono. Vira CARD no padrao `tile`, com o numero MEDIDO e a frase inteira no pe'. */
+    const avPr = tile('Acervo preservado', (acervoPreservado.blocos || 0) + ' bloco(s)', 'na atualização', 'ok',
+      'acervo preservado na atualização — ' + (acervoPreservado.arquivos || 0) + ' arquivo(s) (' +
+      (acervoPreservado.gb || 0) + ' GB) em ' + (acervoPreservado.para || '') +
+      ' — nada foi apagado na atualização' +
+      (acervoPreservado.quando ? ' (' + acervoPreservado.quando + ')' : ''));
     avPr.setAttribute('data-acervo-preservado', 'sim');
-    avPr.style.color = '#7ee787';
-    avPr.textContent = 'acervo preservado na atualização — ' + (acervoPreservado.blocos || 0) + ' bloco(s) / ' +
-      (acervoPreservado.arquivos || 0) + ' arquivo(s) (' + (acervoPreservado.gb || 0) + ' GB) em ' +
-      (acervoPreservado.para || '') + ' — nada foi apagado na atualização' +
-      (acervoPreservado.quando ? ' (' + acervoPreservado.quando + ')' : '');
     painel.appendChild(avPr);
   }
 
   /* 074/F3: o gravador EM FREIO aparece na tela com a tentativa, o motivo nomeado e a espera. */
   const grav = d.gravador || {};
   if (grav.freio) {
-    const gLinha = document.createElement('div');
-    gLinha.className = 'fraco';
+    /* 074/F10.5 (dono, 28/12/2026): o vermelho do freio estava SOLTO entre os cards — vira CARD `tile` com o
+       motivo NOMEADO no pe' (o dono: "sem texto solto na grade"). */
+    const gLinha = tile('Gravador', 'EM FREIO', null, 'ruim',
+      String(grav.texto || ('gravador em freio — ' + (grav.motivo || 'sem motivo medido'))) +
+      (grav.viveu_s !== undefined && grav.viveu_s !== null ? ' (morreu em ' + grav.viveu_s + 's)' : ''));
     gLinha.setAttribute('data-gravador', 'freio');
-    gLinha.style.color = '#ff8674';
-    gLinha.textContent = String(grav.texto || ('gravador em freio — ' + (grav.motivo || 'sem motivo medido'))) +
-      (grav.viveu_s !== undefined && grav.viveu_s !== null ? ' (morreu em ' + grav.viveu_s + 's)' : '');
     painel.appendChild(gLinha);
+  }
+
+  /* 074/F10.2 (dono, 28/12/2026): os ORFAOS DA VERSAO ANTERIOR que a subida encerrou — QUANTOS e DE QUE
+     VERSAO eram. Sem orfao nenhum nao aparece card (nada de ruido na grade). */
+  const orf = d.orfaos || {};
+  const orfEnc = Array.isArray(orf.encerrados) ? orf.encerrados : [];
+  const orfTei = Array.isArray(orf.teimosos) ? orf.teimosos : [];
+  const orfDuv = Array.isArray(orf.duvidas) ? orf.duvidas : [];
+  if (orfEnc.length || orfTei.length || orfDuv.length) {
+    const orfVersao = String(orf.versao_anterior || '').trim();
+    const orfTile = tile('Órfãos da versão anterior', orfEnc.length + ' encerrado(s)',
+      orfVersao ? ('v' + orfVersao) : 'versão não medida',
+      (orfTei.length || orfDuv.length) ? 'atencao' : 'ok',
+      String(orf.texto || '') + (orfEnc.length ? ' · pid ' + orfEnc.join(', ') : ''));
+    orfTile.setAttribute('data-orfaos', (orfTei.length || orfDuv.length) ? 'atencao' : 'sim');
+    painel.appendChild(orfTile);
   }
 
   /* 074: o ENCODER VIGENTE e o TETO de envios — "teto de 2" nunca aparece sem explicacao. */
@@ -1178,7 +1195,10 @@ function pintarPainel(d, s) {
     /* 074/F8 (dono, 28/12/2026): esta linha nasceu SOLTA entre os cards (texto verde fora da grade,
        quebrando a tela — foto do dono em 28/12 12:48). Agora e' um CARD, no MESMO padrao dos tiles, com o
        encoder vigente E o teto vigente escritos ("teto de N" nunca aparece sem explicacao). */
-    const encTile = tile('Encoder', enc.hardware ? 'QuickSync (hardware)' : 'Software (CPU)', 'ao vivo',
+    /* 074/F10.5 (dono, 28/12/2026): "encoder em frase única: encoder vigente e teto vigente, sem rótulo e
+       valor partidos". A unidade 'ao vivo' colava no nome do encoder ("QuickSync (hardware) ao vivo") — a
+       FRASE completa (encoder vigente + teto vigente) vive no pe' do card, e o valor e' so' o encoder. */
+    const encTile = tile('Encoder', enc.hardware ? 'QuickSync (hardware)' : 'Software (CPU)', null,
       enc.hardware ? 'ok' : 'atencao',
       String(enc.texto || ('encoder vigente: ' + (enc.encoder_nome || enc.encoder) +
         ' — teto de ' + (enc.teto || '?') + ' envios ao vivo ao mesmo tempo')));

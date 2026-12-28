@@ -948,6 +948,171 @@ def assumir_acervo_preservado() -> dict:
     return pres
 
 
+# ==================================================================================================
+# 074/F10.2 (dono, 28/12/2026) — O ORFAO DA VERSAO ANTERIOR NAO PODE SEGURAR O DISPOSITIVO
+#
+# MEDIDO na bancada (Muse, 28/12 16:56): instalando a 0.90.0 POR CIMA com o app aberto e gravando, os DOIS
+# `gravacao_continua.py` da 0.89.0 (de 13:56) sobreviveram como ORFAOS; o ffmpeg antigo do radar seguiu
+# segurando o dispositivo e gravando os blocos, e este gravador NOVO entrou em FREIO (tentativa 93, espera
+# 120 s, erro de I/O no muxer morrendo em 2 s). O instalador agora encerra a arvore daquela instalacao antes
+# de substituir a pasta (F10.1) — e AQUI, na subida e ANTES de gravar, o app confere o que sobrou e declara.
+#
+# Os TRES sinais exigidos pelo dono — nada menos que isso encerra processo:
+#   (1) pid REGISTRADO num `gravador*.pid` do acervo (o instalador preserva o acervo, o pidfile vai junto);
+#   (2) hora de criacao CONFERINDO (`processos.mesmo_processo` — pid RECICLADO nao passa);
+#   (3) linha de comando apontando para a pasta DESTA instalacao (`RAIZ` no cmdline + o script do produto).
+# Faltando qualquer um: NAO encerra e DECLARA a duvida no log (processo de outra instalacao/usuario nao se
+# toca). Depois de encerrar, ha' um respiro para o dshow soltar o dispositivo — nada de freio em laco cego.
+# ==================================================================================================
+ORFAOS_ESPERA_S = 15.0                 # prazo do orfao morrer + o dshow soltar o dispositivo, por orfao
+ARQUIVO_DOS_ORFAOS = "orfaos-da-atualizacao.json"
+
+
+def _linha_de_comando(pid) -> str:
+    """A linha de comando COMPLETA do processo ('' quando nao da' para medir — e' o caso honesto)."""
+    try:
+        import psutil
+        return " ".join(psutil.Process(int(pid)).cmdline() or [])
+    except Exception:  # noqa: BLE001
+        return ""
+
+
+def _arquivos_de_pid() -> list:
+    """Todo `gravador*.pid` do acervo — a lista de pids que o PRODUTO ja' registrou (o radar e as cameras)."""
+    try:
+        return sorted(p for p in diretorio().glob("gravador*.pid") if p.is_file())
+    except OSError:
+        return []
+
+
+def _versao_anterior() -> str:
+    """A versao que estava instalada ANTES desta atualizacao (o instalador registra; '' quando nao ha')."""
+    try:
+        return (_pasta_do_usuario() / "versao-anterior.txt").read_text(encoding="utf-8").strip()
+    except OSError:
+        return ""
+
+
+def _arvore_encerrada_pelo_instalador() -> dict:
+    """O que o INSTALADOR encerrou antes de substituir a pasta (F10.1): `arvore-encerrada.json`."""
+    arq = _pasta_do_usuario() / "arvore-encerrada.json"
+    try:
+        d = json.loads(arq.read_text(encoding="utf-8-sig") or "{}")
+    except Exception:  # noqa: BLE001
+        return {}
+    return d if isinstance(d, dict) else {}
+
+
+def orfaos_de_outra_versao() -> dict:
+    """Quem, dos pids REGISTRADOS, ainda esta' vivo com identidade provada (074/F10.2).
+
+    `{"orfaos": [...], "duvidas": [...], "versao_anterior": ..., "instalador": {...}, "raiz": ...}`.
+    `orfaos` = os tres sinais conferem (pode encerrar); `duvidas` = algum sinal falta (NAO encerra).
+    """
+    orfaos: list = []
+    duvidas: list = []
+    raiz = str(RAIZ).lower()
+    meu_pid = os.getpid()
+    for arq in _arquivos_de_pid():
+        try:
+            linhas = [x.strip() for x in arq.read_text(encoding="utf-8", errors="replace").splitlines() if x.strip()]
+        except OSError:
+            continue
+        pid = _inteiro(linhas[0]) if linhas else 0
+        criado = 0.0
+        if len(linhas) >= 2:
+            try:
+                criado = float(linhas[1])
+            except ValueError:
+                criado = 0.0
+        if pid <= 0 or pid == meu_pid:
+            continue
+        if not processos.vivo(pid):
+            continue
+        cmd = _linha_de_comando(pid)
+        cmd_min = cmd.lower()
+        sinais = {"pid_registrado": True,                       # (1) veio de um pidfile do produto
+                  "hora_confere": bool(criado) and processos.mesmo_processo(pid, criado),   # (2)
+                  "pasta_desta_instalacao": (raiz in cmd_min) and ("gravacao_continua.py" in cmd_min)}  # (3)
+        item = {"pid": pid, "arquivo": arq.name, "criado_em": criado, "sinais": sinais,
+                "linha_de_comando": cmd[:300]}
+        (orfaos if all(sinais.values()) else duvidas).append(item)
+    return {"orfaos": orfaos, "duvidas": duvidas, "versao_anterior": _versao_anterior(),
+            "instalador": _arvore_encerrada_pelo_instalador(), "raiz": str(RAIZ)}
+
+
+def encerrar_orfaos_de_outra_versao() -> dict:
+    """Encerra os orfaos de OUTRA versao provados e DECLARA (log + arquivo que o painel le). 074/F10.2.
+
+    Roda na subida, ANTES do gravador novo abrir. Devolve o resumo; `encerrados`/`teimosos`/`duvidas` sao
+    o que a tela e o log declararam — nada e' inventado quando nao ha' orfao.
+    """
+    achado = orfaos_de_outra_versao()
+    encerrados: list = []
+    teimosos: list = []
+    for o in achado["orfaos"]:
+        pid = int(o["pid"])
+        try:
+            import psutil
+            proc = psutil.Process(pid)
+            proc.terminate()
+            fim = time.time() + ORFAOS_ESPERA_S
+            while time.time() < fim and processos.vivo(pid):
+                time.sleep(0.25)
+            if processos.vivo(pid):
+                proc.kill()
+                fim = time.time() + 5.0
+                while time.time() < fim and processos.vivo(pid):
+                    time.sleep(0.25)
+        except Exception as e:  # noqa: BLE001
+            _log(f"aviso: nao consegui encerrar o orfao pid {pid} ({type(e).__name__}: {e})")
+        if processos.vivo(pid):
+            teimosos.append(pid)
+            _log(f"ORFAO NAO MORREU (pid {pid}, {o['arquivo']}) — o dispositivo pode seguir preso nele")
+        else:
+            encerrados.append(pid)
+            _log(f"orfao da versao anterior encerrado (pid {pid}, {o['arquivo']}; os tres sinais conferem)")
+            try:
+                processos.espera_do_sobrou()      # respiro para o dshow soltar o dispositivo
+            except Exception:  # noqa: BLE001
+                pass
+    for d in achado["duvidas"]:
+        _log(f"ORFAO EM DUVIDA (pid {d['pid']}, {d['arquivo']}): sem os tres sinais {d['sinais']} — "
+             f"NAO encerrei (processo de outra instalacao/usuario nao se toca)")
+    versao = achado["versao_anterior"]
+    inst = achado["instalador"] or {}
+    partes: list = []
+    if encerrados:
+        partes.append(f"{len(encerrados)} orfao(s) da versao anterior encerrado(s) (pid "
+                      + ", ".join(str(x) for x in encerrados) + f") — versao {versao or 'anterior'}")
+    if teimosos:
+        partes.append(f"{len(teimosos)} NAO morreu/morreram (pid " + ", ".join(str(x) for x in teimosos) + ")")
+    if achado["duvidas"]:
+        partes.append(f"{len(achado['duvidas'])} em DUVIDA (sem os tres sinais: pid "
+                      + ", ".join(str(d['pid']) for d in achado["duvidas"]) + ")")
+    if inst:
+        partes.append("o instalador ja' havia declarado: " + str(inst.get("texto") or inst))
+    texto = ("; ".join(partes)) if partes else "nenhum orfao de outra versao encontrado"
+    resumo = {"quando": dt.datetime.now().astimezone().isoformat(timespec="seconds"),
+              "encerrados": encerrados, "teimosos": teimosos, "duvidas": achado["duvidas"],
+              "versao_anterior": versao, "instalador": inst, "texto": texto}
+    try:
+        (diretorio() / ARQUIVO_DOS_ORFAOS).write_text(json.dumps(resumo, ensure_ascii=False, indent=1),
+                                                      encoding="utf-8")
+    except OSError:
+        pass
+    return resumo
+
+
+def orfaos_encerrados() -> dict:
+    """O que a ULTIMA subida declarou sobre orfaos de outra versao — e' o que o painel publica (F10.2)."""
+    try:
+        d = json.loads((diretorio() / ARQUIVO_DOS_ORFAOS).read_text(encoding="utf-8") or "{}")
+    except Exception:  # noqa: BLE001
+        return {}
+    return d if isinstance(d, dict) else {}
+
+
 def indice(nome: str = "") -> list[dict]:
     """O ACERVO por DIA — o que o HD tem de verdade, do mais antigo ao mais novo.
 
@@ -2159,6 +2324,20 @@ def rodar(uma_vez: bool = False) -> int:
     _log(f"gravacao continua no ar: camera {rotulo()} ({camera_id()}) · dispositivo {dispositivo()} "
          f"(origem {origem()}{', nome ' + r0['nome'] if r0.get('nome') else ''}) · "
          f"blocos de {bloco_segundos()}s em {diretorio()}")
+    # 074/F10.2 (dono, 28/12/2026) — ANTES de gravar: sobrou gravador de OUTRA versao? (a atualizacao com o
+    # app aberto deixava dois da versao anterior vivos segurando o dispositivo, e este aqui entrava em freio
+    # por erro de I/O). Isto roda ANTES do nosso pidfile: o registro do orfao ainda esta' no disco para ser
+    # lido — depois deste ponto ele ja' seria sobrescrito pelo nosso pid.
+    _orf = encerrar_orfaos_de_outra_versao()
+    if _orf.get("encerrados") or _orf.get("teimosos") or _orf.get("duvidas"):
+        _log("orfaos da versao anterior: %s" % _orf.get("texto"))
+    if _orf.get("teimosos") or _orf.get("duvidas"):
+        presos = (", ".join(str(p) for p in (_orf.get("teimosos") or []))
+                  or ", ".join(str(d.get("pid")) for d in (_orf.get("duvidas") or [])))
+        anotar_estado_do_gravador(estado="freio", tentativa=0, espera_s=ORFAOS_ESPERA_S, viveu_s=None,
+                                  motivo=f"orfao da versao anterior ainda no dispositivo (pid {presos}) — "
+                                         f"sem os tres sinais nao encerro ninguem")
+        return 3      # NAO abre o gravador novo sobre dispositivo que pode estar preso: motivo NOMEADO na tela
     try:
         # (pid, hora de criacao): o laco se identifica — o mesmo par que o supervisor confere depois.
         _arquivo_do_pid().write_text(f"{os.getpid()}\n{processos.criado_em(os.getpid())}", encoding="utf-8")

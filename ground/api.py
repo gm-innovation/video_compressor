@@ -10004,6 +10004,18 @@ class Handler(SimpleHTTPRequestHandler):
         except Exception as e:  # noqa: BLE001
             return {"ok": False, "motivo": f"nao consegui medir o gravador ({type(e).__name__}: {e})"}
 
+    def _orfaos_do_bordo(self) -> dict:
+        """074/F10.2: o que a subida declarou sobre orfaos de OUTRA versao (encerrados/duvidas/versao).
+
+        O dono: *"Encerrando, declara no log e no painel quantos orfaos foram encerrados e de que versao
+        eram."* Nada e' estimado aqui: le' o que o gravador MEDIU na subida (`orfaos-da-atualizacao.json`).
+        """
+        try:
+            import gravacao_continua
+            return dict(gravacao_continua.orfaos_encerrados() or {})
+        except Exception as e:  # noqa: BLE001
+            return {"ok": False, "motivo": f"nao consegui ler os orfaos da subida ({type(e).__name__}: {e})"}
+
     def _encode_do_bordo(self) -> dict:
         """O encoder vigente desta maquina (QuickSync ou software), o motivo da queda e o teto (074)."""
         try:
@@ -10104,6 +10116,9 @@ class Handler(SimpleHTTPRequestHandler):
             # 074: o ENCODER VIGENTE, o motivo da queda e o TETO de envios — a tela do bordo declara
             # (nunca "teto de 2" sem explicacao). Nao dispara sonda: le' o que ja' foi medido.
             "encode": self._encode_do_bordo(),
+            # 074/F10.2: os ORFAOS da versao anterior que a subida encerrou (e de que versao eram) — o
+            # instalador encerra a arvore antes de substituir a pasta, e o app declara o que sobrou/limpou.
+            "orfaos": self._orfaos_do_bordo(),
             "desempenho": self._desempenho_do_bordo(),
             "configuracao": self._configuracao_do_bordo(),
         }
