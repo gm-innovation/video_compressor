@@ -1,0 +1,80 @@
+# 074 — actions (to-do). IDs na ordem de execução. `[//]` = não compartilha arquivo alvo com a tarefa anterior.
+
+## Notas de execução
+
+- **NADA de código de produção antes do `aprovado` do dono** (T000). Este arquivo nasce do incidente de 28/12/2026
+  medido por Muse via SSH e da medição desta bancada (`evidencia/incidente-28-12-medido.md`).
+- Um executor só (este assistente); Muse revisa/prova. **Não misturar com a D15** (token), que aguarda `aprovado`
+  separado.
+- A limpeza já feita por Muse (até 25/12: 21.650 arquivos/76,55 GB; acervo antigo 30/11–07/12: 85,74 GB; 24.012
+  fragmentos <100 KB) **não** se refaz.
+- Gate: `allowLegacyEdits: false`; `desktop/` fora de `allowedPaths` (edição pelo plano aprovado, como na 073).
+- Commit sozinho, depois push sozinho. Release só depois do aceite.
+
+## Fase 0 — Preparação (P0)
+
+- [X] **T000** — **CHECKPOINT DO DONO**: apresentar requirements + clarify + roadmap + plano + actions e **esperar o
+  `aprovado`** antes de qualquer código de produção.
+- [X] **T001** — Medir o estado antes de mexer: cota por câmera (`gravacao_continua.py:1301-1305,1325,1428-1432`),
+  acervo abandonado (`:699-715,741-786,1599`), fragmentos/freio (`:1615-1632`), `tee` sem `onfail` (`:1470-1493`),
+  a conta de varreduras do `/api/bordo` (`api.py:9722-9840,9957-10025`) e a prova de tempo com acervo grande
+  simulado (**11,86 s**; `prova/probe-api-bordo-custo.py`). → `evidencia/incidente-28-12-medido.md`.
+- [X] **T002** — Conferir o que já está corrigido: `v0.74.0` × `main` no item "Sem medidas de saúde ainda"
+  (`bordo/index.html` sem `idadeTexto` na tag; `_resumo_do_bordo` do `main` classifica — D14, prova `test-088`).
+- [X] **T003** — Registrar a feature 074 no estado do Reversa (073 pausada; D15 segue aguardando aprovação).
+
+## Fase 1 — A régua é o TOTAL e o disco avisa antes de lotar (P0) — **só com o aprovado**
+
+- [ ] **T010** — `[//]` Prova VERMELHA: duas câmeras com cota de 50 GB somando 95 GB com o painel dizendo "45,4 de
+  50" (o defeito do dono, reproduzido no teste). → `tests/test-089-a-cota-e-do-total.py`.
+- [ ] **T011** — `[//]` Cota pelo total: conta única de `Σ bytes` de todas as câmeras sob a pasta escolhida; o
+  `manter_anel` apaga pela régua total. Arquivo: `ground/gravacao_continua.py` (alvo novo, com teste).
+- [ ] **T012** — `[//]` Painel do bordo + admin mostram **total × cota** (por-câmera como detalhe). Arquivos:
+  `ground/api.py`, `bordo/index.html`, front do terra.
+- [ ] **T013** — `[//]` Alerta de disco por faixas (90%/97%) nomeando o que ocupa, por embarcação. Arquivo:
+  `ground/api.py` (+ painel admin).
+- [ ] **T014** — `[//]` Anel pelo ritmo de escrita: apaga no mesmo passo até o alvo caber.
+- [ ] **T015** — Prova VERDE da Fase 1 + regressões.
+
+## Fase 2 — O acervo que fica para trás (P0)
+
+- [ ] **T020** — `[//]` Prova VERMELHA: trocar a pasta de gravação deixa o acervo antigo sem aviso (o caso dos
+  85,74 GB em `%LOCALAPPDATA%\LECSOR\hd`).
+- [ ] **T021** — `[//]` Toda pasta já usada é conhecida e conferida no boot: migra ou registra+alerta (tamanho +
+  caminho) na tela do bordo e no admin.
+- [ ] **T022** — `[//]` Expurgo só por decisão declarada, com registro (quem, quando, quanto).
+- [ ] **T023** — Prova VERDE da Fase 2.
+
+## Fase 3 — Freio, erro nomeado e o destino que falha (P0)
+
+- [ ] **T030** — `[//]` Prova VERMELHA: disco cheio gera fragmentos em série e o ffmpeg morre calado (24.012
+  fragmentos <100 KB).
+- [ ] **T031** — `[//]` Falha declarada + backoff crescente + contador visível; motivo lido do erro (disco cheio,
+  SRT recusando).
+- [ ] **T032** — `[//]` `tee` declara por destino (`onfail` explícito); a gravação local não morre pelo relé.
+- [ ] **T033** — `[//]` Fragmento < limiar não conta como bloco no catálogo.
+- [ ] **T034** — Prova VERDE da Fase 3.
+
+## Fase 4 — `/api/bordo` em tempo de tela (P0)
+
+- [ ] **T040** — `[//]` Prova VERMELHA com acervo grande simulado: hoje **11,86 s** medidos numa requisição.
+- [ ] **T041** — `[//]` Uma varredura por requisição compartilhada pelas três funções; uma varredura por câmera
+  dentro do `resumo()` (hoje 4 `blocos()`).
+- [ ] **T042** — `[//]` Cache curto por rodada para o painel que consulta a cada segundo.
+- [ ] **T043** — Prova VERDE: alvo **< 2 s** com o acervo simulado do tamanho do incidente.
+
+## Fase 5 — O IDLO: a grade só pede o que existe (P1)
+
+- [ ] **T050** — `[//]` Prova VERMELHA: grade do terra pedindo `cam-01`/`cam-02`/`cam-device-…-210` que não existem
+  neste bordo; `ligados.json` = `{}` e timer de 15:00 correndo.
+- [ ] **T051** — `[//]` A grade lê as **publicadas** da varredura e só pede câmera que existe e está publicada.
+- [ ] **T052** — `[//]` Divergência nomeada na tela do terra **antes** do timer.
+- [ ] **T053** — `[//]` "conectando" só conta sessão com vivo medido no mediamtx.
+- [ ] **T054** — Prova VERDE da Fase 5.
+
+## Fase 6 — Provas, aceite e release (P0)
+
+- [ ] **T060** — Verificação no pacote (como na 0.87.3) e regressões `test-083`…`test-089` sem quebra.
+- [ ] **T061** — Aceite na máquina real (`DESKTOP-78DSH57`): 2 de 2 câmeras gravando, painel sem "conferindo…"
+  eterno, cota total conferindo com o disco, simulação de disco enchendo com alerta antes de lotar.
+- [ ] **T062** — Bump + release no GitHub **só depois do aceite**, com id e tamanhos registrados.

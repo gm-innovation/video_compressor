@@ -1,18 +1,29 @@
 {
  "schema-version": 1,
- "feature-dir": "_reversa_forward/073-instalador-do-terra-windows",
- "feature-id": "073",
- "short-name": "instalador-do-terra-windows",
- "started-at": "2026-12-22T00:00:00-03:00",
+ "feature-dir": "_reversa_forward/074-o-disco-que-lota-e-o-vivo-que-nao-sobe",
+ "feature-id": "074",
+ "short-name": "o-disco-que-lota-e-o-vivo-que-nao-sobe",
+ "started-at": "2026-12-28T00:00:00-03:00",
  "current-stage": "checkpoint",
  "stages-completed": [
   "requirements",
-  "clarify",
-  "plan",
-  "to-do",
-  "coding"
+  "clarify"
  ],
  "paused-features": [
+  {
+   "feature-dir": "_reversa_forward/073-instalador-do-terra-windows",
+   "feature-id": "073",
+   "short-name": "instalador-do-terra-windows",
+   "started-at": "2026-12-22T00:00:00-03:00",
+   "current-stage": "checkpoint",
+   "stages-completed": [
+    "requirements",
+    "clarify"
+   ],
+   "paused-at": "2026-12-28T00:00:00-03:00",
+   "paused-from-stage": "checkpoint",
+   "note": "Pausada em 28/12/2026 para abrir a 074 (o incidente de disco/vivo na bancada). ABERTO: o plano D15 (o token de ingestao segue a embarcacao) aguardando 'aprovado' SEPARADO do dono, e o aceite da 0.87.3 na tela do Servidor 2."
+  },
   {
    "feature-dir": "_reversa_forward/070-a-cascata-da-linha-do-tempo",
    "feature-id": "070",
@@ -228,7 +239,7 @@
    "note": "PAUSADA em 18/12/2026 para abrir a 069 a pedido do dono. Aberta: T018 (aceite de campo do monitoramento em tempo real, <= 2 ciclos = <= 20 s) — depende de ele atualizar o app de bordo com o release 0.75.0 (publicado em 18/12/2026, id 487851940). T017 (branch/PR) fechado: PR #2 mergeado em b39c67d e deploy do lado terra feito na VPS."
   }
  ],
- "note": "073 — rodada do dono de 22/12/2026, quatro defeitos medidos por ele, todos fechados com prova: **D3** (a licenca e' da EMBARCAÇÃO, nao por computador) e **D3b** (o conserto nao estava na ponta que impoe o limite — o lado terra rodava 0.70.0), **D4/RN-10/C10** (a versao do app aparece sempre nos apps) e **D5/RN-11/C11-C13** (o painel do terra abre sem login NA PROPRIA MAQUINA: a ponte local apresenta a chave da licenca e o lado terra confere antes de dispensar a sessao; acesso remoto segue pedindo login; erro de autenticacao nao vira JSON cru — `motivoDoErro()`). Provas: `tests/test-080-a-licenca-e-da-embarcacao.py`, `tests/test-080-a-versao-aparece-nos-apps.py` e `tests/test-080-o-admin-do-terra-nao-pede-login.py` (todas vermelhas antes, verdes depois). `main` = `7facc21`; rodada **0.83.0**; lado terra re-deployado (0.83.0, prova com chave torta = 401). ABERTO: T046 (aceite do dono no Servidor 2).",
+ "note": "074 — incidente real de 28/12/2026 na bancada (DESKTOP-78DSH57, bordo v0.74.0): cota cobrada por camera (95,82 GB com a tela em 45,4/50), acervo abandonado de 85,74 GB, 24.012 fragmentos e ffmpeg morto calado, /api/bordo em 11,86 s medidos (meta < 2 s) e o vivo nao subindo por divergencia de ID. Sem codigo de producao antes do 'aprovado'; nao mistura com a D15.",
  "hermes-plan": ".hermes/plans/2026-12-22-terra-so-a-chave-da-licenca.md",
  "closed-features": [
   {

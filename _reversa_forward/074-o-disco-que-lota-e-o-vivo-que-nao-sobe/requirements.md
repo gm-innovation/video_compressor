@@ -1,0 +1,51 @@
+# 074 — o disco que lota e o vivo que não sobe (cota, acervo, freio, /api/bordo, IDLO)
+
+**Pedido (dono, 28/12/2026, verbatim):** *"incidente real no PC de captura/bancada (DESKTOP-78DSH57, app de bordo
+v0.74.0) em 28/12/2026. Entra pelo Reversa antes de codar, um executor só (você), Muse revisa/prova. Não mistura
+com a D15, que segue aguardando aprovado separado do Alexandre."*
+**Regras da casa (verbatim):** *"Reversa primeiro: requirements, clarify, plano, actions e checkpoint do Alexandre
+antes de código de produção. Prova vermelha reproduzindo cada defeito antes da correção, verde depois, regressões
+da 073 sem quebra. Release só depois de validado nos testes, no GitHub, nunca instalador solto. Commit sozinho,
+depois push sozinho. Escopo aprovado não se fatia sem palavra do Alexandre."*
+**Evidência medida (toda por arquivo:linha):** `evidencia/incidente-28-12-medido.md`.
+**Plano:** `plano-disco-e-vivo.md` (+ `.html`) · **Actions:** `actions.md` · **Roadmap:** `roadmap.md`.
+**Rodada:** 074 · base `main` = `e572a10` (0.87.3 publicada; a bancada do incidente está na **0.74.0**).
+
+## Estado atual, MEDIDO (antes desta rodada — nada aqui é relato)
+
+| Fato | Medição (ferramenta) |
+|---|---|
+| A cota de 50 GB é aplicada **por câmera**, não pelo total | `gravacao_continua.resumo()` soma só a câmera (`blocos(nome)`) e calcula `cota_usada_pct` sobre a cota única do admin — `ground/gravacao_continua.py:1301-1305,1325`; `manter_anel()` compara `sum(b["bytes"] for b in blocos())` (câmera corrente) com `cota_bytes()` — `:1428-1432`; a pasta plana do radar e `blocos/<cam>` são pastas DIFERENTES — `pasta_dos_blocos()` `:950-960` |
+| Na máquina do incidente a cota "respeitada" somou 95,82 GB com 2 câmeras de 50 GB | medido por Muse via SSH (não é relato): plano do radar 45,3 GB + `blocos/cam-…37f` 50,54 GB; painel admin mostrava 45,4 GB de 50 GB |
+| Trocar a pasta de gravação abandona o acervo antigo **em silêncio** | `PASTA_ANTIGA_DO_ACERVO = RAIZ/"ground"/"hd"` (`:715`) é a ÚNICA pasta migrada (`migrar_acervo_antigo()` `:741-786`, chamada em `:1599`); a pasta padrão de 0.34.0 em diante é `%LOCALAPPDATA%\LECSOR\hd` (`_pasta_do_acervo()` `:699-712`) e **não** tem migração, expurgo nem aviso quando o admin aponta para outra pasta — 85,74 GB / 8.974 arquivos (30/11–07/12) ficaram fora da cota, fora do painel e sem alerta |
+| Disco cheio **não** faz o anel reagir enquanto a cota por câmera "está ok" | `manter_anel()` só apaga quando `uso.free < reserva_bytes()` (512 MB, `:1585-1589`) ou acima da cota — e a cota é da câmera; com `reserva` respeitada e cota não estourada ele **retorna sem apagar** (`:1426-1432`) |
+| Gravador morrendo calado + fragmentos: o laço reergue o ffmpeg **sem freio** | laço `:1615-1623` (`if proc is None or proc.poll() is not None: manter_anel(); proc = gravar()`), espera fixa de 2 s (`:1632`), sem backoff, sem contador de falhas e sem erro nomeado na tela; 24.012 fragmentos < 100 KB medidos entre 26 e 28/12 |
+| Falha de UM destino do `tee` não é declarada | `especificacao_do_tee()` põe o bloco do HD como PRIMEIRO destino e o relé SRT como segundo, sem `onfail` — `:1470-1493` |
+| Uma requisição `/api/bordo` varre o HD **3× com 2 câmeras** | `_processos_do_bordo()` (`api.py:9722-9786`) chama `_gravacoes_do_bordo()` (1× por câmera, `:9792-9821`), `_gravacao_do_bordo()` (`:9835-9840`) chama `resumo()` do radar, e `_resumo_do_bordo()` (`:9957-10025`) chama `_gravacoes_do_bordo()` **de novo** (`:10020`) |
+| Cada `resumo()` varre o HD **4×** | medido com contador no `blocos()`: `resumo('radar')` → 4 chamadas (direta + dentro de `indice()` `:778-798` + as de `bloco_ilegivel()`/`trechos_do_acervo()`) |
+| `/api/bordo` com acervo do tamanho do incidente: **11,86 s medidos** | probe com acervo simulado 24.012 + 1.200 blocos (o tamanho real da máquina), 2 câmeras ligadas: `blocos('radar')` 1,97 s · `resumo('radar')` **4,41 s** · `resumo('cam-37f')` 2,20 s · as três chamadas de UMA requisição **11,86 s** (mínimo de 3 execuções, disco local rápido e sem o I/O error da máquina real) — `prova/probe-api-bordo-custo.py` |
+| "Sem medidas de saúde ainda" **já está corrigido no `main`** e a bancada está velha | `git show v0.74.0:bordo/index.html | grep -c idadeTexto` = **0** e o `_resumo_do_bordo` de v0.74.0 **não** usa `classificar_saude`; no `main` o `_resumo_do_bordo` classifica (`api.py:9970-9985`) e o front usa `idadeTexto()` (`bordo/index.html`) — provado em teste pela D14 (`tests/test-088-…`, verde) |
+| A divergência de ID (IDLO) já é declarada **no bordo**, mas ninguém filtra a grade do terra | `agente_de_ordens.py:392-430` (`_declarar_divergencia`, `TTL_DIVERGENCIA_S=600` `:401`), `:538-560` (pula e declara), `:613-614` (o estado contado ao terra carrega `divergencia`); a lista `publicadas` nasce na varredura (`varredura_do_bordo.py:194,213`) e aparece **no front do bordo** (`bordo/index.html:464-465,514`) — grep por `publicadas` não acha **nenhum** consumidor no lado terra |
+
+## Requisitos
+
+- **C1** — A cota vale para o **TOTAL gravado na pasta escolhida**, somando **todas** as câmeras; o painel mostra o
+  total contra a cota. Duas câmeras com cota de 50 GB nunca podem somar 95 GB.
+- **C2** — Trocar a pasta de gravação **não abandona acervo antigo em silêncio**: ou migra, ou expurga com registro,
+  ou alerta no painel/admin com tamanho e caminho até o dono decidir.
+- **C3** — Acervo fora da cota **nunca** lota o disco sem aviso: alerta de disco antes de lotar (painel do bordo +
+  admin, por embarcação) e o anel de retenção acompanha o **ritmo de escrita** (apagar um bloco por chamada não
+  basta se a escrita é mais rápida).
+- **C4** — Gravador com disco cheio ou SRT recusando **não** gera milhares de fragmentos nem morre calado: freio
+  com backoff, erro nomeado na tela e no log, e falha de **um** destino do `tee` não pode matar a gravação local
+  sem declarar.
+- **C5** — `/api/bordo` responde em **tempo de tela** (meta: < 2 s nesta máquina com o acervo atual), **sem**
+  varredura repetida por câmera a cada chamada; prova com acervo grande simulado, não só com pasta vazia.
+- **C6** — "Sem medidas de saúde ainda" com gravador operando: ou a medida existe e a tela mostra, ou o motivo
+  aparece **nomeado**. (Conferir primeiro a D14 — declarar com evidência o que já está corrigido.)
+- **C7** — Alinhamento de IDs terra×bordo (**IDLO**): a grade pede só câmera que **existe e está publicada**; a
+  divergência aparece **nomeada na tela do terra** antes do timer.
+- **C8** — "conectando" **nunca** conta sessão sem **vivo medido** no mediamtx.
+- **C9** — Prova **vermelha** de cada defeito antes da correção e **verde** depois; as provas da 073 seguem sem
+  quebra; aceite na máquina real (PC de captura com as duas câmeras gravando, painel abrindo sem "conferindo…"
+  eterno, cota total conferindo com o disco e simulação de disco enchendo gerando alerta antes de lotar).

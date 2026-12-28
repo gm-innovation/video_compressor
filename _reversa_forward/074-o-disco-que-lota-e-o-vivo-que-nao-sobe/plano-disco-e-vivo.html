@@ -1,0 +1,48 @@
+<!doctype html><meta charset=utf-8><title>074 — o disco que lota e o vivo que não sobe</title>
+<style>body{background:#0d1117;color:#e6edf3;font:15px/1.55 -apple-system,Segoe UI,Roboto,sans-serif;max-width:940px;margin:32px auto;padding:0 20px}
+h1{font-size:22px;color:#fff;border-bottom:1px solid #30363d;padding-bottom:10px}h2{font-size:17px;color:#79c0ff;margin-top:26px}
+code{background:#161b22;border:1px solid #30363d;border-radius:4px;padding:1px 5px;font-size:13px;color:#ffa657}
+pre{background:#161b22;border:1px solid #30363d;border-radius:8px;padding:12px;overflow:auto;font-size:13px;color:#a5d6ff}
+.row{font-family:ui-monospace,Consolas,monospace;font-size:13px;color:#c9d1d9;border-bottom:1px solid #21262d;padding:3px 0}
+hr{border:0;border-top:1px solid #30363d;margin:22px 0}p{margin:8px 0}b{color:#fff}</style>
+<h1>074 — o disco que lota e o vivo que não sobe (plano)</h1>
+
+<p><b>Pedido (dono, 28/12/2026):</b> incidente real em <code>DESKTOP-78DSH57</code> (bordo <b>v0.74.0</b>): tela &quot;SEM SERVIDOR LOCAL&quot;,</p>
+<p>disco C a 99,6% com ~1 GB livre, cota de 50 GB &quot;respeitada&quot; na tela com <b>95,82 GB</b> gravados, <b>85,74 GB</b> de</p>
+<p>acervo abandonado fora da cota/painel/alerta, <b>24.012 fragmentos</b> &lt; 100 KB, ffmpeg morto calado, <code>/api/bordo</code></p>
+<p>estourando timeout de 90 s, &quot;Sem medidas de saúde ainda&quot; com o gravador operando, e o vivo não subindo por</p>
+<p>divergência de ID. <b>Reversa antes de codar; prova vermelha antes; verde depois; aceite na máquina real.</b></p>
+
+<h2>Defeito → causa medida (arquivo:linha) → requisito</h2>
+
+<div class=row># | defeito | causa medida | req |</div>
+<p>|---|---|---|---|</p>
+<div class=row>1 | duas câmeras de 50 GB somam 95 GB &quot;respeitando&quot; a cota | cota cobrada por câmera: <code>gravacao_continua.py:1301-1305,1325,1428-1432</code>; pastas separadas <code>:950-960</code> | C1 |</div>
+<div class=row>2 | trocar a pasta abandona 85,74 GB sem aviso | só a pasta do pacote é migrada: <code>PASTA_ANTIGA_DO_ACERVO :715</code>, <code>migrar_acervo_antigo :741-786</code> (chamada <code>:1599</code>); a padrão de 0.34.0+ (<code>:699-712</code>) não é conferida | C2 |</div>
+<div class=row>3 | disco enchendo sem alerta; anel não reage | <code>manter_anel :1426-1432</code> (cota por câmera + reserva 512 MB <code>:1585-1589</code>) | C3 |</div>
+<div class=row>4 | 24.012 fragmentos e morte calada | laço sem freio/backoff <code>:1615-1623,1632</code>; <code>tee</code> sem <code>onfail</code> <code>:1470-1493</code> | C4 |</div>
+<div class=row>5 | <code>/api/bordo</code> estoura o tempo de tela | 3 <code>resumo()</code> por requisição com 2 câmeras (<code>api.py:9722-9840,9957-10025</code>) e 4 <code>blocos()</code> por <code>resumo()</code> — <b>11,86 s medidos</b> | C5 |</div>
+<div class=row>6 | &quot;Sem medidas de saúde ainda&quot; | <b>já corrigido no <code>main</code></b> (D14: <code>api.py:9970-9985</code>); a bancada está na 0.74.0 (sem <code>idadeTexto</code>) | C6 |</div>
+<div class=row>7 | vivo não sobe por divergência de ID | a divergência é declarada (<code>agente_de_ordens.py:392-430</code>), mas a grade do terra não lê as <code>publicadas</code> (<code>varredura_do_bordo.py:194,213</code>; front do bordo <code>bordo/index.html:514</code>) | C7 |</div>
+<div class=row>8 | &quot;conectando…&quot; com timer sem vivo | nenhuma régua de vivo medido no mediamtx na sessão do terra | C8 |</div>
+
+<h2>Fases (prioridade dentro de cada fase)</h2>
+
+<p>1. <b>F1 (P0)</b> — cota pelo <b>total</b> + alerta de disco por faixas + anel pelo ritmo de escrita.</p>
+<p>2. <b>F2 (P0)</b> — toda pasta já usada é conferida no boot: migra ou registra+alerta (tamanho + caminho).</p>
+<p>3. <b>F3 (P0)</b> — falha declarada + backoff + contador; <code>tee</code> por destino; fragmento não conta como bloco.</p>
+<p>4. <b>F4 (P0)</b> — uma varredura por requisição; alvo <b>&lt; 2 s</b> com o acervo simulado grande.</p>
+<p>5. <b>F5 (P1)</b> — IDLO: grade só com o que existe e está publicado; divergência nomeada antes do timer; &quot;conectando&quot;</p>
+<p>   só com vivo medido.</p>
+<p>6. <b>F6 (P0)</b> — provas vermelhas/verdes, regressões da 073, aceite na máquina real, release só depois.</p>
+
+<h2>Critério de pronto</h2>
+
+<p>Cada defeito com prova <b>vermelha</b> antes e <b>verde</b> depois (C1…C8); <code>/api/bordo</code> <b>&lt; 2 s</b> com o acervo grande</p>
+<p>simulado; regressões <code>test-083</code>…<code>test-089</code> sem quebra; aceite na máquina real com as duas câmeras gravando, painel</p>
+<p>sem &quot;conferindo…&quot; eterno, cota total conferindo com o disco e disco enchendo gerando alerta antes de lotar.</p>
+
+<h2>Fora de escopo</h2>
+
+<p>- Limpeza do que Muse já fez (não se refaz). · A <b>D15</b> (token) — segue aguardando <code>aprovado</code> separado.</p>
+<p>- Trocar o mediamtx/SRT por outra coisa; mexer na identidade da embarcação (D12) ou no token (D15).</p>
