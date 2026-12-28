@@ -58,3 +58,35 @@ depois push sozinho. Escopo aprovado não se fatia sem palavra do Alexandre."*
   com o hardware realmente fora.
 - **C12** — A **tela do bordo** e a **recusa por teto** declaram **encoder vigente** (QuickSync ou software),
   **motivo da queda** (se houver) e **teto vigente** — "teto de 2" nunca aparece sem explicação.
+
+## Defeitos medidos no ACEITE da 0.88.0 (Muse, 28/12/2026 12:41) — conserto DESTA rodada
+
+| # | defeito | medição que o sustenta | estado |
+|---|---|---|---|
+| 1 | **A instalacao apagou as gravacoes** (P0): a pasta escolhida fica dentro da pasta do aplicativo e o instalador substitui a pasta inteira | medido na bancada: `resources/servidor/ground/hd` foi substituido, os ~19 GB de blocos de 26-28/12 sumiram e o acervo recomecou as 12:41 ("75,2 MB desde 28/12 12:41:46"); no codigo — `definir_escolha()` grava `pasta = RAIZ / "ground" / "hd"` quando a escolha vem **sem disco** (`ground/gravacao_continua.py:636`), `PASTA_ANTIGA_DO_ACERVO = RAIZ/"ground"/"hd"` (`:715-718`), `migrar_acervo_antigo()` so' move `bloco-*.mp4` e so' com `LECSOR_MIGRAR_ACERVO_ANTIGO=1` (`:741-786`), e `extraResources` copia `../ground` para `servidor/ground` (`desktop/package.json:57-58`) — o NSIS substitui `$INSTDIR` | **aberto** |
+| 2 | **O texto do encoder esta' no lugar errado** (P0): *"encoder vigente: QuickSync (hardware) — teto de 6 envio(s)…"* aparece solto em verde entre os cards, quebrando a grade | foto do dono 28/12 12:48; no codigo — a linha nasce em `painel.appendChild(encLinha)` com `className='fraco'` e `style.color=#7ee2a8`, FORA de qualquer card (`bordo/index.html:1123-1133`) | **aberto** |
+| 3 | **"Maquina em atencao" sem motivo nomeado** (registro, nao P0): ponto verde e nada transmitindo, sem dizer o por que^ | `bordo/index.html:894-908` — o titulo do card sai de `estado` (`atencao`/`alerta` -> "Maquina em atencao") e **nenhum motivo** e' escrito na mesma linha; o tom do ponto vem de `TOM_DO_ESTADO` (`:847`) | **aberto** |
+
+## Requisitos do aceite (RN-10 a RN-15)
+
+- **RN-10** — O acervo nasce e permanece **FORA da pasta do aplicativo** por padrao. A pasta padrao e'
+  `%LOCALAPPDATA%\LECSOR\hd` (`_pasta_do_acervo()`, `:702-712`) e a escolha do admin **nunca** aponta para dentro
+  da instalacao.
+- **RN-11** — `definir_escolha()` **recusa com motivo nomeado** qualquer pasta que caia dentro da pasta do
+  aplicativo ou da pasta de recursos do pacote (hoje cai no `else: pasta = RAIZ/"ground"/"hd"`, `:636`).
+- **RN-12** — O **instalador preserva acervo existente**: nenhum caminho do instalador/pacote pode apagar
+  `ground/hd` nem a pasta escolhida; se houver acervo dentro da pasta do app, o boot **alerta** (074/RN-02) e a
+  **migracao declarada** (`LECSOR_MIGRAR_ACERVO_ANTIGO=1`) move bloco a bloco **sem perder nenhum** — a lista de
+  arquivos migrados e' hoje so' `bloco-*.mp4` (`:766-786`) e passa a cobrir tudo o que o acervo tem (indice,
+  subpastas por camera, `config.json` fora do pacote).
+- **RN-13** — O **encoder vigente e o teto vigente** ficam **dentro de um card** (card proprio ou o card de
+  transmissao), no mesmo padrao visual dos demais tiles; nao ha' texto solto no `painel`.
+- **RN-14** — "Maquina em atencao" **nomeia o motivo na mesma linha** (o que esta' em atencao e por que^); sem
+  motivo medido, o estado nao e' "atencao" e a tela diz `Estado nao medido`.
+- **RN-15** — Prova de tela **no pacote instalado** (nao so' marca no HTML): encoder/teto dentro do card e o
+  motivo da atencao escritos, medidos no pacote da release, com print/anexo da bancada.
+
+## Aceite desta correcao (dono, verbatim)
+*"release nova pelo GitHub so' validada, e o aceite refeito na bancada instalando por cima da 0.88.0 com blocos
+presentes"* — ou seja: instalar a release nova **por cima** de uma bancada que TEM blocos e medir que os MESMOS
+blocos (datas e tamanhos) continuam la'.

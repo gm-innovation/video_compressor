@@ -94,3 +94,35 @@ depois do aceite, com o registro do id e dos tamanhos (nunca instalador solto).
   terra da VPS em 0.88.0 com prova no arquivo SERVIDO; a bancada instala pelo GitHub e o **aceite e' do dono**.
 - **T6.5 (P2 release)** — FECHADA: id, tamanhos e digests em `evidencia/28-12-release-0.88.0-e-deploy.md`.
   Deploy feito **do `main`** (`f5637ea`), depois do commit.
+
+## Fase 8 — o aceite da 0.88.0: o instalador que apaga gravacoes e o encoder solto (28/12/2026)
+
+### P0
+- **T8.1 — o acervo nunca dentro do app.** `definir_escolha()` recusa pasta dentro da instalacao com motivo
+  NOMEADO (hoje `:636` cai no pacote); a escolha padrao segue `%LOCALAPPDATA%\LECSOR\hd`.
+- **T8.2 — o instalador preserva.** Nenhum caminho do build/pacote apaga `ground/hd` nem a pasta escolhida; o
+  `extraResources` deixa de levar `ground/hd` para dentro do pacote (`desktop/package.json:57-58`).
+- **T8.3 — a migracao declarada nao perde bloco.** Com `LECSOR_MIGRAR_ACERVO_ANTIGO=1`, mover TUDO o que o acervo
+  antigo tem (blocos e subpastas por camera, nao so' `bloco-*.mp4` do nivel de cima, `:766-786`), com contagem
+  antes/depois medida.
+- **T8.4 — o encoder dentro de card.** `bordo/index.html:1123-1133` deixa de fazer `painel.appendChild` de texto
+  solto: encoder vigente + teto vigente viram um TILE no mesmo padrao dos demais.
+
+### P1
+- **T8.5 — "atencao" nomeia o motivo** (`bordo/index.html:894-908`): motivo medido na mesma linha; sem motivo,
+  "Estado nao medido" em vez de "Maquina em atencao".
+- **T8.6 — prova de tela no pacote instalado** (RN-15), nao so' marca no HTML.
+
+### P2
+- **T8.7 — prova vermelha/verde por defeito**, com `arquivo:linha` e a medicao nos dois lados (antes/depois).
+- **T8.8 — release nova publicada so' validada** (id + tamanhos + sha256 conferidos pela API) **e o aceite
+  refeito na bancada instalando POR CIMA da 0.88.0 com blocos presentes**, medindo os mesmos blocos (datas e
+  tamanhos) depois.
+
+### Critério de pronto (§10)
+1. Escolha de pasta dentro da instalacao recusada com motivo nomeado (prova verde de teste).
+2. Instalacao por cima de uma instalacao com blocos: os MESMOS blocos continuam la' (datas e tamanhos medidos).
+3. Migracao declarada move o acervo antigo sem perder um arquivo (contagem antes = depois).
+4. Encoder/teto dentro de card, provado NA TELA DO PACOTE instalado.
+5. "Maquina em atencao" com motivo nomeado, ou "Estado nao medido".
+6. Release nova no GitHub id + tamanhos + sha256 conferidos; aceite refeito na bancada.
