@@ -75,6 +75,10 @@ ok(i_custom >= 0 and i_enerr > i_custom, "o `customInit` chama `EncerrarArvoreDo
 ok(0 < i_enerr < i_pres, "a arvore morre ANTES de preservar/substituir a pasta (ordem no customInit)")
 ok(nsh.count("Call EncerrarArvoreDoApp") == 2, "cobre as DUAS pastas que o instalador pode usar ($INSTDIR e $INSTDIR\\${APP_FILENAME})")
 ok("BUILD_RESOURCES_DIR" in nsh and "encerrar-arvore.ps1" in nsh, "o ps1 vai empacotado (BUILD_RESOURCES_DIR) e e' chamado pelo nsExec")
+ok("-Log" in nsh and "log-preservacao.txt" in nsh, "o instalador passa o LOG da preservacao para o script")
+ok("Add-Content" in ps1, "quem grava a linha ARVORE no log e' o PROPRIO script (MEDIDO: o FileOpen do NSIS nao saiu)")
+ok("$anterior" in ps1 and "Get-Content -Raw" in ps1,
+   "duas chamadas do instalador nao se sobrescrevem: o registro SOMA (a 2a zerava o json da 1a)")
 ok("Versao da versao anterior" not in nsh and "versao-anterior.txt" in nsh,
    "o instalador registra a VERSAO anterior ao lado do usuario (para o app declarar de que versao eram)")
 # o casamento: pasta na linha de comando + usuario da instalacao — e NADA de varrer todo python/ffmpeg

@@ -14,7 +14,8 @@
 param(
   [Parameter(Mandatory = $true)][string]$Pasta,
   [string]$Usuario = "",
-  [string]$Saida = ""
+  [string]$Saida = "",
+  [string]$Log = ""
 )
 $ErrorActionPreference = "SilentlyContinue"
 
@@ -25,6 +26,12 @@ if (-not $Usuario) {
 }
 if (-not $Usuario) { $Usuario = $env:USERNAME }
 if (-not $Saida) { $Saida = Join-Path $env:LOCALAPPDATA "LECSOR\arvore-encerrada.json" }
+if (-not $Log) { $Log = Join-Path $env:LOCALAPPDATA "LECSOR\log-preservacao.txt" }
+# O registro do instalador chama este script DUAS vezes (a pasta do app e a subpasta do app). MEDIDO em
+# 28/12/2026: a 2a chamada SOBRESCREVIA o json da 1a e o registro saia zerado ("0 casado(s)") mesmo com a
+# arvore ja' encerrada. Agora o registro SOMA o que veio antes.
+$anterior = $null
+if (Test-Path $Saida) { try { $anterior = (Get-Content -Raw -Path $Saida) | ConvertFrom-Json } catch { $anterior = $null } }
 
 $casados = @(); $encerrados = @(); $foraDoUsuario = @(); $erros = @()
 # NUNCA casar a SI MESMO NEM A CADEIA QUE ME CHAMOU: a linha de comando desta chamada TAMBEM carrega a pasta
@@ -85,11 +92,26 @@ do {
 # o script mede o que ENCERROU; a versao quem acrescenta e' o app (o instalador registra a versao anterior).
 # UMA string so': com a concatenacao, o `-f` do PowerShell formata apenas o SEGUNDO pedaco e o texto sai com
 # `{0}`/`{1}`/`{2}` literais na tela do cliente (MEDIDO em 28/12/2026 no registro do script).
-$texto = ("arvore da versao anterior (pasta {0}, usuario {1}): {2} processo(s) casado(s), {3} encerrado(s), {4} ainda vivo(s), {5} de outro usuario (nao tocado)" -f $pastaMin, $Usuario, $casados.Count, $encerrados.Count, $vivos.Count, $foraDoUsuario.Count)
+$pastas = @()
+if ($anterior -and $anterior.pastas) { $pastas += @($anterior.pastas) }
+elseif ($anterior -and $anterior.pasta) { $pastas += [string]$anterior.pasta }
+$pastas += $pastaMin
+if ($anterior) {
+  $casados = @($anterior.casados) + $casados
+  $encerrados = @($anterior.encerrados) + $encerrados
+  $aindaVivosAntes = @($anterior.ainda_vivos)
+  $vivos = @($aindaVivosAntes + $vivos)
+  $foraDoUsuario = @($anterior.fora_do_usuario) + $foraDoUsuario
+  if ($anterior.erros) { $erros = @($anterior.erros) + $erros }
+}
+$ondePastas = "pasta " + ($pastas -join "; ")
+if ($pastas.Count -gt 1) { $ondePastas = "pastas " + ($pastas -join "; ") }
+$texto = ("arvore da versao anterior ({0}, usuario {1}): {2} processo(s) casado(s), {3} encerrado(s), {4} ainda vivo(s), {5} de outro usuario (nao tocado)" -f $ondePastas, $Usuario, $casados.Count, $encerrados.Count, $vivos.Count, $foraDoUsuario.Count)
 $registro = [ordered]@{
   quando          = (Get-Date).ToString("yyyy-MM-dd HH:mm:ss")
   texto           = $texto
   pasta           = $pastaMin
+  pastas          = $pastas
   usuario         = $Usuario
   casados         = $casados
   encerrados      = $encerrados
@@ -100,6 +122,13 @@ $registro = [ordered]@{
 $dir = Split-Path -Parent $Saida
 if ($dir -and -not (Test-Path $dir)) { New-Item -ItemType Directory -Force -Path $dir | Out-Null }
 $registro | ConvertTo-Json -Compress -Depth 5 | Out-File -Encoding utf8 $Saida
-# a mesma linha vai para o stdout (o instalador grava no log da preservacao)
-"ARVORE: casados={0} encerrados={1} ainda_vivos={2} fora_do_usuario={3} usuario={4}" -f `
-  ($casados.Count), ($encerrados.Count), ($vivos.Count), ($foraDoUsuario.Count), $Usuario
+# A MESMA linha vai para o LOG da preservacao. Quem grava e' o proprio script: MEDIDO em 28/12/2026 no pacote
+# real, o `FileOpen/FileWrite` do NSIS para esta linha nao saiu (a linha ARVORE nao existia no log), e o log do
+# instalador e' o lugar onde o dono procura o que aconteceu.
+$linha = "ARVORE da versao anterior: $ondePastas, {0} encerrado(s), {1} de outro usuario (nao tocado) - {2}" -f $encerrados.Count, $foraDoUsuario.Count, $texto
+try {
+  $dirLog = Split-Path -Parent $Log
+  if ($dirLog -and -not (Test-Path $dirLog)) { New-Item -ItemType Directory -Force -Path $dirLog | Out-Null }
+  Add-Content -Path $Log -Value $linha -Encoding UTF8
+} catch { }
+$linha

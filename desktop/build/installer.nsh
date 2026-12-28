@@ -85,13 +85,11 @@ Function EncerrarArvoreDoApp
   arvoreSemVersao:
   InitPluginsDir
   File /oname=$PLUGINSDIR\encerrar-arvore.ps1 "${BUILD_RESOURCES_DIR}\encerrar-arvore.ps1"
-  nsExec::ExecToStack '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$PLUGINSDIR\encerrar-arvore.ps1" -Pasta "$R0" -Saida "$LOCALAPPDATA\LECSOR\arvore-encerrada.json"'
+  nsExec::ExecToStack '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$PLUGINSDIR\encerrar-arvore.ps1" -Pasta "$R0" -Saida "$LOCALAPPDATA\LECSOR\arvore-encerrada.json" -Log "$LOCALAPPDATA\LECSOR\log-preservacao.txt"'
   Pop $R3
   Pop $R4
-  CreateDirectory "$LOCALAPPDATA\LECSOR"
-  FileOpen $R5 "$LOCALAPPDATA\LECSOR\log-preservacao.txt" a
-  FileWrite $R5 "ARVORE da versao anterior: $R4 (nsExec rc=$R3)$\r$\n"
-  FileClose $R5
+  ; O LOG da preservacao e' escrito pelo PROPRIO script (Add-Content). MEDIDO em 28/12/2026 no pacote real: o
+  ; FileOpen/FileWrite do NSIS para esta linha nao saiu (a linha ARVORE nao existia no log do cliente).
   Pop $R5
   Pop $R4
   Pop $R3

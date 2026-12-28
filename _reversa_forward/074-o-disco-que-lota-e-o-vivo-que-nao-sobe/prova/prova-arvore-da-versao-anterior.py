@@ -57,8 +57,13 @@ def instalar(exe: pathlib.Path, destino: pathlib.Path) -> int:
     return r.returncode
 
 
+# As familias do app que o encerramento tem de varrer (o powershell que MEDE, o conhost e o proprio medidor
+# ficam de fora: senao a prova se acusa a si mesma - MEDIDO em 28/12/2026).
+FAMILIAS = ("python", "ffmpeg", "mediamtx", "node", "lecso", "api", "agente", "conhost")
+
+
 def processos_da_pasta(pasta: pathlib.Path) -> list[dict]:
-    """Todo processo cuja linha de comando cita a pasta (o que o instalador tem de encerrar)."""
+    """Processo DAS FAMILIAS DO APP cuja linha de comando cita a pasta (o que o instalador tem de encerrar)."""
     if os.name != "nt":
         return []
     script = (
@@ -72,6 +77,9 @@ def processos_da_pasta(pasta: pathlib.Path) -> list[dict]:
         linha = linha.strip()
         if "|" in linha:
             pid, nome = linha.split("|", 1)
+            base = nome.lower().replace(".exe", "")
+            if base not in FAMILIAS or int(pid) == os.getpid():
+                continue
             fora.append({"pid": int(pid), "nome": nome})
     return fora
 
@@ -171,8 +179,12 @@ def main() -> int:
         ok(int(antigos[0].pid) in [int(x) for x in (d.get("encerrados") or [])],
            "o registro declara o pid encerrado da versao anterior")
     log = usuario / "log-preservacao.txt"
-    ok(log.exists() and "ARVORE" in log.read_text(encoding="utf-8", errors="replace"),
-       "o log da preservacao leva a linha da ARVORE (o instalador declara o que fez)")
+    texto_log = log.read_text(encoding="utf-8", errors="replace") if log.exists() else ""
+    ok("ARVORE" in texto_log, "o log da preservacao leva a linha da ARVORE (o instalador declara o que fez)")
+    if "ARVORE" in texto_log:
+        print("      linha do log:", [l for l in texto_log.splitlines() if "ARVORE" in l][0][:220])
+        ok("encerrado(s)" in texto_log and str(len(antigos)) in texto_log,
+           f"a linha declara QUANTOS foram encerrados ({len(antigos)})")
 
     # o acervo preservado, bloco a bloco
     destino = usuario / "hd"
