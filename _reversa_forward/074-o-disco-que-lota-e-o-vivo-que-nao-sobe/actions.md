@@ -9,6 +9,8 @@
 - A limpeza já feita por Muse (até 25/12: 21.650 arquivos/76,55 GB; acervo antigo 30/11–07/12: 85,74 GB; 24.012
   fragmentos <100 KB) **não** se refaz.
 - Gate: `allowLegacyEdits: false`; `desktop/` fora de `allowedPaths` (edição pelo plano aprovado, como na 073).
+- **Numeração das provas (Muse, 28/12/2026)**: o **`test-089` está RESERVADO para a D15** (o token de ingestão
+  segue a embarcação, que aguarda `aprovado` separado). As provas desta rodada começam no **`test-090`**.
 - Commit sozinho, depois push sozinho. Release só depois do aceite.
 
 ## Fase 0 — Preparação (P0)
@@ -23,26 +25,26 @@
   (`bordo/index.html` sem `idadeTexto` na tag; `_resumo_do_bordo` do `main` classifica — D14, prova `test-088`).
 - [X] **T003** — Registrar a feature 074 no estado do Reversa (073 pausada; D15 segue aguardando aprovação).
 
-## Fase 1 — A régua é o TOTAL e o disco avisa antes de lotar (P0) — **só com o aprovado**
+## Fase 1 — A régua é o TOTAL e o disco avisa antes de lotar (P0) — **FECHADA em 28/12/2026 (commit `e1b5313`)**
 
-- [ ] **T010** — `[//]` Prova VERMELHA: duas câmeras com cota de 50 GB somando 95 GB com o painel dizendo "45,4 de
-  50" (o defeito do dono, reproduzido no teste). → `tests/test-089-a-cota-e-do-total.py`.
-- [ ] **T011** — `[//]` Cota pelo total: conta única de `Σ bytes` de todas as câmeras sob a pasta escolhida; o
+- [X] **T010** — `[//]` Prova VERMELHA: duas câmeras com cota de 50 GB somando 95 GB com o painel dizendo "45,4 de
+  50" (o defeito do dono, reproduzido no teste). → `tests/test-090-a-cota-e-do-total.py`.
+- [X] **T011** — `[//]` Cota pelo total: conta única de `Σ bytes` de todas as câmeras sob a pasta escolhida; o
   `manter_anel` apaga pela régua total. Arquivo: `ground/gravacao_continua.py` (alvo novo, com teste).
-- [ ] **T012** — `[//]` Painel do bordo + admin mostram **total × cota** (por-câmera como detalhe). Arquivos:
+- [X] **T012** — `[//]` Painel do bordo + admin mostram **total × cota** (por-câmera como detalhe). Arquivos:
   `ground/api.py`, `bordo/index.html`, front do terra.
-- [ ] **T013** — `[//]` Alerta de disco por faixas (90%/97%) nomeando o que ocupa, por embarcação. Arquivo:
+- [X] **T013** — `[//]` Alerta de disco por faixas (90%/97%) nomeando o que ocupa, por embarcação. Arquivo:
   `ground/api.py` (+ painel admin).
-- [ ] **T014** — `[//]` Anel pelo ritmo de escrita: apaga no mesmo passo até o alvo caber.
-- [ ] **T015** — Prova VERDE da Fase 1 + regressões.
+- [X] **T014** — `[//]` Anel pelo ritmo de escrita: apaga no mesmo passo até o alvo caber.
+- [X] **T015** — Prova VERDE da Fase 1 + regressões.
 
 ## Fase 2 — O acervo que fica para trás (P0)
 
 - [ ] **T020** — `[//]` Prova VERMELHA: trocar a pasta de gravação deixa o acervo antigo sem aviso (o caso dos
   85,74 GB em `%LOCALAPPDATA%\LECSOR\hd`).
-- [ ] **T021** — `[//]` Toda pasta já usada é conhecida e conferida no boot: migra ou registra+alerta (tamanho +
-  caminho) na tela do bordo e no admin.
-- [ ] **T022** — `[//]` Expurgo só por decisão declarada, com registro (quem, quando, quanto).
+- [ ] **T021** — `[//]` Toda pasta já usada é conhecida e conferida no boot: **ALERTA com tamanho + caminho** na
+  tela do bordo e no admin (RN-09b: **não** migra automático).
+- [ ] **T022** — `[//]` Migrar/expurgar SÓ por decisão declarada e registrada do dono (quem, quando, quanto).
 - [ ] **T023** — Prova VERDE da Fase 2.
 
 ## Fase 3 — Freio, erro nomeado e o destino que falha (P0)

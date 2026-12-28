@@ -69,3 +69,26 @@ Sem 'corrigido' por deploy."*
 (b) A limpeza já feita por Muse (21.650 arquivos até 25/12 + 85,74 GB do acervo antigo + 24.012 fragmentos) **não**
 se refaz.
 (c) Não misturar com a **D15** (token), que segue aguardando `aprovado` separado.
+
+## RN-09 — Respostas do checkpoint (dono, 28/12/2026, verbatim)
+
+*"aprovado. Pode codar a rodada 074 inteira, nas fases do roadmap, sem fatiar escopo."*
+
+(a) **Cota do TOTAL**: *"os 50 GB valem para a pasta inteira, somando todas as câmeras. Painel do bordo e admin
+mostram total × cota; por câmera é só detalhe."*
+(b) **Acervo abandonado**: *"ALERTAR e esperar decisão do dono, com tamanho e caminho na tela do bordo e no
+admin. **Não migra automático** e não expurga sem decisão declarada e registrada."* — a Fase 2 muda: **alerta**
+primeiro; migrar/expurgar só por decisão do dono, registrada. A migração que já existe (pasta do pacote ≤0.34.0)
+continua como está.
+(c) **Divergência de ID**: *"mostrar a linha NOMEADA como divergência na grade do terra, sem sessão e sem timer.
+Não esconde a câmera errada."*
+(d) **Aceite**: *"na próxima release validada, instalada na bancada pelo GitHub. A bancada sai da 0.74.0 nessa
+release; nada de instalador solto."*
+(e) **Reparo do Muse 1** — *"a prova do /api/bordo tem que reproduzir o caso real: nesta máquina a rota estourou
+90 s, não só os 11,86 s do acervo simulado. Meta continua menos de 2 s na bancada com o acervo atual, medido na
+máquina real."*
+(f) **Reparo do Muse 2** — *"test-089 já está reservado para a D15. Numera as provas da 074 a partir do próximo
+número livre e registra isso no actions."* → provas da 074 = `test-090` em diante.
+(g) **Operacional de hoje** (separado da correção) — limpar do cadastro da embarcação `bancada` as câmeras que não
+existem no PC (`cam-01`, `cam-02`, a webcam `0408` do notebook), **com registro do que foi removido**. *"A correção
+da fase 5 impede a mistura de voltar; a limpeza de hoje não substitui a correção."*
