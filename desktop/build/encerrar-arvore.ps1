@@ -27,14 +27,27 @@ if (-not $Usuario) { $Usuario = $env:USERNAME }
 if (-not $Saida) { $Saida = Join-Path $env:LOCALAPPDATA "LECSOR\arvore-encerrada.json" }
 
 $casados = @(); $encerrados = @(); $foraDoUsuario = @(); $erros = @()
-# NUNCA casar a SI MESMO nem o comando que me chamou: a linha de comando desta chamada TAMBEM carrega a pasta
-# (parametro -Pasta) e, sem esta guarda, o script encerrava a propria arvore - MEDIDO em 28/12/2026 na primeira
-# execucao: a pasta casou, os processos morreram, e o proprio PowerShell morreu junto ANTES de gravar o json
-# (stdout vazio, sem arquivo). Nada de "todo mundo que cita a pasta": eu fico de fora.
+# NUNCA casar a SI MESMO NEM A CADEIA QUE ME CHAMOU: a linha de comando desta chamada TAMBEM carrega a pasta
+# (parametro -Pasta) e o INSTALADOR que me chamou carrega a pasta no /D=<alvo> da propria linha de comando.
+# MEDIDO em 28/12/2026 na primeira execucao: sem a guarda o script encerrava a propria arvore e morria ANTES de
+# gravar o json (stdout vazio, sem arquivo). MEDIDO de novo no mesmo dia, com a guarda so do proprio pid: o
+# script encerrou o INSTALADOR (a linha de comando dele tinha /D=<alvo>) e a instalacao abortou no customInit
+# (rc=-1, acervo NAO preservado). Agora fica de fora a cadeia de pais (ate' 8 niveis). Nao uso o caminho da
+# imagem: no cliente o orfao E' um python.exe e o caminho da imagem e' compartilhado (mataria de mais).
 $meuPid = $PID
+$meusPids = @()
+$atual = $meuPid
+for ($i = 0; $i -lt 8; $i++) {
+  $meusPids += [int]$atual
+  $p = Get-CimInstance Win32_Process -Filter ("ProcessId=" + [int]$atual) | Select-Object -First 1
+  if (-not $p) { break }
+  if (-not $p.ParentProcessId -or [int]$p.ParentProcessId -eq 0) { break }
+  $atual = [int]$p.ParentProcessId
+}
 $cands = Get-CimInstance Win32_Process | Where-Object {
   $_.CommandLine -and ($_.CommandLine -like ("*" + $pastaMin + "*")) -and
-  ([int]$_.ProcessId -ne $meuPid) -and ($_.CommandLine -notlike "*encerrar-arvore.ps1*")
+  ($meusPids -notcontains [int]$_.ProcessId) -and
+  ($_.CommandLine -notlike "*encerrar-arvore.ps1*")
 }
 foreach ($m in $cands) {
   $dono = ""

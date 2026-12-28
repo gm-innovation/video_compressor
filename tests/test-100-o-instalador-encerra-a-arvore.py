@@ -83,8 +83,9 @@ ok("GetOwner" in ps1 and "foraDoUsuario" in ps1, "casa pelo USUARIO da instalaca
 ok("dono ilegivel" in ps1.lower() or "dono ilegivel" in ps1, "dono ILEGIVEL nao se toca (declara e segue)")
 ok(("Get-Process -Name" not in ps1) and ("-Name python" not in ps1) and ("-Name ffmpeg" not in ps1),
    "NAO existe 'todo python'/'todo ffmpeg': o casamento e' por pasta+usuario (regra do dono)")
-ok("[int]$_.ProcessId -ne $meuPid" in ps1 and "encerrar-arvore.ps1" in ps1,
-   "o script nao encerra a SI MESMO nem o comando que o chamou (a linha de comando dele tambem cita a pasta)")
+ok(("$meusPids -notcontains" in ps1) and ("ParentProcessId" in ps1) and ("$meuPid = $PID" in ps1),
+   "o script nao encerra a SI MESMO nem a CADEIA que o chamou (a linha de comando do instalador tambem cita a pasta: /D=<alvo>)")
+ok("encerrar-arvore.ps1" in ps1, "nem um processo que esteja rodando este proprio script e' casado")
 
 print("(4) caso NEGATIVO rodando de verdade: mata a pasta ALVO e NAO toca a de OUTRA pasta")
 base = pathlib.Path(tempfile.mkdtemp(prefix="lecsor-074-f10-arvore-"))
@@ -124,6 +125,40 @@ except Exception:  # noqa: BLE001
     pass
 try:
     p_outra.kill()
+except Exception:  # noqa: BLE001
+    pass
+
+print("(4b) caso NEGATIVO com ANCESTRAL: o processo que CHAMOU o ps1 cita a pasta (como o instalador com /D) e NAO pode morrer")
+# MEDIDO em 28/12/2026 no pacote real: com a guarda so do proprio pid, o script encerrou o INSTALADOR (linha de
+# comando com /D=<alvo>) e a instalacao abortou no customInit (rc=-1, acervo nao preservado).
+alvo2 = base / "instalacao-alvo2"
+(alvo2 / script.parent).mkdir(parents=True, exist_ok=True)
+(alvo2 / script).write_text("import time\ntime.sleep(300)\n", encoding="utf-8")
+saida2 = base / "arvore2.json"
+p_orfao2 = subprocess.Popen([sys.executable, str(alvo2 / script)])
+# o pai SO' dorme depois que o ps1 termina: assim "morreu" nao se confunde com "terminou o trabalho"
+pai = subprocess.Popen([sys.executable, "-c",
+    "import subprocess,sys,time;subprocess.run(['powershell','-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',sys.argv[1],'-Pasta',sys.argv[2],'-Saida',sys.argv[3]]);time.sleep(60)",
+    str(PS1), str(alvo2), str(saida2), str(alvo2)])   # o ultimo argumento so' existe para citar a pasta na linha de comando
+for _ in range(120):
+    if saida2.exists():
+        break
+    time.sleep(0.5)
+time.sleep(1.0)
+morreu_orfao2 = p_orfao2.poll() is not None
+vive_pai = pai.poll() is None
+print(f"      (para o diagnostico: rc do pai={pai.poll()}, o json saiu={saida2.exists()})")
+ok(morreu_orfao2, "o orfao da pasta alvo foi encerrado mesmo tendo um ancestral na mesma pasta")
+ok(vive_pai, "o processo que CHAMOU o ps1 (o ancestral, como o instalador com /D=<alvo>) NAO foi encerrado")
+if saida2.exists():
+    d2 = json.loads(saida2.read_text(encoding="utf-8-sig"))
+    ok(int(pai.pid) not in [int(x) for x in (d2.get("encerrados") or [])], "o ancestral nao aparece como encerrado no registro")
+try:
+    p_orfao2.kill()
+except Exception:  # noqa: BLE001
+    pass
+try:
+    pai.kill()
 except Exception:  # noqa: BLE001
     pass
 
