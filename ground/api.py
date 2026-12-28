@@ -3333,6 +3333,9 @@ def _saude_resumida(embarcacao_id: str) -> dict:
         "individual": r.get("individual") or [],
         # ENVIOS MORTOS (rodada 031): a lista com motivo + a contagem — o painel para de fingir que a
         # linha caida esta' "no ar" e passa a dizer quantos envios morreram e por que.
+        # A DIVERGENCIA DE ID (074/F5, dono): a grade do terra mostra a linha NOMEADA da camera que o
+        # terra pede e o bordo NAO tem — sem sessao e sem timer. Vem no retrato do bordo.
+        "divergencias_de_id": r.get("divergencias_de_id") or [],
         "envios_mortos": r.get("envios_mortos") or [],
         "envios_mortos_n": (r.get("banco") or {}).get("envios_mortos") or 0,
         "nao_medido": r.get("nao_medido") or {},

@@ -478,6 +478,19 @@ def _varredura() -> dict:
         return {"erro": f"{type(e).__name__}: {e}"}
 
 
+def _divergencias_de_id() -> list:
+    """074/F5: as divergencias de ID que o bordo DECLAROU (id pedido pelo terra e inexistente aqui).
+
+    Sobe no retrato porque e' o unico caminho do bordo para a grade do terra — sem isto a divergencia
+    morria no log do bordo (era o que acontecia: publicada a varredura, nenhum consumidor no terra).
+    """
+    try:
+        import agente_de_ordens
+        return agente_de_ordens.divergencias_de_id() or []
+    except Exception as e:  # noqa: BLE001
+        return [{"erro": f"{type(e).__name__}: {e}"}]
+
+
 def retrato() -> dict:
     """O retrato completo — sem segredo nenhum. E' isto que sobe para o admin."""
     cpu, mem, mem_livre, nao_medido = _cpu_memoria()
@@ -523,6 +536,9 @@ def retrato() -> dict:
         # A GRAVACAO E O ACERVO ABANDONADO (074/RN-02): vai no retrato porque e' o ADMIN que tem de ver o
         # tamanho e o caminho do acervo que ficou fora da pasta escolhida.
         "gravacao": _gravacao(),
+        # A DIVERGENCIA DE ID (074/F5): o terra pediu uma camera que NAO existe neste bordo. Sobe NOMEADA
+        # para a grade do terra, sem sessao e sem timer.
+        "divergencias_de_id": _divergencias_de_id(),
         "envios_mortos": _envios_mortos(),
         # VARREDURA DO BORDO (Fase 2, 19/11/2026): o que o app achou nesta maquina sozinho — quantos
         # dispositivos viu, o que cadastrou e o que ficou sem publicar. Sem segredo: so' contagem e id.

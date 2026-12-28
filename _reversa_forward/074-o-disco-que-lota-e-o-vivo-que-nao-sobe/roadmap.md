@@ -68,3 +68,9 @@ depois do aceite, com o registro do id e dos tamanhos (nunca instalador solto).
   **T4.2** `blocos()` com UMA leitura de diretorio (`os.scandir`, nao dois `glob`). **T4.3**
   `limpar_cache_do_acervo()` no anel. **T4.4** prova `test-094` com o acervo GRANDE (24.012 fragmentos +
   2.400 blocos): base 13,15 s/22,39 s; arvore 0,94 s/0,02 s (< 2 s). FECHADA.
+
+## Fase 5 (P0) — a divergência de ID NOMEADA na grade do terra (28/12/2026)
+- **T5.1** `agente_de_ordens.divergencias_de_id()` (nome, motivo, vencimento por TTL). **T5.2** o bordo
+  publica `divergencias_de_id` no retrato. **T5.3** o terra leva ao painel (`api._saude_resumida`).
+  **T5.4** a grade e o painel do admin desenham a linha NOMEADA (`data-divergencia-id`), sem sessão e sem
+  timer. **T5.5** prova `test-095` (base 11 falhas; árvore 12 verdes). FECHADA.

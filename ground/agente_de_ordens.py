@@ -402,6 +402,30 @@ TTL_DIVERGENCIA_S = 600.0
 CODIGO_CAMERA_NAO_ENCONTRADA = "camera_nao_encontrada"
 
 
+def divergencias_de_id() -> list[dict]:
+    """As divergencias de ID DECLARADAS agora — o id que o TERRA pede e que NAO existe neste bordo.
+
+    Dono (28/12/2026): *"mostrar a linha NOMEADA como divergencia na grade do terra, sem sessao e sem
+    timer"*. Aqui o bordo monta o que sobe no retrato; a grade do terra desenha o nome e o motivo, sem
+    abrir sessao nenhuma e sem contador. A declaracao VENCIDA (passou o `TTL_DIVERGENCIA_S`) nao vai para
+    a tela: nesse ponto o agente ja' volta a conferir sozinho e a linha seria mentira.
+    """
+    agora = time.time()
+    fora = []
+    for cid, d in list(DIVERGENCIAS_DE_ID.items()):
+        t0 = float(d.get("t") or 0.0)
+        if (agora - t0) >= TTL_DIVERGENCIA_S:
+            continue
+        fora.append({
+            "camera": cid,
+            "motivo": str(d.get("motivo") or "camera inexistente neste bordo"),
+            "versao": d.get("versao"),
+            "em": time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(t0)),
+            "reconfere_em_s": int(max(0.0, TTL_DIVERGENCIA_S - (agora - t0))),
+        })
+    return sorted(fora, key=lambda x: str(x.get("camera") or ""))
+
+
 def _divergencia_de_id(cam_id: str, versao: int) -> bool:
     """A divergencia deste ID ja' foi declarada e ainda esta' no prazo? (entao nem tenta de novo)
 

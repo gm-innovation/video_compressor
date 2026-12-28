@@ -775,6 +775,49 @@ function telaCameras(t) {
       }));
     };
     puxarPublicacao();
+    /* A DIVERGENCIA DE ID (074/F5 — dono, 28/12/2026): *"mostrar a linha NOMEADA como divergencia na
+       grade do terra, sem sessao e sem timer"*. Quando o terra pede uma camera que o bordo NAO tem (a
+       grade antiga pedia cam-01/cam-02 de uma maquina que publica outros IDs), a linha aparece com o NOME
+       e o motivo — nao some, e nada de sessao nem de contador: e' so' a declaracao do bordo. */
+    const caixaDiv = document.createElement('div'); caixaDiv.className = 'caixa-form'; caixaDiv.id = 'cam-divergencia';
+    caixa.appendChild(caixaDiv);
+    (async () => {
+      const rs = await api('/api/saude-do-bordo');
+      caixaDiv.innerHTML = '';
+      const linhas = [];
+      for (const e of ((rs.ok && rs.corpo && rs.corpo.embarcacoes) || [])) {
+        for (const d of (((e.atual || {}).divergencias_de_id) || [])) {
+          if (!d || !d.camera) continue;
+          linhas.push({ camera: d.camera, embarcacao: e.nome || e.embarcacao_id || '—',
+            divergencia: 'DIVERGENCIA DE ID', motivo: d.motivo || 'camera inexistente neste bordo',
+            desde: d.em ? String(d.em).replace('T', ' ') : '—' });
+        }
+      }
+      if (!linhas.length) return;
+      caixaDiv.appendChild(Object.assign(document.createElement('h2'),
+        { textContent: 'Divergência de ID — o bordo não tem esta câmera' }));
+      const nota = document.createElement('div'); nota.className = 'nota';
+      nota.textContent = 'a linha abaixo é o que o computador de captura DECLAROU: ele pede uma câmera ' +
+        'que não existe nesta máquina. Sem sessão e sem timer — a linha só nomeia a divergência; ' +
+        'para sumir, alinhe os IDs das duas pontas (o cadastro da câmera).';
+      caixaDiv.appendChild(nota);
+      /* A tabela e' montada a mao porque CADA LINHA leva `data-divergencia-id` com o NOME da camera que o
+         terra pediu (e' a "linha NOMEADA" do dono) — e o corpo nao tem sessao nem timer. */
+      const colunas = ['Câmera pedida pelo terra', 'Embarcação', 'Motivo declarado', 'Desde'];
+      const tab = document.createElement('table');
+      const thead = document.createElement('thead'); const trh = document.createElement('tr');
+      for (const c of colunas) trh.appendChild(Object.assign(document.createElement('th'), { textContent: c }));
+      thead.appendChild(trh); tab.appendChild(thead);
+      const tb = document.createElement('tbody');
+      for (const l of linhas) {
+        const tr = document.createElement('tr'); tr.setAttribute('data-divergencia-id', l.camera);
+        for (const v of [l.camera, l.embarcacao, l.divergencia + ': ' + l.motivo, l.desde]) {
+          tr.appendChild(Object.assign(document.createElement('td'), { textContent: v }));
+        }
+        tb.appendChild(tr);
+      }
+      tab.appendChild(tb); caixaDiv.appendChild(tab);
+    })();
     t.appendChild(caixa);
   }
   const interno = (A.camerasInterno && A.camerasInterno.cameras) || [];
@@ -3528,6 +3571,17 @@ async function telaSaudeDoBordo(t) {
         (acervoAb.pastas || []).map((p) => p.caminho + ' (' + p.gb + ' GB)').join(' · ') +
         ' — nada foi movido nem apagado: a decisão é do dono';
       caixa.appendChild(avAb);
+    }
+    /* 074/F5: a DIVERGENCIA DE ID no painel da saude — a linha NOMEADA do id que o terra pede e o bordo
+       nao tem, sem sessao e sem timer (a decisao do dono em 28/12/2026). */
+    const divs = atual.divergencias_de_id || [];
+    if (divs.length) {
+      const pDiv = document.createElement('p'); pDiv.className = 'nota';
+      pDiv.setAttribute('data-divergencia-id', 'sim'); pDiv.style.color = '#eab308';
+      pDiv.textContent = 'divergência de ID (o terra pede uma câmera que este bordo não tem): ' +
+        divs.map((d) => d.camera + ' (' + (d.motivo || 'sem motivo') + ')').join(' · ') +
+        ' — sem sessão e sem timer: alinhe o cadastro das duas pontas';
+      caixa.appendChild(pDiv);
     }
     caixa.appendChild(tabela([{ rotulo: 'Sinal', campo: 'sinal' },
       { rotulo: 'Estado', valor: (l) => seloDeSaude(l.estado) },

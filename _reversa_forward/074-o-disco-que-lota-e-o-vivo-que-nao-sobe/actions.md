@@ -103,3 +103,11 @@
 - **T086** `limpar_cache_do_acervo()` chamado pelo anel (nao deixar numero velho na tela) — feito.
 - **T087** prova **`test-094`** (o caminho de UMA requisicao com o acervo grande) — vermelho na base
   (13,15 s) e verde na arvore (0,94 s) — feito.
+
+## Fase 5 — a divergência de ID na grade (28/12/2026)
+- **T088** `divergencias_de_id()` no agente (nome/motivo/TTL) — feito.
+- **T089** `divergencias_de_id` no retrato do bordo (`saude_do_bordo.retrato()`) — feito.
+- **T090** `divergencias_de_id` no painel do terra (`api._saude_resumida`) — feito.
+- **T091** a linha NOMEADA na grade e no painel do admin (`data-divergencia-id`), sem sessão e sem timer —
+  feito.
+- **T092** prova **`test-095`** — vermelho na base (11), verde na árvore — feito.
