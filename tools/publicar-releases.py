@@ -69,11 +69,13 @@ O QUE ESTAVA ERRADO (medido na bancada, Muse, 28/12/2026 13:55): ao instalar por
 
 O QUE MUDA NESTA RELEASE:
 - O INSTALADOR (NSIS, `customInit`, que roda antes da secao de instalacao) MOVE a pasta `<app>\resources\servidor\ground\hd` para `%LOCALAPPDATA%\LECSOR\hd` antes de instalar, com `robocopy /E /MOVE` e `Rename` como reserva. Nao existe nenhuma remocao no instalador: NUNCA apaga bloco, em nenhuma versao de origem.
-- O marcador `%LOCALAPPDATA%\LECSOR\hd\preservado-na-atualizacao.txt` (de/para/arquivos_antes/arquivos_depois) e o log `%LOCALAPPDATA%\LECSOR\log-preservacao.txt` registram o que foi preservado.
+- O marcador `%LOCALAPPDATA%\LECSOR\hd\preservado-na-atualizacao.txt` (de/para/robocopy_rc) e o log `%LOCALAPPDATA%\LECSOR\log-preservacao.txt` registram o que foi preservado.
 - O APP, na subida, encontra o acervo preservado, APONTA a escolha para ele e DECLARA no painel e no log quantos blocos foram preservados na atualizacao (linha "acervo preservado na atualizacao" no painel do bordo e campo `acervo_preservado` no /api/bordo).
 - A escolha do HD (`config.json`) deixa de morar dentro do pacote e passa para `%LOCALAPPDATA%\LECSOR\hd-config.json` (com o `config.json` do acervo preservado lido como resgate); `diretorio()` nunca aponta para dentro da instalacao — era isso que deixava o gravador em freio por erro de I/O depois de atualizar.
 
-PROVA: `tests/test-099-o-instalador-preserva-o-acervo.py` (31 provas; vermelho na 0.89.0 e verde na corrigida) e instalacao REAL por cima com blocos presentes, medindo os MESMOS nomes e tamanhos.
+PROVA: `tests/test-099-o-instalador-preserva-o-acervo.py` (31 provas; vermelho na 0.89.0 e verde na corrigida) e instalacao REAL por cima com blocos presentes, medindo os MESMOS nomes e tamanhos: com o instalador PUBLICADO da 0.89.0, 6 de 6 blocos perdidos; com esta 0.90.0, os 6 reaparecem em `%LOCALAPPDATA%\LECSOR\hd` com os mesmos nomes, tamanhos e sha256, e o marcador grava `robocopy_rc=1`.
+- ARMADILHA QUE SO' A PROVA REAL PEGOU: contar arquivo no instalador com `cmd /c dir ... | find /c /v ""` TRAVA — o `find.exe` desta maquina pendura esperando o fim da entrada e o instalador fica parado dentro do `nsExec`, com o acervo intacto na origem e a pasta de destino vazia ja' criada. Por isso o MOVE usa o robocopy do proprio Windows (`$SYSDIR\robocopy.exe`) e o instalador NAO usa `dir`/`find` para contar: quem conta os blocos e' o app.
+- As tres coisas que o `robocopy /MOVE` esconde, medidas nesta rodada: o codigo de saida 1 e' sucesso (e tambem 1 com falha parcial; so' destino impossivel da 16); na colisao de nome o da origem vence (mesmo nome e tamanho com destino mais novo: robocopy diz "same", nao copia e remove o da origem); arquivo travado da' ERRO 32 na exclusao mas o bloco chega INTEIRO ao destino (a reserva `Rename` e' que falha com o handle aberto).
 """
 "0.89.0": """0.89.0 — O ACEITE DA 0.88.0 REPROVOU: A INSTALACAO APAGAVA AS GRAVACOES (rodada 074, fase 8, 28/12/2026)
 - Defeito medido no aceite da 0.88.0, na bancada: a pasta escolhida de gravacao caia DENTRO da pasta do
