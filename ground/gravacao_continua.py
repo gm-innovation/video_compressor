@@ -1633,6 +1633,85 @@ def acervo_abandonado(forcar: bool = False) -> dict:
     return dado
 
 
+# O FREIO DO GRAVADOR (074/F3, dono 28/12/2026): *"Gravador com disco cheio ou SRT recusando nao gera
+# milhares de fragmentos nem morre calado: freio com backoff, erro nomeado na tela e no log, e falha de um
+# destino do tee nao pode matar a gravacao local sem declarar."* Foi o MEDIDO: **24.012 blocozinhos
+# menores que 100 KB** entre 26 e 28/12 porque o laco reerguia o ffmpeg SEM ESPERA NENHUMA — cada subida
+# deixava um fragmento e o ffmpeg morto nao aparecia em lugar nenhum.
+VIDA_MINIMA_DO_GRAVADOR_S = 30.0          # morreu antes disso = subida doente (freio e motivo)
+ESPERAS_DO_FREIO = (2.0, 5.0, 15.0, 30.0, 60.0, 120.0)   # backoff entre as subidas
+_ERROS_NOMEADOS = (
+    ("No space left on device", "disco cheio: nao ha' espaco para gravar"),
+    ("I/O error", "erro de I/O na gravacao (muxer)"),
+    ("Connection refused", "o destino recusou a conexao (SRT/mediamtx)"),
+    ("Server returned 4", "o destino recusou o envio (HTTP 4xx)"),
+    ("Invalid data found", "o dispositivo entregou dado invalido (video)"),
+    ("Device or resource busy", "o dispositivo esta' em uso por outro processo"),
+    ("Permission denied", "sem permissao para escrever na pasta"),
+)
+_ESTADO_DO_GRAVADOR: dict = {"estado": "parado", "tentativa": 0, "motivo": "", "espera_s": 0.0,
+                             "viveu_s": None, "quando": ""}
+
+
+def caminho_do_estado_do_gravador() -> pathlib.Path:
+    """Onde o estado do gravador fica gravado (a tela le' por aqui, nao pelo processo do laco)."""
+    return diretorio() / "gravador-estado.json"
+
+
+def _erro_nomeado_no_log(limite_bytes: int = 65536) -> str:
+    """O motivo NOMEADO da morte do gravador, lido do proprio log do ffmpeg (nada de 'morreu calado')."""
+    try:
+        p = diretorio() / "log" / "gravador.log"
+        if not p.exists():
+            return ""
+        with open(p, "rb") as f:
+            try:
+                f.seek(-min(limite_bytes, p.stat().st_size), os.SEEK_END)
+            except (OSError, ValueError):
+                f.seek(0)
+            texto = f.read().decode(errors="replace")
+    except OSError:
+        return ""
+    for agulha, nomeado in _ERROS_NOMEADOS:
+        if agulha in texto:
+            return nomeado
+    linha = ""
+    for l in reversed(texto.splitlines()):
+        if l.strip():
+            linha = l.strip()[:160]
+            break
+    return linha
+
+
+def anotar_estado_do_gravador(**campos) -> dict:
+    """Grava o estado do gravador (memoria + arquivo) — e' o que a tela do bordo e o admin leem."""
+    _ESTADO_DO_GRAVADOR.update(campos)
+    _ESTADO_DO_GRAVADOR["quando"] = time.strftime("%Y-%m-%dT%H:%M:%S")
+    try:
+        caminho_do_estado_do_gravador().write_text(json.dumps(_ESTADO_DO_GRAVADOR, ensure_ascii=False),
+                                                  encoding="utf-8")
+    except OSError:
+        pass
+    return dict(_ESTADO_DO_GRAVADOR)
+
+
+def estado_do_gravador() -> dict:
+    """O estado do gravador: no ar, em FREIO (com a tentativa, o motivo nomeado e a espera) ou parado."""
+    est = dict(_ESTADO_DO_GRAVADOR)
+    try:
+        p = caminho_do_estado_do_gravador()
+        if p.exists() and not est.get("quando"):
+            est.update(json.loads(p.read_text(encoding="utf-8") or "{}"))
+    except (OSError, ValueError):
+        pass
+    est["freio"] = (est.get("estado") == "freio")
+    est["texto"] = (("gravador EM FREIO (tentativa %s, espera %ss) — %s"
+                     % (est.get("tentativa"), est.get("espera_s"), est.get("motivo") or "sem motivo medido"))
+                    if est["freio"] else
+                    ("gravador no ar" if est.get("estado") == "no ar" else "gravador parado"))
+    return est
+
+
 def manter_anel(quantos: int = 0) -> list[str]:
     """Espaco acabou ou a cota estourou? Apaga os blocos mais antigos de TODAS as cameras e segue gravando.
 
@@ -1760,7 +1839,9 @@ def especificacao_do_tee(blocos: pathlib.Path, relay: bool | None = None) -> str
     if relay:
         # SRT no mediamtx DESTA maquina (mesma forma que o envio do vivo usa). Os `:` do URL entram
         # escapados porque dentro do tee eles separam opcao.
-        spec += "|[f=mpegts]" + destino_do_relay().replace(":", "\\:")
+        # 074/F3: `onfail=ignore` no ramo do RELE' — se o mediamtx/SRT recusar, o ramo local (a gravacao)
+        # segue vivo; a morte do rele' aparece nomeada no log e no estado, mas nao derruba o HD.
+        spec += "|[f=mpegts:onfail=ignore]" + destino_do_relay().replace(":", "\\:")
     return spec
 
 
@@ -1873,11 +1954,15 @@ def rodar(uma_vez: bool = False) -> int:
     if _ab.get("existe"):
         _log("ACERVO ABANDONADO (alerta): %s" % _ab.get("texto"))
     proc = None
+    falhas = 0                 # quantas subidas seguidas morreram cedo (o freio usa esta conta)
+    _quando_subiu = 0.0
     while True:
         # O DESEJO manda (dono, 26/11/2026): desligou na tela, o laco sai e o gravador para — sem
         # reiniciar servico e sem ninguem entrar na maquina.
         if not ligada():
             _log("gravacao continua DESLIGADA pelo desejo da tela: saindo")
+            anotar_estado_do_gravador(estado="parado", tentativa=0, motivo="desligado pelo desejo da tela",
+                                      espera_s=0.0)
             if proc is not None and proc.poll() is None:
                 try:
                     proc.terminate()
@@ -1889,10 +1974,31 @@ def rodar(uma_vez: bool = False) -> int:
                 pass
             return 0
         if proc is None or proc.poll() is not None:
+            # O FREIO (074/F3): o ffmpeg que morre logo depois de subir NAO pode ser reerguido em laco
+            # aberto — era assim que 24.012 fragmentos nasciam em tres dias. Espera crescente, motivo
+            # NOMEADO e o estado na tela.
+            if proc is not None:
+                viveu = time.time() - float(_quando_subiu or 0.0)
+                if viveu < VIDA_MINIMA_DO_GRAVADOR_S:
+                    falhas += 1
+                    motivo = _erro_nomeado_no_log() or "o gravador morreu logo depois de subir (sem erro no log)"
+                    espera = ESPERAS_DO_FREIO[min(falhas - 1, len(ESPERAS_DO_FREIO) - 1)]
+                    anotar_estado_do_gravador(estado="freio", tentativa=falhas, motivo=motivo,
+                                              espera_s=espera, viveu_s=round(viveu, 1))
+                    _log(f"FREIO: o gravador morreu em {viveu:.1f}s (tentativa {falhas}) — {motivo}; "
+                         f"espero {espera:.0f}s antes de subir de novo")
+                    fim = time.time() + espera
+                    while time.time() < fim and ligada():
+                        time.sleep(min(1.0, max(0.0, fim - time.time())))
+                else:
+                    falhas = 0
             saida = manter_anel()
             if saida:
                 _log(f"anel: saiu {len(saida)} bloco(s) antigo(s)")
             proc = gravar()
+            _quando_subiu = time.time()
+            if not falhas:
+                anotar_estado_do_gravador(estado="no ar", tentativa=0, motivo="", espera_s=0.0, viveu_s=None)
             _log(f"gravador no ar (pid {proc.pid})")
         # O ACERVO CONTINUO (feature 010, D-01): todo bloco que JA' FECHOU e' anexado ao arquivo unico.
         if acervo_ligado():

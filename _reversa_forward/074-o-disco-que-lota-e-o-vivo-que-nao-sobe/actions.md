@@ -89,3 +89,10 @@
   teto — feito.
 - **T073** prova **`test-092`** (o próximo numero livre depois do 091; `test-089` segue reservado à D15) —
   vermelho na base, verde na árvore — feito. `test-063` sem quebra.
+
+## Fase 3 — testes do freio (28/12/2026)
+- **T080** freio + backoff (`VIDA_MINIMA_DO_GRAVADOR_S`, `ESPERAS_DO_FREIO`) — feito.
+- **T081** `_erro_nomeado_no_log` + `estado_do_gravador` + `gravador-estado.json` — feito.
+- **T082** `onfail=ignore` no ramo do rele' do tee — feito.
+- **T083** prova **`test-093`** (proximo numero livre depois do 092) — vermelho na base, verde na arvore —
+  feito.

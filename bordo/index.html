@@ -1108,6 +1108,18 @@ function pintarPainel(d, s) {
     painel.appendChild(avAb);
   }
 
+  /* 074/F3: o gravador EM FREIO aparece na tela com a tentativa, o motivo nomeado e a espera. */
+  const grav = d.gravador || {};
+  if (grav.freio) {
+    const gLinha = document.createElement('div');
+    gLinha.className = 'fraco';
+    gLinha.setAttribute('data-gravador', 'freio');
+    gLinha.style.color = '#ff8674';
+    gLinha.textContent = String(grav.texto || ('gravador em freio — ' + (grav.motivo || 'sem motivo medido'))) +
+      (grav.viveu_s !== undefined && grav.viveu_s !== null ? ' (morreu em ' + grav.viveu_s + 's)' : '');
+    painel.appendChild(gLinha);
+  }
+
   /* 074: o ENCODER VIGENTE e o TETO de envios — "teto de 2" nunca aparece sem explicacao. */
   const enc = d.encode || {};
   if (enc.texto || enc.encoder) {

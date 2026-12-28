@@ -9958,6 +9958,14 @@ class Handler(SimpleHTTPRequestHandler):
                 "status": (d or {}).get("status"), "motivo": str((d or {}).get("motivo") or ""),
                 "base": str((d or {}).get("base") or "")}
 
+    def _gravador_do_bordo(self) -> dict:
+        """O estado do gravador: no ar, EM FREIO (tentativa, motivo nomeado, espera) ou parado (074/F3)."""
+        try:
+            import gravacao_continua
+            return dict(gravacao_continua.estado_do_gravador() or {})
+        except Exception as e:  # noqa: BLE001
+            return {"ok": False, "motivo": f"nao consegui medir o gravador ({type(e).__name__}: {e})"}
+
     def _encode_do_bordo(self) -> dict:
         """O encoder vigente desta maquina (QuickSync ou software), o motivo da queda e o teto (074)."""
         try:
@@ -10049,6 +10057,9 @@ class Handler(SimpleHTTPRequestHandler):
             "gravacoes": self._gravacoes_do_bordo(),
             # 074: a cota e' do TOTAL (soma de todas as cameras) — e' esta a conta que o painel mostra.
             "gravacao_total": self._gravacao_total_do_bordo(),
+            # 074/F3: o estado do GRAVADOR (no ar, em FREIO com tentativa/motivo nomeado/espera, ou parado)
+            # — o dono: "freio com backoff, erro nomeado na tela e no log".
+            "gravador": self._gravador_do_bordo(),
             # 074: o ENCODER VIGENTE, o motivo da queda e o TETO de envios — a tela do bordo declara
             # (nunca "teto de 2" sem explicacao). Nao dispara sonda: le' o que ja' foi medido.
             "encode": self._encode_do_bordo(),

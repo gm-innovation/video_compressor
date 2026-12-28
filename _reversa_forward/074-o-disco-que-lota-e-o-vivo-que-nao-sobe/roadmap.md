@@ -56,3 +56,9 @@ depois do aceite, com o registro do id e dos tamanhos (nunca instalador solto).
   teto. **T7.3** `estado_do_encode()` no `/api/bordo` + linha no painel (`data-encoder`); a recusa declara
   encoder/motivo/teto. **T7.4** prova `test-092` (vermelho na base: timeout na 1ª tentativa derruba o teto
   para 2; verde: teto volta a 6 com o QuickSync). **Aceite** na bancada com as 3 fontes + gravação.
+
+## Fase 3 (P0) — o gravador com freio (28/12/2026)
+- **T3.1** freio com backoff no laco do gravador (morreu < 30 s = subida doente). **T3.2** motivo NOMEADO
+  lido do log do ffmpeg. **T3.3** `estado_do_gravador()` no `/api/bordo` + painel (`data-gravador`).
+  **T3.4** `onfail=ignore` no ramo do rele' do tee (falha do SRT nao mata a gravacao local). **T3.5** prova
+  `test-093` (A/B: base 0,05 s entre subidas sem estado; arvore 0,46/0,85 s com freio). FECHADA.
