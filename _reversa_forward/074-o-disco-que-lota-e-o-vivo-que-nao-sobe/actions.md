@@ -111,3 +111,12 @@
 - **T091** a linha NOMEADA na grade e no painel do admin (`data-divergencia-id`), sem sessão e sem timer —
   feito.
 - **T092** prova **`test-095`** — vermelho na base (11), verde na árvore — feito.
+
+## Dívida registrada (28/12/2026, ordem do dono) — ABERTA
+- **D-074-1**: 19 provas vermelhas IGUAIS na árvore e na base (lista e log na evidência
+  `28-12-comparacao-da-suite-com-a-base.md`). "Vermelho igual na base prova que não foi a 074, não prova que
+  está tudo bem": cada uma precisa do diagnóstico combinado (base, ambiente ou defeito real), uma a uma com
+  evidência, antes de qualquer release que dependa dela.
+- **D-074-2**: `test-stand-by-do-captura.py` era instável por FALTA DE ISOLAMENTO da própria prova (nome de
+  fluxo fixo + contagem de ffmpeg da máquina inteira). Conserto neste commit (nome único por execução);
+  queda por CARGA com a máquina compartilhada segue registrada como ambiente.

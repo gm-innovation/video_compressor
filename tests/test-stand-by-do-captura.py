@@ -38,8 +38,13 @@ import urllib.request
 
 RAIZ = pathlib.Path(__file__).resolve().parents[1]
 falhas: list[str] = []
-FLUXO = "vivo-standby-1901"
-FLUXO_AUSENTE = "vivo-ausente-1901"
+# O NOME DO FLUXO E' UNICO POR EXECUCAO (28/12/2026): `ffmpeg_do_fluxo()` procura o nome no `pgrep -af
+# ffmpeg` da maquina INTEIRA, entao duas copias desta prova rodando juntas contavam os processos uma da
+# outra ("medir a prontidao nao abre camera (ffmpeg antes=2 depois=1)", "estado='pronta', processos=0").
+# A prova nao avisava nada de errado — quem estava errado era a PROVA, que nao isolava a propria execucao.
+_SELO = f"{os.getpid()}-{int(time.time()) % 100000}"
+FLUXO = f"vivo-standby-{_SELO}"
+FLUXO_AUSENTE = f"vivo-ausente-{_SELO}"
 MEDIAMTX = RAIZ / "tools" / "mediamtx" / ("mediamtx.exe" if os.name == "nt" else "mediamtx")
 CONF_MEDIAMTX = RAIZ / "ground" / "mediamtx.yml"
 
