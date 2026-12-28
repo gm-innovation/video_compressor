@@ -76,3 +76,30 @@ Dois vermelhos, os dois diagnosticados:
 - `test-escolha-do-disco-e-cota-do-hd.py` — falhava porque provava o comportamento ANTIGO ("sem a variável, a
   escolha volta para a pasta do código"). A prova foi **atualizada para o requisito novo** (RN-18/RN-19) e volta a
   `rc=0`, provando que a escolha vai para a pasta do usuário e **nunca** para dentro do aplicativo.
+
+## PROVA REAL (não simulada) — instalação POR CIMA, nesta máquina, com o instalador PUBLICADO (28/12/2026 16:05)
+
+Artefato: **`LECSOR-0.89.0-x64.exe`** baixado do release **v0.89.0** (id `501134948`, asset `959511693`),
+sha256 `a5723adb182fa4fe28cf64bf9974ad551cfb22432edcb2bf78d2d812d8622750` — o MESMO que o Muse instalou na
+bancada. Alvo: `%LOCALAPPDATA%\Temp\f9real\app` (instalação real, `resources/servidor/VERSION` = `0.89.0`);
+a pasta de acervo do usuário (`%LOCALAPPDATA%\LECSOR`) foi esvaziada ANTES, para a medida ser inequívoca.
+
+### VERMELHO — a 0.89.0 por cima, com blocos presentes
+
+| arquivo (dentro de `app\resources\servidor\ground\hd`) | bytes | sha256[:12] |
+|---|---|---|
+| `indice.json` | 126 | `4cb03970c84b` |
+| `cam1/bloco-20261228-2000.mp4` | 5242878 | `11aa0675b7ff` |
+| `cam1/bloco-20261228-2010.mp4` | 7340028 | `e8c2cf65ef3a` |
+| `cam1/bloco-20261228-2040.mp4` | 13631484 | `5e800b41e6b1` |
+| `radar/bloco-20261228-2020.mp4` | 9437184 | `c5199c3c200e` |
+| `radar/bloco-20261228-2030.mp4` | 11534334 | `6c36367091ef` |
+
+- ANTES: **6 arquivos / 47.186.034 bytes** dentro da pasta do aplicativo; `%LOCALAPPDATA%\LECSOR` **vazia**.
+- Instalar a 0.89.0 **por cima** (`/S`): **exit 0**.
+- DEPOIS: **0 arquivos** na pasta do aplicativo e **0 arquivos** na pasta do usuário → **6 de 6 blocos
+  PERDIDOS**, `VERSION` = `0.89.0`, marcador `preservado-na-atualizacao.txt` **não existe**.
+- É exatamente o que o Muse mediu na bancada (138 blocos / 1,01 GB → zero), reproduzido aqui com o pacote
+  publicado: **o vermelho está medido na máquina, não simulado**.
+
+O verde (a 0.90.0 corrigida por cima, com blocos presentes) entra abaixo quando o build estiver feito.
