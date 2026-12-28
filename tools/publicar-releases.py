@@ -24,7 +24,7 @@ PAPEIS = ("Captura", "Terra", "Admin", "Cliente")
 # Ordem de publicacao: o PRIMEIRO e' o `latest` do GitHub. Nova versao entra na frente.
 # A 0.8.0 nunca chegou a virar release: o que ela trazia (config do bordo vinda de terra e saude do
 # bordo no admin) entrou inteiro na 0.9.0, que e' quem publica. A nota dela fica em NOTAS abaixo.
-VERSOES_PUBLICADAS = ("0.87.3", "0.87.2", "0.87.1", "0.87.0", "0.86.1", "0.86.0", "0.85.0", "0.84.0", "0.83.0", "0.82.0", "0.81.0", "0.80.0", "0.79.0", "0.78.0", "0.77.0", "0.76.0", "0.75.0", "0.74.0", "0.73.0", "0.72.0", "0.71.0", "0.70.0", "0.69.0", "0.68.0", "0.67.0", "0.66.0", "0.65.0", "0.64.0", "0.63.0", "0.62.0", "0.61.0", "0.60.0", "0.59.0", "0.58.0", "0.57.0", "0.56.0", "0.55.0", "0.54.0", "0.53.0", "0.52.0", "0.51.0", "0.50.0", "0.49.0", "0.48.0", "0.47.0", "0.46.0", "0.45.0", "0.44.0", "0.43.0", "0.42.0", "0.41.0", "0.40.0", "0.39.0", "0.38.0", "0.37.0", "0.36.0", "0.35.0", "0.34.0", "0.33.0", "0.32.0", "0.31.0", "0.30.0", "0.29.0", "0.28.1", "0.28.0", "0.27.1", "0.27.0", "0.26.0", "0.25.0", "0.24.0", "0.23.0", "0.22.0", "0.21.0", "0.20.0", "0.19.0", "0.18.0", "0.17.0", "0.16.0", "0.15.0", "0.14.0", "0.13.2", "0.13.1", "0.13.0", "0.12.0", "0.11.1", "0.11.0", "0.10.1", "0.10.0", "0.9.1", "0.9.0", "0.7.0", "0.6.10", "0.6.9", "0.6.8", "0.6.7", "0.6.6", "0.6.5", "0.6.4", "0.6.3", "0.6.2", "0.6.1", "0.6.0", "0.5.0", "0.4.1", "0.4.0", "0.3.0", "0.2.9", "0.2.8")
+VERSOES_PUBLICADAS = ("0.88.0", "0.87.3", "0.87.2", "0.87.1", "0.87.0", "0.86.1", "0.86.0", "0.85.0", "0.84.0", "0.83.0", "0.82.0", "0.81.0", "0.80.0", "0.79.0", "0.78.0", "0.77.0", "0.76.0", "0.75.0", "0.74.0", "0.73.0", "0.72.0", "0.71.0", "0.70.0", "0.69.0", "0.68.0", "0.67.0", "0.66.0", "0.65.0", "0.64.0", "0.63.0", "0.62.0", "0.61.0", "0.60.0", "0.59.0", "0.58.0", "0.57.0", "0.56.0", "0.55.0", "0.54.0", "0.53.0", "0.52.0", "0.51.0", "0.50.0", "0.49.0", "0.48.0", "0.47.0", "0.46.0", "0.45.0", "0.44.0", "0.43.0", "0.42.0", "0.41.0", "0.40.0", "0.39.0", "0.38.0", "0.37.0", "0.36.0", "0.35.0", "0.34.0", "0.33.0", "0.32.0", "0.31.0", "0.30.0", "0.29.0", "0.28.1", "0.28.0", "0.27.1", "0.27.0", "0.26.0", "0.25.0", "0.24.0", "0.23.0", "0.22.0", "0.21.0", "0.20.0", "0.19.0", "0.18.0", "0.17.0", "0.16.0", "0.15.0", "0.14.0", "0.13.2", "0.13.1", "0.13.0", "0.12.0", "0.11.1", "0.11.0", "0.10.1", "0.10.0", "0.9.1", "0.9.0", "0.7.0", "0.6.10", "0.6.9", "0.6.8", "0.6.7", "0.6.6", "0.6.5", "0.6.4", "0.6.3", "0.6.2", "0.6.1", "0.6.0", "0.5.0", "0.4.1", "0.4.0", "0.3.0", "0.2.9", "0.2.8")
 
 
 def instaladores(versao: str) -> list:
@@ -63,6 +63,38 @@ def instaladores(versao: str) -> list:
     return achados
 
 NOTAS = {
+"0.88.0": """0.88.0 — O DISCO QUE LOTA E O VIVO QUE NAO SOBE (rodada 074, incidente de 28/12/2026)
+- Defeito medido no bordo DESKTOP-78DSH57 (v0.74.0), com o acervo real: o painel dizia 45,4/50 GB de cota
+  enquanto `ground/hd` tinha 95,82 GB; 24.012 fragmentos de menos de 100 KB de 26 a 28/12 com o ffmpeg
+  morto CALADO; `/api/bordo` levava 90 s (o radar nao ligou as 09:47 por timeout na API local); a grade do
+  terra pedia camera que o bordo NAO tem; e a sonda do QuickSync caia por timeout e derrubava o teto de
+  envios para 2.
+- Causa (por arquivo:linha): a cota era medida POR CAMERA e nao sobre a pasta inteira
+  (`gravacao_continua.py:1301-1305,1325,1428-1432`); o acervo abandonado (`AppData/Local/LECSOR/hd`,
+  85,74 GB) so' era migrado de `RAIZ/ground/hd`; o laco do gravador subia sem freio e o `tee` corria sem
+  `onfail` (`:1615-1623,1632` e `:1470-1493`); `/api/bordo` varria o acervo 12 vezes por requisicao
+  (`resumo()` + `blocos()` com `glob` duplo); a grade pedia `cam-01`/`cam-02` sem cruzar com o que o bordo
+  publica; e a sonda `h264_qsv` era cacheada UMA vez por processo, sem retry.
+- Correcao: a cota passou a valer para o TOTAL da pasta (somando as cameras), com alerta por faixas (90% e
+  97%); o acervo abandonado ALERTA e espera decisao registrada do dono (nao migra nem expurga sozinho); o
+  gravador GANHOU FREIO com backoff (2 s a 120 s) e erro NOMEADO no log quando o ffmpeg morre; o freio
+  impede a clonagem de fragmentos; `/api/bordo` respondem em TEMPO DE TELA (cache do acervo + uma leitura
+  de diretorio com `os.scandir`); a divergencia de ID aparece NOMEADA na grade do terra (linha com a camera
+  pedida, o motivo declarado e desde quando, sem sessao e sem timer) e a transmissao de camera que o bordo
+  nao publica e' RECUSADA com 409 nomeado, sem criar sessao; "conectando..." so' aparece com VIVO MEDIDO no
+  mediamtx; e a sonda do QuickSync re-tenta com backoff e re-sonda antes de recusar envio por teto — timeout
+  nao e' "QuickSync indisponivel", e o teto vigente e o encoder vigente sao DECLARADOS na tela.
+- Provas (vermelho na base `829634e`, verde na arvore): `test-090` cota do total; `test-091` acervo
+  abandonado alerta e nao some; `test-092` QuickSync nao cai por timeout; `test-093` gravador em freio
+  (0,05 s -> 0,46/0,85 s) e erro nomeado; `test-094` `/api/bordo` em tempo de tela (13,15/22,39 s e 12
+  varreduras -> 0,94/0,02 s e 2 varreduras, com 24.012 fragmentos + 2.400 blocos); `test-095` divergencia de
+  ID na grade; `test-096` a grade so' pede o publicado (base: 201 com sessao criada; arvore: 409 nomeado sem
+  sessao). Regressoes 073: test-084 a test-088 verdes.
+- Divida registrada (nao escondida): 19 testes vermelhos PRE-EXISTENTES, iguais na base e na arvore (licenca
+  de ativacao, instalador plug & play, transmissao a pedido, gravacao continua do radar entre eles) — cada um
+  sera' diagnosticado um a um (base, ambiente ou defeito real) com evidencia; e a prova instavel
+  `test-stand-by-do-captura` ganhou nome de fluxo unico por execucao para falhar NOMEADO quando cair.
+""",
 "0.87.3": """0.87.3 — A SAUDE DO BORDO NASCE E SAI; O TERRA MOSTRA O BORDO DE VERDADE (073 D13 F2-F5 + D14)
 - Defeito medido pelo dono com foto da tela do bordo (23/12/2026): OPERANDO, "Sem medidas de saude ainda",
   "agente de ordens no ar - ultimo sinal ha 1798054491 s", token presente, radar desligada e o card
