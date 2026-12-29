@@ -32,9 +32,28 @@ Defeito **B**: "acervo preservado na atualização" (verde) e "gravador EM FREIO
 | `tests/test-100-o-instalador-encerra-a-arvore.py` | vermelho na 0.90.0 (fonte lida do git), verde na corrigida, ordem no `customInit`, casamento pasta+usuário, **caso negativo rodando**: pasta alvo morre, outra pasta com o mesmo nome fica viva | **VERDE** |
 | `tests/test-101-o-orfao-da-versao-anterior-e-encerrado.py` | órfão provado é encerrado e declarado; **negativos**: hora que não confere e script de outra pasta ficam **vivos** em dúvida; processo sem pidfile nem é olhado; `rodar()` confere antes do pidfile e não grava sobre dispositivo preso | **VERDE** |
 | `tests/test-102-o-texto-solto-vira-card.py` | painel **renderizado** (Chromium): **todo** filho direto do `#painel` é card, `div.fraco` = 0, os quatro avisos são card, encoder em frase única; print do painel | **VERDE** |
+| `prova/prova-arvore-da-versao-anterior.py` (instalador REAL) | vermelho na 0.90.0 (2 processos vivos, sem `versao-anterior.txt`/`arvore-encerrada.json`/linha no log) e verde na corrigida (0 processos, 2 encerrados declarados, acervo por sha256) | **VERDE** |
+| `tests/test-100` (caso 4b) | o processo que CHAMOU o script (o instalador com `/D=<alvo>`) não é encerrado; o órfão da mesma pasta é | **VERDE** |
 
 Print da prova visual: `prova/f10-5-painel-em-cards.png` (17:0x, cards vestidos pelo `fronts/dashboard.css` medido — raio 11px, fundo rgb(17,26,46)).
 
+## MEDIDO no PACOTE REAL — a atualização por cima, com a versão anterior VIVA (28–29/12/2026)
+Ferramenta: `prova/prova-arvore-da-versao-anterior.py` (instala a versão anterior em silêncio num alvo limpo, semeia o acervo DENTRO da instalação, sobe DOIS processos cuja linha de comando aponta para a pasta daquela instalação + um de OUTRA pasta, instala a corrigida por cima e mede).
+
+| medida | na 0.90.0 (vermelho) | na corrigida (verde) |
+|---|---|---|
+| processos da versão anterior depois da instalação | **2 vivos** (reproduz o defeito de 16:56) | **0** |
+| processo de OUTRA pasta | vivo | vivo (não tocado) |
+| `versao-anterior.txt` | **ausente** | `0.90.0` |
+| `arvore-encerrada.json` | **ausente** | 2 pids encerrados, 0 fora do usuário |
+| linha `ARVORE` no `log-preservacao.txt` | **ausente** | "…2 encerrado(s), 0 de outro usuario (nao tocado)" |
+| acervo (2 blocos, nome/tamanho/sha256) | preservado | preservado, mesmo sha256 + `preservado-na-atualizacao.txt` (`robocopy_rc=1`) |
+
+Três defeitos do PRÓPRIO conserto, medidos no pacote real e corrigidos (todos com prova):
+1. **O instalador se encerrava**: a linha de comando dele carrega `/D=<alvo>` e casava a própria pasta — a instalação abortava no `customInit` (**rc=-1, acervo NÃO preservado**). O script agora fica fora da **cadeia de pais** (`$meusPids`), não só fora de si mesmo.
+2. **As duas chamadas do instalador se sobrescreviam** (`$INSTDIR` e `$INSTDIR\${APP_FILENAME}`): o registro saía "0 casado(s)" com a árvore já encerrada. Agora o registro **SOMA** (campo `pastas`).
+3. **A linha `ARVORE` não saía no log** pelo `FileOpen/FileWrite` do NSIS. Agora quem grava é o **próprio script** (`Add-Content`, parâmetro `-Log`).
+
 ## Pendente (do dono / da bancada)
-- **F10.3 (P0)** — prova real: instalar por cima **com o app aberto e gravando**, medir **zero** processo da versão anterior, gravador no ar **sem freio**, blocos novos das **duas** câmeras e acervo preservado bloco a bloco. Exige a bancada com as câmeras (Cam1 + Radar) e o app gravando: é o aceite por Muse.
+- **F10.3 (P0)** — a parte de **máquina** está provada no pacote real (zero processo da versão anterior, acervo por sha256, declarações escritas). Falta o que só a bancada dá: **o app gravando as duas câmeras** (Cam1 + Radar) no momento da atualização por cima, o gravador no ar **sem freio** e os blocos NOVOS das duas câmeras — aceite por Muse.
 - **F10.6 (P1)** — prova de tela **no pacote instalado** (foto/print do painel depois da atualização por cima), conferida pelo dono ou por Muse. O print acima é do painel do repositório, não do pacote instalado.
