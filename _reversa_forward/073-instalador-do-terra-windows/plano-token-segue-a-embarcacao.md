@@ -78,3 +78,18 @@ CONECTADO** na tela do Servidor 2.
 - Trocar o token de uma instalação para o de OUTRA embarcação (a licença manda — nunca se adota o token de outra).
 - Mexer no formato da chave ou no diretório (`POST /api/diretorio/token` continua como está).
 - Qualquer deploy na VPS (só depois do aceite e da palavra do dono).
+
+---
+
+## 29/12/2026 — retomada como frente própria (rodada 075)
+
+A D15 foi **retomada** pela ordem do dono de 29/12 e virou a rodada **075**
+(`_reversa_forward/075-token-segue-a-embarcacao/` — `requirements.md`, `clarify.md`, `roadmap.md`, `actions.md`,
+`plan.html`; apontador em `.hermes/plans/2026-12-29-d15-token-segue-a-embarcacao.md`). Este documento fica como o
+**plano de origem** (medição de 23/12).
+
+**O que a retomada acrescentou (medido):** (a) **o lado TERRA na mesma régua** — a régua `_token_do_bordo`
+(`ground/api.py:5496-5504`) roda na máquina que **recebe** a entrega e usa o env dela, que é exatamente onde ficou
+o token do pacote; consertar só o bordo **não fecha** a D15; (b) **rotação do token da bancada** (o instalador
+distribuiu a credencial); (c) o **aceite está bloqueado por medição hoje**: o Servidor 2 (`10.10.100.63:8765`)
+responde `http 000` (curl de 29/12) — a rodada para no gate, sem declarar fechado.

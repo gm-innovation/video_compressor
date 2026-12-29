@@ -1,0 +1,97 @@
+# 075 — D15: o token de ingestão segue a EMBARCAÇÃO (não o arquivo que veio no pacote)
+
+**Rodada:** 075 · **feature-id:** 075 · **slug:** token-segue-a-embarcacao
+**Fonte:** ordem do dono de 29/12/2026 (verbatim abaixo) retomando o plano de 23/12
+(`_reversa_forward/073-instalador-do-terra-windows/plano-token-segue-a-embarcacao.md`) e a medição do aceite da
+0.87.3 (`.../evidencia/d15-token-de-ingestao-nas-instalacoes-migradas-23-12.md`).
+
+## 1. Pedido (verbatim do dono, 29/12/2026)
+
+> "D15 — token de ingestão segue a embarcação: Defeito: no aceite do terra físico, bordo gera medida e entrega,
+> Servidor 2 responde 401 por token com a mesma licença nos dois lados; terra aceita o token que veio dentro do
+> pacote e recusa o token da embarcação da licença; front preso em BORDO NUNCA VISTO. Plano já desenhado em 23/12,
+> retomar dele: não adotar token de outra embarcação e retomar pela chave com sinal na tela; 401 dispara retomada
+> do token e nova tentativa da mesma entrega; instalador sai sem token e sem embarcação embutidos, com portão no
+> build; telas nomeiam o descasamento; prova vermelha em instalação migrada e verde com entrega 200 e front BORDO
+> CONECTADO. Incluir rotação do token da bancada, porque quem baixa o instalador leva essa credencial. Valor de
+> token nunca em chat, log ou memória. Aceite só na tela do Servidor 2; se ele seguir fora do ar, declarar o
+> bloqueio medido e parar no gate, sem declarar fechado."
+> — ordem de 29/12/2026, sobre a bancada gravando na 0.95.0 com aceite aprovado.
+
+## 2. Estado atual, MEDIDO
+
+| # | Fato medido | Onde |
+|---|---|---|
+| 1 | A régua que aceita a entrega do bordo compara **só o token** com o `LECSOR_TOKEN_INGESTAO` do **env desta máquina**; **nunca** olha a embarcação | `ground/api.py:5496-5504` (`_token_do_bordo`) |
+| 2 | O token de ingestão nasce **uma vez por embarcação** no diretório (`tokens_ingestao`, PK `embarcacao_id`) e é **o MESMO para sempre** para aquela embarcação | `ground/api.py:643-670` (`token_de_ingestao_da_chave`) |
+| 3 | O pacote do **PC de captura** leva o `ambiente.json` (Supabase + token de ingestão + embarcação) **para dentro do instalador** | `desktop/construir-instaladores.sh:31-45` (`leva_ambiente=1` ⇒ `cp ./ambiente.json ../ground/ambiente.json`) |
+| 4 | No `desktop/ambiente.json` deste repo o token embarcado é da embarcação **`bancada`** (valor do token: **nunca citado**; o arquivo é fora do git por `.gitignore:70-72`) | `desktop/ambiente.json:4-5` |
+| 5 | A leitura do ambiente preenche **qualquer** chave que esteja **vazia** — não compara embarcação | `ground/ferramentas.py:148-152` (`carregar_ambiente`) |
+| 6 | No boot, o token só é provisionado **quando está vazio** — token do pacote nunca é reconciliado | `ground/api.py:788-812` |
+| 7 | A embarcação DESTA máquina é a **da licença** quando existe, senão a do pacote | `ground/licenca.py:410-419` (`embarcacao()`) |
+| 8 | Na **ativação pela chave** o token entra no env e no arquivo **com a embarcação da licença** | `ground/api.py:10224-10247` |
+| 9 | Na entrega, o 401 (e a conexão recusada) curam **só o ENDEREÇO** no diretório; **ninguém** retoma o token | `ground/agente_de_ordens.py:1147-1207` (`enviar_saude`) |
+| 10 | A tela do bordo publica só `token.presente` (**booleano**) — não nomeia a embarcação nem o descasamento | `ground/api.py:10139` |
+| 11 | O pacote do **terra** já sai SEM `ambiente.json`/`licenca.json` (remove no build) | `desktop/construir-instalador-terra.sh:47` · `desktop/construir-instalador-terra-windows.sh:52` |
+| 12 | **Servidor 2 fora do ar hoje**: `curl -m 8 http://10.10.100.63:8765/` ⇒ `http 000` (medido 29/12/2026) | prova deste turno |
+
+### 2.1 Causa-raiz (medida)
+
+O token é **por embarcação** (fato 2) e a **régua de aceitação é o env da máquina** (fato 1): um token de **outra**
+embarcação — o que o instalador distribui (fatos 3-4) — passa a valer como se fosse o desta; e o 401 não faz
+ninguém reconciliar (fato 9). Resultado: **lado terra e lado bordo da MESMA licença podem ter tokens de
+embarcações diferentes** — o terra aceita o do pacote (`bancada`) e recusa o da licença (`7UBN` / `Bancada testes
+2`), o front fica preso em **BORDO NUNCA VISTO**. Medido no aceite da 0.87.3 (embarcação `bancada` ⇒ **200**;
+embarcação da licença ⇒ **401**).
+
+### 2.2 Peça que o plano de 23/12 não cobria (achado desta retomada)
+
+O plano de 23/12 corrigia o **bordo** (não adotar token alheio, retomar pela chave) e a **tela**. Falta o **lado
+terra**: a régua `_token_do_bordo` (`api.py:5496-5504`) usa o env do terra, que é justamente onde o token do
+pacote (`bancada`) ficou — enquanto ela não descartar o token de outra embarcação e **retomar o da própria licença
+pela chave**, o terra continua aceitando o token errado e recusando o certo. **Consertar só o bordo não fecha a
+D15.**
+
+## 3. Aceite (o que fecha)
+
+1. **Vermelho** — instalação MIGRADA com `ambiente.json` de **outra** embarcação (`bancada`) e licença `7UBN`: o
+   terra de prova responde **401** e o front fica `nunca_visto` (o defeito do dono, reproduzido por prova).
+2. **Verde** — com o token da embarcação **da licença**: entrega **200**, sinal gravado, front **BORDO
+   CONECTADO** com último sinal.
+3. O caminho **401 → retoma o token pela chave → nova tentativa da MESMA entrega** provado ponta a ponta num
+   servidor de prova que recusa **uma vez** e aceita depois da retomada.
+4. O instalador do PC de captura sai **sem** `LECSOR_TOKEN_INGESTAO` e **sem** `LECSOR_EMBARCACAO`, com **portão
+   no build** que **falha** se o `ambiente.json` empacotado levar token de ingestão.
+5. As telas **nomeiam** o descasamento (a embarcação do token × a da licença) — nada de 401 mudo.
+6. **Rotação** do token da bancada: depois do portão no build, o token que o instalador distribuiu **deixa de
+   valer**.
+7. **Aceite na tela do Servidor 2** com as duas câmeras gravando. **Servidor 2 fora do ar (fato 12) ⇒ paro no
+   gate, declaro o bloqueio medido e NÃO declaro fechado.**
+
+### 3.1 Critério de pronto NUMÉRICO (proposta; números fecham com o dono)
+
+| Alvo | Número |
+|---|---|
+| Prova nova | `tests/test-089-*.py`: **≥1 falha nomeada** na árvore do HEAD (0.95.0) e **0 falhas** na corrigida |
+| Portão do build | **0** `LECSOR_TOKEN_INGESTAO` dentro do pacote; o portão **barra** (rc≠0) com o `ambiente.json` de hoje e **passa** com o filtrado |
+| Regressão da área | `test-080..090` com os **mesmos vermelhos** do HEAD (0 novos, comparados por NOME) |
+| Aceite de campo | **1** entrega `200` + front **BORDO CONECTADO** na tela do Servidor 2 |
+| Segredo | **0** valor de token em chat, log, memória ou artefato do Reversa |
+| Rotação | **0** token da bancada válido depois da rotação (o antigo ⇒ 401) |
+
+## 4. Fora de escopo (declarado)
+
+- Trocar o token desta instalação pelo de **outra** embarcação — a licença manda; nunca se adota token alheio.
+- Formato da chave e `POST /api/diretorio/token` (contrato atual mantido).
+- Qualquer **deploy na VPS** (só com a palavra do dono, depois do aceite).
+- As dívidas **D-074-1..5** (frentes próprias, cada uma com o seu plano).
+
+## 5. Dúvidas
+
+1. **Rotação**: rota na tela do admin do diretório (rota nova, botão "rotacionar token da embarcação") ou por
+   operação na bancada (limpar o registro e deixar a chave reemitir)? Quem aperta?
+2. **Régua do terra**: continua **token-vs-env** reconciliado pela chave (mínimo, e resolve), ou a entrega passa a
+   conferir a **embarcação do token** contra o diretório?
+3. **Build**: eu libero as fases que tocam `desktop/construir-instaladores.sh` **sem** release (release só depois
+   do aceite), ou o build entra só na fase final?
+4. **Ordem das frentes**: confirmo **D15 → D-074-4/5 → D-074-1..3**?
