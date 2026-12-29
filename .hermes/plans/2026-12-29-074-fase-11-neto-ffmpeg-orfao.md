@@ -52,6 +52,7 @@
   2. **dispositivo declarado**: o argv do ffmpeg carrega `video=<dispositivo desta instalação>` (lido do cadastro/config local);
   3. **pasta de blocos desta instalação**: o argv carrega o caminho da pasta de blocos **normalizado** (escape `\:` desfeito).
 - Sem **nenhum** dos três: **não encerra**, **declara a dúvida** no log e **não entra em freio por I/O** — o freio passa a ser por **motivo nomeado** (`orfaos-em-duvida`), não por erro de muxer.
+- **RESSALVA DO DONO (29/12/2026) — a dúvida não basta**: órfão sem identidade provada **que segura o dispositivo** faz o gravador novo entrar em freio **do mesmo jeito**, então a declaração tem de vir com **alerta nomeado no painel** e o **estado da câmera marcado como INCERTO** (nunca como "parado"), para não repetir o **"1 gravando" mentiroso**. Vale para o log E para o card.
 - Encerrando: declara **quantos** e **de que versão** no log e no `/api/bordo` (campo já existente `orfaos` ganha os ffmpeg).
 - **P1**: o próprio gravador passa a **registrar os filhos que sobe** (`ffmpeg-<camera>.pid` com pid + hora de criação), para a identidade "pid registrado" existir de verdade na próxima atualização.
 
@@ -65,7 +66,7 @@
 - O caso negativo roda **de verdade** (processos reais), não a olho.
 
 ### F11.5 (P1) — Painel: nomear as fontes no card
-- `bordo/index.html`: o card de gravação nomeia as fontes do denominador (**Cam1 + Radar**) e marca a que está **sem path/parada** com o **motivo medido** — nada de "1 gravando" com o radar gerando bloco por órfão. Rótulo confuso = defeito (ordem do dono).
+- `bordo/index.html`: o card de gravação nomeia as fontes do denominador (**Cam1 + Radar**) e marca cada fonte com o **estado medido** — **gravando**, **parada (com motivo)** ou **INCERTA** (órfão segurando o dispositivo ou dúvida declarada), nunca "parada" quando o dispositivo pode estar preso por órfão. Nada de "1 gravando" com o radar gerando bloco por órfão. Rótulo/estado confuso = defeito (ordem do dono).
 - Prova: `tests/test-102` estendido (DOM renderizado) — o card nomeia as fontes e o estado do radar bate com o medido.
 
 ### F11.6 (P0, fecha) — Release e aceite
@@ -82,7 +83,7 @@
 | `prova/prova-neto-ffmpeg-orfao.py` | vermelho na 0.91.0 (ffmpeg neto vivo depois da instalação) e verde na corrigida; pai = gravador medido; argv sem a pasta da instalação medido; acervo por sha256 | F11.1/F11.3 |
 | `tests/test-103-...` (nova) | neto encerrado por pai registrado/executável/pasta de blocos; **negativos** rodando (outra pasta, outro usuário, sem identidade → dúvida) | F11.1/F11.4 |
 | `tests/test-101-...` (estender) | o app identifica ffmpeg órfão com identidade provada; sem os sinais → dúvida + **sem freio por I/O** | F11.2 |
-| `tests/test-102-...` (estender) | card nomeia as fontes (Cam1 + Radar) e o estado do radar bate com o medido | F11.5 |
+| `tests/test-102-...` (estender) | card nomeia as fontes (Cam1 + Radar) e o estado do radar bate com o medido; **órfão em dúvida com dispositivo preso → estado INCERTO + alerta nomeado** (não "parado") | F11.2/F11.5 |
 | regressões | `test-099`, `test-100`, `test-090/091/093`, escolha-do-disco, gravação-contínua-do-radar — sem quebra | F11.6 |
 
 ## 6. Fora do escopo (não misturar)
