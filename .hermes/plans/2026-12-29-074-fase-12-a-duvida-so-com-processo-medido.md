@@ -3,7 +3,7 @@
 **Rodada:** 074 (o disco que lota e o vivo que não sobe) · **Fase:** 12 · **Aberto:** 29/12/2026
 **Aceite reprovado:** 0.92.0 na bancada, 29/12 09:49, medido por Muse e confirmado nas fotos do dono — o defeito original (o neto órfão) foi **corrigido** e a operação **piorou na camada seguinte**.
 **Regras da ordem:** pelo **Reversa**; commit sozinho; push sozinho; release nova pelo GitHub **só validada**; aceite refeito na bancada por Muse. **Não mistura** com D15 nem com as dívidas D-074-*. A bancada fica **como está**, salvo ordem do dono.
-**Status:** `aguardando aprovado` (o gate libera os caminhos da §6 — ato do dono).
+**Status:** `aprovado` (números do dono: re-medição 30 s / teto 10 min) e **F12.1–F12.5 implementadas e provadas** em 29/12/2026 — provas em `29-12-fase-12-a-duvida-so-com-processo-medido.md`. **F12.6 (bump 0.93.0, build, release só validada e aceite por Muse) em andamento.**
 
 ---
 

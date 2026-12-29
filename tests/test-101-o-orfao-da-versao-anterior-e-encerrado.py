@@ -41,6 +41,21 @@ os.environ["LECSOR_GRAVACAO_CONTINUA"] = "0"
 import gravacao_continua as g  # noqa: E402
 import processos as pr         # noqa: E402
 
+# 074/F12.2 (dono, 29/12/2026): o que separa o ORFAO da versao anterior do IRMAO da MESMA instalacao e' o SELO
+# da subida — e o IRMAO nunca e' encerrado. A prova monta a linha do tempo: os processos dela sao da versao
+# ANTERIOR (nascem antes do selo). Aqui a pasta do usuario e' a DA PROVA (nunca a instalacao real da maquina) e a
+# folga do selo e' zero porque o selo e' escrito logo depois de cada processo nascer (sem esperar 5 s por prova).
+USUARIO = LONGE / "usuario"
+USUARIO.mkdir(parents=True, exist_ok=True)
+g._pasta_do_usuario = lambda: USUARIO
+g.FOLGA_DO_SELO_S = 0.0
+VERSION = (RAIZ / "VERSION").read_text(encoding="utf-8").strip()
+
+
+def subiu_agora() -> None:
+    """A versao DESTA instalacao subiu NESTE instante: o que nasceu antes e' orfao; depois, IRMAO (F12.2)."""
+    (USUARIO / "subida.json").write_text(json.dumps({"quando": time.time(), "versao": VERSION}), encoding="utf-8")
+
 falhas: list[str] = []
 a_mat = []
 
@@ -74,6 +89,7 @@ OUTRA_PASTA.mkdir(parents=True, exist_ok=True)
 print("(1) orfao PROVADO (pid registrado + hora conferindo + pasta desta instalacao) e' encerrado e declarado")
 p1 = dorminhoco(FALSO_NA_PASTA)
 registra(p1.pid, pr.criado_em(p1.pid))
+subiu_agora()                     # o selo desta versao nasce depois do orfao: ele e' da versao ANTERIOR
 achado = g.orfaos_de_outra_versao()
 ok(any(int(o["pid"]) == p1.pid for o in achado["orfaos"]), "os TRES sinais conferem: entrou em `orfaos`")
 ok(all(o["sinais"]["pid_registrado"] and o["sinais"]["hora_confere"] and o["sinais"]["pasta_desta_instalacao"]
@@ -88,6 +104,7 @@ ok("encerrado" in (r1.get("texto") or ""), "a frase diz que encerrou (o dono exi
 print("(2) NEGATIVO da hora: registro que NAO confere (pid reciclado/velho) -> DUVIDA e processo VIVO")
 p2 = dorminhoco(FALSO_NA_PASTA)
 registra(p2.pid, pr.criado_em(p2.pid) - 3600.0, nome="gravador-velho.pid")
+subiu_agora()
 achado2 = g.orfaos_de_outra_versao()
 ok(any(int(d["pid"]) == p2.pid for d in achado2["duvidas"]), "o registro de hora errada cai em `duvidas`")
 ok(not any(int(o["pid"]) == p2.pid for o in achado2["orfaos"]), "e NAO entra em `orfaos`")
@@ -97,6 +114,7 @@ ok(p2.poll() is None, "processo VIVO: sem os tres sinais, NAO se toca (regra do 
 print("(3) NEGATIVO da pasta: mesmo nome de script vindo de OUTRA pasta -> DUVIDA e processo VIVO")
 p3 = dorminhoco(OUTRA_PASTA)
 registra(p3.pid, pr.criado_em(p3.pid), nome="gravador-outra.pid")
+subiu_agora()
 achado3 = g.orfaos_de_outra_versao()
 ok(any(int(d["pid"]) == p3.pid for d in achado3["duvidas"]), "processo de OUTRA pasta cai em `duvidas`")
 ok(all(not d["sinais"]["pasta_desta_instalacao"] for d in achado3["duvidas"] if int(d["pid"]) == p3.pid),
@@ -121,10 +139,16 @@ i_pid = fonte.find("_arquivo_do_pid().write_text(f\"{os.getpid()}")
 ok(i_conf > 0 and i_pid > 0 and i_conf < i_pid,
    "a conferencia vem ANTES de escrever o nosso pid (senao o registro do orfao seria sobrescrito)")
 trecho = fonte[i_conf:i_conf + 1400] if i_conf > 0 else ""
-ok("estado=\"incerto\"" in trecho and "return 3" in trecho,
-   "com processo preso: declara o estado INCERTO (074/F11.2: nunca 'parado', nunca freio silencioso) e sai (3)")
-ok("motivo=" in trecho and "orfaos-em-duvida" in trecho,
-   "o motivo e' NOMEADO (`orfaos-em-duvida`) — nao um erro de I/O")
+i_espera = fonte.find("def esperar_o_dispositivo_livre(")
+espera = fonte[i_espera:i_espera + 3500] if i_espera > 0 else ""
+ok("esperar_o_dispositivo_livre(" in trecho and "ORFAOS_REMEDICAO_S" in espera and "time.sleep(" in espera,
+   "com processo preso: declara o estado INCERTO e RE-MEDE em ciclo curto (074/F12.3: o incerto nao e' terminal)")
+ok("orfaos-em-duvida" in espera and "ALERTA NOMEADO" in espera,
+   "o motivo nomeado (`orfaos-em-duvida`) e o alerta escalado vivem na re-medicao — nao um erro de I/O")
+ok("return 3" not in trecho,
+   "NEVER desiste: nao ha' mais `return 3` — a subida re-mede e sobe o gravador quando o dispositivo ficar livre")
+ok("error" not in espera.lower().replace("errors", ""),
+   "e a re-medicao NAO fala em 'erro de I/O' (era o freio silencioso do defeito)")
 
 for p in a_mat:
     try:

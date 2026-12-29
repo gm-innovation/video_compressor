@@ -33,11 +33,22 @@
 /* ---------- fileira de KPI ---------- */
 .dash-fila{display:grid;grid-template-columns:repeat(auto-fit,minmax(196px,1fr));gap:10px;margin-bottom:12px}
 .dash-kpi{background:var(--painel);border:1px solid var(--borda);border-radius:11px;padding:11px 13px;
-  display:flex;align-items:center;gap:11px}
+  display:flex;align-items:center;gap:11px;min-width:0}
 .dash-kpi .ico{width:34px;height:34px;flex:0 0 34px;border-radius:99px;display:grid;place-items:center;font-size:16px}
 .dash-kpi .corpo{flex:1;min-width:0}
-.dash-kpi .rot{font-size:11px;color:var(--texto2);text-transform:uppercase;letter-spacing:.04em}
-.dash-kpi .num{font-size:21px;font-weight:700;font-family:'Space Grotesk',sans-serif;line-height:1.15}
+.dash-kpi .rot{font-size:11px;color:var(--texto2);text-transform:uppercase;letter-spacing:.04em;
+  overflow-wrap:anywhere;word-break:break-word}
+/* 074/F12.4 (dono, 29/12/2026): o pe' do card carrega caminho longo (a pasta do acervo) e lista de pids —
+   sem quebra o item de grade nao encolhe abaixo do min-content e o texto ESTOURA a coluna, por cima do card
+   vizinho (medido nas fotos do dono no pacote instalado). Aqui o pe' quebra SEM virar ruido: linha normal. */
+.dash-kpi .pe{display:block;font-size:12px;color:var(--texto2);text-transform:none;letter-spacing:0;
+  overflow-wrap:anywhere;word-break:break-word}
+/* 074/F12.4 (dono, 29/12/2026): o VALOR do card tambem carrega texto comprido sem espaco (ex.: "2 encerrado(s)"
+   colado no `<small>` da versao = um token de ~178px dentro de uma coluna de 199px). Sem quebra, o min-content
+   do card passa da coluna e o texto sai por cima do card vizinho — medido a 1280px e a 760px. */
+.dash-kpi .num{font-size:21px;font-weight:700;font-family:'Space Grotesk',sans-serif;line-height:1.15;
+  min-width:0;overflow-wrap:anywhere;word-break:break-word}
+.dash-kpi .num small{white-space:normal;overflow-wrap:anywhere}
 .dash-kpi .num .de{font-size:12.5px;color:var(--texto2);font-weight:600}
 .dash-barra{height:5px;border-radius:99px;background:#1b2434;overflow:hidden;margin-top:6px}
 .dash-barra > i{display:block;height:100%;border-radius:99px;background:var(--ok);transition:width .3s}

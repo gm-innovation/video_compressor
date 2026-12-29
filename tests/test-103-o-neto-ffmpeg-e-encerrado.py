@@ -198,6 +198,21 @@ import gravacao_continua as g   # noqa: E402
 import processos as pr          # noqa: E402
 psutil = _ps
 
+# 074/F12.2 (dono, 29/12/2026): o SELO da subida separa o ORFAO da versao anterior do IRMAO da MESMA instalacao
+# (o encoder da outra camera ou o nosso) — e o IRMAO nunca e' encerrado. A prova monta a linha do tempo: os
+# processos dela sao da versao ANTERIOR (nascem ANTES do selo). A pasta do usuario e' a DA PROVA (nunca a
+# instalacao real desta maquina) e a folga do selo e' zero porque o selo e' escrito logo depois do processo nascer.
+USUARIO = base / "usuario"
+USUARIO.mkdir(parents=True, exist_ok=True)
+g._pasta_do_usuario = lambda: USUARIO
+g.FOLGA_DO_SELO_S = 0.0
+VERSION = (RAIZ / "VERSION").read_text(encoding="utf-8").strip()
+
+
+def subiu_agora() -> None:
+    """A versao DESTA instalacao subiu NESTE instante: o que nasceu antes e' orfao; depois, IRMAO (F12.2)."""
+    (USUARIO / "subida.json").write_text(json.dumps({"quando": time.time(), "versao": VERSION}), encoding="utf-8")
+
 QUEM = os.environ.get("USERNAME") or os.environ.get("USER") or ""
 
 
@@ -241,6 +256,7 @@ if shutil.which("ffmpeg") is None:
 else:
     print("(B1) o app IDENTIFICA o ffmpeg NETO segurando a pasta de blocos desta instalacao")
     pid_ff = sobe_ffmpeg_neto(g.pasta_dos_blocos())
+    subiu_agora()                     # o selo desta versao nasce DEPOIS dele: ele e' da versao ANTERIOR
     ok(bool(pid_ff), "o ffmpeg neto subiu de verdade (pelo nome, como o produto) e esta' escrevendo blocos")
     achado = g.orfaos_de_ffmpeg()
     meu = [x for x in achado["orfaos"] if int(x["pid"]) == int(pid_ff)]
@@ -261,6 +277,7 @@ else:
     print("(B2) DUVIDA (sem identidade provada): declara, NAO encerra e o estado NUNCA vai como 'parado'")
     os.environ["USERNAME"] = "outro-usuario-qualquer"   # simula dono que NAO confere (o teste nao cria outro login)
     pid_ff2 = sobe_ffmpeg_neto(g.pasta_dos_blocos(), com_dispositivo=False)
+    subiu_agora()                     # idem: o neto do caso de DUVIDA tambem e' da versao anterior
     achado2 = g.orfaos_de_ffmpeg()
     duv = [x for x in achado2["duvidas"] if int(x["pid"]) == int(pid_ff2)]
     ok(bool(pid_ff2), "o segundo ffmpeg neto subiu")
@@ -300,9 +317,15 @@ ok("def orfaos_de_ffmpeg" in fonte_g and "pasta_de_blocos" in fonte_g and "pai_r
 ok("_normalizar_linha_do_ffmpeg" in fonte_g, "o app desfaz o escape do ffmpeg (medido: `C\\:/...`)")
 ok('estado="incerto"' in fonte_g and "orfaos-em-duvida" in fonte_g,
    "a subida do app para com o estado INCERTO e motivo NOMEADO (nunca freio silencioso por I/O)")
-i_inc = fonte_g.find('estado="incerto"')
-ok(i_inc > 0 and "return 3" in fonte_g[i_inc:i_inc + 900],
-   "com orfao segurando o dispositivo, o gravador novo NAO sobe sobre ele (sai com codigo 3)")
+# O caminho do orfao na subida: o `rodar()` chama a espera com re-medicao (o laco vive dentro dela, F12.3).
+i_inc = fonte_g.find("_orf = esperar_o_dispositivo_livre(_orf)")
+_tre = fonte_g[i_inc:i_inc + 1600] if i_inc > 0 else ""
+_i_espera = fonte_g.find("def esperar_o_dispositivo_livre(")
+_espera = fonte_g[_i_espera:_i_espera + 3500] if _i_espera > 0 else ""
+ok("esperar_o_dispositivo_livre(" in _tre and "ORFAOS_REMEDICAO_S" in _espera and "time.sleep(" in _espera,
+   "com orfao segurando o dispositivo, a subida RE-MEDE em ciclo curto (074/F12.3) — nao desiste e nao trava")
+ok("return 3" not in _tre,
+   "nao ha' mais saida seca (3) no caminho do orfao: o INCERTO nao e' terminal")
 html = (RAIZ / "bordo" / "index.html").read_text(encoding="utf-8")
 ok("'incerto'" in html and "data-gravador', 'incerto'" in html, "o painel tem o card do estado INCERTO (alerta NOMEADO)")
 ok("grav.incerto" in html and "gravação INCERTA" in html, "a atencao nomeia a gravacao INCERTA (nao um 'em atenção' mudo)")

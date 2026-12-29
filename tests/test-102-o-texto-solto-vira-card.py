@@ -92,10 +92,44 @@ PAYLOAD = """() => {
       const el = painel.querySelector(sel);
       return !!el && el.classList.contains('dash-kpi');
     }),
-    encoder: enc ? { valor: texto(enc.querySelector('.num')), pe: texto(enc.querySelectorAll('.rot')[1]) } : null,
+    // 074/F12.4: o pe' LONGO (acervo/incerto/orfaos) passou a ser `.pe`; o pe' curto dos demais segue `.rot`.
+    encoder: enc ? { valor: texto(enc.querySelector('.num')),
+                     pe: texto(enc.querySelector('.pe') || enc.querySelectorAll('.rot')[1]) } : null,
     orfaos: (() => { const o = painel.querySelector('[data-orfaos]');
       return o ? { card: o.classList.contains('dash-kpi'), valor: texto(o.querySelector('.num')),
-                   unidade: texto(o.querySelector('.num small')), pe: texto(o.querySelectorAll('.rot')[1]) } : null; })(),
+                   unidade: texto(o.querySelector('.num small')),
+                   pe: texto(o.querySelector('.pe') || o.querySelectorAll('.rot')[1]) } : null; })(),
+    // 074/F12.4 (dono, 29/12/2026): o pe' do card carrega CAMINHO LONGO (a pasta do acervo) e lista de pids.
+    // Sem `min-width:0` no item de grade + quebra de palavra, o texto ESTOURA a coluna por cima do card vizinho
+    // (medido nas fotos do dono no pacote instalado). Aqui o texto longo e' FORCADO e a medida e' de geometria.
+    estouro: (() => {
+      // O caminho e' escrito com `/`: no string do payload o escape do Windows deixaria a aspa ABERTA
+      // na prova (MEDIDO: uma barra final escapava a aspa e o payload nao compilava com SyntaxError).
+      // O que a medida exige e' o TOKEN LONGO sem espaco (o caminho real do acervo), nao a barra.
+      const LONGO = 'C:/Users/Engenharia/AppData/Local/LECSOR/hd/blocos/cam1/'
+        + 'bloco-'.repeat(8) + '20261229-094912.ts';
+        + 'bloco-'.repeat(8) + '20261229-094912.ts';
+      const PIDS = ' · pid ' + Array.from({length: 9}, (_, i) => 40000 + i).join(', ');
+      const alvos = ['[data-acervo-preservado]', '[data-orfaos]', '[data-gravador]'];
+      const fora = [];
+      for (const sel of alvos) {
+        const c = painel.querySelector(sel);
+        if (!c) continue;
+        // O texto longo e' FORCADO so' quando `__f12Forcar` esta' ligado: o print do painel original (F10.5) sai
+        // limpo e a medida do estouro (F12.4) roda com o caso das fotos do dono.
+        if (window.__f12Forcar) {
+          const pe = c.querySelector('.pe') || c.querySelectorAll('.rot')[1] || c.lastElementChild;
+          if (pe) pe.textContent = LONGO + PIDS;
+        }
+        const rc = c.getBoundingClientRect();
+        if (c.scrollWidth - c.clientWidth > 1) fora.push(sel + ':estoura-scroll');
+        c.querySelectorAll('*').forEach((d) => {
+          const rd = d.getBoundingClientRect();
+          if (rd.right > rc.right + 1) fora.push(sel + ':' + (d.className || d.tagName));
+        });
+      }
+      return fora;
+    })(),
   };
 }"""
 
@@ -137,6 +171,21 @@ with sync_playwright() as pw:
     ok("encerrado" in str(orf.get("pe")), "o pe' do card declara o que a subida fez (log + painel)")
     pag.locator("#painel").screenshot(path=str(PROVA / "f10-5-painel-em-cards.png"))
     print("      print:", PROVA / "f10-5-painel-em-cards.png")
+    # 074/F12.4: agora o caso do defeito — o pe'/valor com TEXTO LONGO (caminho do acervo + lista de pids).
+    pag.evaluate("() => { window.__f12Forcar = true; }")
+    r = pag.evaluate(PAYLOAD)
+    # 074/F12.4 (dono, 29/12/2026): "os cards novos ... estouram texto para fora da grade nas fotos do dono".
+    print("      estouro (1280):", r["estouro"])
+    ok(r["estouro"] == [], "nenhum card estoura a coluna com TEXTO LONGO no pe' (a 1280px)")
+    # a FOTO desta prova: o painel COM o texto longo forcado (o caso das fotos do dono, sem estouro)
+    pag.locator("#painel").screenshot(path=str(PROVA / "f12-4-painel-com-texto-longo-sem-estouro.png"))
+    print("      print (texto longo):", PROVA / "f12-4-painel-com-texto-longo-sem-estouro.png")
+    pag.set_viewport_size({"width": 760, "height": 1000})
+    pag.wait_for_timeout(300)
+    r_estreito = pag.evaluate(PAYLOAD)
+    print("      estouro (760):", r_estreito["estouro"])
+    ok(r_estreito["estouro"] == [], "e nao estoura nem na GRADE ESTREITA (760px) — o item de grade encolhe")
+    pag.set_viewport_size({"width": 1280, "height": 900})
     # o card tem de estar VESTIDO como card (a linguagem do dashboard), nao um div cru
     estilo = pag.evaluate("""() => { const c = document.querySelector('#painel .dash-kpi');
         const cs = getComputedStyle(c);

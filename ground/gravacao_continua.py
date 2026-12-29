@@ -965,7 +965,15 @@ def assumir_acervo_preservado() -> dict:
 # toca). Depois de encerrar, ha' um respiro para o dshow soltar o dispositivo — nada de freio em laco cego.
 # ==================================================================================================
 ORFAOS_ESPERA_S = 15.0                 # prazo do orfao morrer + o dshow soltar o dispositivo, por orfao
+# 074/F12.3 (dono, 29/12/2026) — o INCERTO nao pode ser terminal. O dono, verbatim: *"re-medicao a cada 30 s —
+# gravacao parada e' o dano, nao o custo de medir — e teto de 10 min so' para escalar o alerta nomeado, NUNCA
+# para desistir de subir o gravador"*. Os dois numeros ficam aqui (o de teste pode encurtar por ambiente, mas o
+# PADRAO e' o do dono).
+ORFAOS_REMEDICAO_S = float(os.environ.get("LECSOR_ORFAOS_REMEDICAO_S") or 30.0)
+ORFAOS_ALERTA_S = float(os.environ.get("LECSOR_ORFAOS_ALERTA_S") or 600.0)
 ARQUIVO_DOS_ORFAOS = "orfaos-da-atualizacao.json"
+SELO_DA_SUBIDA = "subida.json"         # quando ESTA versao subiu (074/F12.2): o que e' mais novo e' IRMAO
+FOLGA_DO_SELO_S = 5.0                  # o que nasceu ate' 5 s antes do selo ainda e' desta subida
 
 
 def _linha_de_comando(pid) -> str:
@@ -991,6 +999,55 @@ def _versao_anterior() -> str:
         return (_pasta_do_usuario() / "versao-anterior.txt").read_text(encoding="utf-8").strip()
     except OSError:
         return ""
+
+
+def _versao_instalada() -> str:
+    """A versao do pacote que esta' rodando agora (o `VERSION` da propria instalacao)."""
+    try:
+        return (RAIZ / "VERSION").read_text(encoding="utf-8").strip()
+    except OSError:
+        return ""
+
+
+def _selo_da_subida() -> dict:
+    """O instante em que ESTA versao subiu pela primeira vez (074/F12.2 — o defeito da bancada em 29/12).
+
+    MEDIDO nesta maquina (sonda `f12-diagnostico.py`, 29/12 09:56): sem um marco de "quando esta instalacao
+    comecou a rodar", o app nao tem como separar o **orfao da versao anterior** (vivo desde ontem, segurando o
+    dispositivo — o defeito da F11) do **IRMAO da MESMA versao** (o gravador da OUTRA camera, subido agora).
+    E sem essa separacao o gravador de uma camera **encerrava o encoder da outra** e, pior, depois de encerrar o
+    que provou ainda declarava DUVIDA com pid vazio e **nao subia** ("a duvida falsa travou a gravacao").
+
+    O selo nasce na primeira subida da versao instalada e sobrevive a ela (mora na pasta do usuario, FORA do
+    pacote — a atualizacao nao o leva). Trocou a versao, nasce um selo novo. Devolve `{quando: epoch, versao,
+    iso}`; `quando` = 0.0 quando nao da' para medir (nesse caso NINGUEM e' tratado como orfao — o honesto).
+    """
+    arq = _pasta_do_usuario() / SELO_DA_SUBIDA
+    versao = _versao_instalada()
+    try:
+        d = json.loads(arq.read_text(encoding="utf-8-sig") or "{}")
+        if isinstance(d, dict) and float(d.get("quando") or 0.0) > 0.0 and str(d.get("versao") or "") == versao:
+            return d
+    except (OSError, ValueError):
+        pass
+    agora = time.time()
+    d = {"quando": agora, "iso": dt.datetime.now().astimezone().isoformat(timespec="seconds"),
+         "versao": versao, "pid": os.getpid()}
+    try:
+        arq.parent.mkdir(parents=True, exist_ok=True)
+        arq.write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")
+    except OSError:
+        return {"quando": 0.0, "versao": versao}
+    return d
+
+
+def _do_selo_para_tras(selo: dict, criado_em: float) -> bool:
+    """O processo nasceu ANTES desta instalacao subir? (so' o que nasceu antes pode ser orfao — F12.2)."""
+    quando = float((selo or {}).get("quando") or 0.0)
+    criado = float(criado_em or 0.0)
+    if quando <= 0.0 or criado <= 0.0:
+        return False                          # sem medida: NINGUEM e' orfao (nunca encerra por suposicao)
+    return criado < (quando - FOLGA_DO_SELO_S)
 
 
 def _arvore_encerrada_pelo_instalador() -> dict:
@@ -1051,7 +1108,9 @@ def orfaos_de_ffmpeg() -> dict:
     """
     provados: list = []
     duvidas: list = []
+    irmaos: list = []                 # 074/F12.2: ffmpeg da OUTRA camera DESTA instalacao (nunca e' orfao)
     meu_pid = os.getpid()
+    selo = _selo_da_subida()          # 074/F12.2: nasceu depois do selo = desta subida, nao se toca
     raiz = str(RAIZ).lower()
     try:
         blocos_dir = _normalizar_linha_do_ffmpeg(str(pasta_dos_blocos())).lower()
@@ -1070,9 +1129,9 @@ def orfaos_de_ffmpeg() -> dict:
         usuario = ""
     try:
         import psutil
-        procs = list(psutil.process_iter(["pid", "name", "cmdline", "ppid", "username"]))
+        procs = list(psutil.process_iter(["pid", "name", "cmdline", "ppid", "username", "create_time"]))
     except Exception as e:  # noqa: BLE001
-        return {"orfaos": provados, "duvidas": duvidas, "segura_o_dispositivo": False,
+        return {"orfaos": provados, "duvidas": duvidas, "irmaos": irmaos, "segura_o_dispositivo": False,
                 "motivo": f"nao consegui medir os processos ({type(e).__name__})"}
     for p in procs:
         info = p.info or {}
@@ -1094,18 +1153,31 @@ def orfaos_de_ffmpeg() -> dict:
         segura = bool(sinais["pasta_de_blocos"] or sinais["dispositivo_declarado"])
         if not any(sinais.values()):
             continue                      # nao cita nada desta instalacao: nao e' nosso, nem se declara
+        criado = float(info.get("create_time") or 0.0)
+        if not criado:
+            criado = float(processos.criado_em(pid) or 0.0)
+        item = {"pid": pid, "nome": nome, "ppid": int(info.get("ppid") or 0), "sinais": sinais,
+                "segura_o_dispositivo": segura, "dono": "", "criado_em": criado,
+                "linha_de_comando": cmd[:300]}
+        if not _do_selo_para_tras(selo, criado):
+            # 074/F12.2 (dono, 29/12/2026): nasceu DEPOIS do selo desta instalacao = IRMAO — o encoder da OUTRA
+            # camera DESTA mesma versao (ou o nosso proprio). Nao e' orfao: NAO se encerra e NAO vira duvida.
+            item["motivo"] = "irmao desta instalacao (criado depois do selo da subida): nao e' orfao"
+            irmaos.append(item)
+            continue
         dono = str(info.get("username") or "").lower()
         dono_confere = bool(dono) and bool(usuario) and (dono.split("\\")[-1] == usuario.split("\\")[-1])
-        item = {"pid": pid, "nome": nome, "ppid": int(info.get("ppid") or 0), "sinais": sinais,
-                "segura_o_dispositivo": segura, "dono": dono, "linha_de_comando": cmd[:300]}
+        item["dono"] = dono
         if dono_confere:
             provados.append(item)
         else:
-            item["motivo"] = ("dono nao medido/outro usuario (%s): nao encerro" % (dono or "ilegivel"))
+            item["motivo"] = (("dono nao medido/outro usuario (%s): nao encerro " % (dono or "ilegivel")) +
+                              "(processo VIVO criado antes do selo desta instalacao)")
             duvidas.append(item)
-    segura_alguem = any(x.get("segura_o_dispositivo") for x in (provados + duvidas))
-    return {"orfaos": provados, "duvidas": duvidas, "segura_o_dispositivo": segura_alguem,
-            "motivo": ("" if (provados or duvidas) else "nenhum ffmpeg da versao anterior sobre esta instalacao")}
+    segura_alguem = any(x.get("segura_o_dispositivo") for x in duvidas)   # 074/F12.2: so' VIVO e nao provado
+    return {"orfaos": provados, "duvidas": duvidas, "irmaos": irmaos, "segura_o_dispositivo": segura_alguem,
+            "motivo": ("" if (provados or duvidas or irmaos)
+                       else "nenhum ffmpeg da versao anterior sobre esta instalacao")}
 
 
 def _encerrar_processo(pid: int) -> bool:
@@ -1135,8 +1207,11 @@ def orfaos_de_outra_versao() -> dict:
     """
     orfaos: list = []
     duvidas: list = []
+    irmaos: list = []                 # 074/F12.2: o gravador IRMAO desta instalacao (nunca e' orfao)
+    mortos = 0                        # 074/F12.1: pid registrado sem processo VIVO = registro velho (expira)
     raiz = str(RAIZ).lower()
     meu_pid = os.getpid()
+    selo = _selo_da_subida()
     for arq in _arquivos_de_pid():
         try:
             linhas = [x.strip() for x in arq.read_text(encoding="utf-8", errors="replace").splitlines() if x.strip()]
@@ -1152,6 +1227,7 @@ def orfaos_de_outra_versao() -> dict:
         if pid <= 0 or pid == meu_pid:
             continue
         if not processos.vivo(pid):
+            mortos += 1
             continue
         cmd = _linha_de_comando(pid)
         cmd_min = cmd.lower()
@@ -1160,8 +1236,16 @@ def orfaos_de_outra_versao() -> dict:
                   "pasta_desta_instalacao": (raiz in cmd_min) and ("gravacao_continua.py" in cmd_min)}  # (3)
         item = {"pid": pid, "arquivo": arq.name, "criado_em": criado, "sinais": sinais,
                 "linha_de_comando": cmd[:300]}
+        # 074/F12.2 (dono, 29/12/2026): o processo do IRMAO — a OUTRA camera desta MESMA instalacao, subida
+        # agora — nasceu DEPOIS do selo. Nao e' orfao da versao anterior: nao se encerra e nao vira duvida.
+        criado_real = float(processos.criado_em(pid) or 0.0) or criado
+        if not _do_selo_para_tras(selo, criado_real):
+            item["motivo"] = "irmao desta instalacao (criado depois do selo da subida): nao e' orfao"
+            irmaos.append(item)
+            continue
         (orfaos if all(sinais.values()) else duvidas).append(item)
-    return {"orfaos": orfaos, "duvidas": duvidas, "versao_anterior": _versao_anterior(),
+    return {"orfaos": orfaos, "duvidas": duvidas, "irmaos": irmaos, "mortos": mortos,
+            "versao_anterior": _versao_anterior(),
             "instalador": _arvore_encerrada_pelo_instalador(), "raiz": str(RAIZ)}
 
 
@@ -1215,11 +1299,29 @@ def encerrar_orfaos_de_outra_versao() -> dict:
         _log(f"FFMPEG EM DUVIDA (pid {d['pid']}, pai {d['ppid']}): {d.get('motivo')} — NAO encerrei; "
              f"estado da gravacao vai como INCERTO (nunca 'parado')")
 
-    segura = bool(ff_teimosos) or bool(teimosos) or any(
-        x.get("segura_o_dispositivo") for x in (ff["duvidas"] + ff["orfaos"])) or bool(ff["duvidas"])
+    for d in achado["irmaos"]:
+        _log(f"IRMAO desta instalacao (pid {d['pid']}, {d['arquivo']}): {d.get('motivo')} — nao se toca")
+    for d in ff["irmaos"]:
+        _log(f"IRMAO desta instalacao (ffmpeg pid {d['pid']}, pai {d['ppid']}): {d.get('motivo')} — nao se toca")
+
+    # 074/F12.2 (dono, 29/12/2026): `segura_o_dispositivo` SO' por processo VIVO — e so' quando ele SEGURA este
+    # dispositivo/pasta (duvida medida) ou nao morreu. Processo que ESTA subida acabou de encerrar NAO segura
+    # nada: era esse o defeito da 0.92.0 — depois de encerrar o unico ffmpeg que provou, a subida declarava
+    # duvida (com `presos` vazio, texto "pid ") e NAO subia o gravador com ZERO processo no dispositivo.
+    segura = bool(teimosos) or bool(ff_teimosos) or any(x.get("segura_o_dispositivo") for x in ff["duvidas"])
     presos = ([str(p) for p in (teimosos + ff_teimosos)] +
-              [str(d["pid"]) for d in ff["duvidas"]] +
+              [str(d["pid"]) for d in ff["duvidas"] if d.get("segura_o_dispositivo")] +
               [str(d["pid"]) for d in achado["duvidas"]])
+    vivos_medidos = bool(achado["duvidas"] or ff["duvidas"] or teimosos or ff_teimosos)
+    # 074/F12.1 (dono, 29/12/2026) — RN-22: a duvida nascida de REGISTRO (pidfile/arquivo) e nao de processo vivo
+    # EXPIRA com a medicao de zero processo, e isso fica declarado no log (e o arquivo e' reescrito aqui mesmo).
+    velho = orfaos_encerrados()
+    registro_expirado = bool((velho.get("duvidas") or velho.get("segura_o_dispositivo") or velho.get("presos"))
+                             and not vivos_medidos)
+    if not vivos_medidos and (registro_expirado or achado["mortos"]):
+        _log("duvida de registro expirada: 0 processo medido segurando o dispositivo/pasta desta instalacao"
+             + (f" ({achado['mortos']} pid(s) registrado(s) sem processo vivo)" if achado["mortos"] else ""))
+    presos_txt = ", ".join(presos) if presos else "nenhum processo medido"
     versao = achado["versao_anterior"]
     inst = achado["instalador"] or {}
     partes: list = []
@@ -1232,12 +1334,22 @@ def encerrar_orfaos_de_outra_versao() -> dict:
     if teimosos or ff_teimosos:
         partes.append("NAO morreu/morreram (pid " + ", ".join(str(x) for x in (teimosos + ff_teimosos)) + ")")
     if achado["duvidas"] or ff["duvidas"]:
-        partes.append(f"{len(achado['duvidas']) + len(ff['duvidas'])} em DUVIDA (sem identidade provada: pid "
+        partes.append(f"{len(achado['duvidas']) + len(ff['duvidas'])} em DUVIDA (processo VIVO medido, "
+                      "sem identidade provada: pid "
                       + ", ".join(str(d['pid']) for d in (achado["duvidas"] + ff["duvidas"])) + ")")
+    if achado["irmaos"] or ff["irmaos"]:
+        partes.append(f"{len(achado['irmaos']) + len(ff['irmaos'])} IRMAO(s) desta instalacao (pid "
+                      + ", ".join(str(d['pid']) for d in (achado["irmaos"] + ff["irmaos"])) +
+                      ") — nao sao orfaos e nao se tocam")
+    if registro_expirado:
+        partes.append("duvida de registro da subida anterior EXPIRADA: 0 processo medido "
+                      "(nenhum pid medido segura o dispositivo/pasta desta instalacao)")
     if segura:
-        partes.append("ORFAOS EM DUVIDA segurando o dispositivo (pid " + ", ".join(presos) +
+        partes.append("ORFAO VIVO segurando o dispositivo (pid " + presos_txt +
                       ") — o gravador novo NAO sobe sobre dispositivo que pode estar preso "
-                      "(estado INCERTO, nunca 'parado')")
+                      "(estado INCERTO com re-medicao, nunca 'parado')")
+    elif not vivos_medidos and (encerrados or ff_encerrados):
+        partes.append("nada mais vivo segurando o dispositivo/pasta desta instalacao: o gravador novo PODE subir")
     if inst:
         partes.append("o instalador ja' havia declarado: " + str(inst.get("texto") or inst))
     texto = ("; ".join(partes)) if partes else "nenhum orfao de outra versao encontrado"
@@ -1245,6 +1357,9 @@ def encerrar_orfaos_de_outra_versao() -> dict:
               "encerrados": encerrados, "teimosos": teimosos,
               "ffmpeg_encerrados": ff_encerrados, "ffmpeg_duvidas": ff["duvidas"],
               "duvidas": achado["duvidas"] + ff["duvidas"],
+              "irmaos": achado["irmaos"] + ff["irmaos"],
+              "processo_medido": vivos_medidos, "registro_expirado": registro_expirado,
+              "registros_mortos": achado["mortos"],
               "segura_o_dispositivo": segura, "presos": presos,
               "motivo_nomeado": ("orfaos-em-duvida" if segura else ""),
               "versao_anterior": versao, "instalador": inst, "texto": texto}
@@ -2481,6 +2596,54 @@ def gravar(ficheiro_log=None):
     return subprocess.Popen(comando_do_gravador(), cwd=str(RAIZ), stdout=log, stderr=subprocess.STDOUT)
 
 
+def esperar_o_dispositivo_livre(orf: dict, espera: float | None = None) -> dict:
+    """O INCERTO NAO E' TERMINAL (074/F12.3, dono 29/12/2026): re-mede em ciclo curto e SOBE quando livre.
+
+    O dono, verbatim: *"re-medicao a cada 30 s — gravacao parada e' o dano, nao o custo de medir — e teto de
+    10 min so' para escalar o alerta nomeado, nunca para desistir de subir o gravador"*. Cada ciclo RE-MEDE de
+    verdade (`encerrar_orfaos_de_outra_versao`), declara no log e mantem o estado `incerto` com o pid MEDIDO na
+    tela; passado o teto do alerta, o alerta vira NOMEADO (e a subida CONTINUA tentando). Quando a medicao der
+    0 processo segurando o dispositivo, declara a TRANSICAO e devolve o resumo para o gravador subir.
+
+    Devolve o ultimo resumo medido (`orf` atualizado) — quem chama segue para a subida normal.
+    """
+    ciclo = float(espera if espera is not None else ORFAOS_REMEDICAO_S)
+    t0 = time.time()
+    alerta = False
+    while True:
+        presos = ", ".join(str(p) for p in (orf.get("presos") or [])) or "nenhum processo medido"
+        seg = time.time() - t0
+        anotar_estado_do_gravador(
+            estado="incerto", tentativa=0, espera_s=ciclo, viveu_s=None,
+            motivo=(f"orfaos-em-duvida: processo VIVO medido segurando o dispositivo/pasta desta instalacao "
+                    f"(pid {presos}) — re-medindo a cada {ciclo:.0f}s (gravacao parada e' o dano)"))
+        if seg >= ORFAOS_ALERTA_S and not alerta:
+            alerta = True
+            _log(f"ALERTA NOMEADO: gravacao INCERTA ha' {seg / 60.0:.0f} min com processo vivo medido "
+                 f"(pid {presos}) — a subida CONTINUA tentando, nao desiste")
+        try:
+            if not ligada():
+                _log("gravacao continua DESLIGADA pelo desejo da tela durante a re-medicao: saindo")
+                anotar_estado_do_gravador(estado="parado", tentativa=0, espera_s=0.0,
+                                          motivo="desligado pelo desejo da tela")
+                return {}
+        except Exception:  # noqa: BLE001 — sem o desejo medido, seguir tentando e' o certo
+            pass
+        time.sleep(max(1.0, ciclo))
+        orf = encerrar_orfaos_de_outra_versao()
+        if not (orf.get("segura_o_dispositivo") or orf.get("teimosos") or orf.get("duvidas")):
+            _log(f"re-medicao do incerto ({time.time() - t0:.0f}s): 0 processo segurando o dispositivo/pasta "
+                 "desta instalacao — o gravador novo sobe")
+            anotar_estado_do_gravador(
+                estado="no ar", tentativa=0, espera_s=0.0, viveu_s=None,
+                motivo=(f"transicao declarada: orfaos-em-duvida -> gravacao ao vivo "
+                        f"(medido 0 processo segurando o dispositivo apos {time.time() - t0:.0f}s de re-medicao)"))
+            _log("transicao declarada: INCERTO -> GRAVANDO (o dispositivo ficou livre)")
+            return orf
+        _log(f"re-medicao do incerto ({time.time() - t0:.0f}s): processo VIVO medido "
+             + ", ".join(str(p) for p in (orf.get("presos") or [])) + " — sigo re-medindo")
+
+
 def rodar(uma_vez: bool = False) -> int:
     """Fica vivo: garante o gravador de pe', mantem o anel e publica o resumo. Nada de internet aqui."""
     if not ligada():
@@ -2503,16 +2666,12 @@ def rodar(uma_vez: bool = False) -> int:
             or _orf.get("duvidas")):
         _log("orfaos da versao anterior: %s" % _orf.get("texto"))
     if _orf.get("segura_o_dispositivo") or _orf.get("teimosos") or _orf.get("duvidas"):
-        # 074/F11.2 + ressalva do dono (29/12/2026): um orfao que SEGURA o dispositivo e nao se prova de quem
-        # ele e' NAO pode so' "declarar duvida e seguir" — o gravador novo entraria em freio por erro de I/O
-        # do mesmo jeito. O estado vai como INCERTO (nunca "parado"), com o motivo NOMEADO e os pids na tela e
-        # no log: e' o oposto do freio silencioso que o dono reprovou.
-        presos = ", ".join(str(p) for p in (_orf.get("presos") or []))
-        anotar_estado_do_gravador(estado="incerto", tentativa=0, espera_s=ORFAOS_ESPERA_S, viveu_s=None,
-                                  motivo=(f"orfaos-em-duvida: processo da versao anterior segurando o "
-                                          f"dispositivo/pasta desta instalacao (pid {presos}) — nao subo o "
-                                          f"gravador novo sobre dispositivo que pode estar preso"))
-        return 3      # NAO abre o gravador novo sobre dispositivo que pode estar preso: motivo NOMEADO na tela
+        # 074/F11.2 + ressalva do dono (29/12/2026) e 074/F12.3 (dono, 29/12/2026): orfao VIVO segurando o
+        # dispositivo nao pode so' ser declarado — e o INCERTO **nao e' terminal**: re-medicao em ciclo curto ate'
+        # o dispositivo ficar livre, com a transicao declarada (o teto de 10 min so' escala o alerta nomeado).
+        _orf = esperar_o_dispositivo_livre(_orf)
+        if _orf == {}:  # a gravacao foi DESLIGADA durante a re-medicao: nao subir
+            return 0
     try:
         # (pid, hora de criacao): o laco se identifica — o mesmo par que o supervisor confere depois.
         _arquivo_do_pid().write_text(f"{os.getpid()}\n{processos.criado_em(os.getpid())}", encoding="utf-8")
