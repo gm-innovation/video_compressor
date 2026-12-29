@@ -189,6 +189,11 @@ RECEBEU a entrega desta embarcação; nada de cadastro de outra instalação des
 - **8.G — a página servida em `/terra` ganha o rodapé de leitura por bloco** (de onde cada bloco leu: esta
   instalação × lado terra × diretório), para o dono conferir sozinho o que 8.A mudou.
 
+- **8.H — a chave de isolamento (RN-41).** Grade/radar/fluxos passam a isolar por **embarcação da chave +
+  equipamento (uid)**; `fluxo_id` casa câmera só dentro dela; a linha mostra de qual embarcação/equipamento é
+  (8.10/8.11/8.12). Prova: com duas embarcações e um fluxo sem cadastro na fixture, a tela desta instalação
+  mostra **só** as linhas desta embarcação+equipamento.
+
 **Números do critério de pronto desta fase (proposta; fecham com o dono):** 0 câmera de outra instalação na
 grade · 1 radar por radar físico · 0 frase contraditória entre selo/card/`mudo_s` · 0 recusa sem nome e hora ·
 ≥ 5 min de sinal contínuo no aceite · 0 diferença entre o bloco 1 e o bloco 4 sobre o endereço desta máquina.

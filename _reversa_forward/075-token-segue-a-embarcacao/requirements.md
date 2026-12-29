@@ -121,6 +121,29 @@ local e o cadastro do diretório) como se fossem uma só instalação. A regra d
 mostra UM bordo — o da embarcação da CHAVE — com estado medido onde o dado existe, sem contradição entre
 blocos*.
 
+### 3.4 Defeito medido no adendo de 16:01 — a grade ao vivo mostra DUAS embarcações e a chave de isolamento não é uma só
+
+| # | defeito | medição que o sustenta | estado |
+|---|---|---|---|
+| 8.10 | A grade ao vivo lista fluxos de DUAS embarcações, incluindo `vivo-standby-1901` (da Notebook) "conectando" sem ninguém assistindo | `ground/api.py:7076-7081`: sem o parâmetro `embarcacao=` a consulta é `SELECT * FROM cameras WHERE ativo=1` (**todas** as embarcações) e `:7136-7145` acrescenta todo fluxo do mediamtx SEM cadastro (`fluxo:<nome> (no ar, sem cadastro)`) quando o papel é admin; o front chama `/api/cameras` do lado terra | aberto |
+| 8.11 | O segundo "Radar" é o radar da PRIMEIRA embarcação da tabela | `ground/api.py:6074-6084`: `/api/embarcacoes/radar` **sem** `embarcacao_id` faz `embarcacao_id = embarcacoes[0]["id"]` (a primeira por NOME); `ground/front_do_terra.py:203` chama sem o parâmetro | aberto |
+| 8.12 | A tela não declara de quem é cada linha | nenhum bloco do front escreve a embarcação/equipamento de origem da linha (`ground/front_do_terra.py:470-478` desenha nome/tipo/gravando/transmitindo, sem a origem) | aberto |
+
+**Chave de isolamento — MEDIDA (uma linha por chave que o produto usa hoje):**
+
+| o que | chave de isolamento usada HOJE | arquivo:linha |
+|---|---|---|
+| grade de câmeras | **embarcação só** (`embarcacao_id IN (…)`); **sem parâmetro = todas** | `ground/api.py:7076-7081` |
+| fluxos "no ar, sem cadastro" | **nenhuma** (só quando admin e sem parâmetro) | `ground/api.py:7136-7145` |
+| radar | **embarcação só**; sem parâmetro = **primeira da tabela** | `ground/api.py:6074-6084` |
+| bordo / equipamentos | **embarcação + equipamento (uid)** | `ground/front_do_terra.py:121-127` |
+| "Gravando (bordo)" | **fluxo_id** (câmera) no banco LIDO | `ground/api.py:7094-7097` |
+| recusa de entrega | **embarcação** (`apresentada` × `da_licenca`) na tabela LOCAL | `ground/api.py:707-709,737-752` |
+
+**Regra de negócio nova (RN-41, proposta — fecha com o dono):** a tela do terra isola por **embarcação da
+chave + equipamento (uid do bordo)**, e o `fluxo_id` só casa câmera DENTRO dessa embarcação; linha sem
+embarcação/equipamento de origem declarada **não é desenhada** — ou é desenhada com a origem escrita nela.
+
 ## 4. Fora de escopo (declarado)
 
 - Trocar o token desta instalação pelo de **outra** embarcação — a licença manda; nunca se adota token alheio.

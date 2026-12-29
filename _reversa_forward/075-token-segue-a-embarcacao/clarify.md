@@ -69,6 +69,19 @@ Medido: esta máquina é `servidor-2`/`DESKTOP-83326N1-…` mas a tela mostra "E
 máquina e, se a chave traz um `terra_id` de outra instalação, isso (a) é ignorado na tela, (b) é declarado como
 divergência, ou (c) o `terra_id` da chave passa a ser conferido contra esta máquina no aceite da licença?
 
+### [DÚVIDA] 11 — A chave de isolamento da grade: embarcação só, ou embarcação + equipamento
+
+Medido: hoje convivem QUATRO chaves na mesma tela (tabela em `requirements.md §3.4`) — a grade isola por
+**embarcação só** e cai em "todas" quando o parâmetro falta (`api.py:7076-7081`), o radar cai na **primeira
+embarcação da tabela** (`api.py:6074-6084`), o card do bordo isola por **embarcação + uid**
+(`front_do_terra.py:121-127`) e a gravação casa por **fluxo_id** (`api.py:7094-7097`).
+
+- **(a) proposta:** a tela isola por **embarcação da chave + equipamento (uid)** — uma embarcação pode ter mais
+  de um bordo (RN-28), e é o uid que separa a instalação anterior da atual na MESMA máquina; linha sem origem
+  não é desenhada (ou é desenhada com a origem escrita nela).
+- **(b)** isolar só por **embarcação** e mostrar todos os equipamentos dela (sem separar a instalação antiga).
+- **(c)** outro arranjo que você definir.
+
 ## Fechadas nesta retomada (registro)
 
 - **Rotações e régua (Dúvidas 1 e 2): fechadas na execução** — a rotação saiu como **operação do admin do

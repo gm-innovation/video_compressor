@@ -30,7 +30,23 @@ Regra nova: a tela desenha o bordo da embarcação da CHAVE e cada bloco lê ond
 <tr><td>8.7</td><td>"Este terra: vps-principal" e endereço anunciado trocado</td><td><code>front_do_terra.py:429-432</code>; medido <code>terra_id=vps-principal</code>, <code>endereco=187.127.60.250:8085</code></td></tr>
 <tr><td>8.8</td><td>o bordo entrega no central; o terra local fica sem sinal</td><td><code>agente_de_ordens.py:117,1247-1270,1285,1331</code>; Muse 15:56:44 <code>lado_terra=187.127.60.250:8085</code></td></tr>
 <tr><td>8.9</td><td>recusas crescendo 2→10</td><td><code>api.py:712-734</code> — uma linha por entrega recusada, por rodada</td></tr>
+<tr><td>8.10</td><td>grade ao vivo com DUAS embarcações e <code>vivo-standby-1901</code> "conectando" sem ninguém assistindo</td><td><code>api.py:7076-7081</code> (sem parâmetro = <b>todas</b> as câmeras) + <code>:7136-7145</code> (fluxo no ar sem cadastro)</td></tr>
+<tr><td>8.11</td><td>o segundo "Radar" é o radar da <b>primeira</b> embarcação da tabela</td><td><code>api.py:6074-6084</code>: sem <code>embarcacao_id</code> ⇒ <code>embarcacoes[0]</code>; <code>front_do_terra.py:203</code> chama sem o parâmetro</td></tr>
+<tr><td>8.12</td><td>nenhuma linha declara de quem é (embarcação/equipamento)</td><td><code>front_do_terra.py:470-478</code></td></tr>
 </tbody></table>
+
+<h2>A chave de isolamento que o produto usa HOJE (medida, uma por linha)</h2>
+<table><thead><tr><th>o que</th><th>chave</th><th>arquivo:linha</th></tr></thead><tbody>
+<tr><td>grade de câmeras</td><td>embarcação <b>só</b> — e <b>sem parâmetro = todas</b></td><td><code>api.py:7076-7081</code></td></tr>
+<tr><td>fluxos "no ar, sem cadastro"</td><td><b>nenhuma</b> (só admin/sem parâmetro)</td><td><code>api.py:7136-7145</code></td></tr>
+<tr><td>radar</td><td>embarcação só; sem parâmetro = <b>primeira da tabela</b></td><td><code>api.py:6074-6084</code></td></tr>
+<tr><td>bordo / equipamentos</td><td>embarcação <b>+ equipamento (uid)</b></td><td><code>front_do_terra.py:121-127</code></td></tr>
+<tr><td>"Gravando (bordo)"</td><td><code>fluxo_id</code> (câmera) no banco LIDO</td><td><code>api.py:7094-7097</code></td></tr>
+<tr><td>recusa de entrega</td><td>embarcação (<code>apresentada</code> × <code>da_licenca</code>), tabela LOCAL</td><td><code>api.py:707-709,737-752</code></td></tr>
+</tbody></table>
+<div class="cx"><b>RN-41 (proposta):</b> a tela isola por <b>embarcação da chave + equipamento (uid do bordo)</b>, e o
+<code>fluxo_id</code> só casa câmera DENTRO dessa embarcação; linha sem origem declarada não é desenhada — ou é
+desenhada com a origem escrita nela.</div>
 
 <h2>Fases (prioridade dentro de cada uma)</h2>
 <table><thead><tr><th>ID</th><th>prioridade</th><th>tarefa</th><th>alvo</th></tr></thead><tbody>
@@ -41,10 +57,13 @@ Regra nova: a tela desenha o bordo da embarcação da CHAVE e cada bloco lê ond
 <tr><td>T030</td><td class="p0">P0</td><td>regra da entrega (DÚVIDA 7) no agente + cura; sinal contínuo medido</td><td><code>ground/agente_de_ordens.py</code></td></tr>
 <tr><td>T031</td><td class="p1">P1</td><td>recusas nomeadas com desfecho; identidade = a desta máquina</td><td><code>front_do_terra.py:284-294,429-432,512</code></td></tr>
 <tr><td>T032</td><td class="p2">P2</td><td>rodapé de leitura por bloco na página <code>/terra</code></td><td><code>front_do_terra.py:399</code></td></tr>
+<tr><td>T033</td><td class="p1">P1</td><td>grade/radar/fluxos isolados pela chave embarcação+equipamento (RN-41)</td><td><code>api.py:7076-7081,7136-7145,6074-6084</code></td></tr>
+<tr><td>T034</td><td class="p1">P1</td><td>cada linha declara a embarcação/equipamento de origem</td><td><code>front_do_terra.py:470-478</code></td></tr>
+<tr><td>T035</td><td class="p0">P0</td><td>prova da chave: 2 embarcações + 1 fluxo sem cadastro ⇒ só esta embarcação+equipamento</td><td><code>tests/test-091-*.py</code></td></tr>
 </tbody></table>
 
 <h2>Números do aceite (proposta — fecham com o dono)</h2>
-<div class="num">0 câmera de outra instalação na grade &nbsp;·&nbsp; 1 radar por radar físico &nbsp;·&nbsp; 0 frase contraditória (selo × card × <code>mudo_s</code>) &nbsp;·&nbsp; 0 recusa sem nome e hora &nbsp;·&nbsp; <b>≥ 5 min de sinal contínuo</b> no aceite (medido, não foto) &nbsp;·&nbsp; 0 divergência de endereço entre os blocos 1 e 4</div>
+<div class="num">0 câmera de outra <b>embarcação/equipamento</b> na grade &nbsp;·&nbsp; 0 fluxo sem cadastro de outra máquina sem origem declarada &nbsp;·&nbsp; 0 câmera de outra instalação na grade &nbsp;·&nbsp; 1 radar por radar físico &nbsp;·&nbsp; 0 frase contraditória (selo × card × <code>mudo_s</code>) &nbsp;·&nbsp; 0 recusa sem nome e hora &nbsp;·&nbsp; <b>≥ 5 min de sinal contínuo</b> no aceite (medido, não foto) &nbsp;·&nbsp; 0 divergência de endereço entre os blocos 1 e 4</div>
 
 <h2>O que só você fecha antes do código</h2>
 <div class="cx"><ul>
@@ -52,6 +71,7 @@ Regra nova: a tela desenha o bordo da embarcação da CHAVE e cada bloco lê ond
 <li><b>DÚVIDA 8</b> — se o cadastro do diretório apontar a MESMA embarcação para outro terra: declarar ou ignorar?</li>
 <li><b>DÚVIDA 9</b> — quando uma recusa é "resolvida": entrega seguinte aceita · idade · ação do operador?</li>
 <li><b>DÚVIDA 10</b> — o nome do terra na tela e o <code>terra_id</code> que vem dentro da chave.</li>
+<li><b>DÚVIDA 11</b> — a chave de isolamento da grade: <b>(a)</b> embarcação da chave <b>+ equipamento (uid)</b> (proposta) · <b>(b)</b> só embarcação · <b>(c)</b> outro arranjo seu.</li>
 </ul></div>
 <p class="sub" style="margin-top:16px">Nada de código de produção antes da sua palavra. Deploy do central só com aprovado. Valor de token nunca em chat, log ou memória.</p>
 </body></html>

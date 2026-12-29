@@ -81,6 +81,10 @@ aceite (T025) depende da tela do dono.*
 | T031 | **P1** — faixa de recusas nomeada (quem/quando) e com desfecho; identidade da tela = a desta máquina (8.E/8.F) | `ground/front_do_terra.py:284-294,429-432,512`, `ground/api.py:737-752` | T027 | [ ] |
 | T032 | **P2** — rodapé de leitura por bloco na página `/terra` (8.G) | `ground/front_do_terra.py:399` | T027 | [ ] |
 
+| T033 [//] | **P1** — grade/radar/fluxos isolados pela chave embarcação+equipamento (RN-41); fluxo sem cadastro só com a origem escrita (8.10/8.11) | `ground/api.py:7076-7081,7136-7145,6074-6084` | T027 | [ ] |
+| T034 [//] | **P1** — cada linha da grade declara a embarcação/equipamento de onde veio (8.12) | `ground/front_do_terra.py:470-478` | T033 | [ ] |
+| T035 | **P0** — prova da chave: fixture com 2 embarcações + 1 fluxo sem cadastro ⇒ a tela desta instalação mostra só esta embarcação+equipamento | `tests/test-091-*.py` | T026 | [ ] |
+
 **Números desta fase (fecham com o dono):** 0 câmera alheia na grade · 1 radar por radar físico · 0 frase
 contraditória · 0 recusa sem nome/hora · ≥ 5 min de sinal contínuo no aceite · 0 divergência de endereço entre
 os blocos 1 e 4.
