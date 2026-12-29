@@ -201,3 +201,36 @@ da própria embarcação e cair para o diretório**: exige mudar a cadeia de an�
 (`api.py:10472` anuncia com o `terra_id` da chave; `licenca.resolver_terra` compara o `terra_id` do payload da
 chave com o do diretório), com prova própria contra o diretório + bordo + terra. E o nível **equipamento
 (uid)** do RN-41 (dois bordos da MESMA embarcação) — hoje o isolamento implementado é por embarcação.
+
+### 3.7 Adendo ao aceite da 0.98.0 (29/12/2026 16:46/16:47, tela do admin) — defeitos 9.1–9.4
+
+Fotos do dono (admin 0.98.0): embarcação **Notebook — Bancada testes 2** com selo "sem retorno do bordo",
+`vivo-standby-1901` **marcada para gravar** (só ela, "1 de 1 marcadas", "HD: sem medição"), varredura
+**pedido: 2026-12-22T17:13:07+00:00 — aguardando o bordo**, "publicada LIGADA / bordo: aguardando",
+"escolha publicada — aguardando o bordo", "o PC de captura ainda não mediu os discos desta máquina (sem
+retrato de saúde)". Ordem do dono: *"câmera de bordo que não reporta mais não pode seguir marcada nem
+aguardando sem declaração de idade e origem, e limpeza de cadastro de teste precisa de caminho nomeado com
+backup, como a limpeza de 28/12."*
+
+| # | defeito | medição (arquivo:linha) | estado |
+|---|---|---|---|
+| 9.1 | a câmera que não reporta mais segue MARCADA para gravar, e a marcação não diz quem marcou nem quando | `admin/admin.js:4512-4515` (`marcadasAgora` = `escolhidas.length ? escolhidas.includes(c.id) : c.tipo==='radar'` e o selo "N de M marcadas"); `:2758-2771` (`marcadas` nasce com TODAS as câmeras quando nada foi publicado) | aberto |
+| 9.2 | varredura pedida em **22/12** segue "aguardando o bordo" sem IDADE (4 dias) e sem ORIGEM | `admin/admin.js:4391-4395` (nota imprime o ISO cru `pedidoVarrer.valor` + ' — aguardando o bordo'); o pedido é da EMBARCAÇÃO (`ground/api.py:2756-2758`) | aberto |
+| 9.3 | "bordo: aguardando" / "escolha publicada — aguardando o bordo" / selo "sem retorno do bordo" sem idade | `admin/admin.js:4435`, `:4628-4629`, `:3086` (`tomDaCamera` devolve 'sem retorno do bordo') | aberto |
+| 9.4 | a limpeza do cadastro de teste não tem caminho NOMEADO na tela (com backup), como a de 28/12 | roteiros que já existem: `tools/limpar-cameras-teste.py` (backup CONSISTENTE por `sqlite3.backup` → `pipeline.db.antes-limpeza`; aplica com `--aplicar`) e `tools/limpar-dados-de-teste.py` (seco por padrão; `--confirmar` + linha na auditoria `dados_de_teste_apagados`). Precedente registrado: `_reversa_forward/074-.../evidencia/28-12-medicoes-do-dono-vivo-suite-e-chave.md §1` | aberto |
+
+**RN-46..RN-49 (propostas — aguardam o dono):**
+
+- **RN-46** — nenhuma câmera fica "marcada para gravar" por DERIVAÇÃO: a marcação veio PUBLICADA (com a hora
+  e a origem) ou é declarada como o padrão da instalação. Câmera sem retrato do bordo não pode seguir marcada
+  sem a idade do último retrato e a origem da marcação.
+- **RN-47** — toda pendência ("aguardando o bordo", na varredura e nos chips) declara **idade** (há N dias/horas)
+  e **origem** (quem publicou, de qual instalação) — nunca só o carimbo cru.
+- **RN-48** — o cadastro de teste tem caminho NOMEADO, com backup consistente ANTES e linha na auditoria —
+  como a limpeza de 28/12 —, e a tela declara esse caminho.
+- **RN-49** — a limpeza nunca é automática nem por tempo: só por decisão declarada, com backup nomeado e
+  auditoria.
+
+**Números do aceite desta fase:** 0 câmera marcada sem idade e origem da marcação; 0 pendência
+("aguardando o bordo") sem idade e origem; 1 caminho nomeado de limpeza com backup consistente e linha de
+auditoria; foto do admin.

@@ -90,3 +90,21 @@ Mantenho **15 s** (a central responde em **0,07 s**; os 15 s só são gastos qua
 dono quer um teto menor (**8 s**) para o erro aparecer mais rápido na tela?
 
 **Pergunta:** 15 s ou 8 s?
+
+
+## DÚVIDAS ABERTAS — Fase 9 (adendo do aceite da 0.98.0, 29/12/2026 16:46)
+
+**DÚVIDA 12** — a câmera que não reporta mais (0 no ar) segue marcada ou a marcação CAI? Pela ordem ("não pode
+seguir marcada nem aguardando sem declaração de idade e origem") leio **duas** coisas: (a) a marcação fica,
+mas DECLARA a idade do último retrato e a origem; (b) a marcação cai sozinha por idade. Qual?
+
+**DÚVIDA 13** — a IDADE e a ORIGEM de uma marcação pendente: a idade é desde o carimbo do pedido publicado
+(a `versao` do `config`), medida pelo relógio do terra? A origem é a INSTALAÇÃO que publicou (o nome desta
+máquina) ou o usuário do admin que clicou?
+
+**DÚVIDA 14** — a varredura pedida em 22/12 (4 dias): o pedido **expira/cancela** com a idade declarada, ou só
+é DECLARADO como pendente de 4 dias e segue esperando o bordo?
+
+**DÚVIDA 15** — a limpeza do cadastro de teste: vira **botão na tela do admin** (com o backup consistente antes
+e a linha de auditoria) ou o caminho nomeado fica no CLI (`tools/limpar-cameras-teste.py`) com a tela declarando
+o caminho e como rodar?

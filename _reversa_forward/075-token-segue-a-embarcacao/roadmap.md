@@ -241,3 +241,43 @@ grade · 1 radar por radar físico · 0 frase contraditória entre selo/card/`mu
    no bordo).
 
 O dono pode **inverter** a ordem no checkpoint.
+
+
+## Fase 9 — a pendência declara IDADE e ORIGEM, e a limpeza do teste tem caminho nomeado (adendo do aceite da 0.98.0, 29/12/2026 16:46) — PLANO, aguarda `aprovado`
+
+Adendo do dono (verbatim): *"câmera de bordo que não reporta mais não pode seguir marcada nem aguardando sem
+declaração de idade e origem, e limpeza de cadastro de teste precisa de caminho nomeado com backup, como a
+limpeza de 28/12."*
+
+### 9.A (P0) — a marcação de gravação declara a idade e a origem (nunca por derivação)
+- Onde: `admin/admin.js:4512-4515` (`marcadasAgora`/selo "N de M marcadas") e `:2758-2771` (o `marcadas` nasce
+  com todas as câmeras quando nada foi publicado).
+- O que muda: a linha "quais câmeras gravam" passa a dizer, por câmera, **se a marcação veio publicada** (com
+  a hora e a origem), **se é o padrão da instalação**, e **a idade do último retrato** daquela câmera; câmera
+  sem retrato não fica marcada sem essa declaração.
+- Prova (vermelha→verde): fixture com câmera que não reporta + publicação antiga; o vermelho é a linha
+  "marcada" sem idade/origem.
+
+### 9.B (P0) — a pendência declara a idade e a origem ("aguardando o bordo")
+- Onde: `admin/admin.js:4391-4395` (nota da varredura, hoje com o ISO cru e 4 dias de espera), `:4435` (chip
+  "bordo: aguardando"), `:4628-4629` (nota do HD).
+- O que muda: "aguardando o bordo **há N dias/horas**" + **quem publicou** (a instalação desta máquina),
+  medido pelo relógio do terra; a varredura de 22/12 deixa de aparecer como se fosse de agora.
+- Prova: fixture com pedido de 4 dias; o vermelho é a pendência sem idade/origem.
+
+### 9.C (P1) — o selo "sem retorno do bordo" diz a idade do último retrato
+- Onde: `admin/admin.js:3086` (`tomDaCamera`), `:4156`, `:4280`, `:4892`.
+- O que muda: o selo nomeia a idade do último retrato (ou "nunca reportou"), em vez de só "sem retorno".
+
+### 9.D (P1) — o caminho nomeado da limpeza do cadastro de teste
+- Onde: `tools/limpar-cameras-teste.py` (backup CONSISTENTE por `sqlite3.backup`; aplica com `--aplicar`) e
+  `tools/limpar-dados-de-teste.py` (seco por padrão; `--confirmar` + linha de auditoria) — o precedente de
+  28/12 (`_reversa_forward/074-.../evidencia/28-12-medicoes-do-dono-vivo-suite-e-chave.md §1`).
+- O que muda: o caminho vira NOMEADO — a tela declara como limpar (o roteiro, o backup antes, a linha de
+  auditoria depois) e/ou um botão que roda o mesmo roteiro; nada automático, nada por tempo (RN-49).
+- Prova: o roteiro em seco mostra o que sai e não toca nada; com `--confirmar` gera o backup nomeado e a
+  linha de auditoria.
+
+### Critério de aceite da Fase 9
+0 câmera marcada sem idade e origem da marcação; 0 pendência sem idade e origem; 1 caminho nomeado de limpeza
+com backup consistente e linha de auditoria; provas vermelho→verde das três telas; foto do admin.
