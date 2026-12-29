@@ -281,3 +281,13 @@ limpeza de 28/12."*
 ### Critério de aceite da Fase 9
 0 câmera marcada sem idade e origem da marcação; 0 pendência sem idade e origem; 1 caminho nomeado de limpeza
 com backup consistente e linha de auditoria; provas vermelho→verde das três telas; foto do admin.
+
+**Publicação da fase 9 (29/12/2026):** bump **0.99.0** (`d390b90`), **central da VPS na 0.99.0**
+(`/opt/pipeline/antes-0.99.0-20261229-200017`; `/api/saude` 200; `/bordo` `/licenca` 200; `POST
+/api/licenca/ativar` **422**; símbolos novos no disco: `TETO_PENDENCIA_S`/`limpeza_de_teste`/
+`_idade_em_segundos` (9), `idadeHumana`/`deQuemEQuando`/"limpar cadastro de teste" (12), `api/limpeza-de-teste`
+(1)). Pacote: `0.99.0.tar.gz` 67.800.038 B, sha256 `8a6709f9…`. **Release `v0.99.0` publicada** (id
+`502957617`, 4/4 assets, `latest`, digest GitHub = sha256 local): `LECSOR-0.99.0-x64.exe` 172.150.767 B
+(`87d90b41…`), `LECSOR-Terra-0.99.0-x64.exe` 172.150.443 B (`66a781cb…`),
+`lecsor-terra-0.99.0-linux-amd64.tar.gz` 182.430.399 B (`a63a6f3f…`), `lecsor-terra-0.99.0-windows.zip`
+138.745.890 B (`e9cf9b26…`). Scripts: `scratch/deploy-075-f9/`.
