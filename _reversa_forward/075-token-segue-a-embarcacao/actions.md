@@ -1,6 +1,10 @@
 # 075 — actions (to-do) · D15: o token segue a EMBARCAÇÃO
 
-**Rodada:** 075 · **fase do Reversa:** `coding` · **status:** aprovada em 29/12 — **F1–F6 no código** (a régua que segue a embarcação, a retomada pela chave nos três caminhos, o portão do build, as telas nomeando o descasamento e a rotação do token com o REGISTRO como fonte do lado terra); prova `test-089` **19 falhas→0 na corrigida (22 OK)** e a suíte da área medida; **aceite ainda não feito** (só na tela do Servidor 2, agora em `10.10.100.25`) · **uma frente de cada vez** · commit sozinho, push sozinho, release só validada.
+**Rodada:** 075 · **fase do Reversa:** `coding` · **status:** aprovada em 29/12 — **F1–F6 no código, commitadas e
+empurradas** (`3295bee`; `9551e62` sobe a 0.96.0), **build e release `v0.96.0`** (id `502702455`, 4/4 assets) com o
+portão do ambiente medido no build; prova `test-089` **19 falhas na base → 22 OK na corrigida** e a suíte da área
+`test-080..090` OK; **aceite ainda não feito** (só na tela do Servidor 2, agora em `10.10.100.25`, hoje v0.87.3 —
+exige instalar por cima a `v0.96.0`) · **uma frente de cada vez** · commit sozinho, push sozinho, release só validada.
 
 **Notas de execução:** a codificação sai pelos artefatos já fechados (`requirements`/`clarify`/`plan`/`to-do`).
 **Nenhum valor de token** em comando, log, mensagem de commit ou artefato. A prova vermelha vem **antes** do fix.

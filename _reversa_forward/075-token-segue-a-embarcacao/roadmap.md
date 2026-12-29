@@ -114,10 +114,15 @@ admin do diretório** (`Dúvida 1`, fechada no checkpoint).
 - [x] Caminho **401 → retoma o token → entrega** provado ponta a ponta.
 - [x] Pacote do PC de captura **sem** token e **sem** embarcação; **portão do build** barrando o contrário.
 - [x] Telas **nomeando** o descasamento (bordo: selo + ficha; terra: entrega recusada registrada e nomeada).
-- [x] **Rotação** do token da bancada executada e medida (antigo ⇒ 401; novo ⇒ 200; e a conferência no boot de cada ponta, D15/RN-40).
-- [ ] Regressão da área `test-080..090` sem vermelho novo.
+- [x] **Rotação** do token da bancada executada e medida (antigo ⇒ 401; novo ⇒ 200; o REGISTRO é a fonte do lado
+      terra, D15/RN-40).
+- [x] Regressão da área `test-080..090` **sem vermelho novo** (suíte OK, rc=0, 253,5 s).
+- [x] **Commit e push** (`3295bee` F1–F6 + `9551e62` release 0.96.0), commit sozinho e push sozinho.
+- [x] **Build e release** `v0.96.0` **id `502702455`**, 4/4 assets `uploaded` com `digest_igual_local=True`
+      (bordo, terra Windows, zip do terra Windows, tar.gz do terra Linux) e portão do ambiente medido no build
+      (credencial ⇒ rc=1; filtrado ⇒ rc=0).
 - [ ] **Aceite na tela do Servidor 2** com as duas câmeras gravando — hoje **de pé em `10.10.100.25`** (v0.87.3,
-      front `nunca_visto`), exigindo **instalar por cima** a versão com a D15; enquanto isso não acontece, a rodada
+      front `nunca_visto`), exigindo **instalar por cima** a `v0.96.0`; enquanto isso não acontece, a rodada
       fica **PARADA no gate**, sem declarar fechado.
 - [x] **0** valor de token em chat, log, memória ou artefato do Reversa.
 

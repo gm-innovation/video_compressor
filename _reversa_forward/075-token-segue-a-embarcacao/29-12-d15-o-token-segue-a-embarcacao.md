@@ -84,6 +84,8 @@ máquina de prova:
 - **Build 0.96.0:** o portão do ambiente agiu **no build de verdade** — `RECUSADO` no `desktop/ambiente.json`
   que levava `LECSOR_TOKEN_INGESTAO`/`LECSOR_EMBARCACAO` (**rc=1**) e `ambiente.json sem credencial de bordo —
   pode empacotar` no filtrado (**rc=0**); o build seguiu com o pacote **sem credencial de bordo**.
+- **Release `v0.96.0` publicada** (id `502702455`, 4/4 assets `uploaded`, `digest_igual_local=True`; `latest` no
+  GitHub) com os quatro pacotes e a nota da D15 — **commit no `main` primeiro** (`9551e62`), release **depois**.
 - **Aceite na tela do Servidor 2** — a medição de hoje (29/12) mostra o serviço **de pé em `10.10.100.25`**
   (`/api/saude` ⇒ versão `0.87.3`, `de_pe: true`, anúncio fresco, embarcação `Bancada testes 2`), com o
   front em **BORDO NUNCA VISTO**; o endereço antigo (`10.10.100.63`) segue em **`http 000`**. O aceite
