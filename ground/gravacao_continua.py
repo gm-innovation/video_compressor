@@ -2338,10 +2338,124 @@ def _erro_nomeado_no_log(limite_bytes: int = 65536) -> str:
     return linha
 
 
+def _mediana(valores: list) -> float:
+    """A mediana de uma lista (0.0 quando nao ha' valor) — a referencia do "bloco regular" (074/F13.1)."""
+    v = sorted(float(x) for x in valores if x)
+    if not v:
+        return 0.0
+    meio = len(v) // 2
+    return v[meio] if len(v) % 2 else (v[meio - 1] + v[meio]) / 2.0
+
+
+def blocos_regulares_desde(quando: float, nome: str = "", fracao: float = 0.5,
+                           referencia: int = 5) -> list:
+    """Os blocos NOVOS desta camera desde `quando` — e quais sao REGULARES (074/F13.1, dono 29/12/2026).
+
+    O dono, verbatim: *"O estado de freio limpa quando o gravador mede bloco novo regular da câmera"*. Esta e' a
+    MEDIDA que faltava: sem ela o freio ficava colado como estado ATUAL com a camera gravando (o residuo medido no
+    aceite da 0.93.0 — card "EM FREIO ... erro de I/O" com blocos regulares saindo).
+
+    REGULAR = o bloco fechou de verdade: nome do relogio (`NOME_BLOCO`), nascido DEPOIS do freio e com tamanho
+    >= `fracao` da mediana dos ultimos `referencia` blocos da camera (medido no aceite: radar ~9,0 MB/min,
+    Cam1 ~6,0 MB/min). Bloco quebrado/minguado NAO limpa o freio (074/F13, RN-30).
+    """
+    if not quando:
+        return []
+    d = pasta_dos_blocos(nome)
+    info: list = []
+    try:
+        for p in d.glob("bloco-*"):
+            try:
+                if p.is_file() and NOME_BLOCO.match(p.name):
+                    st = p.stat()
+                    info.append((st.st_mtime, p.name, st.st_size))
+            except OSError:
+                continue
+    except OSError:
+        return []
+    if not info:
+        return []
+    info.sort()
+    piso = _mediana([i[2] for i in info[-max(1, int(referencia)):]]) * float(fracao)
+    saida = []
+    for (mtime, nome_arq, tamanho) in info:
+        if mtime > float(quando):
+            saida.append({"nome": nome_arq, "bytes": int(tamanho), "quando": mtime,
+                          "regular": bool(tamanho >= piso) if piso > 0 else bool(tamanho > 0)})
+    return saida
+
+
+def tem_bloco_regular_desde(quando: float, nome: str = "") -> bool:
+    """A camera GRAVOU de verdade depois do freio? (um bloco novo regular ja' basta — 074/F13.1)."""
+    return any(b.get("regular") for b in blocos_regulares_desde(quando, nome))
+
+
+def _quando_do_freio(est: dict) -> float:
+    """O instante (epoch) em que o freio foi anotado — `quando_s` quando existe, senao o `quando` ISO."""
+    try:
+        if float(est.get("quando_s") or 0.0) > 0.0:
+            return float(est["quando_s"])
+    except (TypeError, ValueError):
+        pass
+    try:
+        return dt.datetime.strptime(str(est.get("quando") or ""), "%Y-%m-%dT%H:%M:%S").timestamp()
+    except Exception:  # noqa: BLE001 — sem hora medida nao ha' como comparar: o freio nao limpa por suposicao
+        return 0.0
+
+
+def _escrever_estado_do_gravador(cam: str, dados: dict) -> None:
+    """Escreve o estado DESTA camera (e mantem a memoria do processo quando e' a camera dele).
+
+    074/F13.2: o estado e' POR CAMERA (RN-29) — quem le' o estado da Cam1 jamais pode escrever no arquivo do
+    radar. `anotar_estado_do_gravador` (o processo do gravador) continua sendo o caminho normal dele.
+    """
+    if str(cam or "") in ("", camera()):
+        _ESTADO_DO_GRAVADOR.update(dados)
+    try:
+        caminho_do_estado_do_gravador(cam).write_text(json.dumps(dados, ensure_ascii=False), encoding="utf-8")
+    except OSError:
+        pass
+
+
+def limpar_freio_por_bloco(nome: str = "") -> dict:
+    """O freio e' HISTORICO, nao estado (074/F13.2, dono 29/12/2026): medido bloco novo REGULAR, limpa.
+
+    Devolve `{"limpou": bool, "estado": ...}`. A ultima falha NAO se perde: vira `ultima_falha` (hora, motivo,
+    tentativa, espera) e o texto passa a declarar "no ar" com ela como HISTORICO.
+    """
+    cam = nome or camera()
+    est = dict(_ESTADO_DO_GRAVADOR)
+    caminho = caminho_do_estado_do_gravador(cam)
+    try:
+        if caminho.exists():
+            est.update(json.loads(caminho.read_text(encoding="utf-8") or "{}"))
+    except (OSError, ValueError):
+        pass
+    if est.get("estado") != "freio":
+        return {"limpou": False, "estado": est.get("estado") or ""}
+    quando = _quando_do_freio(est)
+    if not tem_bloco_regular_desde(quando, cam):
+        return {"limpou": False, "estado": "freio", "quando": quando}
+    ultima = {"quando": est.get("quando"), "quando_s": quando or est.get("quando_s"),
+              "motivo": est.get("motivo") or "sem motivo medido",
+              "tentativa": est.get("tentativa"), "espera_s": est.get("espera_s"),
+              "viveu_s": est.get("viveu_s")}
+    novo_est = dict(est)
+    novo_est.update({"estado": "no ar", "tentativa": 0, "espera_s": 0.0, "viveu_s": None, "motivo": "",
+                     "ultima_falha": ultima, "camera": cam,
+                     "quando": time.strftime("%Y-%m-%dT%H:%M:%S"), "quando_s": time.time()})
+    novo_est.pop("texto", None)
+    _escrever_estado_do_gravador(cam, novo_est)
+    _log(f"FREIO LIMPO por MEDIDA ({cam}): bloco novo regular no acervo depois do freio de "
+         f"{ultima.get('quando')} ({ultima.get('motivo')}) — estado volta a 'no ar' e a falha fica como historico")
+    return {"limpou": True, "estado": "no ar", "ultima_falha": ultima}
+
+
 def anotar_estado_do_gravador(**campos) -> dict:
     """Grava o estado do gravador (memoria + arquivo) — e' o que a tela do bordo e o admin leem."""
     _ESTADO_DO_GRAVADOR.update(campos)
     _ESTADO_DO_GRAVADOR["quando"] = time.strftime("%Y-%m-%dT%H:%M:%S")
+    _ESTADO_DO_GRAVADOR["quando_s"] = time.time()   # 074/F13.1: o epoch para comparar com o bloco novo
     _ESTADO_DO_GRAVADOR["camera"] = _ESTADO_DO_GRAVADOR.get("camera") or camera()
     try:
         caminho_do_estado_do_gravador(camera()).write_text(
@@ -2367,6 +2481,19 @@ def estado_do_gravador(nome: str = "") -> dict:
     except (OSError, ValueError):
         pass
     est["freio"] = (est.get("estado") == "freio")
+    if est["freio"]:
+        # 074/F13.2 (dono, 29/12/2026): "O estado de freio limpa quando o gravador mede bloco novo regular da
+        # câmera, e o texto passa a declarar 'no ar' com a hora da última falha como histórico, não como estado
+        # atual." A limpeza e' por MEDIDA — nunca por suposicao.
+        if limpar_freio_por_bloco(nome).get("limpou"):
+            est = dict(_ESTADO_DO_GRAVADOR)
+            try:
+                caminho2 = caminho_do_estado_do_gravador(nome)
+                if caminho2.exists():
+                    est.update(json.loads(caminho2.read_text(encoding="utf-8") or "{}"))
+            except (OSError, ValueError):
+                pass
+            est["freio"] = (est.get("estado") == "freio")
     est["incerto"] = (est.get("estado") == "incerto")
     if est["incerto"]:
         est["texto"] = ("gravacao INCERTA — %s (nao e' 'parado': nao medi quem esta' com o dispositivo)"
@@ -2376,6 +2503,11 @@ def estado_do_gravador(nome: str = "") -> dict:
                         % (est.get("tentativa"), est.get("espera_s"), est.get("motivo") or "sem motivo medido"))
     else:
         est["texto"] = ("gravador no ar" if est.get("estado") == "no ar" else "gravador parado")
+    # 074/F13.2: a ULTIMA FALHA fica no texto como HISTORICO (nunca como estado de agora)
+    hist = est.get("ultima_falha") or {}
+    if est.get("estado") == "no ar" and hist.get("motivo"):
+        _h = str(hist.get("quando") or "")[11:] or "?"
+        est["texto"] = (f"gravador no ar (gravando bloco novo regular) — ultima falha {_h}: {hist.get('motivo')}")
     return est
 
 
@@ -2729,7 +2861,10 @@ def rodar(uma_vez: bool = False) -> int:
                 _log(f"anel: saiu {len(saida)} bloco(s) antigo(s)")
             proc = gravar()
             _quando_subiu = time.time()
-            if not falhas:
+            # 074/F13.1: o freio ANTERIOR tambem limpa por MEDIDA (bloco novo regular da camera) — o defeito
+            # medido no aceite da 0.93.0 era justamente `falhas` nunca zerar com o gravador vivo e gravando.
+            _limpou = limpar_freio_por_bloco().get("limpou")
+            if (not falhas) or _limpou:
                 anotar_estado_do_gravador(estado="no ar", tentativa=0, motivo="", espera_s=0.0, viveu_s=None)
             _log(f"gravador no ar (pid {proc.pid})")
         # O ACERVO CONTINUO (feature 010, D-01): todo bloco que JA' FECHOU e' anexado ao arquivo unico.
@@ -2740,6 +2875,9 @@ def rodar(uma_vez: bool = False) -> int:
         if uma_vez:
             time.sleep(0.5)
             return 0
+        # 074/F13.1 (a cada ciclo): o freio limpa por MEDIDA de bloco novo regular — o gravador VIVO e gravando
+        # nao pode deixar o estado mentindo "em freio" (residuo do aceite da 0.93.0).
+        limpar_freio_por_bloco()
         time.sleep(2.0)
 
 

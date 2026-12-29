@@ -4,7 +4,7 @@
 **Origem:** aceite da 0.93.0 na bancada — **operação APROVADA** (2 de 2 gravando, 2 paths ready, 2 ffmpeg novos do app novo, zero órfão, blocos regulares das duas a cada minuto — radar ~9,0 MB, Cam1 ~6,0 MB —, acervo preservado 2.318 blocos, cards sem estouro) com **um resíduo**: o card do gravador e o `/api/bordo` seguem dizendo **"gravador EM FREIO (tentativa 2, espera 5.0s) — erro de I/O na gravação (muxer)"** com as duas câmeras gravando.
 **Resíduo = o mesmo defeito de estado mentiroso** das rodadas anteriores, agora ao contrário: freio declarado como estado **atual** quando é **histórico**.
 **Regras da ordem (verbatim):** pelo **Reversa**; commit sozinho; push sozinho; release pelo GitHub **só validada**; **não mistura** com D15 nem dívidas D-074; **não é urgente** a ponto de parar a bancada — entra na **próxima release validada**.
-**Status:** `aguardando aprovado` (o gate libera os caminhos da §6 — ato do dono).
+**Status:** `aprovado` (29/12, `prossiga`) — **implementada e provada** (F13.1–F13.4); F13.5 (release 0.94.0) em andamento.
 
 ---
 

@@ -10011,12 +10011,51 @@ class Handler(SimpleHTTPRequestHandler):
                 "base": str((d or {}).get("base") or "")}
 
     def _gravador_do_bordo(self) -> dict:
-        """O estado do gravador: no ar, EM FREIO (tentativa, motivo nomeado, espera) ou parado (074/F3)."""
+        """O estado do gravador, POR CAMERA e nomeado (074/F13.3, dono 29/12/2026), nunca um freio global.
+
+        O dono, verbatim: *"Se uma câmera está em freio e a outra gravando, o estado é por câmera e nomeado —
+        nunca um freio global escondendo quem grava."* Antes desta fase o painel servia o estado de UMA camera
+        (a padrao/radar) como se fosse o de todas — foi assim que o freio velho da subida apareceu como estado
+        do gravador inteiro com as duas cameras gravando (residuo medido no aceite da 0.93.0).
+        """
         try:
             import gravacao_continua
-            return dict(gravacao_continua.estado_do_gravador() or {})
         except Exception as e:  # noqa: BLE001
             return {"ok": False, "motivo": f"nao consegui medir o gravador ({type(e).__name__}: {e})"}
+        try:
+            nomes = [str(x) for x in (gravacao_continua.cameras_de_gravacao() or []) if str(x).strip()]
+        except Exception:  # noqa: BLE001 — sem a lista, cai no estado da camera padrao
+            nomes = []
+        por: list = []
+        for nome in nomes:
+            try:
+                e = dict(gravacao_continua.estado_do_gravador(nome) or {})
+            except Exception:  # noqa: BLE001 — uma camera que nao responde nao inventa estado
+                continue
+            e["camera"] = nome
+            por.append(e)
+        try:
+            base = dict(gravacao_continua.estado_do_gravador() or {})
+        except Exception:  # noqa: BLE001
+            base = {}
+        base["por_camera"] = por
+        em_freio = [e for e in por if e.get("freio")]
+        incertas = [e for e in por if e.get("incerto")]
+        # O freio NAO e' global: so' declara freio a tela quando ALGUMA camera esta' em freio de verdade, e o
+        # texto NOMEIA quem esta' em freio (a outra gravando continua aparecendo no card "Gravando agora").
+        base["freio"] = bool(em_freio)
+        if em_freio:
+            base["estado"] = "freio"
+            base["texto"] = "; ".join(
+                "%s EM FREIO (tentativa %s, espera %ss) — %s"
+                % (e.get("camera"), e.get("tentativa"), e.get("espera_s"),
+                   e.get("motivo") or "sem motivo medido") for e in em_freio)
+            base["cameras_em_freio"] = [e.get("camera") for e in em_freio]
+        elif incertas:
+            base["incerto"] = True
+            base["texto"] = "; ".join("gravacao INCERTA em %s — %s" % (e.get("camera"), e.get("motivo") or "")
+                                      for e in incertas)
+        return base
 
     def _orfaos_do_bordo(self) -> dict:
         """074/F10.2: o que a subida declarou sobre orfaos de OUTRA versao (encerrados/duvidas/versao).
