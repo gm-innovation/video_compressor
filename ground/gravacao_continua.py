@@ -1003,6 +1003,130 @@ def _arvore_encerrada_pelo_instalador() -> dict:
     return d if isinstance(d, dict) else {}
 
 
+def _normalizar_linha_do_ffmpeg(t: str) -> str:
+    """Desfaz o escape do ffmpeg no argv: `C\\:/Users/...` -> `C:\\Users\\...` (074/F11.2).
+
+    MEDIDO em 29/12/2026 no proprio pacote: o gravador sobe o ffmpeg PELO NOME e o destino do muxer sai
+    ESCAPADO no argv (`C\\:/.../hd/blocos/cam1/bloco-%Y%m%d-%H%M%S.ts`). Sem desfazer, a pasta de blocos
+    declarada NUNCA casa com o que o processo carrega — era por isso que o neto orfao escapava do casamento.
+    """
+    if not t:
+        return ""
+    return t.replace("\\:", ":").replace("/", "\\")
+
+
+def _pids_registrados() -> set:
+    """Os pids que o PRODUTO registrou nos `gravador*.pid` — o sinal "pai registrado" (074/F11.2).
+
+    E' o unico sinal que pega o neto ffmpeg quando o pai JA' MORREU: no Windows o `ParentProcessId` do filho
+    continua sendo o pid do pai, mesmo depois de o pai sair — e o pidfile do pai sobrevive a queda (ele so' e'
+    apagado quando o laco sai limpo).
+    """
+    pids = set()
+    for arq in _arquivos_de_pid():
+        try:
+            linhas = arq.read_text(encoding="utf-8", errors="replace").splitlines() or [""]
+        except OSError:
+            continue
+        n = _inteiro(linhas[0]) if linhas else 0
+        if n > 0:
+            pids.add(n)
+    return pids
+
+
+def orfaos_de_ffmpeg() -> dict:
+    """Os ffmpeg/ffprobe NETOS que a versao anterior deixou segurando ESTE dispositivo/pasta (074/F11.2).
+
+    MEDIDO na bancada (29/12/2026 08:44): os DOIS `ffmpeg` gravadores da versao anterior (pids 40332 e 38332,
+    criados em 28/12 16:58, PAIS JA' MORTOS) sobreviveram a instalacao por cima, seguiram gravando os blocos e
+    o gravador novo entrou em FREIO por erro de I/O. O gravador sobe o ffmpeg PELO NOME (`comuns = ["ffmpeg"]`
+    na linha do `comando_do_gravador`), entao a linha de comando NAO carrega a pasta da instalacao — "executavel
+    dentro da pasta" sozinho nao pega. Os sinais que pegam sao: PAI REGISTRADO (pidfile), PASTA DE BLOCOS
+    DECLARADA (com o escape desfeito) e DISPOSITIVO DECLARADO.
+
+    Devolve `{"orfaos": [...], "duvidas": [...], "segura_o_dispositivo": bool, "motivo": ...}`: `orfaos` =
+    identidade PROVADA (mesmo usuario + um dos sinais) — pode encerrar; `duvidas` = cita este dispositivo/
+    pasta mas NAO se prova de quem e' — NUNCA se encerra, e o dono exige que isso vire alerta nomeado e estado
+    da camera INCERTO (nunca "parado", nunca freio silencioso).
+    """
+    provados: list = []
+    duvidas: list = []
+    meu_pid = os.getpid()
+    raiz = str(RAIZ).lower()
+    try:
+        blocos_dir = _normalizar_linha_do_ffmpeg(str(pasta_dos_blocos())).lower()
+    except Exception:  # noqa: BLE001
+        blocos_dir = ""
+    try:
+        dispo = (dispositivo() or "").strip().lower()
+    except Exception:  # noqa: BLE001
+        dispo = ""
+    registrados = _pids_registrados()
+    try:
+        # O usuario da INSTALACAO. `psutil` devolve o dono como "MAQUINA\\usuario" — o que importa e' o
+        # usuario, entao a comparacao e' pelo ultimo pedaco (074/F11.2).
+        usuario = (os.environ.get("USERNAME") or os.environ.get("USER") or "").lower()
+    except Exception:  # noqa: BLE001
+        usuario = ""
+    try:
+        import psutil
+        procs = list(psutil.process_iter(["pid", "name", "cmdline", "ppid", "username"]))
+    except Exception as e:  # noqa: BLE001
+        return {"orfaos": provados, "duvidas": duvidas, "segura_o_dispositivo": False,
+                "motivo": f"nao consegui medir os processos ({type(e).__name__})"}
+    for p in procs:
+        info = p.info or {}
+        pid = int(info.get("pid") or 0)
+        nome = str(info.get("name") or "")
+        if pid <= 0 or pid == meu_pid:
+            continue
+        if ("ffmpeg" not in nome.lower()) and ("ffprobe" not in nome.lower()):
+            continue
+        cmd = " ".join(info.get("cmdline") or [])
+        cmd_min = cmd.lower()
+        cmd_norm = _normalizar_linha_do_ffmpeg(cmd).lower()
+        sinais = {
+            "pai_registrado": int(info.get("ppid") or 0) in registrados,
+            "pasta_de_blocos": bool(blocos_dir) and (blocos_dir in cmd_norm),
+            "dispositivo_declarado": bool(dispo) and (("video=" + dispo) in cmd_min),
+            "pasta_desta_instalacao": raiz in cmd_min,
+        }
+        segura = bool(sinais["pasta_de_blocos"] or sinais["dispositivo_declarado"])
+        if not any(sinais.values()):
+            continue                      # nao cita nada desta instalacao: nao e' nosso, nem se declara
+        dono = str(info.get("username") or "").lower()
+        dono_confere = bool(dono) and bool(usuario) and (dono.split("\\")[-1] == usuario.split("\\")[-1])
+        item = {"pid": pid, "nome": nome, "ppid": int(info.get("ppid") or 0), "sinais": sinais,
+                "segura_o_dispositivo": segura, "dono": dono, "linha_de_comando": cmd[:300]}
+        if dono_confere:
+            provados.append(item)
+        else:
+            item["motivo"] = ("dono nao medido/outro usuario (%s): nao encerro" % (dono or "ilegivel"))
+            duvidas.append(item)
+    segura_alguem = any(x.get("segura_o_dispositivo") for x in (provados + duvidas))
+    return {"orfaos": provados, "duvidas": duvidas, "segura_o_dispositivo": segura_alguem,
+            "motivo": ("" if (provados or duvidas) else "nenhum ffmpeg da versao anterior sobre esta instalacao")}
+
+
+def _encerrar_processo(pid: int) -> bool:
+    """Encerra UM processo (terminate → espera o dshow soltar → kill). True se ele saiu (074/F11.2)."""
+    try:
+        import psutil
+        proc = psutil.Process(int(pid))
+        proc.terminate()
+        fim = time.time() + ORFAOS_ESPERA_S
+        while time.time() < fim and processos.vivo(pid):
+            time.sleep(0.25)
+        if processos.vivo(pid):
+            proc.kill()
+            fim = time.time() + 5.0
+            while time.time() < fim and processos.vivo(pid):
+                time.sleep(0.25)
+    except Exception as e:  # noqa: BLE001
+        _log(f"aviso: nao consegui encerrar o processo pid {pid} ({type(e).__name__}: {e})")
+    return not processos.vivo(pid)
+
+
 def orfaos_de_outra_versao() -> dict:
     """Quem, dos pids REGISTRADOS, ainda esta' vivo com identidade provada (074/F10.2).
 
@@ -1042,59 +1166,87 @@ def orfaos_de_outra_versao() -> dict:
 
 
 def encerrar_orfaos_de_outra_versao() -> dict:
-    """Encerra os orfaos de OUTRA versao provados e DECLARA (log + arquivo que o painel le). 074/F10.2.
+    """Encerra os orfaos de OUTRA versao provados e DECLARA (log + arquivo que o painel le). 074/F10.2+F11.2.
 
-    Roda na subida, ANTES do gravador novo abrir. Devolve o resumo; `encerrados`/`teimosos`/`duvidas` sao
-    o que a tela e o log declararam — nada e' inventado quando nao ha' orfao.
+    Roda na subida, ANTES do gravador novo abrir. Alem dos lacos `gravacao_continua.py` das versoes anteriores
+    (F10.2), aqui morre tambem o NETO ffmpeg/ffprobe que eles deixaram segurando o dispositivo (F11.2): o dono
+    (29/12/2026) — *"o encerramento da arvore alcanca os netos [...] sem matar ffmpeg de outra instalacao ou
+    outro usuario, com prova negativa"*. O que nao se prova vira DUVIDA declarada, e a subida NAO abre o
+    gravador novo sobre dispositivo que pode estar preso: o estado vira `incerto` com motivo NOMEADO
+    (`orfaos-em-duda`) — nunca freio silencioso por erro de I/O.
     """
     achado = orfaos_de_outra_versao()
     encerrados: list = []
     teimosos: list = []
     for o in achado["orfaos"]:
         pid = int(o["pid"])
-        try:
-            import psutil
-            proc = psutil.Process(pid)
-            proc.terminate()
-            fim = time.time() + ORFAOS_ESPERA_S
-            while time.time() < fim and processos.vivo(pid):
-                time.sleep(0.25)
-            if processos.vivo(pid):
-                proc.kill()
-                fim = time.time() + 5.0
-                while time.time() < fim and processos.vivo(pid):
-                    time.sleep(0.25)
-        except Exception as e:  # noqa: BLE001
-            _log(f"aviso: nao consegui encerrar o orfao pid {pid} ({type(e).__name__}: {e})")
-        if processos.vivo(pid):
-            teimosos.append(pid)
-            _log(f"ORFAO NAO MORREU (pid {pid}, {o['arquivo']}) — o dispositivo pode seguir preso nele")
-        else:
+        if _encerrar_processo(pid):
             encerrados.append(pid)
             _log(f"orfao da versao anterior encerrado (pid {pid}, {o['arquivo']}; os tres sinais conferem)")
             try:
                 processos.espera_do_sobrou()      # respiro para o dshow soltar o dispositivo
             except Exception:  # noqa: BLE001
                 pass
+        else:
+            teimosos.append(pid)
+            _log(f"ORFAO NAO MORREU (pid {pid}, {o['arquivo']}) — o dispositivo pode seguir preso nele")
     for d in achado["duvidas"]:
         _log(f"ORFAO EM DUVIDA (pid {d['pid']}, {d['arquivo']}): sem os tres sinais {d['sinais']} — "
              f"NAO encerrei (processo de outra instalacao/usuario nao se toca)")
+
+    # (F11.2) OS NETOS: o ffmpeg/ffprobe que a versao anterior deixou segurando ESTE dispositivo ou ESTA pasta
+    # de blocos. E' o defeito medido na bancada em 29/12/2026 08:44.
+    ff = orfaos_de_ffmpeg()
+    ff_encerrados: list = []
+    ff_teimosos: list = []
+    for o in ff["orfaos"]:
+        pid = int(o["pid"])
+        if _encerrar_processo(pid):
+            ff_encerrados.append(pid)
+            _log(f"ffmpeg da versao anterior encerrado (pid {pid}, pai {o['ppid']}; sinais {o['sinais']})")
+            try:
+                processos.espera_do_sobrou()      # respiro para o dshow soltar o dispositivo
+            except Exception:  # noqa: BLE001
+                pass
+        else:
+            ff_teimosos.append(pid)
+            _log(f"ffmpeg NAO MORREU (pid {pid}) — o dispositivo pode seguir preso nele")
+    for d in ff["duvidas"]:
+        _log(f"FFMPEG EM DUVIDA (pid {d['pid']}, pai {d['ppid']}): {d.get('motivo')} — NAO encerrei; "
+             f"estado da gravacao vai como INCERTO (nunca 'parado')")
+
+    segura = bool(ff_teimosos) or bool(teimosos) or any(
+        x.get("segura_o_dispositivo") for x in (ff["duvidas"] + ff["orfaos"])) or bool(ff["duvidas"])
+    presos = ([str(p) for p in (teimosos + ff_teimosos)] +
+              [str(d["pid"]) for d in ff["duvidas"]] +
+              [str(d["pid"]) for d in achado["duvidas"]])
     versao = achado["versao_anterior"]
     inst = achado["instalador"] or {}
     partes: list = []
     if encerrados:
         partes.append(f"{len(encerrados)} orfao(s) da versao anterior encerrado(s) (pid "
                       + ", ".join(str(x) for x in encerrados) + f") — versao {versao or 'anterior'}")
-    if teimosos:
-        partes.append(f"{len(teimosos)} NAO morreu/morreram (pid " + ", ".join(str(x) for x in teimosos) + ")")
-    if achado["duvidas"]:
-        partes.append(f"{len(achado['duvidas'])} em DUVIDA (sem os tres sinais: pid "
-                      + ", ".join(str(d['pid']) for d in achado["duvidas"]) + ")")
+    if ff_encerrados:
+        partes.append(f"{len(ff_encerrados)} ffmpeg neto(s) da versao anterior encerrado(s) (pid "
+                      + ", ".join(str(x) for x in ff_encerrados) + ") — seguravam o dispositivo/pasta de blocos")
+    if teimosos or ff_teimosos:
+        partes.append("NAO morreu/morreram (pid " + ", ".join(str(x) for x in (teimosos + ff_teimosos)) + ")")
+    if achado["duvidas"] or ff["duvidas"]:
+        partes.append(f"{len(achado['duvidas']) + len(ff['duvidas'])} em DUVIDA (sem identidade provada: pid "
+                      + ", ".join(str(d['pid']) for d in (achado["duvidas"] + ff["duvidas"])) + ")")
+    if segura:
+        partes.append("ORFAOS EM DUVIDA segurando o dispositivo (pid " + ", ".join(presos) +
+                      ") — o gravador novo NAO sobe sobre dispositivo que pode estar preso "
+                      "(estado INCERTO, nunca 'parado')")
     if inst:
         partes.append("o instalador ja' havia declarado: " + str(inst.get("texto") or inst))
     texto = ("; ".join(partes)) if partes else "nenhum orfao de outra versao encontrado"
     resumo = {"quando": dt.datetime.now().astimezone().isoformat(timespec="seconds"),
-              "encerrados": encerrados, "teimosos": teimosos, "duvidas": achado["duvidas"],
+              "encerrados": encerrados, "teimosos": teimosos,
+              "ffmpeg_encerrados": ff_encerrados, "ffmpeg_duvidas": ff["duvidas"],
+              "duvidas": achado["duvidas"] + ff["duvidas"],
+              "segura_o_dispositivo": segura, "presos": presos,
+              "motivo_nomeado": ("orfaos-em-duvida" if segura else ""),
               "versao_anterior": versao, "instalador": inst, "texto": texto}
     try:
         (diretorio() / ARQUIVO_DOS_ORFAOS).write_text(json.dumps(resumo, ensure_ascii=False, indent=1),
@@ -2035,9 +2187,15 @@ _ESTADO_DO_GRAVADOR: dict = {"estado": "parado", "tentativa": 0, "motivo": "", "
                              "viveu_s": None, "quando": ""}
 
 
-def caminho_do_estado_do_gravador() -> pathlib.Path:
-    """Onde o estado do gravador fica gravado (a tela le' por aqui, nao pelo processo do laco)."""
-    return diretorio() / "gravador-estado.json"
+def caminho_do_estado_do_gravador(nome: str = "") -> pathlib.Path:
+    """Onde o estado do gravador fica gravado (a tela le' por aqui, nao pelo processo do laco).
+
+    074/F11.2 (dono, 29/12/2026): o arquivo e' POR CAMERA (o mesmo sufixo do pidfile, `_sufixo_do_estado`).
+    Com o nome unico, dois gravadores (Cam1 e Radar) sobrescreviam o MESMO `gravador-estado.json` — quem
+    escrevesse por ultimo apagava o estado do outro, e era essa a medida que o painel lia. O radar (a camera
+    de sempre) continua SEM sufixo: a atualizacao nao perde o arquivo que ja' existe.
+    """
+    return diretorio() / f"gravador-estado{_sufixo_do_estado(nome)}.json"
 
 
 def _erro_nomeado_no_log(limite_bytes: int = 65536) -> str:
@@ -2069,28 +2227,40 @@ def anotar_estado_do_gravador(**campos) -> dict:
     """Grava o estado do gravador (memoria + arquivo) — e' o que a tela do bordo e o admin leem."""
     _ESTADO_DO_GRAVADOR.update(campos)
     _ESTADO_DO_GRAVADOR["quando"] = time.strftime("%Y-%m-%dT%H:%M:%S")
+    _ESTADO_DO_GRAVADOR["camera"] = _ESTADO_DO_GRAVADOR.get("camera") or camera()
     try:
-        caminho_do_estado_do_gravador().write_text(json.dumps(_ESTADO_DO_GRAVADOR, ensure_ascii=False),
-                                                  encoding="utf-8")
+        caminho_do_estado_do_gravador(camera()).write_text(
+            json.dumps(_ESTADO_DO_GRAVADOR, ensure_ascii=False), encoding="utf-8")
     except OSError:
         pass
     return dict(_ESTADO_DO_GRAVADOR)
 
 
-def estado_do_gravador() -> dict:
-    """O estado do gravador: no ar, em FREIO (com a tentativa, o motivo nomeado e a espera) ou parado."""
+def estado_do_gravador(nome: str = "") -> dict:
+    """O estado do gravador: no ar, em FREIO (tentativa, motivo nomeado, espera) ou parado.
+
+    074/F11.2 (dono, 29/12/2026): quando o orfao de outra versao SEGURA o dispositivo e nao se prova de quem
+    ele e', o estado e' `incerto` — o dono: *"o estado da camera marcado como incerto, não como parado, para
+    não repetir o '1 gravando' mentiroso"*. `incerto` nunca significa "parada": significa "nao medi quem esta'
+    com o dispositivo".
+    """
     est = dict(_ESTADO_DO_GRAVADOR)
+    caminho = caminho_do_estado_do_gravador(nome)
     try:
-        p = caminho_do_estado_do_gravador()
-        if p.exists() and not est.get("quando"):
-            est.update(json.loads(p.read_text(encoding="utf-8") or "{}"))
+        if caminho.exists() and (nome or not est.get("quando")):
+            est.update(json.loads(caminho.read_text(encoding="utf-8") or "{}"))
     except (OSError, ValueError):
         pass
     est["freio"] = (est.get("estado") == "freio")
-    est["texto"] = (("gravador EM FREIO (tentativa %s, espera %ss) — %s"
-                     % (est.get("tentativa"), est.get("espera_s"), est.get("motivo") or "sem motivo medido"))
-                    if est["freio"] else
-                    ("gravador no ar" if est.get("estado") == "no ar" else "gravador parado"))
+    est["incerto"] = (est.get("estado") == "incerto")
+    if est["incerto"]:
+        est["texto"] = ("gravacao INCERTA — %s (nao e' 'parado': nao medi quem esta' com o dispositivo)"
+                        % (est.get("motivo") or "sem motivo medido"))
+    elif est["freio"]:
+        est["texto"] = ("gravador EM FREIO (tentativa %s, espera %ss) — %s"
+                        % (est.get("tentativa"), est.get("espera_s"), est.get("motivo") or "sem motivo medido"))
+    else:
+        est["texto"] = ("gravador no ar" if est.get("estado") == "no ar" else "gravador parado")
     return est
 
 
@@ -2329,14 +2499,19 @@ def rodar(uma_vez: bool = False) -> int:
     # por erro de I/O). Isto roda ANTES do nosso pidfile: o registro do orfao ainda esta' no disco para ser
     # lido — depois deste ponto ele ja' seria sobrescrito pelo nosso pid.
     _orf = encerrar_orfaos_de_outra_versao()
-    if _orf.get("encerrados") or _orf.get("teimosos") or _orf.get("duvidas"):
+    if (_orf.get("encerrados") or _orf.get("ffmpeg_encerrados") or _orf.get("teimosos")
+            or _orf.get("duvidas")):
         _log("orfaos da versao anterior: %s" % _orf.get("texto"))
-    if _orf.get("teimosos") or _orf.get("duvidas"):
-        presos = (", ".join(str(p) for p in (_orf.get("teimosos") or []))
-                  or ", ".join(str(d.get("pid")) for d in (_orf.get("duvidas") or [])))
-        anotar_estado_do_gravador(estado="freio", tentativa=0, espera_s=ORFAOS_ESPERA_S, viveu_s=None,
-                                  motivo=f"orfao da versao anterior ainda no dispositivo (pid {presos}) — "
-                                         f"sem os tres sinais nao encerro ninguem")
+    if _orf.get("segura_o_dispositivo") or _orf.get("teimosos") or _orf.get("duvidas"):
+        # 074/F11.2 + ressalva do dono (29/12/2026): um orfao que SEGURA o dispositivo e nao se prova de quem
+        # ele e' NAO pode so' "declarar duvida e seguir" — o gravador novo entraria em freio por erro de I/O
+        # do mesmo jeito. O estado vai como INCERTO (nunca "parado"), com o motivo NOMEADO e os pids na tela e
+        # no log: e' o oposto do freio silencioso que o dono reprovou.
+        presos = ", ".join(str(p) for p in (_orf.get("presos") or []))
+        anotar_estado_do_gravador(estado="incerto", tentativa=0, espera_s=ORFAOS_ESPERA_S, viveu_s=None,
+                                  motivo=(f"orfaos-em-duvida: processo da versao anterior segurando o "
+                                          f"dispositivo/pasta desta instalacao (pid {presos}) — nao subo o "
+                                          f"gravador novo sobre dispositivo que pode estar preso"))
         return 3      # NAO abre o gravador novo sobre dispositivo que pode estar preso: motivo NOMEADO na tela
     try:
         # (pid, hora de criacao): o laco se identifica — o mesmo par que o supervisor confere depois.

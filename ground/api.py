@@ -9853,6 +9853,20 @@ class Handler(SimpleHTTPRequestHandler):
                 # `cota_usada_pct` desta camera continua vindo, mas como DETALHE — quem manda no painel
                 # e' o `gravacao_total` (o defeito medido em 28/12/2026: 95,82 GB com a cota "respeitada").
                 g["cota_detalhe"] = True
+                # 074/F11.2 (dono, 29/12/2026): o ESTADO do gravador DESTA camera (no ar / EM FREIO /
+                # INCERTO) vai junto do resumo — a rail nao pode dizer "parada" quando o que existe e' um
+                # orfao da versao anterior segurando o dispositivo. `incerto` e' um TERCEIRO valor, nunca um
+                # sinônimo de parada ("nao repetir o '1 gravando' mentiroso").
+                try:
+                    _est = dict(gravacao_continua.estado_do_gravador(nome) or {})
+                except Exception:  # noqa: BLE001 — sem estado medido, a camera nao ganha um estado inventado
+                    _est = {}
+                g["gravador_estado"] = _est
+                g["incerto"] = bool(_est.get("incerto"))
+                g["estado_da_gravacao"] = ("incerto" if g["incerto"]
+                                           else ("gravando" if g.get("gravando") else "parada"))
+                if g["incerto"]:
+                    g["motivo"] = _est.get("motivo") or g.get("motivo") or "gravacao incerta"
             except Exception as e:  # noqa: BLE001 — uma camera que nao responde nao some da lista
                 g = {"camera": nome, "ligada": True, "gravando": False,
                      "motivo": f"nao consegui ler o gravador desta camera ({type(e).__name__})"}

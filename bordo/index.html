@@ -879,7 +879,7 @@ function tile(rotulo, valor, unidade, estado, pe, largura) {
 }
 
 /* motivosDaAtencao:inicio */
-function motivosDaAtencao(s, proc) {
+function motivosDaAtencao(s, proc, d) {
   /* 074/F8 (dono, 28/12/2026): *"se está em atenção, o motivo tem que estar nomeado na mesma linha; se não
      há motivo, não é atenção"*. Os motivos saem SÓ do que foi MEDIDO: os `sinais` do `classificar_saude` que
      vieram no `/api/bordo` (cada um com o que fazer) e os processos com erro nomeado. Nada é estimado aqui. */
@@ -901,6 +901,18 @@ function motivosDaAtencao(s, proc) {
   const comErro = (proc || []).filter((p) => String((p && p.erro) || '').trim());
   if (comErro.length) {
     fora.push(comErro.length + ' fluxo(s) com erro nomeado: ' + String(comErro[0].erro).slice(0, 80));
+  }
+  /* 074/F11.2 + ressalva do dono (29/12/2026): a ATENÇÃO da gravação também precisa vir NOMEADA — o estado
+     INCERTO (órfão segurando o dispositivo sem identidade provada) e os órfãos em dúvida que seguram o
+     dispositivo. Nunca um "em atenção" sem o porquê ("não repetir o '1 gravando' mentiroso"). */
+  const grav = (d && d.gravador) || {};
+  if (grav.incerto) {
+    fora.push('gravação INCERTA: ' + String(grav.motivo || 'órfão da versão anterior segurando o dispositivo'));
+  }
+  const orf = (d && d.orfaos) || {};
+  const orfPresos = Array.isArray(orf.presos) ? orf.presos : [];
+  if (orf.segura_o_dispositivo || orfPresos.length) {
+    fora.push('órfãos em dúvida segurando o dispositivo: pid ' + orfPresos.join(', '));
   }
   return fora;
 }
@@ -929,7 +941,7 @@ function pintarDashboardDoBordo(d) {
   /* 074/F8: a ATENÇÃO tem de dizer POR QUE, na MESMA linha. Sem motivo medido não é atenção — é "Estado
      não medido", e o ponto não fica verde (era o defeito do aceite de 28/12: ponto verde, "em atenção" e
      nada transmitindo, sem motivo nenhum escrito). */
-  const motivos = motivosDaAtencao(s, proc);
+  const motivos = motivosDaAtencao(s, proc, d);
   const cuidado = estado === 'atencao' || estado === 'alerta' || estado === 'problema';
   const titulo = estado === 'ok' ? 'Máquina saudável'
     : (cuidado ? (motivos.length ? (estado === 'problema' ? 'Máquina com problema' : 'Máquina em atenção')
@@ -1173,19 +1185,39 @@ function pintarPainel(d, s) {
     painel.appendChild(gLinha);
   }
 
+  /* 074/F11.2 + ressalva do dono (29/12/2026): ORFAO SEGURANDO O DISPOSITIVO sem identidade provada. O dono:
+     *"a declaração precisa vir com alerta nomeado no painel e o estado da câmera marcado como incerto, não como
+     parado, para não repetir o '1 gravando' mentiroso"*. Este card e' o alerta NOMEADO; a rail da câmera sai
+     como INCERTO (nunca "parada"). */
+  if (grav.incerto) {
+    const iLinha = tile('Gravação', 'INCERTA', 'órfão na dúvida', 'ruim',
+      String(grav.texto || grav.motivo || 'gravação incerta — não medi quem está com o dispositivo'));
+    iLinha.setAttribute('data-gravador', 'incerto');
+    painel.appendChild(iLinha);
+  }
+
   /* 074/F10.2 (dono, 28/12/2026): os ORFAOS DA VERSAO ANTERIOR que a subida encerrou — QUANTOS e DE QUE
      VERSAO eram. Sem orfao nenhum nao aparece card (nada de ruido na grade). */
   const orf = d.orfaos || {};
   const orfEnc = Array.isArray(orf.encerrados) ? orf.encerrados : [];
   const orfTei = Array.isArray(orf.teimosos) ? orf.teimosos : [];
   const orfDuv = Array.isArray(orf.duvidas) ? orf.duvidas : [];
-  if (orfEnc.length || orfTei.length || orfDuv.length) {
+  /* 074/F11.2: os NETOS ffmpeg da versao anterior encerrados na subida (o defeito medido na bancada em
+     29/12/2026: os dois gravadores sobreviviam como orfaos e seguravam os dispositivos). */
+  const orfFf = Array.isArray(orf.ffmpeg_encerrados) ? orf.ffmpeg_encerrados : [];
+  if (orfEnc.length || orfTei.length || orfDuv.length || orfFf.length) {
     const orfVersao = String(orf.versao_anterior || '').trim();
-    const orfTile = tile('Órfãos da versão anterior', orfEnc.length + ' encerrado(s)',
+    const orfPids = orfEnc.concat(orfFf);
+    const orfTile = tile('Órfãos da versão anterior',
+      orfEnc.length + ' encerrado(s)' + (orfFf.length ? ' + ' + orfFf.length + ' ffmpeg' : ''),
       orfVersao ? ('v' + orfVersao) : 'versão não medida',
       (orfTei.length || orfDuv.length) ? 'atencao' : 'ok',
-      String(orf.texto || '') + (orfEnc.length ? ' · pid ' + orfEnc.join(', ') : ''));
+      String(orf.texto || '') + (orfPids.length ? ' · pid ' + orfPids.join(', ') : ''));
     orfTile.setAttribute('data-orfaos', (orfTei.length || orfDuv.length) ? 'atencao' : 'sim');
+    if (orfFf.length) orfTile.setAttribute('data-orfaos-ffmpeg', String(orfFf.length));
+    if (orf.segura_o_dispositivo || orfTei.length || orfDuv.length) {
+      orfTile.setAttribute('data-orfaos-em-duvida', 'sim');
+    }
     painel.appendChild(orfTile);
   }
 
@@ -1206,11 +1238,13 @@ function pintarPainel(d, s) {
     painel.appendChild(encTile);
   }
 
-  /* 2) GRAVANDO AGORA — medida do gravador (`gravando`), nunca o desejo do admin. */
+  /* 2) GRAVANDO AGORA — medida do gravador (`gravando`), nunca o desejo do admin. O dono (29/12/2026): o
+     denominador e' "as fontes desta maquina" (Cam1 + Radar; a Cam2 fica fora da gravacao configurada), entao
+     o card NOMEIA as fontes — nunca um "0 de 2" sem dizer de quem. */
   painel.appendChild(tile('Gravando agora', gravando.length + ' de ' + ac.lista.length, 'câmeras',
     ac.lista.length ? (gravando.length ? 'ok' : 'atencao') : 'neutro',
     gravando.length ? nomesDe(gravando, 'camera_rotulo')
-      : (ac.lista.length ? 'nenhuma está gravando: ' +
+      : (ac.lista.length ? 'nenhuma está gravando (fontes: ' + nomesDe(ac.lista, 'camera_rotulo') + '): ' +
           String(ac.lista[0].motivo || ac.lista[0].motivo_de_nao_subir || 'o gravador não está de pé')
         : 'nenhuma câmera marcada para gravar'),
     ac.lista.length ? Math.round(100 * gravando.length / ac.lista.length) : null));
@@ -1282,8 +1316,13 @@ function pintarRail(d, s) {
     // GRAVANDO
     const cg = document.createElement('td');
     if (g) {
-      cg.appendChild(pilula(g.gravando === true ? 'gravando' : (g.ligada === false ? 'desligada' : 'não'),
-        g.gravando === true ? 'ok' : 'neutro'));
+      /* 074/F11.2 (dono, 29/12/2026): INCERTO e' um estado PROPRIO — a celula NAO pode dizer "não"/"parada"
+         quando o que existe e' um orfao segurando o dispositivo sem identidade provada ("não repetir o
+         '1 gravando' mentiroso"). */
+      const incerto = g.incerto === true;
+      cg.appendChild(pilula(incerto ? 'incerto'
+        : (g.gravando === true ? 'gravando' : (g.ligada === false ? 'desligada' : 'não')),
+        incerto ? 'atencao' : (g.gravando === true ? 'ok' : 'neutro')));
       const motivo = g.motivo || g.motivo_de_nao_subir || '';
       if (motivo) cg.title = motivo;
     } else { cg.textContent = '—'; cg.title = 'esta câmera não está marcada para gravar (quem marca é o admin)'; }

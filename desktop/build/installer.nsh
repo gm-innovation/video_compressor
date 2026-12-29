@@ -85,7 +85,10 @@ Function EncerrarArvoreDoApp
   arvoreSemVersao:
   InitPluginsDir
   File /oname=$PLUGINSDIR\encerrar-arvore.ps1 "${BUILD_RESOURCES_DIR}\encerrar-arvore.ps1"
-  nsExec::ExecToStack '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$PLUGINSDIR\encerrar-arvore.ps1" -Pasta "$R0" -Saida "$LOCALAPPDATA\LECSOR\arvore-encerrada.json" -Log "$LOCALAPPDATA\LECSOR\log-preservacao.txt"'
+  ; 074/F11.1 (dono, 29/12/2026): a chamada DECLARA a pasta de blocos desta instalacao. MEDIDO na bancada: o
+  ; ffmpeg gravador e' subido PELO NOME e a linha de comando dele so' cita os blocos ESCAPADOS
+  ; (`C\:/.../hd/blocos/...`), entao sem o `-Blocos` o neto orfao nao casava por nenhum dos sinais.
+  nsExec::ExecToStack '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$PLUGINSDIR\encerrar-arvore.ps1" -Pasta "$R0" -Blocos "$LOCALAPPDATA\LECSOR\hd" -Saida "$LOCALAPPDATA\LECSOR\arvore-encerrada.json" -Log "$LOCALAPPDATA\LECSOR\log-preservacao.txt"'
   Pop $R3
   Pop $R4
   ; O LOG da preservacao e' escrito pelo PROPRIO script (Add-Content). MEDIDO em 28/12/2026 no pacote real: o

@@ -121,9 +121,10 @@ i_pid = fonte.find("_arquivo_do_pid().write_text(f\"{os.getpid()}")
 ok(i_conf > 0 and i_pid > 0 and i_conf < i_pid,
    "a conferencia vem ANTES de escrever o nosso pid (senao o registro do orfao seria sobrescrito)")
 trecho = fonte[i_conf:i_conf + 1400] if i_conf > 0 else ""
-ok("estado=\"freio\"" in trecho and "return 3" in trecho,
-   "com processo preso: declara o freio NOMEADO e sai (codigo 3), em vez de abrir o gravador novo")
-ok("motivo=" in trecho and "orfao da versao anterior" in trecho, "o motivo do freio e' NOMEADO (nao um erro de I/O)")
+ok("estado=\"incerto\"" in trecho and "return 3" in trecho,
+   "com processo preso: declara o estado INCERTO (074/F11.2: nunca 'parado', nunca freio silencioso) e sai (3)")
+ok("motivo=" in trecho and "orfaos-em-duvida" in trecho,
+   "o motivo e' NOMEADO (`orfaos-em-duvida`) — nao um erro de I/O")
 
 for p in a_mat:
     try:

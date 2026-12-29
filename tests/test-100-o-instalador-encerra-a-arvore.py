@@ -87,8 +87,11 @@ ok("GetOwner" in ps1 and "foraDoUsuario" in ps1, "casa pelo USUARIO da instalaca
 ok("dono ilegivel" in ps1.lower() or "dono ilegivel" in ps1, "dono ILEGIVEL nao se toca (declara e segue)")
 ok(("Get-Process -Name" not in ps1) and ("-Name python" not in ps1) and ("-Name ffmpeg" not in ps1),
    "NAO existe 'todo python'/'todo ffmpeg': o casamento e' por pasta+usuario (regra do dono)")
-ok(("$meusPids -notcontains" in ps1) and ("ParentProcessId" in ps1) and ("$meuPid = $PID" in ps1),
+ok(("$meusPids -contains $alvoPid" in ps1) and ("ParentProcessId" in ps1) and ("$meuPid = $PID" in ps1)
+   and ("$i -lt 8" in ps1),
    "o script nao encerra a SI MESMO nem a CADEIA que o chamou (a linha de comando do instalador tambem cita a pasta: /D=<alvo>)")
+ok(("pasta-de-blocos-declarada" in ps1) and ("Normalizar" in ps1) and ("filho-de-processo-encerrado" in ps1),
+   "074/F11.1: o casamento alcanca os NETOS (pai registrado) e a pasta de blocos DECLARADA, com o escape do ffmpeg desfeito")
 ok("encerrar-arvore.ps1" in ps1, "nem um processo que esteja rodando este proprio script e' casado")
 
 print("(4) caso NEGATIVO rodando de verdade: mata a pasta ALVO e NAO toca a de OUTRA pasta")
