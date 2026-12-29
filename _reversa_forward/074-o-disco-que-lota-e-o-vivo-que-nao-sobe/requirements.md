@@ -114,3 +114,33 @@ blocos (datas e tamanhos) continuam la'.
   blocos presentes e medir os **mesmos blocos** (nomes e tamanhos) depois. **Vermelho na 0.89.0 atual, verde na
   corrigida.** Prova de migracao em processo separado **nao** fecha o item. Depois de instalar por cima: **Cam1
   e Radar gravando, sem freio**.
+
+## Defeito medido no ACEITE da 0.92.0 (Muse, 29/12/2026 09:49) — conserto DESTA rodada (Fase 12)
+
+**O que passou:** o instalador encerrou **14 processos** da arvore, **0 ainda vivos**; os ffmpeg orfaos (pids
+**40332** e **38332**) **nao existem mais**; **acervo preservado, 2.214 blocos**.
+
+| # | defeito | medicao que o sustenta | estado |
+|---|---|---|---|
+| 1 | **Duvida sem processo nenhum** — estado GRAVACAO INCERTA, `orfaos-em-duvida`, com **pid VAZIO no texto**, e o gravador novo **nao subiu**: *"a duvida falsa travou a gravacao que os orfaos mantinham"* | bancada 29/12 09:49 (Muse + fotos do dono); causa medida nesta maquina: `segura_o_dispositivo` fica True por processo **ja' encerrado** (`gravacao_continua.py:1218-1219`) e `presos` **nao** lista os provados (`:1220-1222`) | aberto |
+| 2 | **O irmao da MESMA versao e' tratado como orfao da versao anterior** — o gravador de uma camera encerra o **encoder da outra** | sonda `f12-diagnostico.py` (29/12 09:56): `provados: [(62568, 62516, {pai_registrado: True, pasta_de_blocos: True})]` → log `1 ffmpeg neto(s) da versao anterior encerrado(s) (pid 62568)`; `pasta_de_blocos` do radar (`diretorio()`) e' prefixo de `diretorio()/blocos/cam1` (`:1090`, `:1440-1459`); nao existe verificacao de VERSAO em nenhum ponto | aberto |
+| 3 | **INCERTO e' terminal** — nao ha re-medicao nem recuperacao; o gravador fica fora ate' reiniciar | `gravacao_continua.py:2505-2514` (estado + `return 3`, sem laco de re-medida) | aberto |
+| 4 | **Cam1 e Radar parados na API, so' um path no mediamtx, blocos novos pequenos e irregulares so' da Cam1, radar sem bloco novo** | bancada 29/12 09:49 | aberto |
+| 5 | **Cards novos estouram a grade** (acervo preservado, gravacao incerta, orfaos): texto **cortado e sobreposto ao card vizinho** | fotos do dono **no pacote instalado**; causa: `.painel` `minmax(190px,1fr)` (`bordo/index.html:79`) + `.dash-kpi` flex **sem `min-width:0`** (`fronts/dashboard.css:35-36`) + pe' com caminho longo sem espaco e lista de pids (`bordo/index.html:1168-1172`, `:1194-1195`, `:1212-1216`) | aberto |
+
+## Requisitos do aceite da 0.92.0 (RN-21 a RN-26)
+
+- **RN-21** — **Duvida so' com processo MEDIDO**: item em `duvidas` exige **pid > 0 + processo vivo + hora de
+  criacao medida** + o **sinal que gerou a duvida** nomeado. **Sem processo, nao ha' duvida e o gravador sobe.**
+- **RN-22** — Duvida nascida de **registro/marcador** da instalacao anterior (pidfile, `arvore-encerrada.json`,
+  `orfaos-da-atualizacao.json` antigo) e **nao** de processo vivo **expira** com a medicao de zero processo, e isso
+  fica **declarado no log** — com o arquivo da duvida reescrito no mesmo passo.
+- **RN-23** — **O irmao da mesma instalacao nunca e' orfao**: ficam fora do casamento o gravador irmao registrado
+  nesta instalacao, a arvore do app que esta' subindo, e o sinal `pasta_de_blocos` **nao** casa a pasta de outra
+  camera (o radar, de pasta plana, nao pode casar `blocos/<outra camera>/`).
+- **RN-24** — `segura_o_dispositivo` so' e' **True** por processo **vivo**; processo que a propria subida ja'
+  encerrou **nao** segura nada. Texto e log citam **pid medido** (nunca pid vazio).
+- **RN-25** — **INCERTO nao e' terminal**: re-medição em **ciclo curto** e o gravador **sobe assim que o
+  dispositivo estiver livre**, com a **transicao declarada** (log + estado por camera + painel).
+- **RN-26** — **Cards sem estouro de texto na grade**, com **foto do painel NO PACOTE INSTALADO** como prova (nao
+  marca no HTML).

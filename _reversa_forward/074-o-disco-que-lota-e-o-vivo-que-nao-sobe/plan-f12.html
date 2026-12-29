@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>074 / Fase 12 — a dúvida só existe com processo MEDIDO</title>
+<style>
+  body { color: var(--foreground, #e8eefc); font-family: inherit; line-height: 1.5; font-size: 14px; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  h2 { font-size: 15px; margin: 22px 0 6px; color: var(--foreground, #e8eefc);
+       border-bottom: 1px solid var(--border, #22304d); padding-bottom: 4px; }
+  h3 { font-size: 13.5px; margin: 16px 0 4px; }
+  .sub { color: var(--muted-foreground, #9fb0d0); font-size: 12.5px; margin-bottom: 10px; }
+  table { border-collapse: collapse; width: 100%; font-size: 12.5px; margin: 6px 0 4px; }
+  th, td { text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--border, #22304d); vertical-align: top; }
+  th { color: var(--muted-foreground, #9fb0d0); font-size: 11px; text-transform: uppercase; letter-spacing: .5px; }
+  code { background: color-mix(in srgb, var(--muted-foreground, #9fb0d0) 14%, transparent);
+         padding: 1px 4px; border-radius: 4px; font-size: 12px; }
+  .p0 { color: #ff8f8f; font-weight: 700; }
+  .p1 { color: #ffd479; font-weight: 700; }
+  .p2 { color: #8fd0ff; font-weight: 700; }
+  .selo { display: inline-block; border: 1px solid var(--border, #22304d); border-radius: 999px;
+          padding: 2px 10px; font-size: 11.5px; color: var(--muted-foreground, #9fb0d0); }
+  ul { margin: 4px 0 4px 18px; padding: 0; }
+  li { margin-bottom: 3px; }
+  .ok { color: #7fe0a8; font-weight: 600; }
+  .no { color: #ff8f8f; font-weight: 600; }
+</style>
+</head>
+<body>
+  <h1>074 · Fase 12 — a dúvida só existe com processo MEDIDO</h1>
+  <div class="sub">Rodada 074 (o disco que lota e o vivo que não sobe) · aberto 29/12/2026 · aceite da <b>0.92.0</b>
+    reprovado na bancada (Muse, 29/12 09:49) · <span class="selo">aguardando aprovado</span></div>
+
+  <h2>O que passou × o que reprovou</h2>
+  <table>
+    <tr><th>passou</th><th>reprovou</th></tr>
+    <tr>
+      <td>Instalador encerrou <b>14 processos</b>, <b>0 vivos</b>; os ffmpeg 40332/38332 <b>não existem mais</b>;
+          <b>acervo preservado, 2.214 blocos</b>.</td>
+      <td><b>Nenhum ffmpeg de pé e o gravador novo não subiu</b> — GRAVAÇÃO INCERTA, <code>orfaos-em-duvida</code>,
+          <b>pid VAZIO no texto</b>. Cam1 e Radar <b>parados na API</b>, só <b>um path</b> no mediamtx, blocos novos
+          pequenos e irregulares <b>só da Cam1</b>, radar <b>sem bloco novo</b>. <i>“A dúvida falsa travou a gravação
+          que os órfãos mantinham.”</i></td>
+    </tr>
+    <tr><td colspan="2">Cards novos (acervo preservado, gravação incerta, órfãos) <b>estouram a grade</b>: texto
+      <b>cortado e sobreposto ao card vizinho</b> — <b>foto do dono no pacote instalado</b>.</td></tr>
+  </table>
+
+  <h2>Causa MEDIDA nesta máquina (sonda com processos de verdade, 29/12 09:56)</h2>
+  <table>
+    <tr><th>#</th><th>medida</th><th>onde</th></tr>
+    <tr><td>1</td><td>O ffmpeg do <b>irmão (mesma versão)</b> foi classificado como <b>prova</b> e <b>encerrado</b> —
+      <code>provados: [(62568, 62516, {pai_registrado: True, pasta_de_blocos: True})]</code> + log
+      <code>1 ffmpeg neto(s) da versao anterior encerrado(s) (pid 62568)</code>. <b>Uma câmera mata o encoder da outra.</b></td>
+      <td><code>gravacao_continua.py:1101-1105</code></td></tr>
+    <tr><td>2</td><td><b>Não existe verificação de VERSÃO</b> em nenhum ponto — <code>_versao_anterior()</code> alimenta só o texto.</td><td><code>:1130-1165</code></td></tr>
+    <tr><td>3</td><td><code>pasta_de_blocos</code> do radar é <code>diretorio()</code> (pasta <b>plana</b>), <b>prefixo</b> de
+      <code>diretorio()/blocos/cam1</code> → casa o encoder de <b>outra câmera</b>.</td><td><code>:1090</code>, <code>:1440-1459</code></td></tr>
+    <tr><td>4</td><td><code>segura_o_dispositivo</code> fica <b>True por processo já encerrado</b>
+      (<code>ff["orfaos"]</code> entram na conta) e <code>presos</code> <b>não</b> lista os provados → texto <code>(pid )</code>.</td>
+      <td><code>:1218-1222</code></td></tr>
+    <tr><td>5</td><td>Com <b>zero</b> ffmpeg vivo o gate continua True → <code>incerto</code> + <code>return 3</code>:
+      <b>o gravador não sobe sem nada segurando o dispositivo</b>.</td><td><code>:2505-2514</code></td></tr>
+    <tr><td>6</td><td>O <code>incerto</code> <b>nunca</b> re-mede: é terminal até reiniciar.</td><td><code>:2505-2514</code></td></tr>
+    <tr><td>7</td><td>Painel: <code>.painel</code> <code>minmax(190px,1fr)</code> + <code>.dash-kpi</code> flex <b>sem
+      <code>min-width:0</code></b> + pé com caminho longo e lista de pids → o card <b>estoura a coluna</b>.</td>
+      <td><code>bordo/index.html:79</code>, <code>fronts/dashboard.css:35-36</code></td></tr>
+  </table>
+
+  <h2>Correção pedida (verbatim)</h2>
+  <ul>
+    <li>“Dúvida só com processo medido: <b>pid, hora de criação e sinal</b>. Sem processo, não há dúvida e o gravador
+      sobe. Dúvida que nasceu de registro/marcador da instalação anterior <b>expira</b> com a medição de zero
+      processo, declarado no log.”</li>
+    <li>“Estado INCERTO não pode ser permanente <b>sem re-medição</b>: re-medir em ciclo curto e subir o gravador
+      assim que o dispositivo estiver livre, <b>declarando a transição</b>.”</li>
+    <li>“Prova real na bancada: instalar por cima com Cam1 e Radar gravando e medir <b>zero órfão</b>, gravador
+      <b>no ar</b> sem freio nem incerteza, <b>paths das duas ready</b>, <b>blocos novos regulares das duas</b> pelo
+      app novo. <b>Vermelho na 0.92.0, verde na corrigida.</b>”</li>
+    <li>“Cards <b>sem estouro de texto</b> na grade, com <b>foto do painel no pacote instalado</b> como prova.”</li>
+  </ul>
+
+  <h2>Fases (P0/P1/P2 dentro de cada fase)</h2>
+
+  <h3>F12.1 — a dúvida só existe com processo MEDIDO</h3>
+  <ul>
+    <li><span class="p0">P0</span> item em <code>duvidas</code> exige <b>pid &gt; 0 + vivo + hora de criação medida</b>
+      + o <b>sinal</b> que gerou a dúvida; <b>sem processo não há dúvida</b> e o gravador <b>sobe</b>.</li>
+    <li><span class="p0">P0</span> dúvida de <b>registro/marcador</b> da instalação anterior <b>expira</b> com a
+      medição de zero processo, <b>declarada no log</b> e com o arquivo reescrito no mesmo passo.</li>
+    <li><span class="p0">P0</span> texto e log sempre com <b>pid medido</b>; sem pid, <code>nenhum processo medido</code>.</li>
+    <li><span class="p1">P1</span> <code>/api/bordo</code> publica pid, hora e sinal por dúvida.</li>
+  </ul>
+
+  <h3>F12.2 — o irmão da mesma instalação nunca é órfão</h3>
+  <ul>
+    <li><span class="p0">P0</span> fora do casamento: gravador <b>irmão</b> registrado nesta instalação, a
+      <b>árvore do app que está subindo</b>, e <code>pasta_de_blocos</code> <b>não</b> casa a pasta de outra câmera.</li>
+    <li><span class="p0">P0</span> <code>segura_o_dispositivo</code> só por processo <b>vivo</b> (hoje é True por
+      processo já encerrado).</li>
+    <li><span class="p1">P1</span> <code>presos</code> lista <b>todo</b> pid que sustenta a decisão.</li>
+  </ul>
+
+  <h3>F12.3 — INCERTO não é terminal</h3>
+  <ul>
+    <li><span class="p0">P0</span> re-medição em <b>ciclo curto</b> e <b>subida</b> quando a medição der zero
+      processo, com a <b>transição declarada</b> (log + estado por câmera + painel) — número a fechar pelo dono
+      (proposta: <b>60 s</b>).</li>
+    <li><span class="p2">P2</span> teto de tentativas com motivo nomeado e saída declarada.</li>
+  </ul>
+
+  <h3>F12.4 — o painel não estoura a grade</h3>
+  <ul>
+    <li><span class="p1">P1</span> <code>.dash-kpi{min-width:0}</code> + quebra do pé em
+      <code>fronts/dashboard.css</code>, sem quebrar o dashboard do admin.</li>
+    <li><span class="p0">P0</span> <b>foto do painel NO PACOTE INSTALADO</b> + medida no DOM
+      (<code>scrollWidth &lt;= clientWidth</code>).</li>
+  </ul>
+
+  <h3>F12.5 — provas</h3>
+  <ul>
+    <li><span class="p0">P0</span> <code>tests/test-104-...</code> com <b>dois gravadores de verdade</b>: irmão vivo
+      <b>não</b> encerrado · órfão de verdade <b>encerrado</b> · gravador irmão <b>não</b> encerrado · sem processo
+      vivo <b>nenhuma</b> dúvida e o gravador <b>sobe</b> · <code>incerto → gravando</code> declarado.
+      <b>Vermelho na 0.92.0, verde na corrigida.</b></li>
+    <li><span class="p0">P0</span> negativos rodando (outra instalação / outro usuário / sem sinal seguem intocados).</li>
+    <li><span class="p1">P1</span> regressão da área no runner do repo (<code>LECSOR_SUITE_APENAS</code>).</li>
+  </ul>
+
+  <h3>F12.6 — release só validada + aceite</h3>
+  <ul>
+    <li><span class="p0">P0</span> <b>0.93.0</b>: commit no <code>main</code> primeiro, build, verificação no pacote,
+      <b>release só depois das provas verdes</b>; aceite refeito na bancada por Muse + <b>foto do painel no pacote</b>.</li>
+  </ul>
+
+  <h2>Critério de pronto (números a fechar com o dono)</h2>
+  <ul>
+    <li><b>0</b> processo da versão anterior e <b>0</b> processo <b>desta</b> instalação encerrado pela subida.</li>
+    <li>Gravador <span class="ok">no ar</span> (<code>gravando</code>) nas <b>duas</b> câmeras, sem freio e sem incerto.</li>
+    <li><b>2</b> paths <b>ready</b>; blocos novos <b>regulares</b> das duas câmeras pelo <b>app novo</b>.</li>
+    <li><code>incerto</code> sem processo vivo: <b>0</b> ocorrências; quando ocorrer, sai em <b>≤ N s</b> (N = dono).</li>
+    <li>Nenhum texto <b>fora</b> do card (<code>scrollWidth &lt;= clientWidth</code>) + <b>foto</b> no pacote.</li>
+    <li>Release <b>v0.93.0</b> publicada <b>só validada</b>.</li>
+  </ul>
+
+  <h2>Depende do dono antes do código</h2>
+  <ul>
+    <li><b>aprovado</b> nesta fase.</li>
+    <li><b>Números</b> do critério de pronto (ciclo curto da re-medição e teto).</li>
+    <li><b>Liberação de gate</b> (hoje <code>allowLegacyEdits: false</code> e <code>allowedPaths</code> sem estes):
+      <code>ground/gravacao_continua.py</code>, <code>fronts/dashboard.css</code>, <code>bordo/index.html</code>,
+      <code>tests/test-104-*.py</code> (<code>ground/api.py</code> já está liberado).</li>
+  </ul>
+</body>
+</html>

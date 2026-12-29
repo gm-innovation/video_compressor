@@ -161,3 +161,63 @@ depois do aceite, com o registro do id e dos tamanhos (nunca instalador solto).
 3. O app instalado aponta a escolha para o acervo preservado e declara quantos blocos preservou (log + painel).
 4. Depois de instalar por cima: Cam1 e Radar gravando, sem freio.
 5. Release nova publicada so' validada; aceite refeito na bancada com blocos presentes.
+
+---
+
+## Fase 12 (29/12/2026) — aceite da 0.92.0: a DÚVIDA falsa travou a gravação que os órfãos mantinham
+
+O defeito da F11 (o neto órfão escapando do casamento) está **corrigido e medido**: o instalador encerrou **14
+processos**, **0 ainda vivos**, os ffmpeg 40332/38332 **não existem mais** e o acervo (2.214 blocos) foi
+preservado. O aceite de 29/12 09:49 **reprovou na camada seguinte**: o app **enxerga demais** — trata o
+**irmão da mesma versão** como órfão da versão anterior (encerra o encoder da outra câmera), o
+`segura_o_dispositivo` fica **True por processo já encerrado** (texto com **pid vazio**), e o **INCERTO é
+terminal**: o gravador **não sobe** com zero processo segurando o dispositivo. No painel, os cards novos
+**estouram a grade** (foto do dono, no pacote instalado).
+
+### F12.1 (P0) — a dúvida só existe com processo MEDIDO
+- **P0** — item em `duvidas` exige **pid > 0 + vivo + hora de criação medida** + o **sinal** que gerou a dúvida.
+  Sem processo, **não há dúvida** e o gravador **sobe**.
+- **P0** — dúvida nascida de **registro/marcador** da instalação anterior **expira** com a medição de zero processo,
+  declarada no log, com o arquivo reescrito no mesmo passo.
+- **P0** — texto e log com **pid medido**; sem pid, escreve `nenhum processo medido`.
+- **P1** — `/api/bordo` publica pid, hora e sinal por dúvida.
+
+### F12.2 (P0) — o irmão da mesma instalação nunca é órfão
+- **P0** — fora do casamento: o gravador **irmão** registrado nesta instalação, a **árvore do app que está subindo**,
+  e o sinal `pasta_de_blocos` **não** casa a pasta de **outra câmera** (o radar, de pasta plana, casava
+  `blocos/cam1/`).
+- **P0** — `segura_o_dispositivo` **só** por processo **vivo** (medido: hoje é True por processo já encerrado).
+- **P1** — `presos` lista **todo** pid que sustenta a decisão.
+
+### F12.3 (P0) — INCERTO não é terminal: re-medição em ciclo curto
+- **P0** — a subida não sai: **re-mede em ciclo curto** e **sobe o gravador** quando a medição der zero processo,
+  com a **transição declarada** (log + estado por câmera + painel). **Número a fechar pelo dono** (proposta: 60 s).
+- **P2** — teto de tentativas com motivo nomeado e saída declarada.
+
+### F12.4 (P1) — o painel não estoura a grade
+- **P1** — `.dash-kpi{min-width:0}` + quebra do pé (`overflow-wrap:anywhere`) em `fronts/dashboard.css`, sem quebrar
+  o dashboard do admin; pé longo do bordo em elemento próprio com quebra.
+- **P0** — **foto do painel NO PACOTE INSTALADO** + medida no DOM (`scrollWidth <= clientWidth`).
+
+### F12.5 (P0) — provas
+- **P0** — `tests/test-104-...`: com **dois** gravadores de verdade — (a) ffmpeg do **irmão vivo** **não** é
+  encerrado; (b) ffmpeg órfão **de verdade** (pai morto, outra instalação) **é** encerrado; (c) gravador irmão **não**
+  é encerrado; (d) **sem** processo vivo, **nenhuma** dúvida nasce e o gravador **sobe**; (e) com o dispositivo livre
+  depois da re-medição, `incerto → gravando` com transição declarada. **Vermelho na 0.92.0, verde na corrigida.**
+- **P0** — negativos rodando (outra instalação / outro usuário / sem sinal seguem **intocados**).
+- **P1** — regressão da área no runner do repo (`LECSOR_SUITE_APENAS`).
+
+### F12.6 (P0) — release só validada + aceite
+- **P0** — **0.93.0**, commit no `main` primeiro, build, verificação no pacote, release **só depois das provas
+  verdes**; aceite refeito na bancada por **Muse** (zero órfão, gravador no ar sem freio nem incerteza, 2 paths
+  ready, blocos novos regulares das duas câmeras pelo app novo) + **foto do painel no pacote instalado**.
+
+### Critério de pronto (§12)
+1. Instalar por cima com Cam1 e Radar gravando: **0** processo da versão anterior e **0** processo **desta**
+   instalação encerrado pela subida.
+2. Gravador **no ar** (`gravando`) nas **duas** câmeras, **sem freio** e **sem incerto** no fecho do aceite.
+3. **2** paths **ready** no mediamtx; blocos novos **regulares** das **duas** câmeras, gerados pelo **app novo**.
+4. `incerto` sem processo vivo: **0** ocorrências; quando ocorrer, sai em **≤ N s** (N = dono) com a transição
+   declarada.
+5. Nenhum texto do painel **fora** do card (`scrollWidth <= clientWidth` em **todos** os cards) + **foto** no pacote.
+6. Release **v0.93.0** publicada **só validada**.
