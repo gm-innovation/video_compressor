@@ -1,6 +1,6 @@
 # D15 — o token de ingestão segue a EMBARCAÇÃO (rodada 075)
 
-**Status:** `aguardando aprovado` — **nenhuma linha de produção escrita**. Artefato do Reversa:
+**Status:** **`aprovado`** (29/12) e em execução: **F1–F6 fechadas no código** (a régua que segue a embarcação, a retomada pela chave nos três caminhos, o portão do build, as telas nomeando o descasamento e a rotação do token — com o **REGISTRO como fonte** do lado terra, `Dúvida 2`, opção "conferir no diretório"); a prova `test-089` está **VERMELHA na base** (19 falhas na cópia do HEAD `00cd3f1`, `d15-red`) e **VERDE na corrigida** (**22 OK**, rc=0); suíte da área `test-080..090` medida. Evidência: `_reversa_forward/075-token-segue-a-embarcacao/29-12-d15-o-token-segue-a-embarcacao.md`. Artefato do Reversa:
 `_reversa_forward/075-token-segue-a-embarcacao/` (`requirements.md`, `clarify.md`, `roadmap.md`, `actions.md`,
 `plan.html`). Plano retomado do de 23/12 (`_reversa_forward/073-instalador-do-terra-windows/plano-token-segue-a-embarcacao.md`).
 
@@ -34,8 +34,11 @@ barra com o de hoje e passa com o filtrado) · 0 vermelho novo em `test-080..090
 **BORDO CONECTADO** no Servidor 2 · **0** valor de token em chat/log/memória/artefato · 0 token da bancada válido
 depois da rotação.
 
-**Bloqueio medido:** **Servidor 2 fora do ar** — `curl -m 8 http://10.10.100.63:8765/` ⇒ **`http 000`** (29/12/2026).
-Como o aceite só pode ser na tela dele, a rodada **para no gate** e **não se declara fechada**.
+**Bloqueio medido:** o aceite só pode ser na **tela do Servidor 2** e exige **instalar por cima** a versão com a D15.
+Medido em 29/12: o Servidor 2 está **de pé em `10.10.100.25`** (tela=200, `/api/saude` versão `0.87.3`, `de_pe:true`,
+`token:true`, `faltando:[]`, embarcação `Bancada testes 2`, anúncio `13:10:57-0300`; `/terra/dados` = `nunca_visto`)
+— ou seja: **a instalação dele ainda é a 0.87.3, sem nenhuma correção da 075**; o endereço antigo `10.10.100.63`
+dá `http 000`. Enquanto a instalação por cima não ocorrer, a rodada **para no gate** e **não se declara fechada**.
 
 **Dúvidas para o checkpoint:** (1) onde mora a rotação e quem aperta; (2) régua do terra: token-vs-env reconciliado
 pela chave (recomendado) × conferir a embarcação no diretório a cada entrega; (3) libero a fase do build **sem**

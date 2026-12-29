@@ -472,11 +472,28 @@ async function carregar() {
   // ----- lado terra / token --------------------------------------------------------------------
   const terra = d.lado_terra || {};
   const tok = d.token || {};
-  selo($('selo-terra'), tok.presente ? 'token presente' : 'sem token', tok.presente ? 'ok' : 'ruim');
+  /* D15/RN-38 (dono, 29/12/2026 — *"as telas nomeiam o descasamento"*): o token que veio no PACOTE pode
+     ser de OUTRA embarcação; antes o selo dizia 'token presente' (verde) e o 401 do lado terra ficava
+     MUDO. Agora o selo NOMEIA o descasamento e a ficha diz de quem é o token e qual é a embarcação da
+     licença. Nada de segredo aqui: só nomes. */
+  const descasaTok = !!tok.descasa;
+  selo($('selo-terra'),
+       !tok.presente ? 'sem token'
+       : (descasaTok ? 'token de outra embarcação' : 'token presente'),
+       (!tok.presente || descasaTok) ? 'ruim' : 'ok');
   ficha($('ficha-terra'), [
     ['Lado terra', terra.base || '—'],
     ['Último aviso', terra.texto || (tok.presente ? 'enviando o cadastro desta máquina'
                                                   : 'falta o token de ingestão no pacote')],
+    ['Embarcação do token', (tok.embarcacao || '—')
+                            + (descasaTok ? '  (não é a desta licença)' : '')],
+    ['Embarcação da licença', tok.embarcacao_da_licenca || (d.licenca || {}).embarcacao_nome || '—'],
+    ['Descasamento', descasaTok
+                     ? ('token de ' + (tok.embarcacao || '—') + ' não vale para '
+                        + (tok.embarcacao_da_licenca || 'esta licença')
+                        + ' — o token certo entra pela chave no próximo envio'
+                        + (tok.motivo ? ' (' + tok.motivo + ')' : ''))
+                     : '—'],
     ['Cadastro publicado', (d.publicadas && d.publicadas.length)
                             ? (d.publicadas.length + ' câmera(s) publicada(s) agora')
                             : '—'],

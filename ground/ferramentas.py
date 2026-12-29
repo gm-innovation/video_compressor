@@ -126,6 +126,65 @@ def gravar_ambiente(chaves: dict) -> str:
     return str(alvo)
 
 
+def embarcacao_da_licenca() -> str:
+    """A embarcacao DESTA instalacao, lida da LICENCA (D15/RN-33). `""` quando nao ha' licenca.
+
+    A licenca e' a unica fonte que diz de que barco esta maquina e' (D8/RN-20); o `ambiente.json` do
+    pacote NAO diz — ele carrega a embarcacao de quem gerou o instalador. Import tardio para nao criar
+    ciclo (`licenca` importa `ferramentas`).
+    """
+    try:
+        import licenca
+
+        return str((licenca.ler() or {}).get("embarcacao_id") or "").strip()
+    except Exception:  # noqa: BLE001
+        return ""
+
+
+def token_pode_valer_aqui(emb_do_token: str, emb_da_licenca: str = "") -> tuple[bool, str]:
+    """D15/RN-33 (dono, 29/12/2026): *"nao adotar token de outra embarcacao"*.
+
+    Regra com nome proprio (uma so', usada por quem le o ambiente e por quem RETOMA o token): o token de
+    ingestao vale quando a embarcacao que o acompanha e' a DESTA instalacao.
+
+      - sem licenca (instalacao antiga, ainda sem chave): nada e' descartado — vale a regra antiga;
+      - com licenca: token de OUTRA embarcacao (o que o instalador distribui) e' DESCARTADO;
+      - token sem embarcacao declarada tambem e' descartado: nao da' para provar de quem ele e', e a
+        chave reemite o certo.
+
+    Devolve `(vale, motivo)`. O motivo NOMEIA as embarcacoes — **nunca** o valor do token.
+    """
+    minha = (emb_da_licenca or embarcacao_da_licenca()).strip()
+    dono = (emb_do_token or "").strip()
+    if not minha:
+        return True, ""
+    if not dono:
+        return False, ("o token de ingestao do pacote nao diz de que embarcacao e' e esta instalacao e' da "
+                       f"'{minha}' — descartado, retomando pela chave")
+    if dono != minha:
+        return False, (f"o token em uso e' da embarcacao '{dono}' e a licenca e' da '{minha}' — "
+                       "descartado, retomando o token pela chave")
+    return True, ""
+
+
+def descartar_token_de_outra_embarcacao() -> str:
+    """Aplica a regra acima ao que esta' no AMBIENTE agora. Devolve o motivo do descarte (`""` se nada).
+
+    Vale para os DOIS caminhos: o token que veio do `ambiente.json` e o que o pacote exportou no env do
+    processo (o launcher do app le o arquivo e o filho herda). Descartar aqui e' o que faz o boot retomar
+    o token pela chave em vez de seguir com o de outra embarcacao.
+    """
+    token = (os.environ.get("LECSOR_TOKEN_INGESTAO") or "").strip()
+    if not token:
+        return ""
+    vale, motivo = token_pode_valer_aqui(os.environ.get("LECSOR_EMBARCACAO", ""))
+    if vale:
+        return ""
+    os.environ.pop("LECSOR_TOKEN_INGESTAO", None)
+    os.environ.pop("LECSOR_EMBARCACAO", None)
+    return motivo
+
+
 def carregar_ambiente() -> dict:
     """Le o `ambiente.json` do pacote para o ambiente do processo. Devolve o que FALTOU, para a tela.
 
@@ -133,6 +192,10 @@ def carregar_ambiente() -> dict:
     servidor proprio herda o lado terra (VPS), o token e o Supabase do `ambiente.json` que esta' no
     repositorio, e passa a falar com a producao em vez de responder em casa — foi medido em 19/11/2026
     (`tests/test-escopos-de-acesso.py` com 17 falhas por isso: as listas vinham vazias, do lado terra).
+
+    D15/RN-33 (29/12/2026): o TOKEN DE INGESTAO do pacote so' vale para a embarcacao dele — quando a
+    embarcacao do arquivo (ou do env) nao e' a da licenca DESTA instalacao, ele e' DESCARTADO e o motivo
+    volta em `faltando` para a tela nomear o descasamento. O boot entao retoma o token pela chave.
     """
     import json
 
@@ -149,8 +212,11 @@ def carregar_ambiente() -> dict:
         for chave, valor in dados.items():
             if isinstance(valor, str) and valor.strip() and not os.environ.get(chave, "").strip():
                 os.environ[chave] = valor.strip()
+    descarte = descartar_token_de_outra_embarcacao()
+    if descarte:
+        faltando["LECSOR_TOKEN_INGESTAO"] = descarte
     for chave in ("LECSOR_TOKEN_INGESTAO", "LECSOR_EMBARCACAO", "LECSOR_LADO_TERRA_API"):
-        if not os.environ.get(chave, "").strip():
+        if not os.environ.get(chave, "").strip() and chave not in faltando:
             faltando[chave] = "ausente"
     return faltando
 

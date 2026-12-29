@@ -30,11 +30,19 @@ echo "psutil no pacote: $(../tools/python/python.exe -c 'import psutil; print(ps
 construir() {
   nome="$1"; superficie="$2"; papel="$3"; id="$4"; leva_ambiente="$5"
   echo "== instalador: $nome (superficie $superficie, papel $papel)"
-  # O ambiente (Supabase + token de ingestao + embarcacao) vai DENTRO do pacote do PC de captura,
-  # que precisa nascer configurado; nos papeis que so' mostram tela ele sai, para nao distribuir
-  # segredo sem necessidade. O arquivo fica fora do git (desktop/ambiente.json).
+  # O ambiente (Supabase + lado terra) vai DENTRO do pacote do PC de captura, que precisa nascer
+  # configurado; nos papeis que so' mostram tela ele sai, para nao distribuir segredo sem necessidade.
+  # O arquivo fica fora do git (desktop/ambiente.json).
+  #
+  # D15/RN-35 (dono, 29/12/2026 — *"o instalador sai sem token e sem embarcacao embutidos, com portao no
+  # build … quem baixa o instalador leva essa credencial"*): o que vai para DENTRO do pacote passa pelo
+  # portao — sai SEM `LECSOR_TOKEN_INGESTAO` e SEM `LECSOR_EMBARCACAO`, e o portao RECUSA (build para) se
+  # por algum caminho a credencial voltar. O token nasce na ATIVACAO pela chave (`/api/diretorio/token`).
   if [ "$leva_ambiente" = "1" ] && [ -s ./ambiente.json ]; then
-    cp ./ambiente.json ../ground/ambiente.json
+    ../tools/python/python.exe ../tools/portao-do-ambiente.py --filtrar ./ambiente.json ../ground/ambiente.json \
+      || { echo "ERRO: nao consegui filtrar o ambiente do pacote $nome (tools/portao-do-ambiente.py)"; return 1; }
+    ../tools/python/python.exe ../tools/portao-do-ambiente.py ../ground/ambiente.json \
+      || { echo "ERRO: o ambiente de $nome PASSOU com credencial de bordo — build parado pelo portao (D15/RN-35)"; return 1; }
   else
     rm -f ../ground/ambiente.json
     # Nao e' aviso: pacote de PC de captura SEM ambiente nasce mudo — o anuncio do cadastro ao lado

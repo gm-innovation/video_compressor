@@ -51,6 +51,19 @@ def _txt(v) -> str:
     return "" if v is None else str(v).strip()
 
 
+def _q(v) -> str:
+    """O nome da embarcacao vai em QUERY STRING — e o do Servidor 2 tem ESPACO ("Bancada testes 2").
+
+    D15/RN-36 (medido na prova `test-089` em 29/12/2026): sem codificar, o pedido saia partido
+    (`?embarcacao_id=Bancada testes 2` — o servidor lia so' `Bancada` ou recusava a linha) e o front
+    ficava em **BORDO NUNCA VISTO** com a entrega ACEITA (200) e o retrato gravado. Nada adivinhado: a
+    leitura do retrato e' medida depois da codificacao.
+    """
+    from urllib.parse import quote
+
+    return quote(str(v or ""), safe="")
+
+
 def _quando(iso: str) -> str:
     """'2026-12-22T14:26:00+00:00' -> '22/12 14:26' no FUSO DESTA MAQUINA. Nunca chuta: sem data, ''."""
     bruto = _txt(iso)
@@ -95,7 +108,7 @@ SEGUNDOS_ATE_CONSIDERAR_MUDO = 180
 
 
 def _bordo(buscar, emb: str = "", entrega: dict | None = None) -> dict:
-    resumo = buscar("/api/frota-resumo" + (("?embarcacao=" + emb) if emb else "")) or {}
+    resumo = buscar("/api/frota-resumo" + (("?embarcacao=" + _q(emb)) if emb else "")) or {}
     escopo = resumo.get("escopo") or {}
     itens = resumo.get("embarcacoes") or []
     item = itens[0] if itens else {}
@@ -105,7 +118,7 @@ def _bordo(buscar, emb: str = "", entrega: dict | None = None) -> dict:
     # D10/RN-26 (dono, 23/12/2026): quando esta instalacao nao sabe a embarcacao (a licenca do Servidor 2
     # nao carrega `embarcacao_id`), o sinal vem de QUEM ENTREGOU — a LISTAGEM ja' carrega o `atual` do
     # retrato mais recente e de quem ele e' (`entrega`, lida uma vez em `montar_dados`).
-    saude = (buscar("/api/saude-do-bordo?embarcacao_id=" + emb) if emb
+    saude = (buscar("/api/saude-do-bordo?embarcacao_id=" + _q(emb)) if emb
              else (entrega if entrega is not None else buscar("/api/saude-do-bordo"))) or {}
     atual = saude.get("atual") or {}
     # D12/RN-28 (dono, 23/12/2026): uma embarcacao pode ter MAIS DE UM equipamento (e mais de um app do
@@ -133,8 +146,18 @@ def _bordo(buscar, emb: str = "", entrega: dict | None = None) -> dict:
         estado = "conectado"
     # D13/RN-29(e) (dono, 23/12/2026): "nunca visto" era o MESMO texto para "nenhuma entrega chegou" e
     # "chegou e o casamento falhou". A causa é MEDIDA com o que esta instalação sabe — e nada é adivinhado.
+    # D15/RN-39 (dono, 29/12/2026 — *"as telas nomeiam o descasamento"*): uma entrega que CHEGOU e levou
+    # 401 (token de outra embarcação) entra aqui — a tela diz que chegou e foi RECUSADA, com os dois nomes,
+    # em vez do genérico "nenhuma entrega chegou".
+    recusa = saude.get("recusas") or {}
+    descasa = bool(recusa.get("descasa"))
     if estado == "nunca_visto":
-        if not emb:
+        if descasa:
+            causa = (f"a entrega CHEGOU e foi recusada: o bordo apresentou a embarcação "
+                     f"{recusa.get('apresentada')!r} e esta instalação é {recusa.get('da_licenca')!r} — "
+                     f"o token de ingestão desta entrega não vale aqui (D15: o token segue a embarcação; "
+                     f"o certo entra pela chave no próximo envio)")
+        elif not emb:
             causa = "esta instalação não sabe a qual embarcação pertence (licença sem embarcação)"
         else:
             causa = (f"nenhuma entrega chegou para a embarcação {emb!r}: o retrato do bordo desta "
@@ -153,6 +176,10 @@ def _bordo(buscar, emb: str = "", entrega: dict | None = None) -> dict:
         "ha_quanto": _ha_quanto(em),
         "retrato": bool(mudo and em),
         "estado_classificado": _txt(item.get("estado")) or _txt(atual.get("estado")),
+        # D15/RN-39: o descasamento (entrega recusada por token de outra embarcação) vai nomeado para a tela.
+        "descasa": descasa,
+        "entrega_recusada": ({k: recusa.get(k) for k in ("apresentada", "da_licenca", "motivo", "quando", "total")}
+                             if descasa else {}),
         "problemas": [{"sinal": _txt(s.get("sinal")), "estado": _txt(s.get("estado")),
                        "o_que_fazer": _txt(s.get("o_que_fazer")), "causa": _txt(s.get("causa"))}
                       for s in problemas],
@@ -172,7 +199,7 @@ def _bordo(buscar, emb: str = "", entrega: dict | None = None) -> dict:
 
 
 def _equipamentos(buscar, emb: str = "") -> list:
-    cams = (buscar("/api/cameras" + (("?embarcacao=" + emb) if emb else "")) or {}).get("cameras") or []
+    cams = (buscar("/api/cameras" + (("?embarcacao=" + _q(emb)) if emb else "")) or {}).get("cameras") or []
     radar = (buscar("/api/embarcacoes/radar") or {}).get("radar") or {}
     saida = []
     for c in cams:
@@ -276,7 +303,7 @@ def montar_dados(buscar) -> dict:
         entrega = buscar("/api/saude-do-bordo") or {}
         emb = _txt(entrega.get("embarcacao_id"))
     bordo = _bordo(buscar, emb, entrega)
-    _fr = buscar("/api/frota-resumo" + (("?embarcacao=" + emb) if emb else "")) or {}
+    _fr = buscar("/api/frota-resumo" + (("?embarcacao=" + _q(emb)) if emb else "")) or {}
     escopo = (_fr.get("escopo") or {})
     # D13/RN-29(b) (dono, 23/12/2026 — "Empresa não medida"): a empresa sai do escopo, do CADASTRO desta
     # instalação ou da LICENÇA, e a tela diz DE ONDE veio; sem nenhuma das três, diz o MOTIVO da leitura

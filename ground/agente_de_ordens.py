@@ -1144,6 +1144,19 @@ def entregar_saude(base: str, token: str, emb: str, retrato: dict) -> tuple[int,
     return _http("POST", f"{base}/api/saude-do-bordo", corpo, token=token, timeout=60)
 
 
+def _retomar_token_pela_chave() -> str:
+    """D15/RN-34: o token de ingestao DA LICENCA, retomado pela chave — a regra e' UMA (o boot usa a
+    MESMA: `api.retomar_token_da_licenca`, D15/RN-33/RN-21). Import tardio: o agente nao depende da API
+    para subir. Devolve `""` quando nao ha' o que retomar; o VALOR nunca vai para log."""
+    try:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import api
+        return str((api.retomar_token_da_licenca() or {}).get("token") or "")
+    except Exception as e:  # noqa: BLE001
+        _log(f"aviso: nao consegui retomar o token pela chave ({type(e).__name__}: {e})")
+        return ""
+
+
 def enviar_saude(base: str, token: str, emb: str, curar: bool = True) -> dict:
     """Manda o retrato para o admin. Falha aqui NAO derruba nada: a captura continua.
 
@@ -1177,6 +1190,11 @@ def enviar_saude(base: str, token: str, emb: str, curar: bool = True) -> dict:
         consumo_de_rede.registrar(retrato)
     except Exception as e:  # noqa: BLE001
         _log(f"aviso: consumo de rede nao foi registrado ({type(e).__name__}: {e})")
+    # D15/RN-34 (dono, 29/12/2026): `s`/`r` NASCEM aqui (0/{}). Se a entrega levantar (conexao recusada,
+    # sem rota, timeout), `s` continuaria SEM valor e o `if s == 401` la' embaixo estourava
+    # `UnboundLocalError` — medido na suite em 29/12/2026 (test-084). Sem entrega nao ha' 401: cai no
+    # ramo do ENDERECO (D9/RN-25), que e' o certo.
+    s, r = 0, {}
     try:
         s, r = entregar_saude(base, token, emb, retrato)
         if s == 200:
@@ -1187,6 +1205,24 @@ def enviar_saude(base: str, token: str, emb: str, curar: bool = True) -> dict:
     except Exception as e:  # noqa: BLE001
         _log(f"aviso: nao consegui enviar a saude do bordo em {base} ({type(e).__name__}: {e})")
         _registrar_entrega(False, 0, f"{type(e).__name__}: {e}", base)
+    # D15/RN-34 (dono, 29/12/2026): *"401 dispara retomada do token e nova tentativa da mesma entrega"*.
+    # 401 NAO e' endereco — e' token. A retomada e' a MESMA regra do boot (`api.retomar_token_da_licenca`):
+    # o token DA EMBARCACAO DESTA LICENCA, tirado da chave. Nunca se adota o token de outra embarcacao
+    # (esse foi descartado na leitura do ambiente, D15/RN-33) e nunca se troca a embarcacao da licenca.
+    if s == 401:
+        novo = _retomar_token_pela_chave()
+        if novo and novo != token:
+            try:
+                s2, r2 = entregar_saude(base, novo, emb, retrato)
+                if s2 == 200:
+                    _log("entreguei a saude do bordo depois de RETOMAR o token pela chave (mesma entrega)")
+                    _registrar_entrega(True, s2, "", base)
+                    return r2 if isinstance(r2, dict) else {}
+                _registrar_entrega(False, s2, str((r2 or {}).get("erro") or ""), base)
+            except Exception as e:  # noqa: BLE001
+                _registrar_entrega(False, 0, f"{type(e).__name__}: {e}", base)
+        else:
+            _log("aviso: o lado terra recusou a saude por token e nao consegui retomar o token pela chave")
     if not curar:
         return {}
     curado = curar_o_endereco_do_terra(base, "entrega da saude do bordo recusada")

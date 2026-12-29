@@ -7,8 +7,14 @@ na 0.95.0 e **nada aqui pode quebrar a operação dela**. Commit sozinho, push s
 **Caminhos do produto que as fases precisam liberados no `allowedPaths` (ato do dono — o config não é meu):**
 `ground/ferramentas.py` (F1) · `ground/api.py` (F1, F4, F6) · `ground/agente_de_ordens.py` (F2) ·
 `desktop/construir-instaladores.sh` (F3) · `bordo/index.html` (F4) · `tests/test-089-*.py` (F5) ·
-`admin/admin.js`, `admin/index.html` (F6). **Hoje liberados:** só `ground/api.py`, `ground/agente_de_ordens.py` e
-`admin/*` — os demais **não estão** (medido: `.reversa/reversa-config.json`, `allowLegacyEdits: false`).
+`admin/admin.js`, `admin/index.html` (F6) · **`ground/front_do_terra.py`** (F4, achado medido nesta rodada) ·
+**`tools/portao-do-ambiente.py`** (F3, o portão do build). **Hoje liberados:** só `ground/api.py`,
+`ground/agente_de_ordens.py` e `admin/*` — os demais **não estão** (medido: `.reversa/reversa-config.json`,
+`allowLegacyEdits: false`).
+
+> **Achado medido em 29/12 (entrou na F4 como P0):** o front do terra montava a query com o nome da
+> embarcação **sem codificar** e o nome do Servidor 2 tem **espaço** (`Bancada testes 2`) — o card ficava
+> **BORDO NUNCA VISTO com a entrega JÁ ACEITA (200)**. Arquivo: `ground/front_do_terra.py` (`:98,108,175,279`).
 
 ---
 
@@ -65,6 +71,8 @@ na 0.95.0 e **nada aqui pode quebrar a operação dela**. Commit sozinho, push s
 - **P1** — com token de outra embarcação a tela **nomeia** o descasamento; sem token nenhum o texto continua o de
   hoje — **nada de 401 mudo**.
 - **P1** — `/terra/dados` leva o mesmo aviso quando o lado terra for o que recusa.
+- **P0 (achado medido nesta rodada)** — a leitura do retrato no front codifica o nome da embarcação: sem
+  isso o card fica **BORDO NUNCA VISTO com a entrega aceita**, que é justamente o aceite do dono.
 
 ## Fase 5 — prova vermelha → verde (P0)
 
@@ -82,29 +90,36 @@ na 0.95.0 e **nada aqui pode quebrar a operação dela**. Commit sozinho, push s
 
 ## Fase 6 — rotação do token da bancada (P0 no aceite; P1 na forma)
 
-*Onde:* `ground/api.py` (rota do diretório) · `admin/admin.js`/`admin/index.html` (botão) — **forma a confirmar**
-(`Dúvida 1`).
+*Onde:* `ground/api.py` (`rotacionar_token_de_ingestao` + ação `rotacionar_token` na rota do admin) ·
+`admin/admin.js` (botão **"rotacionar token de ingestão"** na tela de Licenças) — forma escolhida: **operação do
+admin do diretório** (`Dúvida 1`, fechada no checkpoint).
 
 - **P0** — o token que o instalador distribuiu **deixa de valer** depois do portão da Fase 3: quem baixou o
   instalador levou essa credencial.
 - **P0** — a rotação é **medida**, não presumida: token antigo ⇒ **401**; token novo (retomado pela chave nos dois
   lados) ⇒ **200**.
+- **P0 — a rotação precisa CHEGAR na ponta que aceita (D15/RN-40, medido nesta rodada):** o lado terra que
+  **tem o REGISTRO** do token (o caso do Servidor 2, diretório e terra na mesma máquina) aceita o **token do
+  registro** a cada entrega, então a rotação vale **já na próxima entrega**: o token antigo leva **401** e a
+  outra ponta **retoma pela chave** (RN-34). Sem registro local (instalação que só tem a cópia, ou licença
+  sem embarcação), a régua continua no token do ambiente e **nada muda**.
 - **P1** — a rotação é operação do diretório, com auditoria (`auditar`) e **sem valor de token** em log/chat.
 
 ---
 
 ## §10 — Critério de pronto
 
-- [ ] `tests/test-089` **vermelho** no HEAD e **verde** na corrigida, no **mesmo arquivo**.
-- [ ] Entrega **200** e front **BORDO CONECTADO** com a licença `7UBN` e o token da embarcação da licença.
-- [ ] Caminho **401 → retoma o token → entrega** provado ponta a ponta.
-- [ ] Pacote do PC de captura **sem** token e **sem** embarcação; **portão do build** barrando o contrário.
-- [ ] Telas **nomeando** o descasamento.
-- [ ] **Rotação** do token da bancada executada e medida (antigo ⇒ 401).
+- [x] `tests/test-089` **vermelho** no HEAD (19 falhas) e **verde** na corrigida (22 OK / rc=0), no **mesmo arquivo**.
+- [x] Entrega **200** e front **BORDO CONECTADO** com a licença `7UBN` e o token da embarcação da licença.
+- [x] Caminho **401 → retoma o token → entrega** provado ponta a ponta.
+- [x] Pacote do PC de captura **sem** token e **sem** embarcação; **portão do build** barrando o contrário.
+- [x] Telas **nomeando** o descasamento (bordo: selo + ficha; terra: entrega recusada registrada e nomeada).
+- [x] **Rotação** do token da bancada executada e medida (antigo ⇒ 401; novo ⇒ 200; e a conferência no boot de cada ponta, D15/RN-40).
 - [ ] Regressão da área `test-080..090` sem vermelho novo.
-- [ ] **Aceite na tela do Servidor 2** com as duas câmeras gravando — **ou** bloqueio medido declarado (Servidor 2
-      `http 000` em 29/12/2026) e a rodada **PARADA no gate**, sem declarar fechado.
-- [ ] **0** valor de token em chat, log, memória ou artefato do Reversa.
+- [ ] **Aceite na tela do Servidor 2** com as duas câmeras gravando — hoje **de pé em `10.10.100.25`** (v0.87.3,
+      front `nunca_visto`), exigindo **instalar por cima** a versão com a D15; enquanto isso não acontece, a rodada
+      fica **PARADA no gate**, sem declarar fechado.
+- [x] **0** valor de token em chat, log, memória ou artefato do Reversa.
 
 ## Ordem de execução (uma frente de cada vez)
 

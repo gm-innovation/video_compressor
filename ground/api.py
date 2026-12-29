@@ -669,6 +669,109 @@ def token_de_ingestao_da_chave(chave: str, embarcacao_id: str = "") -> dict:
         return {"ok": True, "embarcacao_id": emb, "token": token, "novo": True}
 
 
+def rotacionar_token_de_ingestao(embarcacao_id: str) -> dict:
+    """075 D15/RN-37 — ROTACIONA o token de ingestão da EMBARCAÇÃO.
+
+    Ordem do dono (29/12/2026): *"incluir rotação do token da bancada, porque quem baixa o instalador leva
+    essa credencial"*. O registro `tokens_ingestao` é POR EMBARCAÇÃO e o token é o MESMO para sempre
+    (`token_de_ingestao_da_chave`); aqui ele é **SUBSTITUÍDO** por um novo — e as duas pontas (quem entrega
+    e quem aceita) o retomam **pela chave**, no próximo boot ou no 401 da entrega. É o que faz o token que
+    viajou dentro do instalador **parar de valer**.
+
+    O VALOR do token não entra em log, auditoria nem resposta: quem chama recebe só o nome da embarcação.
+    """
+    emb = str(embarcacao_id or "").strip()
+    if not emb:
+        return {"ok": False, "erro": "informe a embarcação"}
+    with conexao() as c:
+        c.execute("""CREATE TABLE IF NOT EXISTS tokens_ingestao (
+                        embarcacao_id TEXT PRIMARY KEY, token TEXT NOT NULL, criado_em TEXT NOT NULL)""")
+        c.execute("INSERT OR REPLACE INTO tokens_ingestao (embarcacao_id,token,criado_em) VALUES (?,?,?)",
+                  (emb, secrets.token_urlsafe(32), em_iso()))
+    # Fecha o registro para que NINGUÉM continue aceitando o token antigo desta embarcação.
+    return {"ok": True, "embarcacao_id": emb, "rotacionado_em": em_iso()}
+
+
+def _emb_da_licenca_agora() -> str:
+    """O nome/identificador da embarcação DESTA licença (regra única: `ferramentas.embarcacao_da_licenca`)."""
+    try:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        from ferramentas import embarcacao_da_licenca
+
+        return str(embarcacao_da_licenca() or "").strip()
+    except Exception:  # noqa: BLE001
+        return str(os.environ.get("LECSOR_EMBARCACAO") or "").strip()
+
+
+def _criar_tabela_recusas(c) -> None:
+    c.execute("""CREATE TABLE IF NOT EXISTS entregas_recusadas (
+                    embarcacao_apresentada TEXT NOT NULL, embarcacao_da_licenca TEXT NOT NULL,
+                    motivo TEXT NOT NULL, quando TEXT NOT NULL)""")
+
+
+def registrar_recusa_de_entrega(embarcacao_do_bordo: str, motivo: str) -> dict:
+    """075 D15/RN-39 — registra a entrega que o terra RECUSOU, com o NOME das duas embarcações.
+
+    Dono (29/12/2026): *"as telas nomeiam o descasamento"*. Sem isto o painel do terra ficava só em
+    "BORDO NUNCA VISTO / nenhuma entrega chegou" mesmo com o bordo entregando e levando 401 — a entrega
+    **chegou** e foi recusada, e é isto que a tela passa a dizer. Nada de valor de token aqui: só nomes.
+    """
+    emb = str(embarcacao_do_bordo or "").strip()
+    da_licenca = _emb_da_licenca_agora()
+    when = em_iso()
+    try:
+        with conexao() as c:
+            _criar_tabela_recusas(c)
+            c.execute("INSERT INTO entregas_recusadas (embarcacao_apresentada,embarcacao_da_licenca,motivo,quando)"
+                      " VALUES (?,?,?,?)", (emb, da_licenca, str(motivo or ""), when))
+            c.execute("DELETE FROM entregas_recusadas WHERE rowid NOT IN "
+                      "(SELECT rowid FROM entregas_recusadas ORDER BY quando DESC LIMIT 20)")
+        # A recusa também deixa rastro na auditoria (sem valor de token).
+        auditar(None, "entrega_recusada", f"{emb or '(sem nome)'} -> licenca {da_licenca or '(sem embarcacao)'}",
+                "")
+        return {"ok": True, "apresentada": emb, "da_licenca": da_licenca, "quando": when}
+    except Exception as e:  # noqa: BLE001
+        return {"ok": False, "motivo": f"{type(e).__name__}: {e}"}
+
+
+def ultima_recusa_de_entrega() -> dict:
+    """A última entrega RECUSADA nesta instalação (apresentada x licença) — o que o painel nomeia."""
+    try:
+        with conexao() as c:
+            _criar_tabela_recusas(c)
+            l = c.execute("SELECT * FROM entregas_recusadas ORDER BY quando DESC LIMIT 1").fetchone()
+            n = c.execute("SELECT COUNT(*) AS n FROM entregas_recusadas").fetchone()
+        if not l:
+            return {}
+        d = dict(l)
+        return {"apresentada": d["embarcacao_apresentada"], "da_licenca": d["embarcacao_da_licenca"],
+                "motivo": d["motivo"], "quando": d["quando"], "total": int((n or {})["n"] if n else 0),
+                "descasa": bool(d["embarcacao_apresentada"]) and
+                           d["embarcacao_apresentada"] != d["embarcacao_da_licenca"]}
+    except Exception:  # noqa: BLE001
+        return {}
+
+
+def token_do_registro_local() -> str:
+    """075 D15/RN-40 — o token do REGISTRO desta instalação para a embarcação da licença (`""` se não há).
+
+    Quando esta máquina É o diretório (é o caso do Servidor 2: quem entrega e quem aceita tiram o token da
+    MESMA chave), o registro `tokens_ingestao` é a FONTE do token: aceitar o token do registro faz a
+    **ROTAÇÃO valer já na próxima entrega**, sem esperar boot de ninguém. Quando não há registro (a
+    instalação só tem a cópia, ou a licença não diz a embarcação), devolve `""` e quem chama mantém o
+    token atual — nada muda por causa disto. **Nunca** devolve valor para log/tela.
+    """
+    emb = _emb_da_licenca_agora()
+    if not emb:
+        return ""
+    try:
+        with conexao() as c:
+            l = c.execute("SELECT token FROM tokens_ingestao WHERE embarcacao_id=?", (emb,)).fetchone()
+        return str((dict(l).get("token") if l else "") or "").strip()
+    except Exception:  # noqa: BLE001  (sem tabela/registro: fica o token do ambiente)
+        return ""
+
+
 def base_do_lado_terra() -> str:
     """Endereco do lado terra declarado no ambiente — VAZIO quando ele e' esta propria maquina (D8).
 
@@ -699,6 +802,64 @@ def endereco_do_diretorio(lic: dict) -> str:
     return alvo or base_do_lado_terra()
 
 
+def retomar_token_da_licenca(lic: dict | None = None) -> dict:
+    """075 D15/RN-33+RN-21 — o token de ingestão DA EMBARCAÇÃO DESTA LICENÇA, retomado pela chave.
+
+    UMA regra para os três caminhos: (a) o boot do TERRA (`retomar_o_terra_no_boot`), (b) o boot do BORDO
+    (`curar_o_bordo_no_boot`) e (c) a entrega que leva 401 (`agente_de_ordens.enviar_saude`).
+
+    De onde ele vem: do DIRETÓRIO — desta própria máquina quando ela É o diretório (é o caso do Servidor
+    2: quem entrega e quem aceita tiram o token da MESMA chave), senão pedido ao diretório pela rede.
+    **Nunca de outra embarcação**: o token que veio dentro do pacote foi descartado na leitura do
+    ambiente (`ferramentas.token_pode_valer_aqui`, D15/RN-33) e o que se retoma é o da CHAVE.
+
+    Devolve `{"token", "embarcacao_id", "fonte", "motivo"}`. O VALOR do token não vai para log, auditoria
+    nem tela — só o nome da embarcação e de onde ele veio.
+    """
+    lic = lic if isinstance(lic, dict) else (licenca_modulo.ler() or {})
+    chave = licenca_modulo.normalizar(lic.get("chave", "")) or ""
+    emb = str(lic.get("embarcacao_id") or "").strip()
+    if not chave:
+        return {"token": "", "embarcacao_id": "", "fonte": "", "motivo": "sem licenca ativa nesta maquina"}
+    alvo = endereco_do_diretorio(lic)
+    fonte = ""
+    try:
+        eh_eu = False
+        try:
+            from ferramentas import eh_esta_maquina
+
+            eh_eu = bool(alvo) and eh_esta_maquina(alvo)
+        except Exception:  # noqa: BLE001
+            eh_eu = False
+        if alvo and not eh_eu:
+            r = licenca_modulo.pedir_ao_terra("/api/diretorio/token",
+                                              {"chave": chave, "embarcacao_id": emb},
+                                              base=alvo)
+            fonte = "diretorio"
+        else:
+            r = token_de_ingestao_da_chave(chave, emb)
+            fonte = "local"
+    except Exception as e:  # noqa: BLE001
+        return {"token": "", "embarcacao_id": emb, "fonte": "", "motivo": f"{type(e).__name__}: {e}"}
+    token = str((r or {}).get("token") or "").strip()
+    emb = str((r or {}).get("embarcacao_id") or emb).strip()
+    if not token:
+        return {"token": "", "embarcacao_id": emb, "fonte": "",
+                "motivo": str((r or {}).get("erro") or "o diretorio nao devolveu token")}
+    os.environ["LECSOR_TOKEN_INGESTAO"] = token
+    if emb:
+        os.environ["LECSOR_EMBARCACAO"] = emb
+    try:
+        import ferramentas as ferramentas_modulo
+
+        ferramentas_modulo.gravar_ambiente({"LECSOR_TOKEN_INGESTAO": token, "LECSOR_EMBARCACAO": emb})
+    except Exception as e:  # noqa: BLE001
+        print("[api] aviso: token retomado nao gravado no ambiente:", type(e).__name__, e, flush=True)
+    # Auditoria SEM o valor do token: so' a embarcacao e a fonte.
+    auditar(None, "token_de_ingestao_retomado", f"{emb} (fonte: {fonte})", "127.0.0.1")
+    return {"token": token, "embarcacao_id": emb, "fonte": fonte, "motivo": ""}
+
+
 def curar_o_bordo_no_boot() -> None:
     """073 D9/RN-25 — a instalacao do BORDO JA' ATIVADA com endereco que NAO ESCUTA se cura no boot.
 
@@ -715,6 +876,22 @@ def curar_o_bordo_no_boot() -> None:
         if sou_o_lado_terra():
             return                       # o lado terra tem a cura dele (retomar_o_terra_no_boot)
         lic = licenca_modulo.ler() or {}
+        # D15/RN-33 (29/12/2026): o BORDO que ficou SEM token — porque o do pacote era de OUTRA
+        # embarcacao e foi descartado — retoma o token da PROPRIA licenca aqui, no boot. Sem isto a
+        # instalacao migrada entregava com o token do pacote e levava 401 no terra.
+        # D15/RN-40: a ROTACAO chega por OUTRO caminho — o terra que tem o registro aceita o token do
+        # registro e a entrega leva 401; o 401 entao RETOMA o token pela chave (D15/RN-34). Aqui so' entra
+        # o caso da instalacao SEM token (nao se reescreve um token que existe: nada derruba a operacao).
+        if not (os.environ.get("LECSOR_TOKEN_INGESTAO") or "").strip():
+            try:
+                r = retomar_token_da_licenca(lic)
+                if r.get("token"):
+                    print(f"[api] bordo: token de ingestao retomado pela chave "
+                          f"({r.get('embarcacao_id')}, fonte {r.get('fonte')})", flush=True)
+                else:
+                    print(f"[api] bordo: token de ingestao nao retomado ({r.get('motivo')})", flush=True)
+            except Exception as e:  # noqa: BLE001
+                print(f"[api] aviso: retomada do token no bordo ({type(e).__name__}: {e})", flush=True)
         if not str(lic.get("chave") or "").strip() or not str(lic.get("diretorio") or "").strip():
             return                       # sem chave/diretorio nao ha' de onde resolver — nada a fazer
         aqui = str(lic.get("terra_cache_endereco") or lic.get("endereco") or "").strip()
@@ -785,33 +962,17 @@ def retomar_o_terra_no_boot() -> None:
     # "8085 fantasma" que fez o pedido do token ir para o vazio e a instalacao ficar "faltando token").
     alvo = endereco_do_diretorio(lic)
 
-    # 1) o token de ingestao: o que faltou na ativacao entra agora, tirado da CHAVE
+    # 1) o token de ingestao: o que faltou na ativacao — ou o que foi DESCARTADO por ser de OUTRA
+    #    embarcacao (D15/RN-33) — entra agora, tirado da CHAVE. Mesma regra do bordo e da entrega.
+    #    D15/RN-40 (dono, 29/12/2026 — *"incluir rotação do token da bancada"*): a ROTACAO nao exige
+    #    re-escrita no boot — quem TEM o registro (esta maquina, quando ela e' o diretorio) ja' aceita o
+    #    token do REGISTRO a cada entrega (`_token_do_bordo`), e quem so' tem a copia leva 401 e RETOMA
+    #    pela chave (D15/RN-34). Aqui so' entra o caso da instalacao SEM token.
     try:
         if not (os.environ.get("LECSOR_TOKEN_INGESTAO") or "").strip():
-            eh_eu = False
-            try:
-                from ferramentas import eh_esta_maquina
-                eh_eu = bool(alvo) and eh_esta_maquina(alvo)
-            except Exception:  # noqa: BLE001
-                eh_eu = False
-            if alvo and not eh_eu:
-                r = licenca_modulo.pedir_ao_terra("/api/diretorio/token",
-                                                  {"chave": chave, "embarcacao_id": emb}, base=alvo)
-            else:
-                r = token_de_ingestao_da_chave(chave, emb)
-            token = str((r or {}).get("token") or "").strip()
-            if token:
-                os.environ["LECSOR_TOKEN_INGESTAO"] = token
-                if emb:
-                    os.environ["LECSOR_EMBARCACAO"] = emb
-                try:
-                    import ferramentas as ferramentas_modulo
-                    ferramentas_modulo.gravar_ambiente({"LECSOR_TOKEN_INGESTAO": token,
-                                                        "LECSOR_EMBARCACAO": emb})
-                except Exception as e:  # noqa: BLE001
-                    print("[api] aviso: token retomado no boot nao gravado no ambiente:",
-                          type(e).__name__, e, flush=True)
-                auditar(None, "token_de_ingestao_retomado_no_boot", emb, "127.0.0.1")
+            r = retomar_token_da_licenca(lic)
+            if not r.get("token"):
+                print(f"[api] aviso: token de ingestao nao retomado no boot ({r.get('motivo')})", flush=True)
     except Exception as e:  # noqa: BLE001
         print(f"[api] aviso: retomada do token no boot ({type(e).__name__}: {e})", flush=True)
 
@@ -5496,6 +5657,13 @@ class Handler(SimpleHTTPRequestHandler):
     def _token_do_bordo(self) -> bool:
         """Autoriza o BORDO (agente de ordens): token de ingestao, nunca sessao de navegador."""
         esperado = (os.environ.get("LECSOR_TOKEN_INGESTAO") or "").strip()
+        # D15/RN-40 (dono, 29/12/2026 — *"incluir rotação do token da bancada"*): quando ESTA maquina tem o
+        # REGISTRO do token para a embarcacao da licenca (ela E' o diretorio — o caso do Servidor 2), o
+        # REGISTRO e' a fonte: a rotacao passa a valer JA' NA PROXIMA ENTREGA (o token antigo que viajou no
+        # instalador leva 401 e a outra ponta retoma pela chave, D15/RN-34). Sem registro, nada muda.
+        do_registro = token_do_registro_local()
+        if do_registro:
+            esperado = do_registro
         recebido = (self.headers.get("Authorization") or "").strip()
         if recebido.lower().startswith("bearer "):
             recebido = recebido[7:].strip()
@@ -6428,6 +6596,10 @@ class Handler(SimpleHTTPRequestHandler):
                 corpo["embarcacao_uid"] = eqs.get("uid") or ""
                 corpo["equipamentos"] = eqs.get("equipamentos") or []
                 corpo["resumo"] = eqs.get("resumo") or {}
+                # D15/RN-39: a tela do terra nomeia a entrega que CHEGOU e foi recusada (embarcação
+                # apresentada x a da licença) em vez de só dizer "nenhuma entrega chegou".
+                corpo["recusas"] = ultima_recusa_de_entrega()
+                corpo["embarcacao_da_licenca"] = _emb_da_licenca_agora()
                 return self._json(200, corpo, {"Cache-Control": "no-store"})
             # D10/RN-26 (dono, 23/12/2026): a FONTE do sinal e' a ENTREGA. A lista sai da tabela
             # `embarcacoes` MAIS as embarcacoes que ENTREGARAM (`saude_bordo`). Medido no Servidor 2: a
@@ -6470,6 +6642,10 @@ class Handler(SimpleHTTPRequestHandler):
                                        "pior": (_eqs.get("resumo") or {}).get("pior", "ok"),
                                        "ultimo_sinal": _melhor}
                 corpo["atual"] = saude_de(recente, pontos=1).get("atual") or {}
+            # D15/RN-39: a entrega recusada (401) é NOMEADA na tela — "a entrega chegou e foi recusada",
+            # não "nenhuma entrega chegou".
+            corpo["recusas"] = ultima_recusa_de_entrega()
+            corpo["embarcacao_da_licenca"] = _emb_da_licenca_agora()
             return self._json(200, corpo, {"Cache-Control": "no-store"})
         if rota == "/api/config":
             # A tela do admin publica e ve a configuracao (desejada x aplicada) por embarcacao.
@@ -8876,10 +9052,19 @@ class Handler(SimpleHTTPRequestHandler):
             # O BORDO ENVIA a propria saude (mesmo caminho de saida de sempre — nada de porta aberta no
             # bordo). Quem LE e' a operacao: e' o painel "como esta' o computador de captura".
             # (so' POST chega aqui: e' o bordo entregando o retrato)
-            if not self._token_do_bordo():
-                return self._json(401, {"erro": "token de ingestao invalido"})
             d = self._corpo()
-            emb = str(d.get("embarcacao_id") or os.environ.get("LECSOR_EMBARCACAO_BORDO") or "").strip()
+            emb_apresentada = str(d.get("embarcacao_id")
+                                  or os.environ.get("LECSOR_EMBARCACAO_BORDO") or "").strip()
+            if not self._token_do_bordo():
+                # D15/RN-39 (dono, 29/12/2026 — *"as telas nomeiam o descasamento"*): a entrega CHEGOU e
+                # foi RECUSADA — o painel nomeia quem apresentou o token e qual e' a embarcacao da licenca,
+                # em vez de dizer "nenhuma entrega chegou". Nunca o valor do token.
+                rec = registrar_recusa_de_entrega(emb_apresentada, "token de ingestão inválido nesta instalação")
+                return self._json(401, {"erro": "token de ingestao invalido",
+                                        "embarcacao_apresentada": emb_apresentada,
+                                        "embarcacao_da_licenca": _emb_da_licenca_agora(),
+                                        "recusa": rec})
+            emb = emb_apresentada
             retrato = d.get("retrato") if isinstance(d.get("retrato"), dict) else {
                 k: v for k, v in d.items() if k not in ("embarcacao_id", "retrato")}
             r = receber_saude_do_bordo(emb, retrato, str(d.get("equipamento_uid") or ""),
@@ -10132,11 +10317,31 @@ class Handler(SimpleHTTPRequestHandler):
                                                "cliente_id", "cliente_nome", "validade_tipo",
                                                "validade_em", "estado", "texto", "motivo",
                                                "chave_ultimos4", "conferida_em", "ativada_em")}
+        # D15/RN-38 (dono, 29/12/2026 — *"as telas nomeiam o descasamento"*): o token que veio dentro do
+        # PACOTE pode ser de OUTRA embarcação. Antes a tela publicava só `presente: sim` e o 401 do lado
+        # terra ficava MUDO. Aqui o painel NOMEIA a embarcação do token e o descasamento — nunca o VALOR
+        # do token (a regra é uma só: `ferramentas.token_pode_valer_aqui`, D15/RN-33).
+        emb_do_token = str(os.environ.get("LECSOR_EMBARCACAO") or "").strip()
+        emb_da_licenca = str(lic.get("embarcacao_id") or "").strip() or emb_do_token
+        descasa, motivo_token = False, ""
+        if token:
+            try:
+                sys.path.insert(0, str(Path(__file__).resolve().parent))
+                from ferramentas import token_pode_valer_aqui
+
+                _vale, motivo_token = token_pode_valer_aqui(emb_do_token, emb_da_licenca)
+                descasa = not _vale
+            except Exception as e:  # noqa: BLE001
+                motivo_token = f"{type(e).__name__}: {e}"
+        token_publico = {"presente": bool(token), "embarcacao": emb_do_token or emb_da_licenca,
+                         "embarcacao_da_licenca": emb_da_licenca,
+                         "descasa": bool(token) and descasa,
+                         "motivo": motivo_token if (token and descasa) else ""}
         return {
             "ok": True,
             "maquina": licenca_modulo.maquina(),
             "licenca": lic_publica,
-            "token": {"presente": token},
+            "token": token_publico,
             "lado_terra": {"base": base,
                            "texto": ("o cadastro desta máquina publica por aqui"
                                      if token else
@@ -10504,7 +10709,8 @@ class Handler(SimpleHTTPRequestHandler):
                                 "formato": "XXXX-XXXX-XXXX-XXXX"})
 
     def _licenca_acao(self, u) -> None:
-        """revogar / reativar / reemitir (chave nova) / atualizar (prazo e nº de PCs)."""
+        """revogar / reativar / reemitir (chave nova) / atualizar (prazo e nº de PCs) /
+        rotacionar_token (o token de ingestão da embarcação — D15/RN-37)."""
         partes = [p for p in urlparse(self.path).path.split("/") if p]
         if len(partes) < 4:
             return self._json(404, {"erro": "rota de licença desconhecida"})
@@ -10566,8 +10772,21 @@ class Handler(SimpleHTTPRequestHandler):
                     self.client_address[0])
             return self._json(200, {"ok": True, "id": ident, "validade_tipo": tipo,
                                     "validade_em": quando, "maquinas_max": maquinas})
+        if acao == "rotacionar_token":
+            # 075 D15/RN-37 (dono, 29/12/2026): o token de ingestão desta embarcação é SUBSTITUÍDO — o que
+            # viajou dentro do instalador deixa de valer. As duas pontas retomam o novo pela chave.
+            r = rotacionar_token_de_ingestao(str(linha["embarcacao_id"]))
+            if not r.get("ok"):
+                return self._json(422, r)
+            auditar(u, "rotacionar_token_de_ingestao", f"{ident} -> {linha['embarcacao_id']}",
+                    self.client_address[0])
+            return self._json(200, {"ok": True, "id": ident, "embarcacao_id": linha["embarcacao_id"],
+                                    "dica": "o token de ingestão antigo parou de valer; as duas pontas "
+                                            "(o PC de captura e o lado terra) retomam o novo pela chave no "
+                                            "próximo boot ou na próxima entrega"})
         return self._json(404, {"erro": f"ação desconhecida: {acao}",
-                                "acoes": ["revogar", "reativar", "reemitir", "atualizar"]})
+                                "acoes": ["revogar", "reativar", "reemitir", "atualizar",
+                                          "rotacionar_token"]})
 
 
 def _fechar_minutos_em_loop() -> None:

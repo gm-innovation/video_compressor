@@ -684,6 +684,15 @@ function cartaoLicenca(l) {
   if (l.status === 'revogada') acoes.appendChild(botao('reativar', 'mini', () => agirLicenca('reativar', l, {})));
   else acoes.appendChild(botao('revogar', 'mini', () => agirLicenca('revogar', l, { motivo: 'revogada pelo admin' })));
   acoes.appendChild(botao('gerar outra chave', 'mini', () => agirLicenca('reemitir', l, {})));
+  // 075 D15/RN-37 (dono, 29/12/2026): *"incluir rotação do token da bancada, porque quem baixa o
+  // instalador leva essa credencial"*. O token de ingestão desta embarcação é SUBSTITUÍDO — o que
+  // viajou dentro do instalador para de valer, e as duas pontas retomam o novo pela chave.
+  acoes.appendChild(botao('rotacionar token de ingestão', 'mini', async () => {
+    if (!confirm('Rotacionar o token de ingestão desta embarcação?\n\nO token antigo para de valer — quem '
+      + 'baixou o instalador levava essa credencial. O PC de captura e o lado terra retomam o novo pela ' +
+      'chave no próximo boot ou na próxima entrega.')) return;
+    await agirLicenca('rotacionar_token', l, {});
+  }));
   caixa.appendChild(acoes);
   return caixa;
 }
