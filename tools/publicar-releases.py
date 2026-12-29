@@ -24,7 +24,7 @@ PAPEIS = ("Captura", "Terra", "Admin", "Cliente")
 # Ordem de publicacao: o PRIMEIRO e' o `latest` do GitHub. Nova versao entra na frente.
 # A 0.8.0 nunca chegou a virar release: o que ela trazia (config do bordo vinda de terra e saude do
 # bordo no admin) entrou inteiro na 0.9.0, que e' quem publica. A nota dela fica em NOTAS abaixo.
-VERSOES_PUBLICADAS = ("0.98.0", "0.97.0", "0.96.0", "0.95.0", "0.94.0", "0.93.0", "0.92.0", "0.91.0", "0.90.0", "0.89.0", "0.88.0", "0.87.3", "0.87.2", "0.87.1", "0.87.0", "0.86.1", "0.86.0", "0.85.0", "0.84.0", "0.83.0", "0.82.0", "0.81.0", "0.80.0", "0.79.0", "0.78.0", "0.77.0", "0.76.0", "0.75.0", "0.74.0", "0.73.0", "0.72.0", "0.71.0", "0.70.0", "0.69.0", "0.68.0", "0.67.0", "0.66.0", "0.65.0", "0.64.0", "0.63.0", "0.62.0", "0.61.0", "0.60.0", "0.59.0", "0.58.0", "0.57.0", "0.56.0", "0.55.0", "0.54.0", "0.53.0", "0.52.0", "0.51.0", "0.50.0", "0.49.0", "0.48.0", "0.47.0", "0.46.0", "0.45.0", "0.44.0", "0.43.0", "0.42.0", "0.41.0", "0.40.0", "0.39.0", "0.38.0", "0.37.0", "0.36.0", "0.35.0", "0.34.0", "0.33.0", "0.32.0", "0.31.0", "0.30.0", "0.29.0", "0.28.1", "0.28.0", "0.27.1", "0.27.0", "0.26.0", "0.25.0", "0.24.0", "0.23.0", "0.22.0", "0.21.0", "0.20.0", "0.19.0", "0.18.0", "0.17.0", "0.16.0", "0.15.0", "0.14.0", "0.13.2", "0.13.1", "0.13.0", "0.12.0", "0.11.1", "0.11.0", "0.10.1", "0.10.0", "0.9.1", "0.9.0", "0.7.0", "0.6.10", "0.6.9", "0.6.8", "0.6.7", "0.6.6", "0.6.5", "0.6.4", "0.6.3", "0.6.2", "0.6.1", "0.6.0", "0.5.0", "0.4.1", "0.4.0", "0.3.0", "0.2.9", "0.2.8")
+VERSOES_PUBLICADAS = ("0.99.0", "0.98.0", "0.97.0", "0.96.0", "0.95.0", "0.94.0", "0.93.0", "0.92.0", "0.91.0", "0.90.0", "0.89.0", "0.88.0", "0.87.3", "0.87.2", "0.87.1", "0.87.0", "0.86.1", "0.86.0", "0.85.0", "0.84.0", "0.83.0", "0.82.0", "0.81.0", "0.80.0", "0.79.0", "0.78.0", "0.77.0", "0.76.0", "0.75.0", "0.74.0", "0.73.0", "0.72.0", "0.71.0", "0.70.0", "0.69.0", "0.68.0", "0.67.0", "0.66.0", "0.65.0", "0.64.0", "0.63.0", "0.62.0", "0.61.0", "0.60.0", "0.59.0", "0.58.0", "0.57.0", "0.56.0", "0.55.0", "0.54.0", "0.53.0", "0.52.0", "0.51.0", "0.50.0", "0.49.0", "0.48.0", "0.47.0", "0.46.0", "0.45.0", "0.44.0", "0.43.0", "0.42.0", "0.41.0", "0.40.0", "0.39.0", "0.38.0", "0.37.0", "0.36.0", "0.35.0", "0.34.0", "0.33.0", "0.32.0", "0.31.0", "0.30.0", "0.29.0", "0.28.1", "0.28.0", "0.27.1", "0.27.0", "0.26.0", "0.25.0", "0.24.0", "0.23.0", "0.22.0", "0.21.0", "0.20.0", "0.19.0", "0.18.0", "0.17.0", "0.16.0", "0.15.0", "0.14.0", "0.13.2", "0.13.1", "0.13.0", "0.12.0", "0.11.1", "0.11.0", "0.10.1", "0.10.0", "0.9.1", "0.9.0", "0.7.0", "0.6.10", "0.6.9", "0.6.8", "0.6.7", "0.6.6", "0.6.5", "0.6.4", "0.6.3", "0.6.2", "0.6.1", "0.6.0", "0.5.0", "0.4.1", "0.4.0", "0.3.0", "0.2.9", "0.2.8")
 
 
 def instaladores(versao: str) -> list:
@@ -63,6 +63,31 @@ def instaladores(versao: str) -> list:
     return achados
 
 NOTAS = {
+"0.99.0": r"""0.99.0 - A PENDENCIA DECLARA IDADE E ORIGEM, E A VARREDURA EXPIRA (rodada 075, fase 9, 29/12/2026)
+
+Adendo do dono no aceite da 0.98.0 (29/12, tela do admin 16:46): uma camera de bordo que nao reporta mais
+seguia MARCADA para gravar ("1 de 1 marcadas") sem dizer quem marcou nem desde quando; a varredura pedida em
+22/12 aparecia como "aguardando o bordo" (4 dias) como se fosse de agora; e a limpeza do cadastro de teste
+so' existia num roteiro solto. Ordem: "camera de bordo que nao reporta mais nao pode seguir marcada nem
+aguardando sem declaracao de idade e origem, e limpeza de cadastro de teste precisa de caminho nomeado com
+backup, como a limpeza de 28/12".
+
+CORRIGIDO (RN-46..RN-49, fechadas pelo dono):
+- a marcacao FICA e DECLARA: a linha diz quem publicou (usuario do admin + maquina) e quando, ou que e' o
+  padrao da instalacao; a lista de cameras mostra a idade do ultimo retrato de cada uma ("nunca reportou"
+  quando nao ha carimbo) — "cair sozinha apaga intencao do operador sem ele saber";
+- toda pendencia declara IDADE e ORIGEM ("aguardando o bordo ha N", "publicada por <quem> <quando>");
+- a VARREDURA EXPIRA: passado o teto de 24 h o pedido deixa de ser pendencia e vira historico declarado
+  ("EXPIRADO: ha 4 d sem resposta do bordo") — "pedido de 4 dias esperando bordo que nao vem e' ruido";
+- o selo de silencio diz a idade do ultimo retrato, em vez de so' "sem retorno do bordo";
+- a LIMPEZA DO CADASTRO DE TESTE tem caminho nomeado: botao no admin ("limpar cadastro de teste"), em SECO
+  primeiro, com BACKUP CONSISTENTE do banco antes (pipeline.db.antes-limpeza-<carimbo>) e uma linha na
+  auditoria (dados_de_teste_apagados) — "roteiro solto e' semi-automatizacao pela tua mao". Saem so' as
+  cameras de PROVA (vivo-*) e a duplicata por rotulo; nada de camera de verdade e' tocado.
+
+PROVA: tests/test-092-a-pendencia-declara-idade-e-origem.py — 21 falhas no codigo anterior, 0 no conserto;
+suite da area rc=0.""",
+
 "0.98.0": r"""0.98.0 - A TELA DO TERRA MOSTRA UM BORDO SO (rodada 075, fase 8, 29/12/2026)
 
 Defeito medido no aceite da 0.97.0 (29/12, Servidor 2 terra): a tela misturava os dois bordos e as duas
