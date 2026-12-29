@@ -2890,6 +2890,26 @@ function dashQuando(iso) {
   return 'há ' + (s / 86400).toFixed(1) + ' dias';
 }
 
+function idadeHumana(s) {
+  /* 075 F9/RN-47: a idade em segundos vem DECLARADA pelo servidor (`idade_s`); a tela so' desenha. */
+  if (s === null || s === undefined || !isFinite(s)) return 'sem carimbo';
+  s = Math.max(0, Math.round(s));
+  if (s < 90) return 'há ' + s + ' s';
+  if (s < 5400) return 'há ' + Math.round(s / 60) + ' min';
+  if (s < 172800) return 'há ' + Math.round(s / 3600) + ' h';
+  return 'há ' + Math.round(s / 86400) + ' d';
+}
+
+function deQuemEQuando(c) {
+  /* A ORIGEM e a IDADE de uma publicacao: quem publicou (o usuario do admin) e quando (o carimbo).
+     O dono (29/12/2026): "origem é quem publicou — usuário do admin e máquina, os dois nomeados". */
+  const quem = (c && c.origem) ? String(c.origem) : 'origem não registrada';
+  const maq = (c && c.maquina) ? (' · ' + String(c.maquina)) : '';
+  const quando = (c && c.atualizado_em) ? dashQuando(c.atualizado_em)
+    : (c && c.idade_s !== undefined && c.idade_s !== null ? idadeHumana(c.idade_s) : 'sem carimbo');
+  return quem + maq + ' ' + quando;
+}
+
 function dashKpi(icone, rotulo, valor, nota, pct, tom) {
   /* O cartão de KPI do Dock Check: ícone em círculo, rótulo, número grande e a barra de progresso. */
   const d = document.createElement('div');
@@ -3083,7 +3103,13 @@ function tomDaCamera(c) {
   if (e === 'erro') return { tom: 'problema', texto: 'erro no bordo', selo: 'Crítico' };
   if (e === 'sem_entrada') return { tom: 'problema', texto: 'sem entrada de vídeo', selo: 'Crítico' };
   if (e === 'parado') return { tom: 'neutro', texto: 'parada (ninguém assistindo)', selo: 'Parada' };
-  return { tom: 'atencao', texto: 'sem retorno do bordo', selo: 'Atenção' };
+  /* 075 F9 (adendo 16:46, dono): *"câmera de bordo que não reporta mais não pode seguir marcada nem
+     aguardando sem declaração de idade e origem"* — o silêncio declara DESDE QUANDO ninguém sabe dela. */
+  const carimbo = (c.estado || {}).atualizado_em || '';
+  return { tom: 'atencao',
+           texto: 'sem retorno do bordo' + (carimbo ? ' (último retrato ' + dashQuando(carimbo) + ')'
+                                                    : ' (nunca reportou)'),
+           selo: 'Atenção' };
 }
 function dashItemDaCamera(c) {
   const t = tomDaCamera(c);
@@ -4390,11 +4416,49 @@ function cartaoCompletoDaEmbarcacao(emb) {
     secTransmissao.corpo.appendChild(linhaDeAcao('Varredura das câmeras', btVarrer,
       'Só entram as câmeras que ainda não aparecem; nada já configurado é mexido.'));
     const notaVarrer = document.createElement('div'); notaVarrer.className = 'nota';
+    /* 075 F9/RN-47 (dono, 29/12/2026): a pendencia declara a IDADE e a ORIGEM — e a varredura EXPIRA
+       ("pedido de 4 dias esperando bordo que não vem é ruído, não pendência"). O teto vem do servidor. */
     notaVarrer.textContent = pedidoVarrer
-      ? ('pedido: ' + pedidoVarrer.valor + (aplicVarrer && aplicVarrer.versao >= pedidoVarrer.versao
-          ? ' — o bordo: ' + (aplicVarrer.motivo || 'aplicado') : ' — aguardando o bordo'))
+      ? ('pedido ' + deQuemEQuando(pedidoVarrer)
+         + (aplicVarrer && aplicVarrer.versao >= pedidoVarrer.versao
+            ? ' — o bordo: ' + (aplicVarrer.motivo || 'aplicado')
+            : (pedidoVarrer.expirada
+                ? ' — EXPIRADO: ' + idadeHumana(pedidoVarrer.idade_s)
+                  + ' sem resposta do bordo (não é pendência; peça de novo se ainda faz sentido)'
+                : ' — aguardando o bordo ' + idadeHumana(pedidoVarrer.idade_s))))
       : 'nunca pedido';
     secTransmissao.corpo.appendChild(notaVarrer);
+
+    /* LIMPEZA DO CADASTRO DE TESTE — CAMINHO NOMEADO (075 F9/RN-48/RN-49; dono, 29/12/2026: "limpeza de
+       cadastro de teste precisa de caminho nomeado com backup, como a limpeza de 28/12" e, na resposta 15,
+       "botão no admin com backup e auditoria — roteiro solto é semi-automatização pela tua mão").
+
+       O botão roda o MESMO roteiro nomeado (`tools/limpar-cameras-teste.py` do lado terra; aqui, a rota
+       `/api/limpeza-de-teste`, que faz o backup CONSISTENTE do banco antes e grava a linha de auditoria).
+       Primeiro em SECO: mostra o que sairia; só apaga depois de confirmar. Nada automático, nada por tempo. */
+    const btLimpeza = botao('limpar cadastro de teste', 'sec', async () => {
+      const r = await api('/api/limpeza-de-teste', { method: 'POST',
+        body: JSON.stringify({ embarcacao_id: emb.id, confirmar: false }) });
+      if (!r.ok) return mostrarRecado('recusado: ' + motivoDoErro(r), true);
+      const corpo = r.corpo || {};
+      const sair = corpo.sair || [];
+      if (!sair.length) return mostrarRecado('nada de teste a limpar nesta embarcação', false);
+      if (!window.confirm('Vão SAIR ' + sair.length + ' câmera(s) de prova/duplicata: ' + sair.join(', ')
+          + '\n\nAntes de apagar, o banco é copiado num backup consistente e a limpeza fica registrada na '
+          + 'auditoria (caminho nomeado: tools/limpar-cameras-teste.py). Confirma?')) return;
+      const r2 = await api('/api/limpeza-de-teste', { method: 'POST',
+        body: JSON.stringify({ embarcacao_id: emb.id, confirmar: true }) });
+      if (!r2.ok) return mostrarRecado('recusado: ' + motivoDoErro(r2), true);
+      const c2r = r2.corpo || {};
+      mostrarRecado('limpeza feita: ' + (c2r.apagadas || []).length + ' câmera(s) fora do cadastro; backup em '
+        + (c2r.backup || '?') + ' e linha na auditoria (dados_de_teste_apagados)', false, true);
+    });
+    btLimpeza.title = 'tira do cadastro as câmeras de PROVA (vivo-*) e a duplicata; backup consistente antes, '
+      + 'linha na auditoria depois; nada de câmera de verdade é tocado';
+    const notaLimpeza = document.createElement('div'); notaLimpeza.className = 'nota';
+    notaLimpeza.textContent = 'caminho nomeado desta limpeza: tira só as câmeras de prova (vivo-*) e a '
+      + 'duplicata; backup consistente do banco antes e registro na auditoria depois.';
+    secTransmissao.corpo.appendChild(linhaDeAcao('Cadastro de teste', btLimpeza, notaLimpeza.textContent));
 
     /* GRAVAÇÃO CONTÍNUA DO RADAR (dono, 26/11/2026: "sim, botão ligar/desligar + indicador"). A chave é da
        EMBARCAÇÃO (quem grava é o PC de captura dela) e o valor é 0/1; o bordo OLHA, aplica e confirma. O
@@ -4422,7 +4486,7 @@ function cartaoCompletoDaEmbarcacao(emb) {
         + (aplicGrav && aplicGrav.versao >= desejaGrav.versao
             ? 'o bordo: ' + (String(aplicGrav.valor) === '1' ? 'ligada' : 'desligada')
               + (aplicGrav.motivo ? ' (' + aplicGrav.motivo + ')' : '')
-            : 'aguardando o bordo')
+            : ('aguardando o bordo ' + idadeHumana(desejaGrav.idade_s)))
         + avisoDeVersao(cfgGrav))
       : 'gravação contínua do radar: nada publicado (nasce DESLIGADA)';
     /* O ESTADO EM CHIPS (rodada 050): a nota crua do bordo era uma parede de texto no meio dos botões;
@@ -4432,7 +4496,10 @@ function cartaoCompletoDaEmbarcacao(emb) {
       desejaGrav ? (gravLigada ? 'publicada LIGADA' : 'publicada DESLIGADA') : 'nada publicado'));
     chipsGrav.appendChild(seloDe(aplicGrav && desejaGrav && aplicGrav.versao >= desejaGrav.versao ? 'ok' : 'neutro',
       aplicGrav && desejaGrav && aplicGrav.versao >= desejaGrav.versao
-        ? 'bordo: ' + (String(aplicGrav.valor) === '1' ? 'gravando' : 'parada') : 'bordo: aguardando'));
+        ? 'bordo: ' + (String(aplicGrav.valor) === '1' ? 'gravando' : 'parada')
+        /* 075 F9/RN-47: a pendencia declara a IDADE (o dono: "não pode seguir (...) aguardando sem
+           declaração de idade e origem"). */
+        : ('bordo: aguardando ' + idadeHumana(desejaGrav && desejaGrav.idade_s))));
     if (vApp) chipsGrav.appendChild(seloDe('neutro', 'app ' + vApp));
     const detGrav = document.createElement('details'); detGrav.className = 'resumo';
     const sumGrav = document.createElement('summary'); sumGrav.textContent = 'detalhe técnico do bordo';
@@ -4512,7 +4579,12 @@ function cartaoCompletoDaEmbarcacao(emb) {
       const marcadasAgora = camsDaEmb.filter((c) => (escolhidas.length ? escolhidas.includes(c.id) : c.tipo === 'radar'));
       const seloCam = document.createElement('span');
       seloCam.className = 'hd-conta';
-      seloCam.textContent = camsDaEmb.length ? (marcadasAgora.length + ' de ' + camsDaEmb.length + ' marcadas') : '';
+      /* 075 F9/RN-46: a marcacao NUNCA e' por derivacao. Ou ela veio PUBLICADA (e a tela diz quem publicou
+         e quando), ou e' o PADRAO da instalacao — dito com essas palavras. */
+      seloCam.textContent = camsDaEmb.length
+        ? (marcadasAgora.length + ' de ' + camsDaEmb.length + ' marcadas — '
+           + (desejouCams ? ('publicado por ' + deQuemEQuando(desejouCams)) : 'padrão da instalação'))
+        : '';
       tituloDo(c2.cab, 'Quais câmeras gravam', camsDaEmb.length ? seloCam : null);
       const dica = document.createElement('div'); dica.className = 'hd-dica';
       dica.textContent = camsDaEmb.length
@@ -4528,6 +4600,14 @@ function cartaoCompletoDaEmbarcacao(emb) {
         cb.checked = marcadasAgora.includes(c);
         const nome = document.createElement('span'); nome.className = 'hd-nome'; nome.textContent = c.rotulo || c.id;
         lab.appendChild(cb); lab.appendChild(nome);
+        /* 075 F9/RN-46: a linha declara a IDADE do ultimo retrato DESTA camera — marcar para gravar uma
+           camera que nao reporta mais e' uma decisao do operador, e ela so' pode ser tomada vendo isso. */
+        const retrato = document.createElement('span'); retrato.className = 'hd-estado';
+        const carimboRetrato = (c.estado || {}).atualizado_em || '';
+        retrato.textContent = carimboRetrato ? ('último retrato ' + dashQuando(carimboRetrato))
+                                             : 'nunca reportou';
+        retrato.classList.add(carimboRetrato ? 'off' : 'off');
+        lab.appendChild(retrato);
         if (c.tipo === 'radar') {
           const r = document.createElement('span'); r.className = 'hd-radar'; r.textContent = 'radar de óleo';
           lab.appendChild(r);
@@ -4626,7 +4706,10 @@ function cartaoCompletoDaEmbarcacao(emb) {
         /* o aviso ACIONÁVEL (o app do bordo velho) NÃO se esconde — ele fica no TEXTO; o resto do
            detalhe cru (o caminho do disco e os ids das câmeras) vai para o título do aviso. */
         ? ('escolha publicada — ' + (aplicHd && desejaHd && aplicHd.versao >= desejaHd.versao
-            ? 'o bordo aplicou' + (avisoAppVelho ? ' — ' + avisoAppVelho : '') : 'aguardando o bordo'))
+            ? 'o bordo aplicou' + (avisoAppVelho ? ' — ' + avisoAppVelho : '')
+            /* 075 F9/RN-47: idade + origem da pendencia, nunca "aguardando" sem dizer desde quando. */
+            : ('aguardando o bordo ' + idadeHumana(desejaHd ? desejaHd.idade_s : (desejouCams && desejouCams.idade_s))
+               + ' (publicada por ' + deQuemEQuando(desejaHd || desejouCams) + ')')))
         : 'a gravação ainda não foi escolhida: vale o padrão da instalação (pasta do aplicativo, só o radar de óleo).';
       /* 029/2 (dono, 08/12/2026): o detalhe CRU do bordo (o caminho do disco e os ids das câmeras) não
          vira texto na tela — ele vive no TÍTULO do aviso (passar o mouse mostra). */

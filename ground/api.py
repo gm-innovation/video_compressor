@@ -2523,6 +2523,11 @@ CHAVES_DE_CONFIG = ("alvo_kbps", "teto_s", "gravacao_continua", "transmitir", "r
 # O pedido viaja pela configuracao publicada (o terra NAO abre conexao para o bordo, o bordo OLHA),
 # o bordo roda `varredura_do_bordo.varrer()` — que so' ACRESCENTA — e confirma o que fez.
 CHAVE_VARRER = "varrer"
+# A PENDENCIA TEM TETO E DECLARA A IDADE (075 F9/RN-47; dono, 29/12/2026: *"varredura expira declarando a
+# idade — pedido de 4 dias esperando bordo que não vem é ruído, não pendência"*). Passado o teto, o pedido
+# nao e' mais pendencia: e' HISTORICO, e a tela declara a idade em vez de "aguardando o bordo". O teto e'
+# declarado aqui e viaja na resposta (`expirada`), para a tela nao inventar regra propria.
+TETO_PENDENCIA_S = 24 * 3600
 VALORES_DE_ALVO = ("3000", "2500", "2000", "1500", "1200", "1000", "800", "500", "300")   # a banda do produto, fechada (3 / 2,5 / 2 Mbps pedidos pelo dono em 26/11/2026)
 # O NOME da camera (dono, 23/11/2026): "a captura pega as informações e replica no app de captura,
 # inclusive os nomes das câmeras". É a chave `rotulo` — o admin escreve o nome em terra e o bordo
@@ -2653,11 +2658,107 @@ def config_publicada(embarcacao_id: str) -> dict:
     do_bordo = _versao_do_bordo(embarcacao_id)
     publicada = versao_do_app() if not local else ""
     comp = comparar_versao(do_bordo, publicada)
+    # 075 F9/RN-47: cada chave publicada viaja com a IDADE (em segundos, do carimbo de `atualizado_em`) e a
+    # ORIGEM (`origem` = o usuario do admin que publicou; o app antigo nao gravava e vem vazio). O pedido de
+    # varredura que passou do teto deixa de ser pendencia e vira historico DECLARADO (`expirada`).
+    agora = dt.datetime.now(dt.timezone.utc)
+    for x in chaves:
+        x["idade_s"] = _idade_em_segundos(x.get("atualizado_em"), agora)
+        if str(x.get("chave") or "") != CHAVE_VARRER:
+            continue
+        if x["idade_s"] is None:
+            continue
+        aplicou_v = next((int(a["versao"]) for a in aplicadas
+                          if str(a["chave"]) == CHAVE_VARRER and int(a["versao"] or 0) >= int(x["versao"] or 0)),
+                         None)
+        x["pendente"] = aplicou_v is None
+        x["expirada"] = bool(x["pendente"] and x["idade_s"] > TETO_PENDENCIA_S)
     return {"embarcacao_id": embarcacao_id, "versao": max([int(x["versao"]) for x in chaves], default=0),
             "chaves": chaves, "aplicadas": aplicadas,
             "lado": "bordo" if local else "terra",
             "versao_do_bordo": do_bordo, "versao_publicada": publicada,
             "bordo_desatualizado": comp["desatualizado"], "motivo_da_versao": comp["motivo"]}
+
+
+def _idade_em_segundos(carimbo, agora=None) -> "int | None":
+    """A idade de um carimbo ISO em segundos (o que a tela desenha como "ha N dias"). Sem carimbo legivel,
+    devolve None — nunca zero com cara de "agora". """
+    if not carimbo:
+        return None
+    try:
+        t = dt.datetime.fromisoformat(str(carimbo).replace("Z", "+00:00"))
+    except (TypeError, ValueError):
+        return None
+    if t.tzinfo is None:
+        t = t.replace(tzinfo=dt.timezone.utc)
+    return max(0, int(((agora or dt.datetime.now(dt.timezone.utc)) - t).total_seconds()))
+
+
+def limpeza_de_teste(embarcacao_id: str, confirmar: bool = False, usuario=None, ip: str = "") -> dict:
+    """A LIMPEZA DO CADASTRO DE TESTE, COM CAMINHO NOMEADO E BACKUP (075 F9/RN-48; dono, 29/12/2026:
+
+        "limpeza de cadastro de teste precisa de caminho nomeado com backup, como a limpeza de 28/12"
+        e, na resposta 15: "botão no admin com backup e auditoria".
+
+    O que SAI (e so' isso): as cameras de PROVA desta embarcacao (`id` comecando com `vivo-`) — as que os
+    testes de bancada criam — e a DUPLICATA por rotulo (duas linhas para a MESMA entrada de video: fica a que
+    tem transmissao; sem transmissao, a primeira por id). O que NAO se toca: transmissoes, auditoria e
+    qualquer camera que nao seja `vivo-*` (a regra do dono: "o 'nada e apagado' refere-se a logs de
+    historico").
+
+    Backup CONSISTENTE antes (`sqlite3.Connection.backup`, nao copia de arquivo) e UMA linha na auditoria
+    (`dados_de_teste_apagados`) — a trilha de quem apagou o que. Nasce em SECO: so' `confirmar=True` apaga.
+    """
+    emb = (embarcacao_id or "").strip()
+    if not emb:
+        return {"erro": "informe a embarcacao"}
+    with conexao() as c:
+        antes = [dict(x) for x in c.execute(
+            "SELECT id, rotulo FROM cameras WHERE embarcacao_id=? ORDER BY id", (emb,)).fetchall()]
+        prova = [x["id"] for x in antes if str(x["id"]).startswith("vivo-")]
+        por_rotulo: dict = {}
+        for x in antes:
+            por_rotulo.setdefault(str(x["rotulo"] or ""), []).append(x["id"])
+        duplicata = []
+        for rotulo, ids in por_rotulo.items():
+            if len(ids) < 2 or not rotulo:
+                continue
+            candidatas = [x for x in ids if x not in prova]
+            if len(candidatas) < 2:
+                continue
+            com_trafego = [cid for cid in candidatas if c.execute(
+                "SELECT COUNT(*) FROM transmissoes WHERE camera_id=?", (cid,)).fetchone()[0]]
+            manter = com_trafego[0] if com_trafego else sorted(candidatas)[0]
+            duplicata += [cid for cid in candidatas if cid != manter]
+    sair = sorted(set(prova) | set(duplicata))
+    r = {"ok": True, "embarcacao_id": emb, "seco": not confirmar, "cameras_antes": len(antes),
+         "prova": sorted(prova), "duplicata": sorted(duplicata), "sair": sair,
+         "mantidas": [x["id"] for x in antes if x["id"] not in sair]}
+    if not confirmar:
+        return r
+    if not sair:
+        r["motivo"] = "nada a limpar nesta embarcacao"
+        return r
+    carimbo = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%d-%H%M%S")
+    backup = f"{BANCO}.antes-limpeza-{carimbo}"
+    origem_db = sqlite3.connect(BANCO)
+    try:
+        destino = sqlite3.connect(backup)
+        try:
+            origem_db.backup(destino)          # CONSISTENTE (a API do sqlite, nao copia de arquivo)
+        finally:
+            destino.close()
+    finally:
+        origem_db.close()
+    with conexao() as c:
+        for cid in sair:
+            c.execute("DELETE FROM cameras WHERE id=? AND embarcacao_id=?", (cid, emb))
+    r["backup"] = backup
+    r["apagadas"] = sair
+    auditar(usuario, "dados_de_teste_apagados",
+            f"{emb}: {len(sair)} camera(s) de prova/duplicata fora do cadastro "
+            f"({', '.join(sair)}); backup {backup}", ip or "")
+    return r
 
 
 def publicar_config(embarcacao_id: str, camera_id: str, chave: str, valor: str, origem: str = "") -> dict:
@@ -9016,6 +9117,19 @@ class Handler(SimpleHTTPRequestHandler):
                     f"{d.get('embarcacao_id')} v{d.get('versao')} "
                     f"({len(d.get('aplicadas') or [])} ok / {len(d.get('recusadas') or [])} recusada)",
                     self.client_address[0])
+            return self._json(200, r)
+        if rota == "/api/limpeza-de-teste":
+            # 075 F9/RN-48 (dono, 29/12/2026): o cadastro de teste tem CAMINHO NOMEADO, com backup consistente
+            # antes e linha na auditoria — e o botao fica no admin ("botao no admin com backup e auditoria").
+            # Nasce em SECO: o corpo manda `confirmar: true` para apagar de verdade.
+            if not (self._pode_operar(u) or self._local()):
+                return self._json(403, {"erro": "so operacao e administrador limpam o cadastro de teste"})
+            d = self._corpo()
+            r = limpeza_de_teste(str(d.get("embarcacao_id") or "").strip(),
+                                 confirmar=bool(d.get("confirmar")), usuario=u,
+                                 ip=self.client_address[0])
+            if r.get("erro"):
+                return self._json(422, r)
             return self._json(200, r)
         if rota == "/api/config":
             # Publicar (o admin configura tudo de terra). Nasce aqui, nao no bordo.

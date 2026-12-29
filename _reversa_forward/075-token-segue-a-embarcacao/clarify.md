@@ -108,3 +108,16 @@ máquina) ou o usuário do admin que clicou?
 **DÚVIDA 15** — a limpeza do cadastro de teste: vira **botão na tela do admin** (com o backup consistente antes
 e a linha de auditoria) ou o caminho nomeado fica no CLI (`tools/limpar-cameras-teste.py`) com a tela declarando
 o caminho e como rodar?
+
+
+## DÚVIDAS 12–15 — FECHADAS pelo dono (29/12/2026, verbatim)
+
+> 12: marcação fica, declarando idade e origem — cair sozinha apaga intenção do operador sem ele saber
+> 13: idade desde o carimbo do pedido, origem é quem publicou — usuário do admin e máquina, os dois nomeados
+> 14: varredura expira declarando a idade — pedido de 4 dias esperando bordo que não vem é ruído, não pendência
+> 15: botão no admin com backup e auditoria — roteiro solto é semi-automatização pela tua mão
+> Aprovado: marcação fica declarando idade e origem, varredura expira declarando, limpeza por botão no admin com backup
+
+**Leitura vinculante:** RN-46 (a marcação fica e DECLARA idade+origem), RN-47 (idade desde o carimbo; origem =
+usuário do admin + máquina; a varredura EXPIRA no teto de 24 h), RN-48 (botão no admin, backup consistente,
+linha na auditoria), RN-49 (nada automático, nada por tempo).

@@ -102,17 +102,17 @@ os blocos 1 e 4.
 
 ## Fase 9 — ações (adendo 16:46; NADA de código antes do `aprovado` + DÚVIDAS 12–15 fechadas)
 
-- [ ] **T036** (P0) — a linha "quais câmeras gravam" declara, por câmera, a origem da marcação e a idade do
+- [x] **T036** (P0) — a linha "quais câmeras gravam" declara, por câmera, a origem da marcação e a idade do
   último retrato; câmera sem retrato não fica marcada sem a declaração (9.A). Arquivo: `admin/admin.js:4512-4515`,
   `:2758-2771`.
-- [ ] **T037** (P0) — "aguardando o bordo" declara idade e origem, na varredura e nos chips (9.B). Arquivo:
+- [x] **T037** (P0) — "aguardando o bordo" declara idade e origem, na varredura e nos chips (9.B). Arquivo:
   `admin/admin.js:4391-4395`, `:4435`, `:4628-4629`.
-- [ ] **T038** (P0) — prova vermelha→verde das duas telas (T036/T037), com fixture de câmera que não reporta e
+- [x] **T038** (P0) — prova vermelha→verde das duas telas (T036/T037), com fixture de câmera que não reporta e
   pedido de 4 dias.
-- [ ] **T039** (P1) — o selo "sem retorno do bordo" nomeia a idade do último retrato (ou "nunca reportou") (9.C).
+- [x] **T039** (P1) — o selo "sem retorno do bordo" nomeia a idade do último retrato (ou "nunca reportou") (9.C).
   Arquivo: `admin/admin.js:3086`.
-- [ ] **T040** (P1) — o caminho nomeado da limpeza: o roteiro já existente vira caminho declarado na tela, com
+- [x] **T040** (P1) — o caminho nomeado da limpeza: o roteiro já existente vira caminho declarado na tela, com
   backup consistente e linha de auditoria (9.D). Arquivo: `tools/limpar-cameras-teste.py`,
   `tools/limpar-dados-de-teste.py` + `admin/admin.js`.
-- [ ] **T041** (P1) — prova da limpeza: em seco mostra o que sai; com `--confirmar` grava o backup nomeado
+- [x] **T041** (P1) — prova da limpeza: em seco mostra o que sai; com `--confirmar` grava o backup nomeado
   (`pipeline.db.antes-limpeza`) e a linha `dados_de_teste_apagados` na auditoria.

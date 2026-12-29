@@ -15,6 +15,7 @@
     "licenca/index.html",
     "_reversa_forward/075-token-segue-a-embarcacao/**",
     "ground/front_do_terra.py",
-    "tests/test-091-a-tela-do-terra-mostra-um-bordo-so.py"
+    "tests/test-091-a-tela-do-terra-mostra-um-bordo-so.py",
+    "tests/test-092-a-pendencia-declara-idade-e-origem.py"
   ]
 }

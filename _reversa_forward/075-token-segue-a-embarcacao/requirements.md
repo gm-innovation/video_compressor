@@ -214,23 +214,33 @@ backup, como a limpeza de 28/12."*
 
 | # | defeito | medição (arquivo:linha) | estado |
 |---|---|---|---|
-| 9.1 | a câmera que não reporta mais segue MARCADA para gravar, e a marcação não diz quem marcou nem quando | `admin/admin.js:4512-4515` (`marcadasAgora` = `escolhidas.length ? escolhidas.includes(c.id) : c.tipo==='radar'` e o selo "N de M marcadas"); `:2758-2771` (`marcadas` nasce com TODAS as câmeras quando nada foi publicado) | aberto |
-| 9.2 | varredura pedida em **22/12** segue "aguardando o bordo" sem IDADE (4 dias) e sem ORIGEM | `admin/admin.js:4391-4395` (nota imprime o ISO cru `pedidoVarrer.valor` + ' — aguardando o bordo'); o pedido é da EMBARCAÇÃO (`ground/api.py:2756-2758`) | aberto |
-| 9.3 | "bordo: aguardando" / "escolha publicada — aguardando o bordo" / selo "sem retorno do bordo" sem idade | `admin/admin.js:4435`, `:4628-4629`, `:3086` (`tomDaCamera` devolve 'sem retorno do bordo') | aberto |
-| 9.4 | a limpeza do cadastro de teste não tem caminho NOMEADO na tela (com backup), como a de 28/12 | roteiros que já existem: `tools/limpar-cameras-teste.py` (backup CONSISTENTE por `sqlite3.backup` → `pipeline.db.antes-limpeza`; aplica com `--aplicar`) e `tools/limpar-dados-de-teste.py` (seco por padrão; `--confirmar` + linha na auditoria `dados_de_teste_apagados`). Precedente registrado: `_reversa_forward/074-.../evidencia/28-12-medicoes-do-dono-vivo-suite-e-chave.md §1` | aberto |
+| 9.1 | a câmera que não reporta mais segue MARCADA para gravar, e a marcação não diz quem marcou nem quando | `admin/admin.js:4512-4515` (`marcadasAgora` = `escolhidas.length ? escolhidas.includes(c.id) : c.tipo==='radar'` e o selo "N de M marcadas"); `:2758-2771` (`marcadas` nasce com TODAS as câmeras quando nada foi publicado) | corrigido 29/12 |
+| 9.2 | varredura pedida em **22/12** segue "aguardando o bordo" sem IDADE (4 dias) e sem ORIGEM | `admin/admin.js:4391-4395` (nota imprime o ISO cru `pedidoVarrer.valor` + ' — aguardando o bordo'); o pedido é da EMBARCAÇÃO (`ground/api.py:2756-2758`) | corrigido 29/12 |
+| 9.3 | "bordo: aguardando" / "escolha publicada — aguardando o bordo" / selo "sem retorno do bordo" sem idade | `admin/admin.js:4435`, `:4628-4629`, `:3086` (`tomDaCamera` devolve 'sem retorno do bordo') | corrigido 29/12 |
+| 9.4 | a limpeza do cadastro de teste não tem caminho NOMEADO na tela (com backup), como a de 28/12 | roteiros que já existem: `tools/limpar-cameras-teste.py` (backup CONSISTENTE por `sqlite3.backup` → `pipeline.db.antes-limpeza`; aplica com `--aplicar`) e `tools/limpar-dados-de-teste.py` (seco por padrão; `--confirmar` + linha na auditoria `dados_de_teste_apagados`). Precedente registrado: `_reversa_forward/074-.../evidencia/28-12-medicoes-do-dono-vivo-suite-e-chave.md §1` | corrigido 29/12 |
 
-**RN-46..RN-49 (propostas — aguardam o dono):**
+**RN-46..RN-49 (FECHADAS pelo dono em 29/12/2026 — respostas 12–15):**
 
-- **RN-46** — nenhuma câmera fica "marcada para gravar" por DERIVAÇÃO: a marcação veio PUBLICADA (com a hora
-  e a origem) ou é declarada como o padrão da instalação. Câmera sem retrato do bordo não pode seguir marcada
-  sem a idade do último retrato e a origem da marcação.
-- **RN-47** — toda pendência ("aguardando o bordo", na varredura e nos chips) declara **idade** (há N dias/horas)
-  e **origem** (quem publicou, de qual instalação) — nunca só o carimbo cru.
-- **RN-48** — o cadastro de teste tem caminho NOMEADO, com backup consistente ANTES e linha na auditoria —
-  como a limpeza de 28/12 —, e a tela declara esse caminho.
+- **RN-46** — a marcação FICA, declarando a idade e a origem — *"cair sozinha apaga intenção do operador
+  sem ele saber"*. A marcação veio PUBLICADA (origem nomeada) ou é declarada como o padrão da instalação, e a
+  linha diz a idade do último retrato da câmera (ou "nunca reportou").
+- **RN-47** — toda pendência declara **idade** (desde o carimbo do pedido, em segundos, declarada pelo
+  servidor) e **origem** (o usuário do admin E a máquina, os dois nomeados); a **varredura EXPIRA** passado o teto
+  de 24 h (`TETO_PENDENCIA_S`) — *"pedido de 4 dias esperando bordo que não vem é ruído, não pendência"*.
+- **RN-48** — o cadastro de teste tem caminho NOMEADO com **botão no admin** (`POST /api/limpeza-de-teste`),
+  backup CONSISTENTE antes (`sqlite3.backup` → `pipeline.db.antes-limpeza-<carimbo>`) e linha na auditoria
+  (`dados_de_teste_apagados`); nasce em SECO — *"roteiro solto é semi-automatização pela tua mão"*.
 - **RN-49** — a limpeza nunca é automática nem por tempo: só por decisão declarada, com backup nomeado e
   auditoria.
 
 **Números do aceite desta fase:** 0 câmera marcada sem idade e origem da marcação; 0 pendência
 ("aguardando o bordo") sem idade e origem; 1 caminho nomeado de limpeza com backup consistente e linha de
 auditoria; foto do admin.
+
+
+**Provas da Fase 9 (29/12/2026):** `tests/test-092-a-pendencia-declara-idade-e-origem.py` — **21 FALHAS no código
+anterior** (worktree `base-092` @ `5507f85`) e **0 no conserto**; suíte da área (`test-091*`, `test-092*`),
+3 scripts, rc=0. Implementado: `ground/api.py` (`TETO_PENDENCIA_S`, `_idade_em_segundos`, `idade_s`/`pendente`/
+`expirada` em `config_publicada`, `limpeza_de_teste` + rota `POST /api/limpeza-de-teste`) e `admin/admin.js`
+(`idadeHumana`, `deQuemEQuando`, selo de silêncio com idade, nota da varredura com EXPIRADO, chips e linha de
+HD com idade/origem, botão da limpeza).
