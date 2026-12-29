@@ -43,4 +43,10 @@
 
 ## Release
 
-Bump **0.94.0**, commit no `main` primeiro, build, verificacao DENTRO do pacote, **release so' validada** e aceite na bancada por Muse (instalar por cima com as duas gravando e o card declarando **no ar**).
+**PUBLICADA**: `v0.94.0` id **`502513930`** — 4/4 assets `uploaded`, `digest_igual_local=True`
+(`LECSOR-0.94.0-x64.exe` 172.136.814 B · `LECSOR-Terra-0.94.0-x64.exe` 172.136.617 B ·
+`lecsor-terra-0.94.0-linux-amd64.tar.gz` 182.414.895 B · `lecsor-terra-0.94.0-windows.zip` 138.732.020 B),
+conferido de fora pela API do GitHub (`draft: false`, `prerelease: false`). Commits: `4f7eb5b` (codigo),
+`22f4cd9` (bump), `91b8d7b` (notas/publicador). Builds: `rc-instaladores=0`, `rc-terra-linux=0`,
+`rc-terra-win=0`. Marcas conferidas DENTRO dos dois pacotes montados. **Falta o aceite na bancada por Muse**
+(instalar POR CIMA com as duas gravando e o card declarando **no ar**).
