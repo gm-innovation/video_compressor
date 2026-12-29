@@ -249,3 +249,31 @@ câmera) + regressão `test-100..105`.
 ### F13.5 (P0) — release só validada + aceite
 Bump, commit no `main` primeiro, build, verificação no pacote, **release só validada** e aceite por Muse
 (instalar por cima com as duas gravando e o card declarando **no ar**).
+
+## Fase 14 (29/12/2026) — o grafico responde ao dedo (hover/toque com tooltip do ponto medido)
+
+Pedido do dono (12:07, com foto dos graficos de saude): passar o mouse sobre os graficos e ver as informacoes
+daquele ponto. Hoje nao existe handler de hover nem tooltip (`bordo/index.html`); a curva e' o componente unico
+`desenharCurva` usado pelos quatro cards, redesenhado a cada 30 s com `svg.innerHTML = ''`.
+
+### F14.1 (P0) — a medida do ponto
+`desenharCurva` guarda os pontos plotados (`x`, `y`, `t`, valor, unidade, rotulo) **na mesma passada** que desenha
+a linha; `pontoMaisProximo()` converte o `clientX` no indice mais proximo (fonte unica).
+
+### F14.2 (P0) — a tooltip e o destaque
+Tooltip = `div` **fora** do `svg` (o redesenho nao a apaga) com horario + valor na unidade do card; **ponto
+destacado** (`circle`) e **linha-guia vertical** (`line`) como elementos do `svg`. Um componente so' para os
+quatro cards.
+
+### F14.3 (P0) — o hover sobrevive ao redesenho e ao toque
+Guardar o **instante ativo** e reaplicar apos o redesenho; se o ponto **saiu da janela**, a tooltip fecha
+**declarando** `ponto saiu da janela`. Toque: Pointer Events (mouse e dedo no mesmo caminho), inclusive em modo TV.
+
+### F14.4 (P0) — provas
+`tests/test-106-o-grafico-responde-ao-hover.py` **vermelho na 0.94.0** (hover nao muda nada) e **verde** na
+corrigida (tooltip com horario+valor conferindo com a serie medida, destaque e guia; redesenho com tooltip aberto;
+toque/arrasto; os quatro cards pela mesma implementacao) + regressao `test-100..106`.
+
+### F14.5 (P0) — release so' validada + aceite
+Bump na proxima release (0.95.0), commit no `main` primeiro, build, marcas no pacote, **release so' validada** e
+aceite com captura do tooltip num ponto antigo conferindo com a medida daquele minuto.

@@ -176,3 +176,36 @@ gravando agora": o **bloco novo regular** da camera.
 - **RN-31** — Prova **vermelho->verde** (0.93.0 x corrigida) com **processos/blocos reais** na bancada, sem
   regressao em `test-100..105`, e release **so' validada** — entrando na **proxima** release (a bancada **segue
   gravando**, a ordem do dono diz que nao e' urgente a ponto de parar a bancada).
+
+## Pedido do dono (29/12/2026 12:07, com foto dos graficos de saude do bordo) — Fase 14
+
+Verbatim: *"passar o mouse sobre os gráficos e ver as informações daquele ponto"* — hover em qualquer ponto da
+serie mostra **tooltip com horario do ponto e valor medido, na unidade do card** (CPU %, memoria %, disco %, rede
+Mbps); **ponto destacado** no hover e **linha-guia vertical**; **funciona nos quatro cards e em qualquer grafico de
+serie do painel que use o mesmo componente** (sem duplicar implementacao por card); **nao quebra a atualizacao
+automatica** da tela (a tooltip nao some nem pula quando a serie atualiza; se o ponto sair da janela, a tooltip
+fecha declarando isso ou acompanha o ponto); **toque em tela sensivel** (tocar e arrastar mostra o mesmo tooltip,
+para tablet/TV). Prova no **pacote instalado**: foto/captura do tooltip aberto num ponto ANTIGO da serie, com
+horario e valor conferindo com a medida daquele minuto; **vermelho antes, verde depois**.
+
+**Medido no codigo hoje (o vermelho):** nao existe handler de hover/toque em nenhum grafico
+(`grep mousemove|pointermove|touchstart|mouseenter` = 0 linhas) nem elemento de tooltip para os graficos
+(`bordo/index.html`); a curva e' um componente unico `desenharCurva` (`bordo/index.html:1602`) alimentado por
+`CURVAS` (cpu/mem/disco/rede_mbps, `:1572-1577`) e o redesenho faz `svg.innerHTML = ''` (`:1637`) a cada
+`setInterval(carregarCurvas, 30000)` (`:1697`) — e' exatamente ai que uma tooltip ingenua sumiria. Cada ponto da
+serie ja' traz `t` (ISO), `cpu`, `mem`, `disco`, `rede_mbps` (`ground/saude_do_bordo.py:570-578`).
+
+## Requisitos do pedido (RN-32 a RN-37)
+
+- **RN-32** — Hover em **qualquer ponto** da serie: tooltip com **horario do ponto** e **valor medido**, na
+  **unidade do card** (CPU %, memoria %, disco %, rede Mbps).
+- **RN-33** — **Ponto destacado** visualmente no hover **e linha-guia vertical** no grafico.
+- **RN-34** — **Um componente so'**: os quatro cards e **qualquer grafico de serie do painel** que use o mesmo
+  componente ganham o comportamento, **sem duplicar implementacao por card**.
+- **RN-35** — **Nao quebra a atualizacao automatica**: a tooltip **nao some nem pula** quando a serie e'
+  redesenhada; se o **ponto sair da janela**, a tooltip **fecha declarando isso** ou **acompanha o ponto** (nunca
+  um valor que nao corresponde mais ao que esta' sob o cursor).
+- **RN-36** — **Toque** (tablet/TV): **tocar e arrastar** mostra o **mesmo** tooltip, pelo **mesmo** caminho de
+  codigo do mouse (Pointer Events), sem um segundo conjunto de handlers.
+- **RN-37** — Prova no **pacote instalado**: captura do tooltip num **ponto antigo** da serie, com **horario e
+  valor conferindo com a medida daquele minuto**; **vermelho antes, verde depois**.

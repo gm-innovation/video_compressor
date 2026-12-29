@@ -294,3 +294,17 @@ embarcação) nem com a **D-074-1** (os 19 vermelhos pré-existentes) nem com a 
 - **T129** [x] — `ground/api.py` + `bordo/index.html` + `fronts/dashboard.css`: estado **por câmera e nomeado** (Cam1/Radar); o card de freio só para a câmera em freio real — nunca freio global escondendo quem grava. [ ]
 - **T130** [x] — `tests/test-105-o-freio-e-historico-nao-estado.py` (NOVO): vermelho na 0.93.0 → verde na corrigida + negativos (sem bloco novo ⇒ freio é estado; bloco irregular NÃO limpa; estado misto por câmera) + regressão `test-100..105`. [ ]
 - **T131 [x]** — bump **0.94.0**, commit no `main` primeiro (`4f7eb5b` código · `22f4cd9` bump · `91b8d7b` notas), build (`rc-instaladores=0`, `rc-terra-linux=0`, `rc-terra-win=0`), marcas conferidas DENTRO do pacote montado (`blocos_regulares_desde`/`limpar_freio_por_bloco`/`_escrever_estado_do_gravador`/`ultima falha` em `resources/servidor/ground/gravacao_continua.py`; `por_camera` em `api.py`), **release `v0.94.0` id `502513930`** (4/4 assets `uploaded`, `digest_igual_local=True`, conferido de fora pela API do GitHub). **Aceite na bancada por Muse** (instalar POR CIMA com as duas gravando e o card declarando **no ar**) — pendente.
+
+## Fase 14 — o grafico responde ao dedo (hover/toque com tooltip do ponto medido)
+
+- **T132** — `bordo/index.html`: `desenharCurva` publica os pontos plotados (fonte unica do par x/y) e
+  `pontoMaisProximo()` resolve o indice pelo `clientX` — o hover nunca recalcula escala. [ ]
+- **T133** — `bordo/index.html`: tooltip (`div` fora do `svg`) com horario + valor na unidade do card, **ponto
+  destacado** (`circle`) e **linha-guia vertical** (`line`), num componente so' para os quatro cards. [ ]
+- **T134** — `bordo/index.html`: hover sobrevive ao redesenho de 30 s (instante ativo reaplicado) e tooltip
+  **declara e fecha** quando o ponto sai da janela; toque/arrasto por Pointer Events (mesmo caminho do mouse). [ ]
+- **T135** — `tests/test-106-o-grafico-responde-ao-hover.py` (NOVO): vermelho na 0.94.0 -> verde na corrigida +
+  negativos (redesenho com tooltip aberto; ponto fora da janela declarado; toque/arrasto; os quatro cards pela
+  mesma implementacao) + regressao `test-100..106`. [ ]
+- **T136** — bump na proxima release (0.95.0), commit no `main` primeiro, build, marcas no pacote, **release so'
+  validada** e aceite com captura do tooltip num ponto antigo conferindo com a medida daquele minuto. [ ]
