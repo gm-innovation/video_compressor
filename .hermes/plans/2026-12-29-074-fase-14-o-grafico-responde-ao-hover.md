@@ -4,7 +4,7 @@
 **Origem:** ordem do dono (verbatim): *"passar o mouse sobre os gráficos e ver as informações daquele ponto"* — hover em qualquer ponto da série mostra **tooltip com horário do ponto e valor medido, na unidade do card** (CPU %, memória %, disco %, rede Mbps); **ponto destacado** no hover e **linha-guia vertical**; **funciona nos quatro cards e em qualquer gráfico de série do painel que use o mesmo componente** (sem duplicar implementação por card); **não quebra a atualização automática** (o tooltip não some nem pula quando a série atualiza; se o ponto sair da janela, o tooltip fecha declarando isso ou acompanha o ponto); **toque em tela sensível** (tocar e arrastar mostra o mesmo tooltip — painel em tablet/TV).
 **Prova:** no **pacote instalado** — foto/captura do tooltip aberto num ponto **antigo** da série, com horário e valor conferindo com a medida daquele minuto; **vermelho antes, verde depois**.
 **Regras (verbatim):** pelo **Reversa**; commit sozinho; push sozinho; release pelo GitHub **só validada**; aceite na bancada com foto do dono ou captura conferida; **não mistura** com D15 nem dívidas D-074; a bancada **segue gravando** na **0.94.0** (aceite da 0.94.0 **APROVADO em 29/12 12:03**).
-**Status:** `aprovado` (29/12) — **implementada e provada** (F14.1–F14.4); F14.5 (release 0.95.0) em andamento.
+**Status:** `aprovado` (29/12) — **implementada, provada e publicada** (F14.1–F14.5); release `v0.95.0` id `502582929`; aceite na bancada pendente.
 
 ---
 

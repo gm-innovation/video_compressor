@@ -48,3 +48,13 @@ Ponto antigo: **manter a leitura do mesmo instante** e, ao sair da janela, **fec
 ## Não entra nesta fase
 
 D15 e as dívidas **D-074-1..5**; a bancada **segue gravando** na 0.94.0 (aceite da 0.94.0 **aprovado em 29/12 12:03**).
+
+## Release
+
+**PUBLICADA**: `v0.95.0` id **`502582929`** — 4/4 assets `uploaded`, `digest_igual_local=True`
+(`LECSOR-0.95.0-x64.exe` 172.139.516 B · `LECSOR-Terra-0.95.0-x64.exe` 172.139.393 B ·
+`lecsor-terra-0.95.0-linux-amd64.tar.gz` 182.414.458 B · `lecsor-terra-0.95.0-windows.zip` 138.732.017 B),
+conferido de fora pela API do GitHub (`draft: false`, `prerelease: false`). Commits: `6b88dca` (código),
+`f989e18` (bump + notas + publicador). Builds: `rc-instaladores=0`, `rc-terra-linux=0`, `rc-terra-win=0`.
+Marcas conferidas DENTRO dos dois pacotes montados. **Falta o aceite na bancada** (captura do tooltip num ponto
+antigo conferindo com a medida daquele minuto).

@@ -306,5 +306,5 @@ embarcação) nem com a **D-074-1** (os 19 vermelhos pré-existentes) nem com a 
 - **T135** [x] — `tests/test-106-o-grafico-responde-ao-hover.py` (NOVO): vermelho na 0.94.0 -> verde na corrigida +
   negativos (redesenho com tooltip aberto; ponto fora da janela declarado; toque/arrasto; os quatro cards pela
   mesma implementacao) + regressao `test-100..106`. [ ]
-- **T136** [~] — bump na proxima release (0.95.0), commit no `main` primeiro, build, marcas no pacote, **release so'
+- **T136 [x]** — bump **0.95.0** (`6b88dca` código · `f989e18` bump/notas), build (`rc-instaladores=0`, `rc-terra-linux=0`, `rc-terra-win=0`), marcas conferidas DENTRO dos dois pacotes montados (`curva-tip` ×4, `ligarHover` ×1, `saiu-da-janela` ×2, `pointermove` ×1 em `resources/servidor/bordo/index.html`), **release `v0.95.0` id `502582929`** (4/4 assets `uploaded`, `digest_igual_local=True`, conferido de fora pela API do GitHub). **Aceite na bancada**: captura do tooltip num ponto antigo conferindo com a medida daquele minuto — pendente.
   validada** e aceite com captura do tooltip num ponto antigo conferindo com a medida daquele minuto. [ ]
