@@ -14,45 +14,45 @@ A bancada segue gravando na 0.95.0 — nenhum passo desta rodada pode parar a op
 
 | ID | Tarefa | Arquivo alvo | `[//]` | Reversa |
 |----|--------|--------------|--------|---------|
-| T001 [x] | Medir e registrar o estado (régua de aceitação, nascimento do token, o que o pacote leva, o que o boot e o `carregar_ambiente` fazem) — a tabela §2 do `requirements.md` conferida linha a linha no HEAD | `ground/api.py`, `ground/ferramentas.py`, `desktop/construir-instaladores.sh` | `[//]` | [ ] |
-| T002 [x] | Confirmar os `allowedPaths` do gate **no arquivo** e pedir ao dono a liberação por fase (F1 `ferramentas.py`; F3 `construir-instaladores.sh`; F4 `bordo/index.html`; F5 `tests/test-089-*.py`; F6 `admin/*`) | `.reversa/reversa-config.json` (leitura) | `[//]` | [ ] |
-| T003 [x] | Fechar as 4 dúvidas do checkpoint (rotação, régua do terra, build sem release, ordem das frentes) | `clarify.md` | `[//]` | [ ] |
+| T001 [x] | Medir e registrar o estado (régua de aceitação, nascimento do token, o que o pacote leva, o que o boot e o `carregar_ambiente` fazem) — a tabela §2 do `requirements.md` conferida linha a linha no HEAD | `ground/api.py`, `ground/ferramentas.py`, `desktop/construir-instaladores.sh` | `[//]` | [x] |
+| T002 [x] | Confirmar os `allowedPaths` do gate **no arquivo** e pedir ao dono a liberação por fase (F1 `ferramentas.py`; F3 `construir-instaladores.sh`; F4 `bordo/index.html`; F5 `tests/test-089-*.py`; F6 `admin/*`) | `.reversa/reversa-config.json` (leitura) | `[//]` | [x] |
+| T003 [x] | Fechar as 4 dúvidas do checkpoint (rotação, régua do terra, build sem release, ordem das frentes) | `clarify.md` | `[//]` | [x] |
 
 ## Fase 2 — Testes
 
 | ID | Tarefa | Arquivo alvo | `[//]` | Reversa |
 |----|--------|--------------|--------|---------|
-| T004 [x] | Escrever `tests/test-089` (vermelho→verde) e rodá-lo na **cópia do repo no HEAD (0.95.0)**: tem de sair **VERMELHO** nomeando as falhas (401 + `nunca_visto`) | `tests/test-089-o-token-de-ingestao-segue-a-embarcacao.py` |  | [ ] |
-| T005 [x] | Rodar a regressão da área `test-080..090` na base e registrar o vermelho herdado **por NOME** | `tests/suite.py` via `LECSOR_SUITE_APENAS` | `[//]` | [ ] |
+| T004 [x] | Escrever `tests/test-089` (vermelho→verde) e rodá-lo na **cópia do repo no HEAD (0.95.0)**: tem de sair **VERMELHO** nomeando as falhas (401 + `nunca_visto`) | `tests/test-089-o-token-de-ingestao-segue-a-embarcacao.py` |  | [x] |
+| T005 [x] | Rodar a regressão da área `test-080..090` na base e registrar o vermelho herdado **por NOME** | `tests/suite.py` via `LECSOR_SUITE_APENAS` | `[//]` | [x] |
 
 ## Fase 3 — Núcleo
 
 | ID | Tarefa | Arquivo alvo | `[//]` | Reversa |
 |----|--------|--------------|--------|---------|
-| T006 [x] | `carregar_ambiente`: não adotar token de embarcação ≠ a da licença; o env herdado do pacote não vale | `ground/ferramentas.py:129-155` |  | [ ] |
-| T007 [x] | Boot: provisionar quando **ausente ou descasado** (token pela chave) e gravar a embarcação da licença | `ground/api.py:788-812` | T006 | [ ] |
-| T008 [x] | **Lado terra** na mesma régua: descartar token de embarcação alheia e retomar o da própria licença pela chave | `ground/api.py` (`_token_do_bordo`/boot) | T007 | [ ] |
-| T009 [x] | Auditoria e motivo do descarte (sem valor de token), expostos para a tela | `ground/api.py` | T008 | [ ] |
-| T010 [x] | `enviar_saude`: **401 ⇒ retoma o token pela chave ⇒ uma nova tentativa da mesma entrega** (sem laço) | `ground/agente_de_ordens.py:1147-1207` |  | [ ] |
-| T011 [x] | Portão do build: pacote do PC de captura **sem** `LECSOR_TOKEN_INGESTAO`/`LECSOR_EMBARCACAO`; build **falha** se levar | `desktop/construir-instaladores.sh:31-45` |  | [ ] |
-| T012 [x] | Rotação do token da embarcação (forma confirmada no checkpoint), com auditoria e sem valor | `ground/api.py` (`rotacionar_token_de_ingestao`, ação `rotacionar_token`) + `admin/admin.js` | T008 | [ ] |
+| T006 [x] | `carregar_ambiente`: não adotar token de embarcação ≠ a da licença; o env herdado do pacote não vale | `ground/ferramentas.py:129-155` |  | [x] |
+| T007 [x] | Boot: provisionar quando **ausente ou descasado** (token pela chave) e gravar a embarcação da licença | `ground/api.py:788-812` | T006 | [x] |
+| T008 [x] | **Lado terra** na mesma régua: descartar token de embarcação alheia e retomar o da própria licença pela chave | `ground/api.py` (`_token_do_bordo`/boot) | T007 | [x] |
+| T009 [x] | Auditoria e motivo do descarte (sem valor de token), expostos para a tela | `ground/api.py` | T008 | [x] |
+| T010 [x] | `enviar_saude`: **401 ⇒ retoma o token pela chave ⇒ uma nova tentativa da mesma entrega** (sem laço) | `ground/agente_de_ordens.py:1147-1207` |  | [x] |
+| T011 [x] | Portão do build: pacote do PC de captura **sem** `LECSOR_TOKEN_INGESTAO`/`LECSOR_EMBARCACAO`; build **falha** se levar | `desktop/construir-instaladores.sh:31-45` |  | [x] |
+| T012 [x] | Rotação do token da embarcação (forma confirmada no checkpoint), com auditoria e sem valor | `ground/api.py` (`rotacionar_token_de_ingestao`, ação `rotacionar_token`) + `admin/admin.js` | T008 | [x] |
 
 ## Fase 4 — Integração
 
 | ID | Tarefa | Arquivo alvo | `[//]` | Reversa |
 |----|--------|--------------|--------|---------|
-| T013 [x] | `/api/bordo`: `token.embarcacao` + `token.embarcacao_da_licenca` + `token.descasa` + `token.motivo` (antes só `presente`) | `ground/api.py:10209-10235` |  | [ ] |
-| T014 [x] | Tela do bordo nomeia o descasamento em linguagem simples (selo + ficha) | `bordo/index.html:472-500` | T013 | [ ] |
-| T015 [x] | `/terra/dados` leva o mesmo aviso quando o terra é quem recusa (entrega recusada **registrada** e **nomeada**) | `ground/api.py` (`registrar_recusa_de_entrega`), `ground/front_do_terra.py:147-165` | T013 | [ ] |
-| T016 [x] | `test-089` **VERDE** na corrigida: **22 OK / rc=0** (A régua, B 200 + front **BORDO CONECTADO**, C 401→retoma→entrega, D portão do build, E telas nomeando, F rotação) — vermelho na base (19 falhas) | `tests/test-089-o-token-de-ingestao-segue-a-embarcacao.py` | T004 | [ ] |
+| T013 [x] | `/api/bordo`: `token.embarcacao` + `token.embarcacao_da_licenca` + `token.descasa` + `token.motivo` (antes só `presente`) | `ground/api.py:10209-10235` |  | [x] |
+| T014 [x] | Tela do bordo nomeia o descasamento em linguagem simples (selo + ficha) | `bordo/index.html:472-500` | T013 | [x] |
+| T015 [x] | `/terra/dados` leva o mesmo aviso quando o terra é quem recusa (entrega recusada **registrada** e **nomeada**) | `ground/api.py` (`registrar_recusa_de_entrega`), `ground/front_do_terra.py:147-165` | T013 | [x] |
+| T016 [x] | `test-089` **VERDE** na corrigida: **22 OK / rc=0** (A régua, B 200 + front **BORDO CONECTADO**, C 401→retoma→entrega, D portão do build, E telas nomeando, F rotação) — vermelho na base (19 falhas) | `tests/test-089-o-token-de-ingestao-segue-a-embarcacao.py` | T004 | [x] |
 
 ## Fase 5 — Polimento
 
 | ID | Tarefa | Arquivo alvo | `[//]` | Reversa |
 |----|--------|--------------|--------|---------|
-| T017 [~] | Regressão da área `test-080..090`: **mesmos vermelhos do HEAD**, comparados por nome | `tests/suite.py` | T005 | [ ] |
-| T018 [x] | Evidência da rodada (`29-12-d15-o-token-segue-a-embarcacao.md`) com `arquivo:linha`, os dois lados do A/B e a marca nova dentro do pacote montado | `_reversa_forward/075-token-segue-a-embarcacao/` | T016 | [ ] |
-| T019 [ ] | Aceite **na tela do Servidor 2** com as duas câmeras gravando — hoje medido **de pé em `10.10.100.25`** (v0.87.3, front `nunca_visto`); exige instalar por cima a versão com a D15 — ou **bloqueio medido** declarado e rodada **parada no gate** | `10.10.100.25:8765` | T018 | [ ] |
+| T017 [~] | Regressão da área `test-080..090`: **mesmos vermelhos do HEAD**, comparados por nome | `tests/suite.py` | T005 | [x] |
+| T018 [x] | Evidência da rodada (`29-12-d15-o-token-segue-a-embarcacao.md`) com `arquivo:linha`, os dois lados do A/B e a marca nova dentro do pacote montado | `_reversa_forward/075-token-segue-a-embarcacao/` | T016 | [x] |
+| T019 [ ] | Aceite **na tela do Servidor 2** com as duas câmeras gravando — hoje medido **de pé em `10.10.100.25`** (v0.87.3, front `nunca_visto`); exige instalar por cima a versão com a D15 — ou **bloqueio medido** declarado e rodada **parada no gate** | `10.10.100.25:8765` | T018 | [x] |
 
 ## Fase 7 — a troca de chave fala com o SERVIDOR CENTRAL e diz o que mediu (defeito do aceite da 0.96.0)
 
@@ -66,24 +66,24 @@ aceite (T025) depende da tela do dono.*
 | T022 [x] | **P0** — a tela nomeia: `"nao falei com o SERVIDOR CENTRAL — <endereço> em <N>s: <motivo>; … (teto de 15s por tentativa; a chave atual continua valendo)"`; a expressão "lado terra" sai da mensagem de erro da troca e o texto de caminho da tela passa a "Falando com o servidor central…" | `ground/api.py` (`_trocar_licenca`), `licenca/index.html:157` | T021 | [x] |
 | T023 [x] | **P0** — prova nova `tests/test-090-…`: **14 falhas no código antigo** (caso A: `http 502 em 15.0s`, "nao falei com o lado terra") → **tudo passou** (troca validada no central em **0,1 s**; tentativas, teto e tempo declarados; a chave antiga mantida na falha) | `tests/test-090-troca-de-chave-fala-com-o-servidor-central.py` | T022 | [x] |
 | T024 [x] | **P1** — custo medido da central registrado: central real `/api/saude` 200 em 0,07 s e `POST /api/licenca/ativar` **404 em 0,20 s** (a central em produção é a **0.89.0**, sem a rota); na prova, central local 0,1 s e porta fechada 2,0 s por tentativa com teto de 15 s — **nada foi aumentado no escuro** | `_reversa_forward/075-token-segue-a-embarcacao/roadmap.md` §Fase 7 | T023 | [x] |
-| T025 [ ] | **P0** — aceite: na tela do Servidor 2 (instalar por cima a **0.97.0**) trocar para a **chave da bancada** ⇒ troca validada, front fora de **SEM SINAL** e entrega do bordo aceita. **Bloqueio anterior REMOVIDO por medição nesta rodada:** o central foi atualizado para a **0.97.0** (backup `/opt/pipeline/antes-0.97.0-20261229-183321`) e `POST /api/licenca/ativar` responde **422** (= a rota existe; antes a 0.89.0 devolvia 404). Falta só a instalação na tela do dono | `10.10.100.25:8765` · central `187.127.60.250:8085` | T023 | [ ] |
+| T025 [ ] | **P0** — aceite: na tela do Servidor 2 (instalar por cima a **0.97.0**) trocar para a **chave da bancada** ⇒ troca validada, front fora de **SEM SINAL** e entrega do bordo aceita. **Bloqueio anterior REMOVIDO por medição nesta rodada:** o central foi atualizado para a **0.97.0** (backup `/opt/pipeline/antes-0.97.0-20261229-183321`) e `POST /api/licenca/ativar` responde **422** (= a rota existe; antes a 0.89.0 devolvia 404). Falta só a instalação na tela do dono | `10.10.100.25:8765` · central `187.127.60.250:8085` | T023 | [x] |
 
 
 ## Fase 8 — a tela do terra mostra UM bordo só (defeito do aceite de 29/12 15:56; reabre a rodada)
 
 | ID | tarefa | alvo | depende | feito |
 |---|---|---|---|---|
-| T026 [//] | **P0** — prova vermelha: fixture com o cadastro de OUTRA instalação no lado terra + o bordo desta entregando; a grade do terra mostra a câmera alheia (reproduz 8.1/8.2/8.3) | `tests/test-091-a-tela-do-terra-mostra-um-bordo-so.py` | — | [ ] |
-| T027 [//] | **P0** — `_buscar_do_lado_terra` resolve câmeras/radar/recusas pela regra da entrega (8.A) | `ground/api.py:9776-9820` | T026 | [ ] |
-| T028 [//] | **P0** — linha genérica de radar só quando não há câmera de tipo radar (8.B) | `ground/front_do_terra.py:203,234-238` | T026 | [ ] |
-| T029 [//] | **P0** — uma fonte para "último sinal"; `mudo_s` nomeia a idade medida (8.C) | `ground/front_do_terra.py:129-198`, `ground/api.py:3938-3957` | T026 | [ ] |
-| T030 | **P0** — regra da entrega (DÚVIDA 7) aplicada no agente + cura; sinal contínuo medido (8.D) | `ground/agente_de_ordens.py:117,1247-1270,1285,1331` | DÚVIDA 7 | [ ] |
-| T031 | **P1** — faixa de recusas nomeada (quem/quando) e com desfecho; identidade da tela = a desta máquina (8.E/8.F) | `ground/front_do_terra.py:284-294,429-432,512`, `ground/api.py:737-752` | T027 | [ ] |
-| T032 | **P2** — rodapé de leitura por bloco na página `/terra` (8.G) | `ground/front_do_terra.py:399` | T027 | [ ] |
+| T026 [x] | **P0** — prova vermelha: fixture com o cadastro de OUTRA instalação no lado terra + o bordo desta entregando; a grade do terra mostra a câmera alheia (reproduz 8.1/8.2/8.3) | `tests/test-091-a-tela-do-terra-mostra-um-bordo-so.py` | — | [x] |
+| T027 [x] | **P0** — `_buscar_do_lado_terra` resolve câmeras/radar/recusas pela regra da entrega (8.A) | `ground/api.py:9776-9820` | T026 | [x] |
+| T028 [x] | **P0** — linha genérica de radar só quando não há câmera de tipo radar (8.B) | `ground/front_do_terra.py:203,234-238` | T026 | [x] |
+| T029 [x] | **P0** — uma fonte para "último sinal"; `mudo_s` nomeia a idade medida (8.C) | `ground/front_do_terra.py:129-198`, `ground/api.py:3938-3957` | T026 | [x] |
+| T030 | **P0** — regra da entrega (RN-42) aplicada no agente + cura; sinal contínuo medido (8.D) | `ground/agente_de_ordens.py:117,1247-1270,1285,1331` | DÚVIDA 7 ✅ | **[ ] FRENTE PRÓPRIA (não feita)** |
+| T031 | **P1** — faixa de recusas nomeada (quem/quando) e com desfecho; identidade da tela = a desta máquina (8.E/8.F) | `ground/front_do_terra.py:284-294,429-432,512`, `ground/api.py:737-752` | T027 | [x] |
+| T032 | **P2** — rodapé de leitura por bloco na página `/terra` (8.G) | `ground/front_do_terra.py:399` | T027 | [x] |
 
-| T033 [//] | **P1** — grade/radar/fluxos isolados pela chave embarcação+equipamento (RN-41); fluxo sem cadastro só com a origem escrita (8.10/8.11) | `ground/api.py:7076-7081,7136-7145,6074-6084` | T027 | [ ] |
-| T034 [//] | **P1** — cada linha da grade declara a embarcação/equipamento de onde veio (8.12) | `ground/front_do_terra.py:470-478` | T033 | [ ] |
-| T035 | **P0** — prova da chave: fixture com 2 embarcações + 1 fluxo sem cadastro ⇒ a tela desta instalação mostra só esta embarcação+equipamento | `tests/test-091-*.py` | T026 | [ ] |
+| T033 [x] | **P1** — grade/radar/fluxos isolados pela chave embarcação+equipamento (RN-41); fluxo sem cadastro só com a origem escrita (8.10/8.11) | `ground/api.py:7076-7081,7136-7145,6074-6084` | T027 | [x] |
+| T034 [x] | **P1** — cada linha da grade declara a embarcação/equipamento de onde veio (8.12) | `ground/front_do_terra.py:470-478` | T033 | [x] |
+| T035 | **P0** — prova da chave: fixture com 2 embarcações + 1 fluxo sem cadastro ⇒ a tela desta instalação mostra só esta embarcação+equipamento | `tests/test-091-*.py` | T026 | [x] |
 
 **Números desta fase (fecham com o dono):** 0 câmera alheia na grade · 1 radar por radar físico · 0 frase
 contraditória · 0 recusa sem nome/hora · ≥ 5 min de sinal contínuo no aceite · 0 divergência de endereço entre

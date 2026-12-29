@@ -236,7 +236,7 @@ def trilha_reparar(ate_hash: str | None = None) -> dict:
     return trilha_modulo.reparar(db_path=str(BANCO), ate_hash=ate_hash)
 
 
-from urllib.parse import parse_qs, unquote, urlparse
+from urllib.parse import parse_qs, quote, unquote, urlparse
 import sem_janela  # noqa: E402  (nenhuma janela de console no Windows; ver ground/sem_janela.py)
 
 RAIZ = Path(__file__).resolve().parent.parent
@@ -1159,6 +1159,14 @@ def conferir_licenca_do_terra(origem: str = "127.0.0.1") -> dict:
             r["paradas"] = parar_por_licenca(origem)
         elif r.get("bloqueada"):
             r["paradas"] = []
+    # 075 F8/RN-45 (dono, 29/12/2026 — "nome e identidade desta máquina, não o que veio dentro da chave"):
+    # o `terra_id` do payload da CHAVE não é a identidade DESTA instalação — na tela do dono ele aparecia
+    # como "Este terra: vps-principal" numa máquina `servidor-2` (medido no aceite da 0.97.0). A identidade
+    # desenhada passa a ser a desta máquina; o valor da chave fica declarado à parte, e a divergência é
+    # NOMEADA (RN-43: declarar, nunca ignorar).
+    r["terra_id_da_chave"] = str(r.get("terra_id") or "")
+    r["terra_id"] = licenca_modulo.maquina() or r["terra_id_da_chave"]
+    r["divergencia_da_chave"] = bool(r["terra_id_da_chave"]) and r["terra_id_da_chave"] != r["terra_id"]
     return r
 
 
@@ -1894,7 +1902,12 @@ def guardar_estado_real(embarcacao_id: str, cameras: list, de=None) -> dict:
                            motivo=excluded.motivo, fluxo_id=excluded.fluxo_id, desde=excluded.desde,
                            gravando=excluded.gravando, gravando_medido=excluded.gravando_medido,
                            versao_desejo=excluded.versao_desejo,
-                           atualizado_em=excluded.atualizado_em""",
+                           atualizado_em=excluded.atualizado_em
+                         -- 075 F8/RN-41: quem entrega por último NÃO sobrescreve a declaração de outra
+                         -- embarcação (era assim que a instalação anterior/outra máquina virava o estado
+                         -- desta câmera na tela — medido no aceite da 0.97.0). Linha sem embarcação ('')
+                         -- continua sendo adotável.
+                         WHERE estado_bordo.embarcacao_id IN ('', excluded.embarcacao_id)""",
                       (cid, embarcacao_id, est, motivo, fluxo, desde, gravando, gravando_medido, versao, carimbo))
             # O ALVO (kbps) que o BORDO usa vira o `cameras.alvo` daqui: e' o que a tela do admin mostra
             # no menu da qualidade. So' quando o bordo manda um alvo — vazio nunca apaga o que ja' ha'.
@@ -1939,6 +1952,20 @@ def guardar_estado_real(embarcacao_id: str, cameras: list, de=None) -> dict:
             auditar(de, "estado_real_do_bordo", f"{cid}: {est} {motivo}"[:250])
             mudancas.append({"camera_id": cid, "estado": est})
         contados.append({"camera_id": cid, "estado": est})
+    # 075 F8/RN-44 (dono, 29/12/2026 — "recusa resolve quando a entrega seguinte é aceita"): a entrega
+    # ACEITA desta embarcação encerra as recusas DELA. Sem isto a faixa seguia contando recusa já
+    # resolvida ("2 recusa(s) registrada(s) na auditoria" subindo para 10, medido no aceite da 0.97.0).
+    if embarcacao_id:
+        try:
+            with conexao() as c:
+                _criar_tabela_recusas(c)
+                n = c.execute("DELETE FROM entregas_recusadas WHERE embarcacao_apresentada=?",
+                              (embarcacao_id,)).rowcount
+            if n:
+                auditar(None, "entrega_recusa_resolvida",
+                        f"{embarcacao_id}: {n} recusa(s) encerrada(s) pela entrega aceita", str(de or ""))
+        except Exception:  # noqa: BLE001
+            pass
     return {"ok": True, "contados": contados, "mudancas": mudancas, "agora": carimbo}
 
 
@@ -6080,6 +6107,11 @@ class Handler(SimpleHTTPRequestHandler):
                                    c.execute("SELECT id, nome FROM embarcacoes ORDER BY nome")]
             except Exception:
                 pass
+            if not embarcacao_id:
+                # 075 F8/RN-41 (dono, 29/12/2026 — "um segundo Radar genérico"): sem o parâmetro, o escopo é
+                # o DESTA licença. A "primeira da tabela" (ORDER BY nome) só fica quando não há licença que
+                # diga a embarcação — foi ela que desenhou o radar de OUTRA embarcação no aceite da 0.97.0.
+                embarcacao_id = _emb_da_licenca_agora()
             if not embarcacao_id and embarcacoes:
                 embarcacao_id = embarcacoes[0]["id"]
             return self._json(200, {"radar": self._radar_da_embarcacao(embarcacao_id),
@@ -7091,10 +7123,16 @@ class Handler(SimpleHTTPRequestHandler):
                     # A tabela `ingestoes` DESTE lado tem so' os testes locais do terra — e um deles
                     # ("esta maquina nao e' a de captura") ia para a tela do CLIENTE como se fosse
                     # defeito do bordo (medido 11/12/2026: `ingestoes` 207, atualizado 10:54).
+                    # 075 F8/RN-41 (dono, 29/12/2026 — "Cam1 sem gravação com o bordo gravando"): a
+                    # declaração desenhada tem de ser a DA EMBARCAÇÃO DESTA CÂMERA. `estado_bordo.camera_id`
+                    # é ÚNICO (uma linha por fluxo_id) e a entrega sobrescrevia a linha INTEIRA — inclusive
+                    # a embarcação (`api.py:1889-1898`): a declaração de OUTRA instalação para o mesmo
+                    # fluxo_id virava o estado desta câmera. Medido no aceite da 0.97.0.
                     eb = c.execute("""SELECT estado, motivo, gravando, gravando_medido, atualizado_em
                                        FROM estado_bordo
-                                       WHERE camera_id=? ORDER BY atualizado_em DESC LIMIT 1""",
-                                    (cam["fluxo_id"],)).fetchone()
+                                       WHERE camera_id=? AND (embarcacao_id=? OR embarcacao_id='')
+                                       ORDER BY atualizado_em DESC LIMIT 1""",
+                                    (cam["fluxo_id"], cam["embarcacao_id"] or "")).fetchone()
                     ult = c.execute("""SELECT estado, erro, atualizado_em FROM ingestoes
                                        WHERE fluxo_id=? ORDER BY id DESC LIMIT 1""", (cam["fluxo_id"],)).fetchone()
                     motivo = ""
@@ -9798,6 +9836,11 @@ class Handler(SimpleHTTPRequestHandler):
         # depois — e a prova vai sempre (é a licença desta máquina, lida no servidor, para a tela dela).
         propria = any(rota == r or rota.startswith(r + "?") or rota.startswith(r + "/")
                       for r in ("/api/licenca", "/api/saude", "/api/sistema", "/api/bordo/serie",
+                                # 075 F8/RN-41 (dono, 29/12/2026 — "a tela mostra um bordo só, o da chave"):
+                                # a AUDITORIA desta tela é a DESTA instalação. Lida no lado terra ela trazia
+                                # as recusas de outra instalação ("2 recusa(s) registrada(s) na auditoria",
+                                # sem dizer de quem nem quando — medido no aceite da 0.97.0).
+                                "/api/auditoria",
                                 # O RETRATO DO BORDO e' medido AQUI: quem RECEBE a entrega do bordo e'
                                 # esta instalacao (o bordo entrega no endereco anunciado por ela). Ler
                                 # isto no lado terra daria o bordo de OUTRA instalacao — e, quando o lado
@@ -9806,6 +9849,16 @@ class Handler(SimpleHTTPRequestHandler):
                                 "/api/saude-do-bordo"))
         eh_escopo = rota.startswith("/api/frota-resumo")
         base = daqui if (propria or eh_escopo) else (self._base_do_lado_terra() or daqui)
+        # 075 F8/RN-41 (dono, 29/12/2026): as leituras de CADASTRO desta tela (câmeras e radar) são SEMPRE
+        # escopadas à embarcação DESTA licença. Sem o parâmetro a rota cai em "todas as embarcações"
+        # (`/api/cameras`, `api.py:7076-7081`) ou na PRIMEIRA da tabela (`/api/embarcacoes/radar`,
+        # `api.py:6074-6084`) — medido no aceite da 0.97.0: grade com duas embarcações e o "segundo radar"
+        # de outra embarcação. O escopo vem da licença desta instalação, nunca do cadastro de fora.
+        if rota.split("?")[0] in ("/api/cameras", "/api/embarcacoes/radar") and "embarcacao" not in rota:
+            emb_desta = _emb_da_licenca_agora()
+            if emb_desta:
+                qual = "embarcacao_id" if rota.startswith("/api/embarcacoes/radar") else "embarcacao"
+                rota = f"{rota}{'&' if '?' in rota else '?'}{qual}={quote(emb_desta)}"
 
         def _uma(qual: str, com_prova: bool) -> tuple[dict, str]:
             """Uma leitura HTTP. Devolve (dados, motivo da falha) — o motivo NUNCA se perde."""

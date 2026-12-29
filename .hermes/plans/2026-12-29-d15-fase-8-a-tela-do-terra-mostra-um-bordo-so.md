@@ -1,6 +1,8 @@
 # Plano — 075 · D15 · Fase 8: a tela do terra mostra UM bordo só
 
-**Status:** **APROVADO pelo dono em 29/12/2026** (verbatim: *"Aprovado: entrega no terra local com queda pro
+**Status:** **APROVADO pelo dono em 29/12/2026** e **IMPLEMENTADO** (8.A–8.C, 8.E–8.G) com prova
+`tests/test-091-a-tela-do-terra-mostra-um-bordo-so.py` (4 falhas no código antigo → 0 no conserto); falta a
+frente própria do 8.D/RN-42 (entrega no terra anunciado) e o nível equipamento (uid) do RN-41. **APROVADO pelo dono em 29/12/2026** (verbatim: *"Aprovado: entrega no terra local com queda pro
 diretório, declarar conflito, recusa resolve na entrega aceita, nome desta máquina, chave
 embarcação+equipamento"*). DÚVIDAS 7–11 fechadas → RN-41 a RN-45 (`requirements.md §3.5`). Executando a Fase 8.
 Deploy do central só com aprovado.

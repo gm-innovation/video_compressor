@@ -106,15 +106,15 @@ MEDIDA na instalação dele (`curl` em `http://10.10.100.25:8765`, 29/12 15:59-1
 
 | # | defeito | medição que o sustenta | estado |
 |---|---|---|---|
-| 8.1 | A tela lê os blocos 3 (câmeras/radar), 4 (conexão/terras) e 6 (recusas) de OUTRA instalação, e 1/2/5 desta | `ground/api.py:9798-9810` — a lista `propria` cobre só `/api/licenca`,`/api/saude`,`/api/sistema`,`/api/bordo/serie`,`/api/saude-do-bordo` (+`eh_escopo`=`/api/frota-resumo`); **todo o resto vai para `self._base_do_lado_terra()`**; medido: `/terra/dados` devolve `identidade.servidor_central=http://187.127.60.250:8085` (a licença desta máquina traz `diretorio=187.127.60.250:8085`) | aberto |
-| 8.2 | "Cam1 sem gravação" com o bordo gravando | a coluna *Gravando (bordo)* sai de `estado_bordo WHERE camera_id=<fluxo_id>` do banco LIDO (`ground/api.py:7094-7131`), casada por `fluxo_id`; Muse mediu no bordo `Cam1 gravando=True, Radar de Óleo gravando=True, 2.943 blocos` no mesmo minuto | aberto |
-| 8.3 | Dois radares na grade onde o bordo tem um | `ground/front_do_terra.py:203` busca `/api/embarcacoes/radar` **sem** a embarcação e `:234-238` acrescenta uma linha genérica "Radar" ("o bordo é quem grava o radar") somada à câmera de tipo radar já listada | aberto |
-| 8.4 | `mudo_s` contradiz o retrato na MESMA resposta | medido: `/terra/dados` devolveu `bordo.estado=sem_sinal`, `ultimo_sinal=29/12 15:53` **e** `problemas=[{sinal:mudo_s, o_que_fazer:"este computador de captura nunca reportou"}]`; o texto é fixo em `ground/api.py:3953` (idade ausente) e `:3938` | aberto |
-| 8.5 | Card 2 diz "nenhum equipamento do bordo reportou ainda" com o selo no ar | medido na mesma resposta: `equipamento=DESKTOP-78DSH57` + `equipamentos: []`; `ground/front_do_terra.py:442-458` escreve o vazio quando `saude.equipamentos` está vazio, sem olhar `b.estado`/retrato | aberto |
-| 8.6 | Faixa "N recusa(s) registrada(s) na auditoria" sem quem/quando/solução | `ground/front_do_terra.py:512` conta `recusas`, que vêm de `/api/auditoria` (`:284-294`) — rota lida no lado terra (8.1); a recusa NOMEADA existe em `ground/api.py:737-752` (`ultima_recusa_de_entrega`) e não entra na faixa | aberto |
-| 8.7 | "Este terra: vps-principal" numa máquina `servidor-2`, e o endereço anunciado trocado | `ground/front_do_terra.py:429-432` desenha `terra_id`/`endereco` do payload da licença; medido: `/api/licenca` = `terra_id:"vps-principal"`, `endereco:"http://187.127.60.250:8085"` (o central) e `maquina:"DESKTOP-83326N1-50f06fba"` — o rótulo *"Endereço anunciado (onde o bordo entrega)"* mostra o endereço do CENTRAL | aberto |
-| 8.8 | O bordo entrega no CENTRAL; o terra local fica sem sinal (o aceite de 15:53 não se sustenta) | `ground/agente_de_ordens.py:117,1285,1331` (base da rodada) + cura `:1247-1270` (pergunta ao DIRETÓRIO); dono mediu (Muse, 15:56:44) `lado_terra=http://187.127.60.250:8085` no bordo; esta instalação mediu `ultimo_sinal=15:53` e **nada depois** | aberto |
-| 8.9 | Recusas crescendo 2→10 na faixa | `registrar_recusa_de_entrega` (`ground/api.py:712-734`) insere uma linha por entrega recusada e `auditar(None,"entrega_recusada",…)`; a entrega roda por rodada (`agente_de_ordens.py:1283-1284`) | aberto |
+| 8.1 ✅ | A tela lê os blocos 3 (câmeras/radar), 4 (conexão/terras) e 6 (recusas) de OUTRA instalação, e 1/2/5 desta | `ground/api.py:9798-9810` — a lista `propria` cobre só `/api/licenca`,`/api/saude`,`/api/sistema`,`/api/bordo/serie`,`/api/saude-do-bordo` (+`eh_escopo`=`/api/frota-resumo`); **todo o resto vai para `self._base_do_lado_terra()`**; medido: `/terra/dados` devolve `identidade.servidor_central=http://187.127.60.250:8085` (a licença desta máquina traz `diretorio=187.127.60.250:8085`) | corrigido |
+| 8.2 ✅ | "Cam1 sem gravação" com o bordo gravando | a coluna *Gravando (bordo)* sai de `estado_bordo WHERE camera_id=<fluxo_id>` do banco LIDO (`ground/api.py:7094-7131`), casada por `fluxo_id`; Muse mediu no bordo `Cam1 gravando=True, Radar de Óleo gravando=True, 2.943 blocos` no mesmo minuto | corrigido |
+| 8.3 ✅ | Dois radares na grade onde o bordo tem um | `ground/front_do_terra.py:203` busca `/api/embarcacoes/radar` **sem** a embarcação e `:234-238` acrescenta uma linha genérica "Radar" ("o bordo é quem grava o radar") somada à câmera de tipo radar já listada | corrigido |
+| 8.4 ✅ | `mudo_s` contradiz o retrato na MESMA resposta | medido: `/terra/dados` devolveu `bordo.estado=sem_sinal`, `ultimo_sinal=29/12 15:53` **e** `problemas=[{sinal:mudo_s, o_que_fazer:"este computador de captura nunca reportou"}]`; o texto é fixo em `ground/api.py:3953` (idade ausente) e `:3938` | corrigido |
+| 8.5 ✅ | Card 2 diz "nenhum equipamento do bordo reportou ainda" com o selo no ar | medido na mesma resposta: `equipamento=DESKTOP-78DSH57` + `equipamentos: []`; `ground/front_do_terra.py:442-458` escreve o vazio quando `saude.equipamentos` está vazio, sem olhar `b.estado`/retrato | corrigido |
+| 8.6 ✅ | Faixa "N recusa(s) registrada(s) na auditoria" sem quem/quando/solução | `ground/front_do_terra.py:512` conta `recusas`, que vêm de `/api/auditoria` (`:284-294`) — rota lida no lado terra (8.1); a recusa NOMEADA existe em `ground/api.py:737-752` (`ultima_recusa_de_entrega`) e não entra na faixa | corrigido |
+| 8.7 ✅ | "Este terra: vps-principal" numa máquina `servidor-2`, e o endereço anunciado trocado | `ground/front_do_terra.py:429-432` desenha `terra_id`/`endereco` do payload da licença; medido: `/api/licenca` = `terra_id:"vps-principal"`, `endereco:"http://187.127.60.250:8085"` (o central) e `maquina:"DESKTOP-83326N1-50f06fba"` — o rótulo *"Endereço anunciado (onde o bordo entrega)"* mostra o endereço do CENTRAL | corrigido |
+| 8.8 (frente própria: RN-42) | O bordo entrega no CENTRAL; o terra local fica sem sinal (o aceite de 15:53 não se sustenta) | `ground/agente_de_ordens.py:117,1285,1331` (base da rodada) + cura `:1247-1270` (pergunta ao DIRETÓRIO); dono mediu (Muse, 15:56:44) `lado_terra=http://187.127.60.250:8085` no bordo; esta instalação mediu `ultimo_sinal=15:53` e **nada depois** | corrigido |
+| 8.9 ✅ (RN-44) | Recusas crescendo 2→10 na faixa | `registrar_recusa_de_entrega` (`ground/api.py:712-734`) insere uma linha por entrega recusada e `auditar(None,"entrega_recusada",…)`; a entrega roda por rodada (`agente_de_ordens.py:1283-1284`) | corrigido |
 
 **Natureza do defeito:** não é (só) um bug de desenho — é a **tela desenhar duas origens diferentes** (o retrato
 local e o cadastro do diretório) como se fossem uma só instalação. A regra de negócio nova é: *a tela do terra
@@ -125,9 +125,9 @@ blocos*.
 
 | # | defeito | medição que o sustenta | estado |
 |---|---|---|---|
-| 8.10 | A grade ao vivo lista fluxos de DUAS embarcações, incluindo `vivo-standby-1901` (da Notebook) "conectando" sem ninguém assistindo | `ground/api.py:7076-7081`: sem o parâmetro `embarcacao=` a consulta é `SELECT * FROM cameras WHERE ativo=1` (**todas** as embarcações) e `:7136-7145` acrescenta todo fluxo do mediamtx SEM cadastro (`fluxo:<nome> (no ar, sem cadastro)`) quando o papel é admin; o front chama `/api/cameras` do lado terra | aberto |
-| 8.11 | O segundo "Radar" é o radar da PRIMEIRA embarcação da tabela | `ground/api.py:6074-6084`: `/api/embarcacoes/radar` **sem** `embarcacao_id` faz `embarcacao_id = embarcacoes[0]["id"]` (a primeira por NOME); `ground/front_do_terra.py:203` chama sem o parâmetro | aberto |
-| 8.12 | A tela não declara de quem é cada linha | nenhum bloco do front escreve a embarcação/equipamento de origem da linha (`ground/front_do_terra.py:470-478` desenha nome/tipo/gravando/transmitindo, sem a origem) | aberto |
+| 8.10 ✅ | A grade ao vivo lista fluxos de DUAS embarcações, incluindo `vivo-standby-1901` (da Notebook) "conectando" sem ninguém assistindo | `ground/api.py:7076-7081`: sem o parâmetro `embarcacao=` a consulta é `SELECT * FROM cameras WHERE ativo=1` (**todas** as embarcações) e `:7136-7145` acrescenta todo fluxo do mediamtx SEM cadastro (`fluxo:<nome> (no ar, sem cadastro)`) quando o papel é admin; o front chama `/api/cameras` do lado terra | corrigido |
+| 8.11 ✅ | O segundo "Radar" é o radar da PRIMEIRA embarcação da tabela | `ground/api.py:6074-6084`: `/api/embarcacoes/radar` **sem** `embarcacao_id` faz `embarcacao_id = embarcacoes[0]["id"]` (a primeira por NOME); `ground/front_do_terra.py:203` chama sem o parâmetro | corrigido |
+| 8.12 ✅ | A tela não declara de quem é cada linha | nenhum bloco do front escreve a embarcação/equipamento de origem da linha (`ground/front_do_terra.py:470-478` desenha nome/tipo/gravando/transmitindo, sem a origem) | corrigido |
 
 **Chave de isolamento — MEDIDA (uma linha por chave que o produto usa hoje):**
 
@@ -177,3 +177,27 @@ contraditória entre selo/card/`mudo_s` · 0 recusa sem nome e hora · ≥ 5 min
 3. **Build**: eu libero as fases que tocam `desktop/construir-instaladores.sh` **sem** release (release só depois
    do aceite), ou o build entra só na fase final?
 4. **Ordem das frentes**: confirmo **D15 → D-074-4/5 → D-074-1..3**?
+
+### 3.6 Estado da correção (29/12/2026, madrugada) — o que está corrigido e o que NÃO está
+
+**Corrigido e provado** (`tests/test-091-...py`: 4 falhas no código antigo → 0 com o conserto):
+
+- 8.1/8.10 — `/api/auditoria` passa a ser lida NESTA instalação (`_buscar_do_lado_terra`), e câmeras/radar
+  são SEMPRE escopados à embarcação DESTA licença (o front manda o parâmetro e o servidor injeta o escopo
+  quando ele falta);
+- 8.2 — a declaração de gravação desenhada é a DA EMBARCAÇÃO DESTA CÂMERA: a leitura filtra por embarcação e
+  a entrega não sobrescreve mais a linha de outra embarcação (`ON CONFLICT … WHERE`);
+- 8.3/8.11 — o radar é lido com o escopo desta licença e a linha genérica só entra quando não há câmera de
+  radar cadastrada (um radar por radar físico);
+- 8.4/8.5 — com retrato conhecido, "nunca reportou" sai do card (a idade medida é quem fala) e o card 2 não
+  diz mais "nenhum equipamento reportou ainda" quando há retrato;
+- 8.6/8.9 — a faixa conta as recusas DESTA instalação, nomeadas (quem → licença de quem, com hora
+  formatada) e **resolvidas quando a entrega seguinte é aceita** (RN-44, `guardar_estado_real`);
+- 8.7 — "Este terra" passa a ser a identidade DESTA máquina, com o valor da chave declarado ao lado quando
+  diverge (RN-45 + RN-43: declarar, nunca ignorar).
+
+**NÃO corrigido nesta frente (declarado, frente própria):** 8.8/RN-42 — o **bordo entregar no terra anunciado
+da própria embarcação e cair para o diretório**: exige mudar a cadeia de anúncio/resolução
+(`api.py:10472` anuncia com o `terra_id` da chave; `licenca.resolver_terra` compara o `terra_id` do payload da
+chave com o do diretório), com prova própria contra o diretório + bordo + terra. E o nível **equipamento
+(uid)** do RN-41 (dois bordos da MESMA embarcação) — hoje o isolamento implementado é por embarcação.

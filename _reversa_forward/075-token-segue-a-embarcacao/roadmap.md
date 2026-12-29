@@ -154,7 +154,7 @@ respondendo **422** ✅ · **1 troca validada na tela do `.25` com o front fora 
 que agora só depende de instalar a 0.97.0 na tela dele)**.
 
 
-## Fase 8 — a tela do terra mostra UM bordo só (o da embarcação da chave), sem contradição (reabre a rodada; defeito do aceite de 29/12 15:56)
+## Fase 8 — a tela do terra mostra UM bordo só (o da embarcação da chave), sem contradição (reabre a rodada; defeito do aceite de 29/12 15:56) — ✅ IMPLEMENTADA 29/12 (8.A–8.C, 8.E–8.G; 8.D/RN-42 em frente própria)
 
 **Origem:** aceite da `v0.97.0` no Servidor 2 — o dono mediu a tela misturando dois bordos
 (`requirements.md §3.3`, defeitos 8.1–8.9). Rodada reaberta: `current-stage` volta a `coding`.

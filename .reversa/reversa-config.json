@@ -13,6 +13,8 @@
     "_reversa_forward/067-trilha-de-auditoria-de-transmissao-e-gravacao/**",
     "tests/test-090-troca-de-chave-fala-com-o-servidor-central.py",
     "licenca/index.html",
-    "_reversa_forward/075-token-segue-a-embarcacao/**"
+    "_reversa_forward/075-token-segue-a-embarcacao/**",
+    "ground/front_do_terra.py",
+    "tests/test-091-a-tela-do-terra-mostra-um-bordo-so.py"
   ]
 }

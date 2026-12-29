@@ -138,6 +138,13 @@ def _bordo(buscar, emb: str = "", entrega: dict | None = None) -> dict:
             idade = None
     mudo = idade is None or idade >= SEGUNDOS_ATE_CONSIDERAR_MUDO
     problemas = [s for s in (atual.get("sinais") or []) if _txt(s.get("estado")) in ("atencao", "alerta", "problema")]
+    if em and not atual:
+        # 075 F8/RN-41 (dono, 29/12/2026 — "«nenhum equipamento reportou» ao lado de BORDO CONECTADO"): com
+        # o último sinal conhecido pela LISTAGEM da frota (`item.em`), "nunca reportou" é FALSO — o defeito
+        # era o retrato por embarcação vir vazio e o sinal de silêncio ser julgado como se não houvesse
+        # retrato nenhum. Com retrato, quem fala é a idade medida (o `mudo_s` de `classificar_saude`).
+        problemas = [p for p in problemas
+                     if not (p.get("sinal") == "mudo_s" and "nunca reportou" in str(p.get("o_que_fazer") or ""))]
     if not itens and not atual:
         estado = "nunca_visto"
     elif mudo:
@@ -200,7 +207,10 @@ def _bordo(buscar, emb: str = "", entrega: dict | None = None) -> dict:
 
 def _equipamentos(buscar, emb: str = "") -> list:
     cams = (buscar("/api/cameras" + (("?embarcacao=" + _q(emb)) if emb else "")) or {}).get("cameras") or []
-    radar = (buscar("/api/embarcacoes/radar") or {}).get("radar") or {}
+    # 075 F8/RN-41 (dono, 29/12/2026 — "um segundo Radar genérico"): a leitura do radar vai COM a
+    # embarcação desta licença. Sem o parâmetro, a rota devolve o radar da PRIMEIRA embarcação da tabela
+    # (`ground/api.py:6074-6084`) — medido no aceite da 0.97.0: a tela mostrava o radar de outra embarcação.
+    radar = (buscar("/api/embarcacoes/radar" + (("?embarcacao_id=" + _q(emb)) if emb else "")) or {}).get("radar") or {}
     saida = []
     for c in cams:
         no_ar = bool(c.get("no_ar"))
@@ -231,7 +241,10 @@ def _equipamentos(buscar, emb: str = "") -> list:
             "gravando_texto": texto_grav,
             "congelado": bool(declarado_em) and not sem_medida,
         })
-    if radar:
+    # 075 F8/RN-41: a linha genérica "Radar" só entra quando esta embarcação NÃO tem a câmera de radar
+    # cadastrada. Antes ela era somada sempre — "dois radares onde o bordo tem um" (medido no aceite).
+    tem_radar = any(str(x.get("tipo") or "") == "radar" for x in saida)
+    if radar and not tem_radar:
         saida.append({"nome": "Radar", "id": "radar", "tipo": "radar", "transmitindo": None,
                       "transmitindo_texto": "sem medida de fluxo do radar", "leitores": None,
                       "gravando": None, "gravando_retrato": "", "gravando_texto": "o bordo é quem grava o radar",
@@ -287,7 +300,10 @@ def _recusas(buscar) -> list:
     for x in linhas:
         acao = _txt(x.get("acao")).lower()
         if any(t in acao for t in ACOES_DE_RECUSA):
-            saida.append({"quando": _txt(x.get("em")), "titulo": _txt(x.get("acao")),
+            # 075 F8/RN-44 (dono, 29/12/2026 — "sem dizer de quem, quando e se já resolvidas"): a hora vai
+            # FORMATADA (o cru ISO não diz nada a quem está na tela) e o alvo já carrega os dois nomes
+            # ("apresentada -> licenca X"); a recusa resolvida sai da lista pela entrega aceita (api.py).
+            saida.append({"quando": _quando(_txt(x.get("em"))), "titulo": _txt(x.get("acao")),
                           "detalhe": _txt(x.get("alvo")), "ip": _txt(x.get("ip"))})
     return saida[:10]
 
@@ -426,7 +442,8 @@ function desenha(d){
       '<a href="/licenca" style="color:var(--marca)">trocar chave</a>') +
     linha('Licença', (id.ativada ? selo(id.estado_da_licenca,'s-ok') : selo(id.estado_da_licenca,'s-ruim')) +
       ' <span style="color:var(--texto2)">'+esc(id.texto_da_licenca||'')+'</span>') +
-    linha('Este terra', '<span class="mono">'+esc(id.terra_id||'sem identificação')+'</span>') +
+    linha('Este terra (esta máquina)', '<span class="mono">'+esc(id.terra_id||'sem identificação')+'</span>'+
+      (id.divergencia_da_chave ? ' <span class="selo s-atencao">a chave diz '+esc(id.terra_id_da_chave||'?')+'</span>' : '')) +
     linha('Máquina', '<span class="mono">'+esc(id.maquina||'não medida')+'</span>') +
     linha('Servidor central', '<span class="mono">'+esc(id.servidor_central||'não configurado')+'</span>') +
     linha('Endereço anunciado (onde o bordo entrega)', '<span class="mono">'+esc(id.endereco_do_lado_terra||'não anunciado')+'</span>');
@@ -455,7 +472,9 @@ function desenha(d){
       esc(rb.equipamentos==null?'—':String(rb.equipamentos))+' equipamento(s)'+
       (rb.mudos?(' · '+esc(String(rb.mudos))+' mudo(s)'):'')+
       (rb.pior?(' · pior estado: '+esc(rb.pior)):'')+'</div>'
-    : '<div style="color:var(--texto2);font-size:12.5px;margin-top:6px">nenhum equipamento do bordo reportou ainda</div>';
+    : '<div style="color:var(--texto2);font-size:12.5px;margin-top:6px">' + (b.ultimo_sinal_texto
+        ? 'o último retrato do bordo é de '+esc(b.ultimo_sinal_texto)+' ('+esc(b.ha_quanto||'')+'); ele não mandou a lista de equipamentos neste retrato'
+        : 'nenhum equipamento do bordo reportou ainda') + '</div>';
   const pr = b.problemas||[];
   S('bordo_problemas').innerHTML = pr.length
     ? pr.map(p=>'<div class="recusa" style="border-color:var(--atencao)"><b>'+esc(p.sinal)+' — '+esc(p.estado)+'</b><span>'+esc(p.o_que_fazer)+'</span></div>').join('')
@@ -509,7 +528,8 @@ function desenha(d){
   if (b.estado === 'nunca_visto') erros.push('este terra nunca viu o bordo desta embarcação');
   if (!cx.anunciado) erros.push('este terra ainda não está anunciado no diretório (o bordo não sabe chegar aqui)');
   if (!id.ativada) erros.push('licença não ativa');
-  if (rc.length) erros.push(rc.length+' recusa(s) registrada(s) na auditoria');
+  if (rc.length) erros.push(rc.length+' recusa(s) de entrega nesta instalação'+
+    (rc[0].detalhe ? (': '+rc[0].detalhe+(rc[0].quando?(' · '+rc[0].quando):'')) : ''));
   const f = S('faixa');
   if (erros.length){ f.className='faixa ruim'; f.textContent='O QUE ESTÁ ERRADO: ' + erros.join(' · '); }
   else { f.className='faixa ok'; f.textContent='Nada pendente: bordo reportando, terra anunciado, licença ativa.'; }
