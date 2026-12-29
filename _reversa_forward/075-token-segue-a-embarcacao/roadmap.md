@@ -163,6 +163,11 @@ CENTRAL` 4; `POST /api/licenca/ativar` **422**; símbolos novos no disco: `entre
 `excluded.embarcacao_id`, `terra_id_da_chave`/`divergencia_da_chave`, radar escopado no front). Pacote do
 deploy: `0.98.0.tar.gz` 67.797.092 B, sha256 `cbb079cd…`. Scripts: `scratch/deploy-075-f8/`.
 
+**Release `v0.98.0` publicada** (id `502915078`, 4/4 assets, `latest`, digest GitHub = sha256 local):
+`LECSOR-0.98.0-x64.exe` 172.147.819 B (`7bf50d47…`), `lecsor-terra-0.98.0-linux-amd64.tar.gz` 182.409.865 B
+(`81ad4755…`), `lecsor-terra-0.98.0-windows.zip` 138.742.178 B (`fb76bb1c…`), `LECSOR-Terra-0.98.0-x64.exe`
+172.147.607 B (`202f5d02…`). Registro do deploy: `75659d8`.
+
 **Origem:** aceite da `v0.97.0` no Servidor 2 — o dono mediu a tela misturando dois bordos
 (`requirements.md §3.3`, defeitos 8.1–8.9). Rodada reaberta: `current-stage` volta a `coding`.
 
