@@ -154,7 +154,7 @@ respondendo **422** ✅ · **1 troca validada na tela do `.25` com o front fora 
 que agora só depende de instalar a 0.97.0 na tela dele)**.
 
 
-## Fase 8 — a tela do terra mostra UM bordo só (o da embarcação da chave), sem contradição (reabre a rodada; defeito do aceite de 29/12 15:56) — ✅ IMPLEMENTADA 29/12 (8.A–8.C, 8.E–8.G; 8.D/RN-42 em frente própria)
+## Fase 8 — a tela do terra mostra UM bordo só (o da embarcação da chave), sem contradição (reabre a rodada; defeito do aceite de 29/12 15:56) — ✅ IMPLEMENTADA 29/12 (8.A–8.C, 8.E–8.G) — **publicada**; o 8.D/RN-42 é a Fase 10 e **o aceite não fecha sem ele** (§3.8)
 
 **Publicação da fase 8 (29/12/2026):** bump **0.98.0** (`26ec2b4`, push `67c677d..26ec2b4`), **central da VPS
 atualizada para 0.98.0** (`/opt/pipeline/antes-0.98.0-20261229-192533`; `/api/saude`,
@@ -243,7 +243,7 @@ grade · 1 radar por radar físico · 0 frase contraditória entre selo/card/`mu
 O dono pode **inverter** a ordem no checkpoint.
 
 
-## Fase 9 — a pendência declara IDADE e ORIGEM, e a limpeza do teste tem caminho nomeado (adendo do aceite da 0.98.0, 29/12/2026 16:46) — ✅ APROVADA (respostas 12–15) e IMPLEMENTADA
+## Fase 9 — a pendência declara IDADE e ORIGEM, e a limpeza do teste tem caminho nomeado (adendo do aceite da 0.98.0, 29/12/2026 16:46) — ✅ APROVADA (respostas 12–15) e IMPLEMENTADA — **aceite NÃO fechado** (§3.8: o critério de pronto não fecha com o bloqueio do 8.8/RN-42; último retrato 15:53 medido às 17:21)
 
 Adendo do dono (verbatim): *"câmera de bordo que não reporta mais não pode seguir marcada nem aguardando sem
 declaração de idade e origem, e limpeza de cadastro de teste precisa de caminho nomeado com backup, como a
@@ -291,3 +291,52 @@ com backup consistente e linha de auditoria; provas vermelho→verde das três t
 (`87d90b41…`), `LECSOR-Terra-0.99.0-x64.exe` 172.150.443 B (`66a781cb…`),
 `lecsor-terra-0.99.0-linux-amd64.tar.gz` 182.430.399 B (`a63a6f3f…`), `lecsor-terra-0.99.0-windows.zip`
 138.745.890 B (`e9cf9b26…`). Scripts: `scratch/deploy-075-f9/`.
+
+
+## Fase 10 — 8.8/RN-42: o bordo entrega no TERRA ANUNCIADO da própria embarcação, caindo para o diretório — PLANO, aguarda `aprovado`
+
+**É a única frente desta rodada** (ordem de 29/12/2026 17:22 + o adendo das respostas 7–11). A regra nova
+(§3.8) proíbe declarar este defeito "fora da frente": sem ele o critério de pronto não fecha.
+
+### O que está medido hoje (arquivo:linha)
+
+- `ground/licenca.py:249-254` — `endereco_do_terra()`: **o endereço que veio DENTRO da chave vence tudo**.
+- `ground/licenca.py:516-518` — `base_do_terra()`: `da_chave = endereco_do_terra()` e **retorna antes** de
+  tentar o diretório; só quem NÃO tem endereço na chave é que resolve no diretório (`:520-523`).
+- `ground/agente_de_ordens.py:117-131` — `base_do_lado_terra()` é a FONTE ÚNICA do endereço de entrega do
+  bordo, e ela chama `licenca.base_do_terra()`.
+- Medido pelo dono/Muse (29/12 15:56:44): o bordo entrega em `lado_terra=http://187.127.60.250:8085` (o
+  serviço CENTRAL) com o terra anunciado desta embarcação de pé (`10.10.100.25:8765`) — é por isso que o
+  último retrato no Servidor 2 é das 15:53 (87 min na foto das 17:21).
+- O anuncio já existe e já tem conferência de identidade: `licenca.resolver_terra()` (`:573-…`), com
+  `conferir_terra_esperado()`; e o lado terra anuncia com o `terra_id` desta máquina.
+
+### 10.A (P0) — a ordem de preferência do endereço de entrega
+- O terra **ANUNCIADO para a embarcação desta chave** passa a ser o PRIMEIRO (resolução pela chave no
+  diretório + conferência de identidade); o **diretório** (o serviço central) é a QUEDA quando não há anunciado
+  para a embarcação; o endereço de dentro da chave deixa de vencer sozinho.
+- Arquivo: `ground/licenca.py` (`base_do_terra`, `endereco_do_terra`, `resolver_terra`) +
+  `ground/agente_de_ordens.py` (`base_do_lado_terra`).
+- Regra dura: **nunca adotar o terra de OUTRA embarcação** (a conferência de identidade já existe e passa a
+  valer também para o anunciado).
+
+### 10.B (P0) — o caminho usado é DECLARADO nas duas telas
+- O bordo e o terra dizem QUAL caminho a entrega usou: `anunciado` (o terra desta embarcação) / `diretorio`
+  (queda) / `cache` / `chave` — com o endereço e a hora da última entrega aceita.
+- Arquivo: `ground/agente_de_ordens.py` (`:1285`, `:1331` — onde a rodada segue no endereço), a tela do terra
+  (`ground/front_do_terra.py`) e a do bordo (`bordo/index.html`).
+
+### 10.C (P0) — prova vermelha e verde
+- **Vermelho:** com o terra anunciado de pé (10.10.100.25:8765) e a chave com o endereço do central, a entrega
+  de HOJE vai para o central — o teste tem de medir isso (o comportamento de hoje, arquivo:linha).
+- **Verde:** a entrega vai para o terra anunciado, é ACEITA (200), e o último sinal fica fresco por ≥ 5 min.
+
+### 10.D (P0/P1) — o nível equipamento/uid do RN-41 entra AQUI, se for necessário
+- Se o sinal só fechar isolando por embarcação+equipamento (dois bordos da MESMA embarcação), o nível uid entra
+  nesta fase — **não depois** (regra §3.8, item 2).
+
+### 10.E (P0) — o critério de pronto, medido na máquina real do dono
+- Sinal contínuo do bordo neste terra por **≥ 5 min**, último sinal sempre fresco, entrega aceita SEM recusa
+  nova, e **foto da tela do dono** (no Servidor 2) — mais a limpeza do ruído que o dono já viu (a varredura de
+  22/12 expirada, a câmera de prova fora do cadastro pelo caminho nomeado).
+- **O aceite é no Servidor 2.** Se ele estiver fora do ar, declarar o bloqueio medido e PARAR no gate.

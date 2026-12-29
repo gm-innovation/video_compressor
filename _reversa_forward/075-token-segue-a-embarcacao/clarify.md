@@ -121,3 +121,15 @@ o caminho e como rodar?
 **Leitura vinculante:** RN-46 (a marcação fica e DECLARA idade+origem), RN-47 (idade desde o carimbo; origem =
 usuário do admin + máquina; a varredura EXPIRA no teto de 24 h), RN-48 (botão no admin, backup consistente,
 linha na auditoria), RN-49 (nada automático, nada por tempo).
+
+
+## DÚVIDAS ABERTAS — Fase 10 (8.8/RN-42)
+
+**DÚVIDA 16** — quando a embarcação TEM terra anunciado, mas ele está fora do ar na hora da entrega: a entrega
+cai para o diretório já na primeira falha, ou tenta o anunciado (com backoff) e só então cai?
+
+**DÚVIDA 17** — o "caminho usado" declarado na tela nomeia também a INSTALAÇÃO de destino (o nome/`terra_id`
+desta máquina do outro lado), ou basta `anunciado`/`diretorio`/`cache`/`chave` + o endereço?
+
+**DÚVIDA 18** — o endereço que veio dentro da chave deixa de ser usado PARA SEMPRE (só o anunciado e o
+diretório), ou fica como último recurso quando nem anunciado nem diretório respondem?

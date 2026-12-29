@@ -244,3 +244,27 @@ anterior** (worktree `base-092` @ `5507f85`) e **0 no conserto**; suíte da áre
 `expirada` em `config_publicada`, `limpeza_de_teste` + rota `POST /api/limpeza-de-teste`) e `admin/admin.js`
 (`idadeHumana`, `deQuemEQuando`, selo de silêncio com idade, nota da varredura com EXPIRADO, chips e linha de
 HD com idade/origem, botão da limpeza).
+
+
+### 3.8 **REGRA DA RODADA 075 (e das próximas) — registrada pelo dono em 29/12/2026 17:22, verbatim:**
+
+> "preciso que o reversa me garanta isso"
+
+O dono apresentou a regra assim (contexto medido: terra 0.99.0 no Servidor 2, grade de um bordo só, mas o
+último retrato das 15:53 — há 87 min na foto das 17:21; o dia foi gasto em fases de tela (8 e 9) enquanto o
+8.8/RN-42 — bordo entregar no terra anunciado da própria embarcação, caindo para o diretório — ficou
+**declarado fora da frente**. *"Tela certa com dado velho não é aceite."*)
+
+1. **Nenhuma fase fecha, e nenhuma release sai como "funcionou", sem o critério de pronto MEDIDO NA MÁQUINA
+   REAL DO DONO:** sinal contínuo do bordo neste terra por **pelo menos 5 minutos**, último sinal sempre
+   fresco, entrega aceita sem recusa nova, **foto da tela do dono**.
+2. **Defeito que bloqueia o critério de pronto não pode ser declarado "fora da frente" para fechar fase:**
+   ou entra na fase, ou a fase fica aberta declarando o bloqueio.
+3. **Fatiar escopo aprovado sem a palavra do dono é proibido.**
+4. **Prova em laboratório, suíte verde e deploy são ETAPAS, nunca veredito.** Veredito só com aceite medido.
+
+**Consequência direta desta regra:** a frente da Fase 8 (tela do terra) e a da Fase 9 (pendência declara idade
+e origem) foram publicadas, mas **o aceite da D15 NÃO FECHOU** — fica aberto, declarando o bloqueio medido
+(último retrato de 15:53; o bordo entrega no servidor central e não no terra anunciado desta embarcação).
+A próxima frente é o **8.8/RN-42 e só ele** (mais o nível equipamento/uid do RN-41 se for necessário para o
+sinal fechar).
