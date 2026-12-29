@@ -39,6 +39,36 @@ O mecanismo não está decidido.
 
 **Confirmo D15 → D-074-4/5 → D-074-1..3**, ou o dono inverte no checkpoint?
 
+
+## Fase 8 — Dúvidas abertas (defeito medido no aceite de 29/12 15:56)
+
+### [DÚVIDA] 7 — Para onde o bordo entrega quando existe um terra anunciado para a embarcação dele na mesma rede
+
+Medido: o bordo entrega no DIRETÓRIO (`187.127.60.250:8085`) e o terra físico da bancada (`10.10.100.25:8765`)
+anuncia-se e não recebe nada (`agente_de_ordens.py:117,1285,1331`; cura em `:1247-1270`). Precisa da sua palavra:
+
+- **(a)** o bordo procura o terra anunciado da PRÓPRIA embarcação (na rede local / na LAN) e entrega nele;
+  sem ele, cai no diretório. *(menos carga na VPS, vídeo não sobe pela internet)*
+- **(b)** o bordo entrega sempre no diretório; quem redireciona é o diretório.
+- **(c)** outro arranjo que você definir.
+
+### [DÚVIDA] 8 — O que a tela faz quando o cadastro do diretório tem a MESMA embarcação apontando para outro terra
+
+A tela deve (a) declarar em uma linha "esta embarcação também está anunciada em `<endereço>`" ou
+(b) ignorar o cadastro alheio e desenhar só esta instalação?
+
+### [DÚVIDA] 9 — Quando uma recusa está "resolvida" e sai da faixa
+
+(a) a entrega seguinte da MESMA embarcação ACEITA apaga as anteriores; (b) a recusa sai por idade (ex.: 1 h
+sem repetir); (c) fica até alguém marcar na tela (operador). Hoje a faixa só conta (`front_do_terra.py:512`).
+
+### [DÚVIDA] 10 — O nome do terra na tela e o `terra_id` que vem dentro da chave
+
+Medido: esta máquina é `servidor-2`/`DESKTOP-83326N1-…` mas a tela mostra "Este terra: **vps-principal**"
+(campo do payload da chave da bancada, junto com `endereco` do central). A tela deve mostrar o nome DESTA
+máquina e, se a chave traz um `terra_id` de outra instalação, isso (a) é ignorado na tela, (b) é declarado como
+divergência, ou (c) o `terra_id` da chave passa a ser conferido contra esta máquina no aceite da licença?
+
 ## Fechadas nesta retomada (registro)
 
 - **Rotações e régua (Dúvidas 1 e 2): fechadas na execução** — a rotação saiu como **operação do admin do

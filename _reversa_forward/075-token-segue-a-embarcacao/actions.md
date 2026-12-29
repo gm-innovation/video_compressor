@@ -68,6 +68,23 @@ aceite (T025) depende da tela do dono.*
 | T024 [x] | **P1** — custo medido da central registrado: central real `/api/saude` 200 em 0,07 s e `POST /api/licenca/ativar` **404 em 0,20 s** (a central em produção é a **0.89.0**, sem a rota); na prova, central local 0,1 s e porta fechada 2,0 s por tentativa com teto de 15 s — **nada foi aumentado no escuro** | `_reversa_forward/075-token-segue-a-embarcacao/roadmap.md` §Fase 7 | T023 | [x] |
 | T025 [ ] | **P0** — aceite: na tela do Servidor 2 (instalar por cima a **0.97.0**) trocar para a **chave da bancada** ⇒ troca validada, front fora de **SEM SINAL** e entrega do bordo aceita. **Bloqueio anterior REMOVIDO por medição nesta rodada:** o central foi atualizado para a **0.97.0** (backup `/opt/pipeline/antes-0.97.0-20261229-183321`) e `POST /api/licenca/ativar` responde **422** (= a rota existe; antes a 0.89.0 devolvia 404). Falta só a instalação na tela do dono | `10.10.100.25:8765` · central `187.127.60.250:8085` | T023 | [ ] |
 
+
+## Fase 8 — a tela do terra mostra UM bordo só (defeito do aceite de 29/12 15:56; reabre a rodada)
+
+| ID | tarefa | alvo | depende | feito |
+|---|---|---|---|---|
+| T026 [//] | **P0** — prova vermelha: fixture com o cadastro de OUTRA instalação no lado terra + o bordo desta entregando; a grade do terra mostra a câmera alheia (reproduz 8.1/8.2/8.3) | `tests/test-091-a-tela-do-terra-mostra-um-bordo-so.py` | — | [ ] |
+| T027 [//] | **P0** — `_buscar_do_lado_terra` resolve câmeras/radar/recusas pela regra da entrega (8.A) | `ground/api.py:9776-9820` | T026 | [ ] |
+| T028 [//] | **P0** — linha genérica de radar só quando não há câmera de tipo radar (8.B) | `ground/front_do_terra.py:203,234-238` | T026 | [ ] |
+| T029 [//] | **P0** — uma fonte para "último sinal"; `mudo_s` nomeia a idade medida (8.C) | `ground/front_do_terra.py:129-198`, `ground/api.py:3938-3957` | T026 | [ ] |
+| T030 | **P0** — regra da entrega (DÚVIDA 7) aplicada no agente + cura; sinal contínuo medido (8.D) | `ground/agente_de_ordens.py:117,1247-1270,1285,1331` | DÚVIDA 7 | [ ] |
+| T031 | **P1** — faixa de recusas nomeada (quem/quando) e com desfecho; identidade da tela = a desta máquina (8.E/8.F) | `ground/front_do_terra.py:284-294,429-432,512`, `ground/api.py:737-752` | T027 | [ ] |
+| T032 | **P2** — rodapé de leitura por bloco na página `/terra` (8.G) | `ground/front_do_terra.py:399` | T027 | [ ] |
+
+**Números desta fase (fecham com o dono):** 0 câmera alheia na grade · 1 radar por radar físico · 0 frase
+contraditória · 0 recusa sem nome/hora · ≥ 5 min de sinal contínuo no aceite · 0 divergência de endereço entre
+os blocos 1 e 4.
+
 ## Resumo
 
 | Total | `[//]` | Maior cadeia de dependência |

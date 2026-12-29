@@ -1,130 +1,57 @@
-<!DOCTYPE html>
-<html lang="pt-BR">
-<head>
-<meta charset="utf-8">
-<title>D15 — o token de ingestão segue a embarcação (rodada 075)</title>
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
+<title>075 · Fase 8 — a tela do terra mostra um bordo só</title>
 <style>
-  :root{--fg:var(--foreground,#e8e8e8);--mut:var(--muted-foreground,#9aa4b2);--bd:var(--border,#2a2f3a);--card:var(--card,#141922);--ac:#7cc4ff}
-  *{box-sizing:border-box}
-  body{color:var(--fg);font-family:inherit;margin:0;padding:0;font-size:14px;line-height:1.5}
-  h1{font-size:20px;margin:0 0 4px}
-  h2{font-size:15px;margin:22px 0 6px;padding-bottom:4px;border-bottom:1px solid var(--bd)}
-  h3{font-size:13.5px;margin:16px 0 4px;color:var(--ac)}
-  p,li{margin:4px 0}
-  code{background:rgba(127,127,127,.14);padding:1px 4px;border-radius:3px;font-size:12.5px}
-  table{border-collapse:collapse;width:100%;margin:8px 0;font-size:12.5px}
-  th,td{border:1px solid var(--bd);padding:5px 7px;text-align:left;vertical-align:top}
-  th{background:rgba(127,127,127,.10);font-weight:600}
-  .tag{display:inline-block;font-size:11px;font-weight:700;padding:1px 6px;border-radius:9px;border:1px solid var(--bd);margin-right:6px}
-  .p0{background:rgba(255,86,86,.18);border-color:rgba(255,86,86,.5)}
-  .p1{background:rgba(255,196,0,.16);border-color:rgba(255,196,0,.45)}
-  .red{background:rgba(255,86,86,.14);border-color:rgba(255,86,86,.42)}
-  .box{border:1px solid var(--bd);background:var(--card);border-radius:8px;padding:10px 12px;margin:10px 0}
-  .blk{border-left:3px solid #ff7a45}
-  ul{padding-left:20px}
-  .sc{font-size:11.5px;color:var(--mut)}
-</style>
-</head>
-<body>
-<h1>D15 — o token de ingestão segue a EMBARCAÇÃO</h1>
-<p class="sc">Rodada <b>075</b> · <code>_reversa_forward/075-token-segue-a-embarcacao/</code> · plano retomado do de 23/12 · <b>status: aguardando <code>aprovado</code></b> · bancada gravando na 0.95.0 · uma frente de cada vez</p>
+body{margin:0;background:#0a0f1a;color:#e6edf7;font:15px/1.5 system-ui,"Segoe UI",Roboto,sans-serif;padding:22px 26px 40px}
+h1{font-size:20px;margin:0 0 4px}h1 span{color:#E2604A}
+p.sub{color:#94a3b8;margin:0 0 18px;font-size:13px}
+h2{font-size:15px;text-transform:uppercase;letter-spacing:.06em;color:#94a3b8;margin:22px 0 8px}
+table{width:100%;border-collapse:collapse;font-size:13px;margin-bottom:6px}
+th,td{text-align:left;padding:7px 9px;border-bottom:1px solid #1e293b;vertical-align:top}
+th{color:#94a3b8;font-size:11.5px;text-transform:uppercase;letter-spacing:.04em}
+code{font-family:ui-monospace,Consolas,monospace;font-size:12.5px;color:#fde68a}
+.p0{color:#fecaca}.p1{color:#fde68a}.p2{color:#86efac}
+.cx{background:#111826;border:1px solid #243044;border-radius:10px;padding:12px 14px;margin-top:10px}
+.cx b{color:#fde68a}
+ul{margin:6px 0 0 18px;padding:0}li{margin:3px 0}
+.num{background:#0f2a1a;border:1px solid #166534;border-radius:10px;padding:10px 14px;font-size:13.5px;color:#bbf7d0}
+</style></head><body>
+<h1>075 · D15 <span>—</span> Fase 8: a tela do terra mostra UM bordo só</h1>
+<p class="sub">Reabre a rodada 075 (defeito medido no aceite da 0.97.0, 29/12/2026 15:56, Servidor 2 · <code>10.10.100.25:8765</code>).
+Regra nova: a tela desenha o bordo da embarcação da CHAVE e cada bloco lê onde o dado existe — nunca o cadastro de outra instalação como se fosse desta.</p>
 
-<div class="box blk"><b>Bloqueio medido hoje:</b> o <b>Servidor 2</b> (<code>10.10.100.63:8765</code>) responde <b>http 000</b> (curl de 29/12) — o aceite na tela dele está bloqueado por medição. A ordem manda: <b>parar no gate e declarar o bloqueio, sem declarar fechado</b>.</div>
+<h2>O que foi medido (cada linha com a prova)</h2>
+<table><thead><tr><th>#</th><th>defeito</th><th>medição</th></tr></thead><tbody>
+<tr><td>8.1</td><td>blocos 3/4/6 lidos de outra instalação; 1/2/5 desta</td><td><code>api.py:9798-9810</code> · <code>/terra/dados</code> devolveu <code>servidor_central=187.127.60.250:8085</code></td></tr>
+<tr><td>8.2</td><td>"Cam1 sem gravação" com o bordo gravando</td><td><code>api.py:7094-7131</code> (casa por <code>fluxo_id</code> no banco LIDO); Muse: Cam1 <code>gravando=True</code>, 2.943 blocos</td></tr>
+<tr><td>8.3</td><td>dois radares onde o bordo tem um</td><td><code>front_do_terra.py:203,234-238</code> (radar sem embarcação + linha genérica)</td></tr>
+<tr><td>8.4</td><td><code>mudo_s</code> contradiz o retrato na mesma resposta</td><td><code>api.py:3953</code>: texto fixo "nunca reportou" mesmo com <code>ultimo_sinal=15:53</code> (medido)</td></tr>
+<tr><td>8.5</td><td>card 2 vazio com o selo no ar</td><td><code>front_do_terra.py:442-458</code>; medido <code>equipamento=DESKTOP-78DSH57</code> + <code>equipamentos:[]</code></td></tr>
+<tr><td>8.6</td><td>faixa de recusas sem quem/quando/desfecho</td><td><code>front_do_terra.py:284-294,512</code> (auditoria do lado terra) × recusa local nomeada <code>api.py:737-752</code></td></tr>
+<tr><td>8.7</td><td>"Este terra: vps-principal" e endereço anunciado trocado</td><td><code>front_do_terra.py:429-432</code>; medido <code>terra_id=vps-principal</code>, <code>endereco=187.127.60.250:8085</code></td></tr>
+<tr><td>8.8</td><td>o bordo entrega no central; o terra local fica sem sinal</td><td><code>agente_de_ordens.py:117,1247-1270,1285,1331</code>; Muse 15:56:44 <code>lado_terra=187.127.60.250:8085</code></td></tr>
+<tr><td>8.9</td><td>recusas crescendo 2→10</td><td><code>api.py:712-734</code> — uma linha por entrega recusada, por rodada</td></tr>
+</tbody></table>
 
-<h2>1. O defeito (medido)</h2>
-<table>
-<tr><th>#</th><th>Fato</th><th>Arquivo:linha</th></tr>
-<tr><td>1</td><td>A régua que aceita a entrega compara <b>só o token</b> com o env <b>desta máquina</b>; nunca olha a embarcação</td><td><code>ground/api.py:5496-5504</code></td></tr>
-<tr><td>2</td><td>O token nasce <b>uma vez por embarcação</b> e é o mesmo para sempre</td><td><code>ground/api.py:643-670</code></td></tr>
-<tr><td>3</td><td>O instalador do PC de captura leva o <code>ambiente.json</code> (Supabase + token + embarcação) <b>para dentro do pacote</b></td><td><code>desktop/construir-instaladores.sh:31-45</code></td></tr>
-<tr><td>4</td><td>O token embarcado é da embarcação <b>bancada</b> (valor <b>nunca citado</b>; arquivo fora do git)</td><td><code>desktop/ambiente.json:4-5</code></td></tr>
-<tr><td>5</td><td>A leitura do ambiente preenche qualquer chave <b>vazia</b> — não compara embarcação</td><td><code>ground/ferramentas.py:148-152</code></td></tr>
-<tr><td>6</td><td>O boot só provisiona o token quando ele está <b>vazio</b></td><td><code>ground/api.py:788-812</code></td></tr>
-<tr><td>7</td><td>A embarcação da máquina é a <b>da licença</b> quando existe</td><td><code>ground/licenca.py:410-419</code></td></tr>
-<tr><td>8</td><td>O 401 na entrega cura <b>só o endereço</b>; ninguém retoma o token</td><td><code>ground/agente_de_ordens.py:1147-1207</code></td></tr>
-<tr><td>9</td><td>A tela do bordo publica só <code>token.presente</code> (booleano)</td><td><code>ground/api.py:10139</code></td></tr>
-</table>
-<p><b>Causa-raiz:</b> token por embarcação + régua no env da máquina ⇒ o token do pacote (<code>bancada</code>) vale
-como se fosse o desta; o terra aceita o do pacote e <b>recusa o da licença</b> (<code>7UBN</code>) ⇒ front preso em
-<b>BORDO NUNCA VISTO</b>.</p>
-<div class="box"><b>Achado desta retomada:</b> o plano de 23/12 corrigia só o <b>bordo</b>. A régua <code>_token_do_bordo</code> roda
-<b>no terra</b>, cujo env ficou com o token do pacote — <b>sem o lado terra entrar na mesma régua, a D15 não fecha</b>.</div>
+<h2>Fases (prioridade dentro de cada uma)</h2>
+<table><thead><tr><th>ID</th><th>prioridade</th><th>tarefa</th><th>alvo</th></tr></thead><tbody>
+<tr><td>T026</td><td class="p0">P0</td><td>prova vermelha: fixture de outra instalação + o bordo desta — a grade mostra a câmera alheia</td><td><code>tests/test-091-*.py</code></td></tr>
+<tr><td>T027</td><td class="p0">P0</td><td>origem única das leituras (câmeras/radar/recusas pela regra da entrega)</td><td><code>ground/api.py:9776-9820</code></td></tr>
+<tr><td>T028</td><td class="p0">P0</td><td>linha genérica de radar só quando não há radar cadastrado</td><td><code>ground/front_do_terra.py:203,234-238</code></td></tr>
+<tr><td>T029</td><td class="p0">P0</td><td>uma fonte para "último sinal"; <code>mudo_s</code> nomeia a idade medida</td><td><code>front_do_terra.py:129-198</code>, <code>api.py:3938-3957</code></td></tr>
+<tr><td>T030</td><td class="p0">P0</td><td>regra da entrega (DÚVIDA 7) no agente + cura; sinal contínuo medido</td><td><code>ground/agente_de_ordens.py</code></td></tr>
+<tr><td>T031</td><td class="p1">P1</td><td>recusas nomeadas com desfecho; identidade = a desta máquina</td><td><code>front_do_terra.py:284-294,429-432,512</code></td></tr>
+<tr><td>T032</td><td class="p2">P2</td><td>rodapé de leitura por bloco na página <code>/terra</code></td><td><code>front_do_terra.py:399</code></td></tr>
+</tbody></table>
 
-<h2>2. Fases (P0/P1 dentro de cada uma)</h2>
+<h2>Números do aceite (proposta — fecham com o dono)</h2>
+<div class="num">0 câmera de outra instalação na grade &nbsp;·&nbsp; 1 radar por radar físico &nbsp;·&nbsp; 0 frase contraditória (selo × card × <code>mudo_s</code>) &nbsp;·&nbsp; 0 recusa sem nome e hora &nbsp;·&nbsp; <b>≥ 5 min de sinal contínuo</b> no aceite (medido, não foto) &nbsp;·&nbsp; 0 divergência de endereço entre os blocos 1 e 4</div>
 
-<h3>Fase 1 — o token do arquivo só vale para a embarcação dele</h3>
-<p><span class="tag p0">P0</span> descartar o token de embarcação ≠ a da licença (arquivo <b>e</b> env herdado) ·
-<span class="tag p0">P0</span> boot retoma pela chave quando ausente <b>ou descasado</b> ·
-<span class="tag p0">P0</span> <b>lado terra na mesma régua</b> · <span class="tag p1">P1</span> auditoria do descarte e sinal na tela.</p>
-<p class="sc"><code>ground/ferramentas.py</code> · <code>ground/api.py</code></p>
-
-<h3>Fase 2 — 401 retoma o token e tenta de novo (uma vez)</h3>
-<p><span class="tag p0">P0</span> 401 ⇒ retomar pela chave ⇒ <b>uma</b> nova tentativa da <b>mesma</b> entrega ·
-<span class="tag p0">P0</span> nunca adota token de outra embarcação · <span class="tag p0">P0</span> sem retomada, o log nomeia endereço e motivo ·
-<span class="tag p1">P1</span> sem laço.</p>
-<p class="sc"><code>ground/agente_de_ordens.py</code></p>
-
-<h3>Fase 3 — o pacote não distribui token, com portão no build</h3>
-<p><span class="tag p0">P0</span> instalador sai <b>sem</b> token e <b>sem</b> embarcação ·
-<span class="tag p0">P0</span> <b>portão</b> que faz o build <b>falhar</b> se levar token · <span class="tag p1">P1</span> mesmo portão nos pacotes do terra.</p>
-<p class="sc"><code>desktop/construir-instaladores.sh</code></p>
-
-<h3>Fase 4 — as telas nomeiam o descasamento</h3>
-<p><span class="tag p1">P1</span> <code>/api/bordo</code> publica <code>token.embarcacao</code>, <code>token.descasa</code>, <code>token.motivo</code> ·
-<span class="tag p1">P1</span> o bordo nomeia em linguagem simples · <span class="tag p1">P1</span> <code>/terra/dados</code> idem.</p>
-
-<h3>Fase 5 — prova vermelha → verde</h3>
-<p><span class="tag p0">P0</span> <code>tests/test-089</code>: <b>vermelho</b> no HEAD 0.95.0 (401 + <code>nunca_visto</code>) →
-<b>verde</b> na corrigida (200 + sinal + <b>BORDO CONECTADO</b>) · <span class="tag p0">P0</span> caminho 401→retoma→entrega ·
-<span class="tag p0">P0</span> portão do build nos dois lados · <span class="tag p0">P0</span> regressão <code>test-080..090</code> por <b>nome</b>.</p>
-
-<h3>Fase 6 — rotação do token da bancada</h3>
-<p><span class="tag p0">P0</span> o token que o instalador distribuiu <b>deixa de valer</b> · <span class="tag p0">P0</span> medido (antigo ⇒ 401, novo ⇒ 200) ·
-<span class="tag p1">P1</span> rotação do diretório, auditada, sem valor.</p>
-
-<h2>3. Critério de pronto (números)</h2>
-<table>
-<tr><th>Alvo</th><th>Número</th></tr>
-<tr><td>Prova nova</td><td><b>≥1 falha nomeada</b> no HEAD · <b>0 falhas</b> na corrigida</td></tr>
-<tr><td>Portão do build</td><td><b>0</b> token dentro do pacote; barra com o de hoje, passa com o filtrado</td></tr>
-<tr><td>Regressão da área</td><td><b>0</b> vermelho novo em <code>test-080..090</code></td></tr>
-<tr><td>Aceite de campo</td><td><b>1</b> entrega 200 + front <b>BORDO CONECTADO</b> no Servidor 2</td></tr>
-<tr><td>Segredo</td><td><b>0</b> valor de token em chat/log/memória/artefato</td></tr>
-<tr><td>Rotação</td><td><b>0</b> token da bancada válido depois da rotação</td></tr>
-</table>
-
-<h2>3.2 Fase 7 — a troca de chave fala com o SERVIDOR CENTRAL (defeito medido no aceite da 0.96.0, 29/12 14:06)</h2>
-<p><b>Defeito (dono, verbatim):</b> <i>"trocar a chave do terra para a chave da embarcação bancada falha duas vezes com «nao falei com o lado terra (TimeoutError)» … o navegador da mesma máquina abre <code>http://187.127.60.250:8085</code> e carrega o painel central, e Muse mediu <code>/api/saude</code> da VPS respondendo 200 em 1,6 s de fora. Rede da máquina e central estão de pé; o timeout é do app."</i></p>
-<p><b>Medido por esta bancada:</b> a troca manda o POST <b>sem <code>base</code></b> (<code>ground/api.py:10579-10580</code>) e o endereço acaba vindo <b>de dentro da chave nova</b> (<code>licenca.py:543</code> → <code>base_do_terra()</code> <code>:502-518</code> → <code>endereco_do_terra()</code> <code>:249-254</code>), não do <b>servidor central</b> (RN-22, <code>endereco_do_diretorio</code>, <code>api.py:793-802</code>); o teto é <b>15 s</b> (<code>licenca.py:532</code>); a central responde <b>200 em 0,07 s</b> (<code>/api/saude</code>) e <b>404 em 0,20 s</b> em <code>POST /api/licenca/ativar</code> (ela é a 0.89.0 e não tem a rota); <code>10.10.100.63:8085</code> e <code>:8765</code> dão <b>http 000</b> (connect pendurando 6–8 s) e <code>10.10.100.25:8765</code> dá <b>200</b>.</p>
-<table>
-<tr><th>#</th><th>Fase 7 (P0 salvo indicado)</th></tr>
-<tr><td>F7.1 P0</td><td>a validação usa <code>endereco_do_diretorio(lic)</code> — o endereço do <b>servidor central</b>, nunca o que veio na chave nova</td></tr>
-<tr><td>F7.2 P0</td><td>se o endereço não atende, <b>cura</b> uma vez (<code>curar_endereco_do_terra</code>) e <b>repete</b> a validação; auditoria grava <code>antes -> depois</code></td></tr>
-<tr><td>F7.3 P0</td><td>a tela nomeia <b>"servidor central" + endereço tentado + tempo + motivo medido</b> (a palavra "lado terra" sai do erro da troca)</td></tr>
-<tr><td>F7.4 P0</td><td>prova nova <code>tests/test-090-troca-de-chave-fala-com-o-servidor-central.py</code>: <b>vermelho</b> (TimeoutError) → <b>verde</b> (troca validada + mensagem nomeando)</td></tr>
-<tr><td>F7.5 P1</td><td>custo medido da central registrado (rota + teto do timeout), sem "aumentar no escuro"</td></tr>
-<tr><td>F7.6 P0</td><td>aceite: na tela do Servidor 2, trocar para a <b>chave da bancada</b> ⇒ troca validada, front fora de <b>SEM SINAL</b> e entrega do bordo aceita</td></tr>
-</table>
-<p><b>Onde vive:</b> toda em <code>ground/api.py</code> (já liberado); <code>ground/licenca.py</code> <b>não é tocado</b> (não está liberado).</p>
-
-<h2>4. Caminhos a liberar no <code>allowedPaths</code> (ato do dono)</h2>
-<p><code>ground/ferramentas.py</code> (F1) · <code>ground/api.py</code> (F1/F4/F6) · <code>ground/agente_de_ordens.py</code> (F2) ·
-<code>desktop/construir-instaladores.sh</code> (F3) · <code>bordo/index.html</code> (F4) · <code>tests/test-089-*.py</code> (F5) ·
-<code>admin/admin.js</code>, <code>admin/index.html</code> (F6).<br>
-<span class="sc">Hoje liberados: só <code>ground/api.py</code>, <code>ground/agente_de_ordens.py</code> e <code>admin/*</code> (medido; <code>allowLegacyEdits: false</code>).</span></p>
-
-<h2>5. Dúvidas para o checkpoint</h2>
-<ul>
-<li><b>Rotação</b> — rota nova no admin do diretório (A) × operação na bancada (B) × manual declarada (C)? Quem aperta?</li>
-<li><b>Régua do terra</b> — token-vs-env reconciliado pela chave (A, recomendado) × conferir a embarcação no diretório a cada entrega (B)?</li>
-<li><b>Build</b> — libero a fase do build sem release (A) × build só na fase final (B)?</li>
-<li><b>Ordem</b> — confirmo <b>D15 → D-074-4/5 → D-074-1..3</b>?</li>
-</ul>
-
-<h2>6. Ordem das frentes</h2>
-<p>1) <b>D15 (esta)</b> · 2) <b>D-074-4</b> (colisão do <code>robocopy /MOVE</code>) e <b>D-074-5</b> (<code>ERRO 32</code> na reserva por <code>Rename</code>) ·
-3) <b>D-074-1..3</b> (os 19 vermelhos, a prova instável do stand-by, o acervo contínuo no bordo). O dono pode inverter.</p>
-
-<p class="sc">Nenhuma linha de produção escrita até o <code>aprovado</code>. Valor de token nunca em chat, log ou memória.</p>
-</body>
-</html>
+<h2>O que só você fecha antes do código</h2>
+<div class="cx"><ul>
+<li><b>DÚVIDA 7</b> — quando existe terra anunciado da própria embarcação na rede: <b>(a)</b> o bordo entrega nele e cai para o diretório sem ele · <b>(b)</b> entrega sempre no diretório · <b>(c)</b> outro arranjo seu.</li>
+<li><b>DÚVIDA 8</b> — se o cadastro do diretório apontar a MESMA embarcação para outro terra: declarar ou ignorar?</li>
+<li><b>DÚVIDA 9</b> — quando uma recusa é "resolvida": entrega seguinte aceita · idade · ação do operador?</li>
+<li><b>DÚVIDA 10</b> — o nome do terra na tela e o <code>terra_id</code> que vem dentro da chave.</li>
+</ul></div>
+<p class="sub" style="margin-top:16px">Nada de código de produção antes da sua palavra. Deploy do central só com aprovado. Valor de token nunca em chat, log ou memória.</p>
+</body></html>

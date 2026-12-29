@@ -99,6 +99,28 @@ de fora. Rede da máquina e central estão de pé; o timeout é do app."*
 `endereco=http://10.10.100.25:8765`, `terra_id=servidor-2`, `diretorio=http://187.127.60.250:8085`;
 `/terra/dados` ⇒ **`bordo.estado = conectado`** — a entrega do bordo está aceita (a D15 funcionou).
 
+### 3.3 Defeito medido no aceite de 29/12/2026 15:56 (Servidor 2, terra 0.97.0 recém-instalado) — a TELA MISTURA OS DOIS BORDOS
+
+Relato do dono (verbatim, 15:56): *"parece que ele está misturando os dois bordos"*. Toda linha abaixo foi
+MEDIDA na instalação dele (`curl` em `http://10.10.100.25:8765`, 29/12 15:59-16:00) e/ou lida no código.
+
+| # | defeito | medição que o sustenta | estado |
+|---|---|---|---|
+| 8.1 | A tela lê os blocos 3 (câmeras/radar), 4 (conexão/terras) e 6 (recusas) de OUTRA instalação, e 1/2/5 desta | `ground/api.py:9798-9810` — a lista `propria` cobre só `/api/licenca`,`/api/saude`,`/api/sistema`,`/api/bordo/serie`,`/api/saude-do-bordo` (+`eh_escopo`=`/api/frota-resumo`); **todo o resto vai para `self._base_do_lado_terra()`**; medido: `/terra/dados` devolve `identidade.servidor_central=http://187.127.60.250:8085` (a licença desta máquina traz `diretorio=187.127.60.250:8085`) | aberto |
+| 8.2 | "Cam1 sem gravação" com o bordo gravando | a coluna *Gravando (bordo)* sai de `estado_bordo WHERE camera_id=<fluxo_id>` do banco LIDO (`ground/api.py:7094-7131`), casada por `fluxo_id`; Muse mediu no bordo `Cam1 gravando=True, Radar de Óleo gravando=True, 2.943 blocos` no mesmo minuto | aberto |
+| 8.3 | Dois radares na grade onde o bordo tem um | `ground/front_do_terra.py:203` busca `/api/embarcacoes/radar` **sem** a embarcação e `:234-238` acrescenta uma linha genérica "Radar" ("o bordo é quem grava o radar") somada à câmera de tipo radar já listada | aberto |
+| 8.4 | `mudo_s` contradiz o retrato na MESMA resposta | medido: `/terra/dados` devolveu `bordo.estado=sem_sinal`, `ultimo_sinal=29/12 15:53` **e** `problemas=[{sinal:mudo_s, o_que_fazer:"este computador de captura nunca reportou"}]`; o texto é fixo em `ground/api.py:3953` (idade ausente) e `:3938` | aberto |
+| 8.5 | Card 2 diz "nenhum equipamento do bordo reportou ainda" com o selo no ar | medido na mesma resposta: `equipamento=DESKTOP-78DSH57` + `equipamentos: []`; `ground/front_do_terra.py:442-458` escreve o vazio quando `saude.equipamentos` está vazio, sem olhar `b.estado`/retrato | aberto |
+| 8.6 | Faixa "N recusa(s) registrada(s) na auditoria" sem quem/quando/solução | `ground/front_do_terra.py:512` conta `recusas`, que vêm de `/api/auditoria` (`:284-294`) — rota lida no lado terra (8.1); a recusa NOMEADA existe em `ground/api.py:737-752` (`ultima_recusa_de_entrega`) e não entra na faixa | aberto |
+| 8.7 | "Este terra: vps-principal" numa máquina `servidor-2`, e o endereço anunciado trocado | `ground/front_do_terra.py:429-432` desenha `terra_id`/`endereco` do payload da licença; medido: `/api/licenca` = `terra_id:"vps-principal"`, `endereco:"http://187.127.60.250:8085"` (o central) e `maquina:"DESKTOP-83326N1-50f06fba"` — o rótulo *"Endereço anunciado (onde o bordo entrega)"* mostra o endereço do CENTRAL | aberto |
+| 8.8 | O bordo entrega no CENTRAL; o terra local fica sem sinal (o aceite de 15:53 não se sustenta) | `ground/agente_de_ordens.py:117,1285,1331` (base da rodada) + cura `:1247-1270` (pergunta ao DIRETÓRIO); dono mediu (Muse, 15:56:44) `lado_terra=http://187.127.60.250:8085` no bordo; esta instalação mediu `ultimo_sinal=15:53` e **nada depois** | aberto |
+| 8.9 | Recusas crescendo 2→10 na faixa | `registrar_recusa_de_entrega` (`ground/api.py:712-734`) insere uma linha por entrega recusada e `auditar(None,"entrega_recusada",…)`; a entrega roda por rodada (`agente_de_ordens.py:1283-1284`) | aberto |
+
+**Natureza do defeito:** não é (só) um bug de desenho — é a **tela desenhar duas origens diferentes** (o retrato
+local e o cadastro do diretório) como se fossem uma só instalação. A regra de negócio nova é: *a tela do terra
+mostra UM bordo — o da embarcação da CHAVE — com estado medido onde o dado existe, sem contradição entre
+blocos*.
+
 ## 4. Fora de escopo (declarado)
 
 - Trocar o token desta instalação pelo de **outra** embarcação — a licença manda; nunca se adota token alheio.

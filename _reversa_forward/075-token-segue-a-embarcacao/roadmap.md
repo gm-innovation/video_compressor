@@ -153,6 +153,49 @@ release `v0.97.0` publicada (4 assets) ✅ · central na **0.97.0** com a rota `
 respondendo **422** ✅ · **1 troca validada na tela do `.25` com o front fora de SEM SINAL ⏳ (aceite do dono,
 que agora só depende de instalar a 0.97.0 na tela dele)**.
 
+
+## Fase 8 — a tela do terra mostra UM bordo só (o da embarcação da chave), sem contradição (reabre a rodada; defeito do aceite de 29/12 15:56)
+
+**Origem:** aceite da `v0.97.0` no Servidor 2 — o dono mediu a tela misturando dois bordos
+(`requirements.md §3.3`, defeitos 8.1–8.9). Rodada reaberta: `current-stage` volta a `coding`.
+
+**Regra de negócio nova (proposta, fecha com o dono):** a tela do terra desenha **um** bordo — o da embarcação
+da licença desta instalação — e cada bloco lê **onde o dado existe**: o retrato/câmeras/recusas do lado que
+RECEBEU a entrega desta embarcação; nada de cadastro de outra instalação desenhado como se fosse desta.
+
+### P0
+- **8.A — origem única das leituras.** `_buscar_do_lado_terra` (`ground/api.py:9776-9820`) passa a resolver
+  câmeras/radar/recusas pela **regra da entrega** (a mesma de `bordo.estado`), não pelo rótulo da rota.
+  Prova: com a fixture de OUTRA instalação no lado terra, a grade desta não mostra nenhuma câmera dela.
+- **8.B — um radar.** `ground/front_do_terra.py:203,234-238`: a linha genérica só entra quando a embarcação
+  NÃO tem câmera de tipo radar no cadastro — nunca duplicando a que existe.
+- **8.C — card 2 e selo coerentes; `mudo_s` com a idade real.** `front_do_terra.py:129-198` e
+  `ground/api.py:3938-3957`: uma única fonte para "último sinal", e o texto de `mudo_s` nomeia a idade medida
+  (nunca "nunca reportou" com retrato presente). Prova: nenhuma resposta com `estado=conectado` **e**
+  `mudo_s="nunca reportou"`, nem `equipamentos` vazio com retrato.
+- **8.D — a entrega chega a este terra.** Fechada a regra da DÚVIDA 7: o bordo entrega no terra anunciado da
+  própria embarcação quando ele existe (LAN) e cai para o diretório sem ele; a tela do terra local mede sinal
+  contínuo. Prova: sinal contínuo por ≥ 5 min na instalação do dono.
+
+### P1
+- **8.E — recusas nomeadas e com desfecho.** `front_do_terra.py:284-294,512` + `ground/api.py:737-752`: a faixa
+  nomeia quem/quando (a recusa LOCAL, não a auditoria de outra instalação) e a contagem cai a zero quando a
+  entrega daquela embarcação é aceita (desfecho — DÚVIDA 9).
+- **8.F — a identidade é a DESTA máquina.** `front_do_terra.py:429-432`: o nome do terra e o endereço
+  anunciado são os desta instalação; o `terra_id`/`endereco` do payload da chave não são desenhados como se
+  fossem dela (DÚVIDA 10).
+
+### P2
+- **8.G — a página servida em `/terra` ganha o rodapé de leitura por bloco** (de onde cada bloco leu: esta
+  instalação × lado terra × diretório), para o dono conferir sozinho o que 8.A mudou.
+
+**Números do critério de pronto desta fase (proposta; fecham com o dono):** 0 câmera de outra instalação na
+grade · 1 radar por radar físico · 0 frase contraditória entre selo/card/`mudo_s` · 0 recusa sem nome e hora ·
+≥ 5 min de sinal contínuo no aceite · 0 diferença entre o bloco 1 e o bloco 4 sobre o endereço desta máquina.
+
+**allowedPaths que esta fase precisa liberados (ato do dono, um a um):** `ground/api.py`,
+`ground/front_do_terra.py`, `ground/agente_de_ordens.py`, `tests/test-091*`, `_reversa_forward/075-*/**`.
+
 ## §10 — Critério de pronto
 
 - [x] `tests/test-089` **vermelho** no HEAD (19 falhas) e **verde** na corrigida (22 OK / rc=0), no **mesmo arquivo**.
