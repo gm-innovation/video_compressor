@@ -268,3 +268,41 @@ e origem) foram publicadas, mas **o aceite da D15 NÃO FECHOU** — fica aberto,
 (último retrato de 15:53; o bordo entrega no servidor central e não no terra anunciado desta embarcação).
 A próxima frente é o **8.8/RN-42 e só ele** (mais o nível equipamento/uid do RN-41 se for necessário para o
 sinal fechar).
+
+
+### 3.9 Fase 10 (8.8/RN-42) — a ordem do endereço de entrega do bordo: RN-51..RN-53 FECHADAS
+
+**Respostas do dono (29/12/2026), verbatim:**
+
+> 16: tenta o anunciado com backoff curto e só então cai para o diretório — cair na primeira falha faz o
+> terra local nunca receber em rede instável
+> 17: nomeia a instalação de destino também — tipo e endereço sem nome foi o que gerou a confusão de hoje
+> 18: endereço de dentro da chave nunca entrega — foi ele o fantasma .63 que travou a troca de chave
+> Aprovado: tenta o anunciado com backoff curto e cai pro diretório, caminho nomeia a instalação, endereço da
+> chave nunca entrega
+
+- **RN-51 — a ordem da entrega (dono, 29/12/2026).** O bordo entrega no **TERRA ANUNCIADO para a embarcação
+  desta chave** (resolvido no diretório, com a identidade conferida — nunca o terra de outra embarcação);
+  **sem anunciado, cai para o DIRETÓRIO**. O anunciado é tentado com **backoff curto**
+  (`licenca.TENTATIVAS_DO_ANUNCIADO = 2`, `BACKOFF_DO_ANUNCIADO_S = 2.0`) antes da queda — cair na primeira
+  falha faz o terra local nunca receber em rede instável. ✅ `ground/licenca.py:endereco_de_entrega`,
+  `ground/agente_de_ordens.py:base_do_lado_terra/enviar_saude`.
+- **RN-52 — a declaração nomeia a INSTALAÇÃO de destino (dono, 29/12/2026).** O caminho usado
+  (`anunciado` | `cache` | `diretorio` | `instalacao`) e o **nome** da instalação de destino são declarados
+  na tela dos DOIS lados. O bordo declara dentro do próprio retrato (`retrato.entrega`, `_declaracao_da_entrega`)
+  — payload que ele já entrega — e a tela do terra lê daí (`front_do_terra._bordo`); a tela do bordo lê do seu
+  estado (`bordo/index.html`, card de conexão). ✅
+- **RN-53 — o endereço de dentro da chave NUNCA entrega (dono, 29/12/2026).** *"foi ele o fantasma .63 que
+  travou a troca de chave"*. O endereço da chave não entra na conta de entrega nem como último recurso (na
+  instalação antiga, sem diretório, vale o que a **instalação** declara — nunca o da chave). ✅
+- **Offline**: com o diretório fora do ar vale o **último endereço ANUNCIADO já aprendido**
+  (`terra_cache_endereco`) — caminho `cache`; sem ele, não há onde entregar e isso é DECLARADO (nada
+  inventado). ✅
+
+**Prova:** `tests/test-093-o-bordo-entrega-no-terra-anunciado.py` — **vermelho no código anterior (9 falhas)**
+e **verde agora** (4 blocos: A o defeito do dono com entrega aceita 200 no anunciado, B a queda para o
+diretório, C o endereço da chave nunca entrega, D o offline com o aprendido).
+
+**Fora desta frente, declarado:** `base_do_terra()` (conferência da licença, repasse e as PERGUNTAS do bordo)
+mantém a ordem D3 — a medir/propor depois, com o dono, se/quando essas falas também devem migrar para a mesma
+ordem de entrega.

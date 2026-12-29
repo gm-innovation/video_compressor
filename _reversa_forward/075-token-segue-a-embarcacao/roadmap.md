@@ -311,7 +311,7 @@ com backup consistente e linha de auditoria; provas vermelho→verde das três t
 - O anuncio já existe e já tem conferência de identidade: `licenca.resolver_terra()` (`:573-…`), com
   `conferir_terra_esperado()`; e o lado terra anuncia com o `terra_id` desta máquina.
 
-### 10.A (P0) — a ordem de preferência do endereço de entrega
+### 10.A (P0) — a ordem de preferência do endereço de entrega — ✅ IMPLEMENTADA (`licenca.endereco_de_entrega`, RN-51/53)
 - O terra **ANUNCIADO para a embarcação desta chave** passa a ser o PRIMEIRO (resolução pela chave no
   diretório + conferência de identidade); o **diretório** (o serviço central) é a QUEDA quando não há anunciado
   para a embarcação; o endereço de dentro da chave deixa de vencer sozinho.
@@ -320,22 +320,22 @@ com backup consistente e linha de auditoria; provas vermelho→verde das três t
 - Regra dura: **nunca adotar o terra de OUTRA embarcação** (a conferência de identidade já existe e passa a
   valer também para o anunciado).
 
-### 10.B (P0) — o caminho usado é DECLARADO nas duas telas
+### 10.B (P0) — o caminho usado é DECLARADO nas duas telas — ✅ IMPLEMENTADA (`retrato.entrega` + `_bordo` + card do bordo, RN-52)
 - O bordo e o terra dizem QUAL caminho a entrega usou: `anunciado` (o terra desta embarcação) / `diretorio`
   (queda) / `cache` / `chave` — com o endereço e a hora da última entrega aceita.
 - Arquivo: `ground/agente_de_ordens.py` (`:1285`, `:1331` — onde a rodada segue no endereço), a tela do terra
   (`ground/front_do_terra.py`) e a do bordo (`bordo/index.html`).
 
-### 10.C (P0) — prova vermelha e verde
+### 10.C (P0) — prova vermelha e verde — ✅ `tests/test-093-…py`: 9 falhas antes → 0 agora
 - **Vermelho:** com o terra anunciado de pé (10.10.100.25:8765) e a chave com o endereço do central, a entrega
   de HOJE vai para o central — o teste tem de medir isso (o comportamento de hoje, arquivo:linha).
 - **Verde:** a entrega vai para o terra anunciado, é ACEITA (200), e o último sinal fica fresco por ≥ 5 min.
 
-### 10.D (P0/P1) — o nível equipamento/uid do RN-41 entra AQUI, se for necessário
+### 10.D (P0/P1) — o nível equipamento/uid do RN-41 entra AQUI, se for necessário — NÃO foi preciso (o sinal fecha sem ele; a chave de isolamento segue embarcação)
 - Se o sinal só fechar isolando por embarcação+equipamento (dois bordos da MESMA embarcação), o nível uid entra
   nesta fase — **não depois** (regra §3.8, item 2).
 
-### 10.E (P0) — o critério de pronto, medido na máquina real do dono
+### 10.E (P0) — o critério de pronto, medido na máquina real do dono — PENDENTE DO ACEITE (é o dono quem mede: sinal contínuo ≥5 min + foto)
 - Sinal contínuo do bordo neste terra por **≥ 5 min**, último sinal sempre fresco, entrega aceita SEM recusa
   nova, e **foto da tela do dono** (no Servidor 2) — mais a limpeza do ruído que o dono já viu (a varredura de
   22/12 expirada, a câmera de prova fora do cadastro pelo caminho nomeado).

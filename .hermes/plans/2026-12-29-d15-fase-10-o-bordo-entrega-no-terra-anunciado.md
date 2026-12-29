@@ -1,6 +1,8 @@
 # 075 D15 — Fase 10: 8.8/RN-42 — o bordo entrega no TERRA ANUNCIADO da própria embarcação, caindo para o diretório
 
-**Status:** PLANO — **aguarda `aprovado` do dono** (nada de código de produção antes disso).
+**Status:** **APROVADO** (dono, 29/12/2026: *"Aprovado: tenta o anunciado com backoff curto e cai pro
+diretório, caminho nomeia a instalação, endereço da chave nunca entrega"*) — **IMPLEMENTADO**; falta o
+ACEITE MEDIDO na máquina do dono (Fase 10 não fecha sem ele, §3.8).
 
 ## Ordem do dono (29/12/2026 17:22, verbatim)
 > "preciso que o reversa me garanta isso"

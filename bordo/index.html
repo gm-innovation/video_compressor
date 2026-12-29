@@ -1017,6 +1017,20 @@ function pintarDashboardDoBordo(d) {
      nunca tendo saído. Agora ele mede a ENTREGA: hora da última aceita, ou a última recusa com o motivo. */
   const ent = d.entrega_saude || {};
   const entIdade = idadeTexto(ent.idade_segundos);
+  /* 075 F10/RN-52 (dono, 29/12/2026 — *"nomeia a instalação de destino também"*): a tela DECLARA por qual
+     caminho a entrega saiu e NOMEIA a instalação de destino — tipo e endereço sem nome foi o que gerou a
+     confusão do .63. Depois de entregar: 'anunciado' é o terra desta embarcação; 'diretorio' é a queda
+     (sem terra anunciado); 'cache' é o último endereço anunciado que já foi aprendido. */
+  const CAMINHO_TXT = {
+    anunciado: 'no terra anunciado desta embarcação',
+    diretorio: 'no diretório (não há terra anunciado para esta embarcação)',
+    cache: 'no último endereço anunciado (o diretório não respondeu)',
+  };
+  const caminhoTxt = (ent.caminho
+    ? ' · entreguei ' + (CAMINHO_TXT[ent.caminho] || ('por ' + ent.caminho))
+      + (ent.nome_do_destino ? ' — ' + ent.nome_do_destino : '')
+      + (ent.base ? ' (' + ent.base + ')' : '')
+    : '');
   caixa.appendChild(conexaoDoBordo('Bordo → terra (retrato)',
     !tok.presente ? 'problema' : (ent.medido ? (ent.ok ? 'ok' : 'problema') : 'atencao'),
     !tok.presente ? (terra.texto || 'falta o token de ingestão no pacote')
@@ -1025,7 +1039,7 @@ function pintarDashboardDoBordo(d) {
                       + (ent.status ? ' (HTTP ' + ent.status + ')' : ''))
                     : ('entrega recusada' + (ent.status ? ' (HTTP ' + ent.status + ')' : '')
                       + (ent.motivo ? ': ' + ent.motivo : '')))
-          : 'nenhuma entrega medida ainda')));
+          : 'nenhuma entrega medida ainda') + caminhoTxt));
   caixa.appendChild(conexaoDoBordo('Bordo → terra (vídeo)', transmite ? 'ok' : 'atencao',
     transmite ? (transmite + ' fluxo(s) subindo agora') : 'nada no ar: só sobe o que o cliente ou o admin pedir'));
   caixa.appendChild(conexaoDoBordo('Terra → bordo', 'ok',

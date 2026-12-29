@@ -125,11 +125,11 @@ linha na auditoria), RN-49 (nada automático, nada por tempo).
 
 ## DÚVIDAS ABERTAS — Fase 10 (8.8/RN-42)
 
-**DÚVIDA 16** — quando a embarcação TEM terra anunciado, mas ele está fora do ar na hora da entrega: a entrega
-cai para o diretório já na primeira falha, ou tenta o anunciado (com backoff) e só então cai?
+**DÚVIDA 16 — FECHADA (dono, 29/12/2026):** *"tenta o anunciado com backoff curto e só então cai para o
+diretório — cair na primeira falha faz o terra local nunca receber em rede instável"* → RN-51.
 
-**DÚVIDA 17** — o "caminho usado" declarado na tela nomeia também a INSTALAÇÃO de destino (o nome/`terra_id`
-desta máquina do outro lado), ou basta `anunciado`/`diretorio`/`cache`/`chave` + o endereço?
+**DÚVIDA 17 — FECHADA (dono, 29/12/2026):** *"nomeia a instalação de destino também — tipo e endereço sem
+nome foi o que gerou a confusão de hoje"* → RN-52.
 
-**DÚVIDA 18** — o endereço que veio dentro da chave deixa de ser usado PARA SEMPRE (só o anunciado e o
-diretório), ou fica como último recurso quando nem anunciado nem diretório respondem?
+**DÚVIDA 18 — FECHADA (dono, 29/12/2026):** *"endereço de dentro da chave nunca entrega — foi ele o fantasma
+.63 que travou a troca de chave"* → RN-53.

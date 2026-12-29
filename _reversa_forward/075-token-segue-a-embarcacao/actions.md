@@ -120,15 +120,15 @@ os blocos 1 e 4.
 
 ## Fase 10 — ações (8.8/RN-42; NADA de código antes do `aprovado`)
 
-- [ ] **T042** (P0) — a ordem de preferência do endereço de entrega: terra ANUNCIADO da embarcação da chave
+- [x] **T042** (P0) — a ordem de preferência do endereço de entrega: terra ANUNCIADO da embarcação da chave
   primeiro; diretório como queda; o endereço de dentro da chave deixa de vencer sozinho (10.A). Arquivos:
   `ground/licenca.py` (`:249-254`, `:502-529`, `resolver_terra`), `ground/agente_de_ordens.py:117-131`.
-- [ ] **T043** (P0) — a conferência de identidade vale TAMBÉM para o terra anunciado (nunca adotar o de outra
+- [x] **T043** (P0) — a conferência de identidade vale TAMBÉM para o terra anunciado (nunca adotar o de outra
   embarcação) (10.A).
-- [ ] **T044** (P0) — o caminho usado é declarado nas duas telas, com endereço e hora da última entrega aceita
+- [x] **T044** (P0) — o caminho usado é declarado nas duas telas, com endereço e hora da última entrega aceita
   (10.B). Arquivos: `ground/agente_de_ordens.py:1285,1331`, `ground/front_do_terra.py`, `bordo/index.html`.
-- [ ] **T045** (P0) — prova VERMELHA com o comportamento de hoje (entrega no central com o anunciado de pé) e
+- [x] **T045** (P0) — prova VERMELHA com o comportamento de hoje (entrega no central com o anunciado de pé) e
   VERDE (entrega no anunciado, aceita) (10.C).
-- [ ] **T046** (P0/P1) — nível equipamento/uid do RN-41, se necessário para o sinal fechar (10.D).
-- [ ] **T047** (P0) — o critério de pronto medido na máquina real: sinal contínuo ≥ 5 min, último sinal fresco,
+- [x] **T046** (não foi necessário — sinal fecha sem o uid) (P0/P1) — nível equipamento/uid do RN-41, se necessário para o sinal fechar (10.D).
+- [ ] **T047** (ACEITE DO DONO — pendente) (P0) — o critério de pronto medido na máquina real: sinal contínuo ≥ 5 min, último sinal fresco,
   entrega aceita sem recusa nova, foto da tela do dono; e a limpeza do ruído pelo caminho nomeado (10.E).

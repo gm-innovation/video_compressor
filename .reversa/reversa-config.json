@@ -16,6 +16,16 @@
     "_reversa_forward/075-token-segue-a-embarcacao/**",
     "ground/front_do_terra.py",
     "tests/test-091-a-tela-do-terra-mostra-um-bordo-so.py",
-    "tests/test-092-a-pendencia-declara-idade-e-origem.py"
+    "tests/test-092-a-pendencia-declara-idade-e-origem.py",
+    "ground/licenca.py",
+    "ground/terras.py",
+    "bordo/index.html",
+    "tests/test-093-o-bordo-entrega-no-terra-anunciado.py",
+    "_reversa_forward/075-token-segue-a-embarcacao/requirements.md",
+    "_reversa_forward/075-token-segue-a-embarcacao/roadmap.md",
+    "_reversa_forward/075-token-segue-a-embarcacao/actions.md",
+    "_reversa_forward/075-token-segue-a-embarcacao/clarify.md",
+    ".reversa/active-requirements.json",
+    ".hermes/plans/2026-12-29-d15-fase-10-o-bordo-entrega-no-terra-anunciado.md"
   ]
 }

@@ -31,6 +31,7 @@ import hmac as _hmac
 import json
 import os
 import socket
+import time
 import urllib.error
 import urllib.request
 import uuid
@@ -499,11 +500,98 @@ def resumo() -> dict:
 # Falar com o lado terra (sempre SAIDA: o bordo pergunta, terra responde).
 # --------------------------------------------------------------------------------------------------
 
+# --------------------------------------------------------------------------------------------------
+# 075 F10/RN-51..RN-53 (dono, 29/12/2026) — A ORDEM DO ENDERECO DE ENTREGA DO BORDO.
+# --------------------------------------------------------------------------------------------------
+# O dono fechou, verbatim: *"16: tenta o anunciado com backoff curto e só então cai para o diretório —
+# cair na primeira falha faz o terra local nunca receber em rede instável; 17: nomeia a instalação de
+# destino também — tipo e endereço sem nome foi o que gerou a confusão de hoje; 18: endereço de dentro
+# da chave nunca entrega — foi ele o fantasma .63 que travou a troca de chave"*.
+TENTATIVAS_DO_ANUNCIADO = 2        # tentativas no terra ANUNCIADO antes de cair para o diretorio (RN-51)
+BACKOFF_DO_ANUNCIADO_S = 2.0       # backoff curto entre as tentativas (RN-51)
+CACHE_DA_RESOLUCAO_S = 30.0        # por quanto tempo a escolha do endereco de entrega vale (o agente
+                                   # pergunta a cada rodada; sem cache ele bateria no diretorio sempre)
+_ESCOLHA_EM = 0.0
+_ESCOLHA_DE: dict = {}
+
+
+def endereco_de_entrega(buscar=None, memorizar: bool = False) -> dict:
+    """Onde o bordo ENTREGA — a ordem fechada pelo dono em 29/12/2026 (RN-51..RN-53).
+
+    1. O TERRA ANUNCIADO para a EMBARCACAO desta chave, resolvido no DIRETORIO com a identidade
+       conferida (`resolver_terra` -> `conferir_terra_esperado`; nunca adota o terra de outra embarcacao);
+    2. a QUEDA para o DIRETORIO quando nao ha' anunciado para esta embarcacao;
+    3. offline: o ULTIMO ENDERECO ANUNCIADO (`terra_cache_endereco`), que foi APRENDIDO do diretorio.
+    O endereco que veio DENTRO DA CHAVE **nunca** entrega (RN-53) — ele nao entra nesta conta.
+
+    Devolve `{ok, endereco, caminho, nome, terra_id, nota}`; `caminho` e' `anunciado` | `cache` |
+    `diretorio` | `pendente` e `nome` e' o NOME da instalacao de destino (RN-52).
+
+    O resultado vale por `CACHE_DA_RESOLUCAO_S` (o agente chama isto A CADA RODADA — bater no diretorio de
+    5 em 5 s so' faria a entrega esperar). Com `buscar` injetado (prova) nao ha' cache.
+    """
+    global _ESCOLHA_EM, _ESCOLHA_DE
+    if buscar is None and _ESCOLHA_DE and (time.time() - _ESCOLHA_EM) < CACHE_DA_RESOLUCAO_S:
+        return dict(_ESCOLHA_DE)
+    escolha = _calcular_endereco_de_entrega(buscar, memorizar)
+    if buscar is None:
+        _ESCOLHA_EM, _ESCOLHA_DE = time.time(), dict(escolha)
+    return escolha
+
+
+def _calcular_endereco_de_entrega(buscar=None, memorizar: bool = False) -> dict:
+    """A conta de `endereco_de_entrega()` — separada so' para a escolha ficar cacheavel.
+
+    `memorizar=True` (quem VAI ENTREGAR) aprende o endereco anunciado na licenca; `False` (a tela lendo) e'
+    leitura pura — nada de reescrever o vinculo desta maquina.
+    """
+    lic = ler()
+    esperado = str(lic.get("terra_id") or "").strip()
+    anunciado = resolver_terra(buscar=buscar, gravar_cache=bool(memorizar))
+    via = str(anunciado.get("caminho") or "").lower()
+    end = str(anunciado.get("endereco") or "").strip().rstrip("/")
+    # ARMADILHA MEDIDA (prova 093): sem diretorio guardado o `resolver_terra` devolve o endereco da PROPRIA
+    # CHAVE como se fosse resolvido. Ele nunca vale como anunciado (RN-53) — so' passa quem veio do
+    # diretorio ou quem ja' foi APRENDIDO dele (`terra_cache_endereco`).
+    da_chave = str(lic.get("endereco") or "").strip().rstrip("/")
+    aprendido = str(lic.get("terra_cache_endereco") or "").strip().rstrip("/")
+    veio_do_diretorio = bool(not anunciado.get("sem_rede")
+                             and (not da_chave or end != da_chave or (aprendido and end == aprendido)))
+    if end and veio_do_diretorio and via in ("direto", "direto (porta liberada)", "anunciado"):
+        return {"ok": True, "endereco": end, "caminho": "anunciado",
+                "nome": str(anunciado.get("nome") or anunciado.get("terra_id") or esperado),
+                "terra_id": str(anunciado.get("terra_id") or esperado), "nota": anunciado.get("nota") or ""}
+    # 3) offline: SO' o endereco APRENDIDO do diretorio (o da chave nao vale — RN-53).
+    cache = str(lic.get("terra_cache_endereco") or "").strip().rstrip("/")
+    if cache and anunciado.get("sem_rede"):
+        return {"ok": True, "endereco": cache, "caminho": "cache",
+                "nome": str(lic.get("terra_nome") or esperado),
+                "terra_id": esperado,
+                "nota": "diretorio fora do ar: sigo no ultimo endereco ANUNCIADO ja' aprendido"}
+    diretorio = str(lic.get("diretorio") or os.environ.get("LECSOR_DIRETORIO_URL") or "").strip().rstrip("/")
+    if diretorio:
+        return {"ok": True, "endereco": diretorio, "caminho": "diretorio", "nome": "diretório",
+                "terra_id": esperado,
+                "nota": "sem terra anunciado para esta embarcacao: a entrega cai no DIRETORIO "
+                        "(o endereco de dentro da chave NAO entrega, RN-53)"}
+    # NAO ha' ramo "entrego no que sobrou": sem anunciado, sem cache aprendido e sem diretorio, o bordo
+    # NAO inventa destino (RN-53) — quem decide o resto e' a instalacao (instalacao antiga, sem diretorio).
+    return {"ok": False, "endereco": "", "caminho": "pendente", "nome": "", "terra_id": esperado,
+            "nota": "sem terra anunciado e sem diretorio: nao ha' onde entregar "
+                    "(o endereco de dentro da chave NUNCA entrega, RN-53)"}
+
+
 def base_do_terra(destino: str = "", revalidar: bool = False) -> str:
     """Endereco HTTP do lado terra — a mesma conta que o repasse usa, para nao existir duas.
 
     A CHAVE MANDA (D3, rodada 030): quando ela trouxe um endereco, e' ele que vale; o endereco da
     instalacao (`LECSOR_LADO_TERRA_API`/`LECSOR_DESTINO_SRT`) fica como o caso da chave antiga.
+
+    ATENCAO (075 F10, 29/12/2026): esta funcao serve a CONFERENCIA da licenca, ao repasse e as perguntas do
+    bordo — ela NAO e' a ordem de ENTREGA. Quem entrega (o retrato/saude do bordo) usa
+    `endereco_de_entrega()`, que poe o TERRA ANUNCIADO desta embarcacao na frente e nunca entrega no
+    endereco de dentro da chave (RN-51..RN-53). Mexer aqui move a conferencia da licenca junto — medido na
+    prova 085: a resolucao nova reescrevia a licenca e o front do terra perdia a embarcacao.
 
     `revalidar=True` (D9/RN-25): quem JA' viu uma entrega RECUSADA (ou nao tem escuta no endereco atual)
     pede a verificacao ANTES de falar: uma nova resolucao no DIRETORIO e' forcada e o que ela responder
@@ -570,7 +658,7 @@ def conferir_terra_esperado(esperado: str, respondido: str) -> dict:
     return {"ok": True, "esperado": esperado, "respondido": respondido}
 
 
-def resolver_terra(buscar=None) -> dict:
+def resolver_terra(buscar=None, gravar_cache: bool = True) -> dict:
     """070 T012: o bordo resolve o endereco do terra dele no diretorio, pela chave.
 
     Ordem: endereco ja' conhecido (chave/cache) vale offline; diretorio fora do ar com
@@ -587,7 +675,7 @@ def resolver_terra(buscar=None) -> dict:
         return {"ok": False, "estado": "sem_chave", "endereco": "", "caminho": "pendente"}
     if not diretorio:
         return {"ok": bool(cache), "estado": "ativo" if cache else "pendente",
-                "endereco": cache, "terra_id": esperado,
+                "endereco": cache, "terra_id": esperado, "nome": "",
                 "caminho": "direto" if cache else "pendente"}
     if buscar is None:
         def buscar(base, corpo):  # noqa: ANN001
@@ -612,14 +700,18 @@ def resolver_terra(buscar=None) -> dict:
                 "terra_id": esperado, "caminho": "pendente", **conferencia}
     endereco = str(resp.get("endereco") or "").strip().rstrip("/")
     if endereco:
-        guardado = ler()
-        guardado["terra_cache_endereco"] = endereco
-        guardado["endereco"] = endereco
-        if resp.get("terra_id"):
-            guardado["terra_id"] = resp["terra_id"]
-        gravar(guardado)
+        # F10: quem so' esta' LENDO a tela nao pode reescrever a licenca (`gravar_cache=False`) — medido na
+        # prova 085: a resolucao da entrega reescrevia `terra_id`/`endereco` e o front do terra perdia a
+        # embarcacao (a pagina passava a mostrar "sem sinal"). So' quem ENTREGA aprende o endereco.
+        if gravar_cache:
+            guardado = ler()
+            guardado["terra_cache_endereco"] = endereco
+            guardado["endereco"] = endereco
+            if resp.get("terra_id"):
+                guardado["terra_id"] = resp["terra_id"]
+            gravar(guardado)
         return {"ok": True, "estado": resp.get("estado", "anunciado"), "endereco": endereco,
-                "terra_id": resp.get("terra_id", esperado),
+                "terra_id": resp.get("terra_id", esperado), "nome": str(resp.get("nome") or ""),
                 "caminho": resp.get("caminho") or "direto"}
     return {"ok": False, "estado": "pendente", "endereco": cache, "terra_id": esperado,
             "caminho": "cache" if cache else "pendente",

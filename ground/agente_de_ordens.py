@@ -114,22 +114,45 @@ def _log(linha: str) -> None:
         pass
 
 
-def base_do_lado_terra() -> str:
-    """Onde fica o lado terra desta embarcacao — a CHAVE MANDA quando ela trouxe o endereco (D3/030).
+# 075 F10/RN-52 (dono, 29/12/2026 — *"nomeia a instalação de destino também"*): o caminho USADO na ultima
+# entrega (anunciado | cache | diretorio) e o NOME da instalacao de destino. Quem declara e' a tela dos
+# DOIS lados; aqui fica so' a medida, gravada junto do resultado da entrega.
+_ENTREGA_ESCOLHIDA: dict = {}
 
-    Fonte unica: `licenca.base_do_terra()` (a chave vence o `LECSOR_LADO_TERRA_API`/`LECSOR_DESTINO_SRT`,
-    que ficam so' para a chave antiga). Era a duplicata do repasse aqui que deixava a chave sem efeito
-    em quem de fato ENVIA do bordo.
+
+def base_do_lado_terra() -> str:
+    """Onde o bordo ENTREGA — a ordem fechada pelo dono em 29/12/2026 (F10/RN-51..RN-53).
+
+    (1) o TERRA ANUNCIADO para a embarcacao desta chave, resolvido no DIRETORIO com a identidade conferida;
+    (2) a QUEDA para o DIRETORIO quando nao ha' anunciado. O endereco que veio DENTRO DA CHAVE **nunca**
+    entrega (RN-53 — *"foi ele o fantasma .63 que travou a troca de chave"*). Instalacao antiga sem
+    diretorio continua valendo pelo endereco configurado.
     """
+    global _ENTREGA_ESCOLHIDA
     try:
-        return licenca.base_do_terra()
+        # `memorizar=True`: quem ENTREGA aprende o endereco anunciado (é a queda offline legítima, RN-51/53).
+        escolhido = licenca.endereco_de_entrega(memorizar=True)
+        if escolhido.get("endereco"):
+            _ENTREGA_ESCOLHIDA = escolhido
+            return escolhido["endereco"]
     except Exception:  # noqa: BLE001
-        base = (os.environ.get("LECSOR_LADO_TERRA_API") or "").strip().rstrip("/")
-        if base:
-            return base
-        host = (os.environ.get("LECSOR_DESTINO_SRT") or "").split(":")[0].strip()
-        porta = (os.environ.get("LECSOR_PORTA_API") or "8085").strip() or "8085"
-        return f"http://{host}:{porta}" if host else ""
+        pass
+    # Ultimo recurso: o endereco da INSTALACAO (nunca o de dentro da chave — RN-53). E' o caso da chave
+    # antiga, sem diretorio e sem anuncio: vale o que a instalacao declara, nao o fantasma da chave.
+    try:
+        da_chave = (licenca.endereco_do_terra() or "").strip().rstrip("/")
+        ultimo = (licenca.base_do_terra() or "").strip().rstrip("/")
+        if ultimo and ultimo != da_chave:
+            _ENTREGA_ESCOLHIDA = {"endereco": ultimo, "caminho": "instalacao", "nome": "", "terra_id": ""}
+            return ultimo
+    except Exception:  # noqa: BLE001
+        pass
+    base = (os.environ.get("LECSOR_LADO_TERRA_API") or "").strip().rstrip("/")
+    if base:
+        return base
+    host = (os.environ.get("LECSOR_DESTINO_SRT") or "").split(":")[0].strip()
+    porta = (os.environ.get("LECSOR_PORTA_API") or "8085").strip() or "8085"
+    return f"http://{host}:{porta}" if host else ""
 
 
 def base_local() -> str:
@@ -1106,7 +1129,12 @@ def _registrar_entrega(ok: bool, status: int, motivo: str, base: str) -> None:
         caminho_da_entrega().parent.mkdir(parents=True, exist_ok=True)
         caminho_da_entrega().write_text(json.dumps({
             "em": time.strftime("%Y-%m-%dT%H:%M:%S"), "ok": bool(ok), "status": int(status),
-            "motivo": str(motivo or ""), "base": str(base or "")}, ensure_ascii=False), encoding="utf-8")
+            "motivo": str(motivo or ""), "base": str(base or ""),
+            # F10/RN-52: o caminho usado e o nome da instalacao de destino vao JUNTO do resultado.
+            "caminho": str((_ENTREGA_ESCOLHIDA or {}).get("caminho") or ""),
+            "nome_do_destino": str((_ENTREGA_ESCOLHIDA or {}).get("nome") or ""),
+            "terra_id_do_destino": str((_ENTREGA_ESCOLHIDA or {}).get("terra_id") or "")},
+            ensure_ascii=False), encoding="utf-8")
     except Exception:  # noqa: BLE001
         pass
 
@@ -1131,6 +1159,25 @@ def _identidade_do_equipamento() -> dict:
     except Exception as e:  # noqa: BLE001
         _log(f"aviso: identidade do equipamento indisponivel ({type(e).__name__}: {e})")
         return {}
+
+
+def _declaracao_da_entrega() -> dict:
+    """O caminho USADO na última entrega + o NOME da instalação de destino (F10/RN-52, dono 29/12/2026).
+
+    Vai DENTRO do retrato (o payload que o bordo já entrega): é assim que a tela do TERRA declara o caminho
+    usado, e a tela do BORDO lê o mesmo dado do seu próprio estado. Nunca leva segredo.
+    """
+    d: dict = {}
+    try:
+        d = json.loads(caminho_da_entrega().read_text(encoding="utf-8")) or {}
+    except Exception:  # noqa: BLE001
+        d = {}
+    escolhida = _ENTREGA_ESCOLHIDA or {}
+    return {"caminho": str(d.get("caminho") or escolhida.get("caminho") or ""),
+            "nome_do_destino": str(d.get("nome_do_destino") or escolhida.get("nome") or ""),
+            "terra_id_do_destino": str(d.get("terra_id_do_destino") or escolhida.get("terra_id") or ""),
+            "endereco": str(d.get("base") or escolhida.get("endereco") or ""),
+            "em": str(d.get("em") or ""), "ok": bool(d.get("ok"))}
 
 
 def entregar_saude(base: str, token: str, emb: str, retrato: dict) -> tuple[int, dict]:
@@ -1170,6 +1217,9 @@ def enviar_saude(base: str, token: str, emb: str, curar: bool = True) -> dict:
     global ULTIMA_SAUDE
     ULTIMA_SAUDE = time.time()
     retrato = retrato_de_saude()
+    # F10/RN-52: a declaração do caminho usado viaja DENTRO do retrato (o payload que o bordo já entrega).
+    if isinstance(retrato, dict):
+        retrato["entrega"] = _declaracao_da_entrega()
     # O DASHBOARD DO PROPRIO PC DE CAPTURA (dono, 24/11/2026): a mesma rodada que sobe para o lado terra
     # alimenta o anel local que a pagina `/bordo` desenha como curva. Guardar o ponto NUNCA atrapalha o
     # envio (o erro fica só no log).
@@ -1194,17 +1244,37 @@ def enviar_saude(base: str, token: str, emb: str, curar: bool = True) -> dict:
     # sem rota, timeout), `s` continuaria SEM valor e o `if s == 401` la' embaixo estourava
     # `UnboundLocalError` — medido na suite em 29/12/2026 (test-084). Sem entrega nao ha' 401: cai no
     # ramo do ENDERECO (D9/RN-25), que e' o certo.
+    # F10/RN-51 (dono, 29/12/2026): *"tenta o anunciado com backoff curto e só então cai para o diretório —
+    # cair na primeira falha faz o terra local nunca receber em rede instável"*. No caminho `anunciado` a
+    # MESMA entrega e' tentada de novo (backoff curto) antes de qualquer queda; nos outros caminhos a
+    # rodada continua uma so'. O 401 nao gasta tentativa: e' token, e o ramo dele vem logo abaixo.
+    tentativas = 1
+    if str((_ENTREGA_ESCOLHIDA or {}).get("caminho") or "") == "anunciado":
+        try:
+            tentativas = max(1, int(getattr(licenca, "TENTATIVAS_DO_ANUNCIADO", 2)))
+        except Exception:  # noqa: BLE001
+            tentativas = 1
     s, r = 0, {}
-    try:
-        s, r = entregar_saude(base, token, emb, retrato)
-        if s == 200:
-            _registrar_entrega(True, s, "", base)
-            return r if isinstance(r, dict) else {}
-        _log(f"aviso: o lado terra recusou a saude do bordo ({s} {r.get('erro')})")
-        _registrar_entrega(False, s, str((r or {}).get("erro") or ""), base)
-    except Exception as e:  # noqa: BLE001
-        _log(f"aviso: nao consegui enviar a saude do bordo em {base} ({type(e).__name__}: {e})")
-        _registrar_entrega(False, 0, f"{type(e).__name__}: {e}", base)
+    for _n in range(tentativas):
+        try:
+            s, r = entregar_saude(base, token, emb, retrato)
+            if s == 200:
+                _registrar_entrega(True, s, "", base)
+                return r if isinstance(r, dict) else {}
+            _log(f"aviso: o lado terra recusou a saude do bordo ({s} {r.get('erro')})")
+            _registrar_entrega(False, s, str((r or {}).get("erro") or ""), base)
+        except Exception as e:  # noqa: BLE001
+            _log(f"aviso: nao consegui enviar a saude do bordo em {base} ({type(e).__name__}: {e})")
+            _registrar_entrega(False, 0, f"{type(e).__name__}: {e}", base)
+        if s == 401:
+            break
+        if _n + 1 < tentativas:
+            _log(f"o terra ANUNCIADO {base} nao aceitou a entrega ({s}); tento de novo em "
+                 f"{getattr(licenca, 'BACKOFF_DO_ANUNCIADO_S', 2.0)}s (F10/RN-51)")
+            try:
+                time.sleep(float(getattr(licenca, "BACKOFF_DO_ANUNCIADO_S", 2.0)))
+            except Exception:  # noqa: BLE001
+                pass
     # D15/RN-34 (dono, 29/12/2026): *"401 dispara retomada do token e nova tentativa da mesma entrega"*.
     # 401 NAO e' endereco — e' token. A retomada e' a MESMA regra do boot (`api.retomar_token_da_licenca`):
     # o token DA EMBARCACAO DESTA LICENCA, tirado da chave. Nunca se adota o token de outra embarcacao

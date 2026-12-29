@@ -121,6 +121,11 @@ def _bordo(buscar, emb: str = "", entrega: dict | None = None) -> dict:
     saude = (buscar("/api/saude-do-bordo?embarcacao_id=" + _q(emb)) if emb
              else (entrega if entrega is not None else buscar("/api/saude-do-bordo"))) or {}
     atual = saude.get("atual") or {}
+    # 075 F10/RN-52 (dono, 29/12/2026 — *"declara o caminho usado na tela dos dois lados"*): o BORDO declara o
+    # caminho que USOU dentro do próprio retrato (`retrato.entrega`), que é o payload que ele já entrega. A
+    # tela do terra só lê o que o bordo declarou — sem medida ela diz "sem entrega medida", nunca adivinha.
+    _ret = atual.get("retrato") if isinstance(atual.get("retrato"), dict) else {}
+    _ent_bordo = (_ret or {}).get("entrega") if isinstance((_ret or {}).get("entrega"), dict) else {}
     # D12/RN-28 (dono, 23/12/2026): uma embarcacao pode ter MAIS DE UM equipamento (e mais de um app do
     # bordo). A tela lista cada um com estado, ultimo sinal e versao proprios, e resume a embarcacao —
     # casado pelo uid IMUTAVEL, entao renomear o identificador nao perde sinal.
@@ -202,6 +207,12 @@ def _bordo(buscar, emb: str = "", entrega: dict | None = None) -> dict:
                    "mudos": resumo_bordo.get("mudos"),
                    "pior": _txt(resumo_bordo.get("pior")),
                    "ultimo_sinal": _txt(resumo_bordo.get("ultimo_sinal"))},
+        # 075 F10/RN-52: o caminho que o bordo DECLAROU ter usado e o NOME da instalação de destino.
+        # Vazio quando o bordo não declarou (bordo antigo) — a tela diz "sem entrega medida".
+        "entrega_caminho": _txt(_ent_bordo.get("caminho")),
+        "entrega_destino": _txt(_ent_bordo.get("nome_do_destino")) or _txt(_ent_bordo.get("terra_id_do_destino")),
+        "entrega_base": _txt(_ent_bordo.get("endereco")),
+        "entrega_em": _txt(_ent_bordo.get("em")),
     }
 
 
@@ -446,14 +457,22 @@ function desenha(d){
       (id.divergencia_da_chave ? ' <span class="selo s-atencao">a chave diz '+esc(id.terra_id_da_chave||'?')+'</span>' : '')) +
     linha('Máquina', '<span class="mono">'+esc(id.maquina||'não medida')+'</span>') +
     linha('Servidor central', '<span class="mono">'+esc(id.servidor_central||'não configurado')+'</span>') +
-    linha('Endereço anunciado (onde o bordo entrega)', '<span class="mono">'+esc(id.endereco_do_lado_terra||'não anunciado')+'</span>');
+    linha('Endereço anunciado (onde o bordo entrega)', '<span class="mono">'+esc(id.endereco_do_lado_terra||'não anunciado')+'</span>'+
+      (id.terra_id ? ' <span style="color:var(--texto2)">· instalação de destino: '+esc(id.terra_id)+'</span>' : ''));
   // ---- 2 bordo
   S('bordo').innerHTML =
     linha('Estado', b.estado==='conectado' ? selo('reportando agora','s-ok')
         : (b.estado==='sem_sinal' ? selo('sem sinal desde '+esc(b.ultimo_sinal_texto||'—'),'s-ruim') : selo('nunca reportou','s-ruim'))) +
     linha('Equipamento', esc(b.equipamento||'não identificado')) +
     linha('Último sinal de vida', (b.ultimo_sinal_texto ? esc(b.ultimo_sinal_texto)+' <span style="color:var(--texto2)">('+esc(b.ha_quanto)+')</span>' : 'nenhum sinal recebido'+(b.causa ? ' <span style="color:var(--texto2)">— '+esc(b.causa)+'</span>' : ''))) +
-    linha('Versão do app do bordo', esc(b.versao_app||'não medida'));
+    linha('Versão do app do bordo', esc(b.versao_app||'não medida')) +
+    linha('Entrega do bordo (caminho usado)', (b.entrega_caminho
+      ? selo(b.entrega_caminho==='anunciado' ? 'terra anunciado desta embarcação'
+           : (b.entrega_caminho==='diretorio' ? 'diretório (queda)' : b.entrega_caminho),
+           b.entrega_caminho==='anunciado' ? 's-ok' : 's-atencao') +
+        ' <span style="color:var(--texto2)">'+esc((b.entrega_destino ? b.entrega_destino+' · ' : '')
+          + (b.entrega_base||'') + (b.entrega_em ? (' · '+b.entrega_em) : ''))+'</span>'
+      : '<span style="color:var(--texto2)">sem entrega medida</span>'));
   // ---- 2b EQUIPAMENTOS DO BORDO (D12/RN-28): uma embarcacao pode ter mais de um
   const eb = b.equipamentos||[], rb = b.resumo||{};
   S('bordo_equipamentos').innerHTML = eb.length

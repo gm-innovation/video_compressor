@@ -10360,7 +10360,12 @@ class Handler(SimpleHTTPRequestHandler):
         return {"medido": bool(em), "ok": bool((d or {}).get("ok")), "em": em,
                 "idade_segundos": round(idade, 1) if idade is not None else None,
                 "status": (d or {}).get("status"), "motivo": str((d or {}).get("motivo") or ""),
-                "base": str((d or {}).get("base") or "")}
+                "base": str((d or {}).get("base") or ""),
+                # 075 F10/RN-52 (dono, 29/12/2026 — *"nomeia a instalação de destino também"*): o CAMINHO
+                # usado (anunciado | cache | diretorio) e o NOME da instalação de destino vão para a tela.
+                "caminho": str((d or {}).get("caminho") or ""),
+                "nome_do_destino": str((d or {}).get("nome_do_destino") or ""),
+                "terra_id_do_destino": str((d or {}).get("terra_id_do_destino") or "")}
 
     def _gravador_do_bordo(self) -> dict:
         """O estado do gravador, POR CAMERA e nomeado (074/F13.3, dono 29/12/2026), nunca um freio global.

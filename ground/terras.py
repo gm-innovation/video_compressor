@@ -324,6 +324,8 @@ def resolver(c: sqlite3.Connection, chave: str, em: str = "") -> dict:
                 "terra_id": (terra or {}).get("id", ""), "endereco": "",
                 "caminho": "pendente"}
     registrar_evento(c, "resolucao", terra["id"], emb, terra["endereco"], em)
+    # 075 F10/RN-52 (dono, 29/12/2026): *"nomeia a instalação de destino também"* — a resolucao passa a
+    # devolver o NOME do terra amarrado a esta embarcacao, para a tela declarar o alvo (nao so' o endereco).
     return {"ok": True, "estado": terra["estado"], "embarcacao_id": emb,
-            "terra_id": terra["id"], "endereco": terra["endereco"],
-            "caminho": terra.get("caminho") or "direto"}
+            "terra_id": terra["id"], "nome": str(terra.get("nome") or ""),
+            "endereco": terra["endereco"], "caminho": terra.get("caminho") or "direto"}
