@@ -156,6 +156,13 @@ que agora só depende de instalar a 0.97.0 na tela dele)**.
 
 ## Fase 8 — a tela do terra mostra UM bordo só (o da embarcação da chave), sem contradição (reabre a rodada; defeito do aceite de 29/12 15:56) — ✅ IMPLEMENTADA 29/12 (8.A–8.C, 8.E–8.G; 8.D/RN-42 em frente própria)
 
+**Publicação da fase 8 (29/12/2026):** bump **0.98.0** (`26ec2b4`, push `67c677d..26ec2b4`), **central da VPS
+atualizada para 0.98.0** (`/opt/pipeline/antes-0.98.0-20261229-192533`; `/api/saude`,
+`/api/bordo`, `/bordo`, `/licenca` 200; `_validar_chave_no_central` 2, `TETO_CENTRAL_S` 5, `SERVIDOR
+CENTRAL` 4; `POST /api/licenca/ativar` **422**; símbolos novos no disco: `entrega_recusa_resolvida`,
+`excluded.embarcacao_id`, `terra_id_da_chave`/`divergencia_da_chave`, radar escopado no front). Pacote do
+deploy: `0.98.0.tar.gz` 67.797.092 B, sha256 `cbb079cd…`. Scripts: `scratch/deploy-075-f8/`.
+
 **Origem:** aceite da `v0.97.0` no Servidor 2 — o dono mediu a tela misturando dois bordos
 (`requirements.md §3.3`, defeitos 8.1–8.9). Rodada reaberta: `current-stage` volta a `coding`.
 
