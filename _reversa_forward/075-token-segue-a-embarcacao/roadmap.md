@@ -142,13 +142,16 @@ responde **200 em 0,07 s** de fora e a rede da máquina está de pé (§3.2 da `
   (`endereco`, `segundos`, `teto`, `tentativas`) — medido na prova: central local **0,1 s** de resposta,
   porta fechada consumindo **2,0 s** por tentativa com teto de 15 s; a central real medida hoje:
   `/api/saude` **200 em 0,07 s** e `POST /api/licenca/ativar` **404 em 0,20 s** (a central em produção é a
-  **0.89.0** e ainda não tem a rota — declarado como bloqueio do aceite, não como lentidão).
+  **0.89.0** e ainda não tinha a rota — o central foi ATUALIZADO nesta rodada para a **0.97.0** e a rota
+  responde **422** (existe, rejeita corpo vazio) — bloqueio do aceite **removido por medição**).
 - **P0 — F7.6 aceite — PENDENTE (depende do dono na tela):** na tela do Servidor 2, trocar para a **chave
   da bancada** ⇒ troca validada, front saindo de **SEM SINAL** e a entrega do bordo **aceita**.
 
 **Números desta fase (fecham com o dono):** ≥1 falha nomeada antes do fix e 0 depois ✅ (14 → 0) ·
-0 valor de token em chat/log/artefato ✅ · 1 troca validada na tela do `.25` com o front fora de SEM SINAL
-⏳ (aceite) · 0 vermelho novo na suíte da área `test-084..090` ✅.
+0 valor de token em chat/log/artefato ✅ · 0 vermelho novo na suíte da área `test-084..090` ✅ ·
+release `v0.97.0` publicada (4 assets) ✅ · central na **0.97.0** com a rota `POST /api/licenca/ativar`
+respondendo **422** ✅ · **1 troca validada na tela do `.25` com o front fora de SEM SINAL ⏳ (aceite do dono,
+que agora só depende de instalar a 0.97.0 na tela dele)**.
 
 ## §10 — Critério de pronto
 

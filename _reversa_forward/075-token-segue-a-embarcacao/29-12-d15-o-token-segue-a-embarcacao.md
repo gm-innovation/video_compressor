@@ -134,3 +134,21 @@ Ordem do dono (checkpoint): **"Aprovado. valida no servidor central, teto de 15s
 ter a rota** `POST /api/licenca/ativar`; a 0.89.0 em produção responde **404 em 0,20 s**. Até o central receber
 uma versão com a rota, a troca na tela do Servidor 2 falha **declarando o servidor central** (e não pendura mais
 15 s num endereço mudo). O aceite segue **aberto** e depende da palavra do dono sobre o central.
+
+---
+
+## Fase 7 — publicação, release e DEPLOY do lado terra (29/12/2026, noite)
+
+Ordem do dono: **"prossiga com push e deploy"** (o push da Fase 7 havia ficado parado esperando consentimento).
+
+| Passo | Medição |
+|---|---|
+| Push | `dcf16c7` (fase 7) e `b121d5e` (bump 0.97.0) em `main` |
+| Build | `desktop/dist/unico/LECSOR-0.97.0-x64.exe` (172.145.646 B) e `desktop/dist/terra/LECSOR-Terra-0.97.0-x64.exe` (172.145.455 B); `dist/terra-linux-amd64/lecsor-terra-0.97.0-linux-amd64.tar.gz` (182.420.051 B) e `dist/terra-windows/lecsor-terra-0.97.0-windows.zip` (138.739.228 B); o portão do ambiente passou no build (build termina em 0 sem credencial de bordo no pacote) |
+| Release | `v0.97.0` publicada pelo `tools/publicar-releases.sh` (credencial do GCM; o PAT de `.norm` só lê) |
+| Deploy do lado terra | pacote `git archive HEAD` (67.795.039 B, sha256 `6391633f…`) → `/root/0.97.0.tar.gz` → `bash /root/aplica-075f7.sh`: backup `/opt/pipeline/antes-0.97.0-20261229-183321` (app 1,3 G + `pipeline.db`), extração sobre `/opt/pipeline/app`, **py_compile OK**, `chown 4096:4096`, `systemctl restart pipeline-api.service` |
+| Verificação do deploy | `/api/saude` **200** com **versao 0.97.0**; `/api/bordo`, `/bordo`, `/licenca` **200**; `VERSION` no disco = 0.97.0; símbolos no `ground/api.py` publicado: `_validar_chave_no_central` **2**, `TETO_CENTRAL_S` **5**, `SERVIDOR CENTRAL` **4**; a página servida em `/licenca` traz a frase nova ("Falando com o servidor central…") **1**; `POST /api/licenca/ativar` → **422** (a rota EXISTE — antes, na 0.89.0, era **404**) |
+
+**O bloqueio do aceite caiu por medição:** o que faltava para a troca validar na tela do Servidor 2 era a rota
+no servidor central, e o central agora está na **0.97.0** com ela. O aceite segue na tela do dono (instalar a
+**0.97.0** por cima no `.25`, trocar para a chave da bancada e ver o front sair de **SEM SINAL**).
