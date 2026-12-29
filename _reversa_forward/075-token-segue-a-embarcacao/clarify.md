@@ -40,47 +40,25 @@ O mecanismo não está decidido.
 **Confirmo D15 → D-074-4/5 → D-074-1..3**, ou o dono inverte no checkpoint?
 
 
-## Fase 8 — Dúvidas abertas (defeito medido no aceite de 29/12 15:56)
+## Fase 8 — FECHADAS pelo dono (29/12/2026, verbatim)
 
-### [DÚVIDA] 7 — Para onde o bordo entrega quando existe um terra anunciado para a embarcação dele na mesma rede
+> "7: bordo entrega no terra local anunciado da própria embarcação, cai para o diretório sem ele — é o sentido
+> do terra físico / 8: declarar o conflito, nunca ignorar / 9: recusa resolve quando a entrega seguinte é
+> aceita / 10: nome e identidade desta máquina, não o que veio dentro da chave / 11: embarcação da chave +
+> equipamento, como proposto.
+> Aprovado: entrega no terra local com queda pro diretório, declarar conflito, recusa resolve na entrega aceita,
+> nome desta máquina, chave embarcação+equipamento"
 
-Medido: o bordo entrega no DIRETÓRIO (`187.127.60.250:8085`) e o terra físico da bancada (`10.10.100.25:8765`)
-anuncia-se e não recebe nada (`agente_de_ordens.py:117,1285,1331`; cura em `:1247-1270`). Precisa da sua palavra:
+| DÚVIDA | resposta do dono (verbatim) | vira |
+|---|---|---|
+| 7 | "bordo entrega no terra local anunciado da própria embarcação, cai para o diretório sem ele — é o sentido do terra físico" | RN-42 |
+| 8 | "declarar o conflito, nunca ignorar" | RN-43 |
+| 9 | "recusa resolve quando a entrega seguinte é aceita" | RN-44 |
+| 10 | "nome e identidade desta máquina, não o que veio dentro da chave" | RN-45 |
+| 11 | "embarcação da chave + equipamento, como proposto" | RN-41 |
 
-- **(a)** o bordo procura o terra anunciado da PRÓPRIA embarcação (na rede local / na LAN) e entrega nele;
-  sem ele, cai no diretório. *(menos carga na VPS, vídeo não sobe pela internet)*
-- **(b)** o bordo entrega sempre no diretório; quem redireciona é o diretório.
-- **(c)** outro arranjo que você definir.
-
-### [DÚVIDA] 8 — O que a tela faz quando o cadastro do diretório tem a MESMA embarcação apontando para outro terra
-
-A tela deve (a) declarar em uma linha "esta embarcação também está anunciada em `<endereço>`" ou
-(b) ignorar o cadastro alheio e desenhar só esta instalação?
-
-### [DÚVIDA] 9 — Quando uma recusa está "resolvida" e sai da faixa
-
-(a) a entrega seguinte da MESMA embarcação ACEITA apaga as anteriores; (b) a recusa sai por idade (ex.: 1 h
-sem repetir); (c) fica até alguém marcar na tela (operador). Hoje a faixa só conta (`front_do_terra.py:512`).
-
-### [DÚVIDA] 10 — O nome do terra na tela e o `terra_id` que vem dentro da chave
-
-Medido: esta máquina é `servidor-2`/`DESKTOP-83326N1-…` mas a tela mostra "Este terra: **vps-principal**"
-(campo do payload da chave da bancada, junto com `endereco` do central). A tela deve mostrar o nome DESTA
-máquina e, se a chave traz um `terra_id` de outra instalação, isso (a) é ignorado na tela, (b) é declarado como
-divergência, ou (c) o `terra_id` da chave passa a ser conferido contra esta máquina no aceite da licença?
-
-### [DÚVIDA] 11 — A chave de isolamento da grade: embarcação só, ou embarcação + equipamento
-
-Medido: hoje convivem QUATRO chaves na mesma tela (tabela em `requirements.md §3.4`) — a grade isola por
-**embarcação só** e cai em "todas" quando o parâmetro falta (`api.py:7076-7081`), o radar cai na **primeira
-embarcação da tabela** (`api.py:6074-6084`), o card do bordo isola por **embarcação + uid**
-(`front_do_terra.py:121-127`) e a gravação casa por **fluxo_id** (`api.py:7094-7097`).
-
-- **(a) proposta:** a tela isola por **embarcação da chave + equipamento (uid)** — uma embarcação pode ter mais
-  de um bordo (RN-28), e é o uid que separa a instalação anterior da atual na MESMA máquina; linha sem origem
-  não é desenhada (ou é desenhada com a origem escrita nela).
-- **(b)** isolar só por **embarcação** e mostrar todos os equipamentos dela (sem separar a instalação antiga).
-- **(c)** outro arranjo que você definir.
+**Plano aprovado por inteiro** (Fase 8, `roadmap.md`/`actions.md` T026–T035) — nada de deploy do central sem a
+palavra; o aceite é com sinal contínuo medido por minutos e foto.
 
 ## Fechadas nesta retomada (registro)
 

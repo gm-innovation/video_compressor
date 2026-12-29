@@ -144,6 +144,23 @@ blocos*.
 chave + equipamento (uid do bordo)**, e o `fluxo_id` só casa câmera DENTRO dessa embarcação; linha sem
 embarcação/equipamento de origem declarada **não é desenhada** — ou é desenhada com a origem escrita nela.
 
+### 3.5 Regras fechadas pelo dono em 29/12/2026 (Fase 8)
+
+- **RN-41** (chave de isolamento) — a tela isola por **embarcação da chave + equipamento (uid do bordo)**; o
+  `fluxo_id` só casa câmera DENTRO dessa embarcação; linha sem origem não é desenhada.
+- **RN-42** (entrega) — o bordo entrega no **terra local anunciado da própria embarcação** e **cai para o
+  diretório** quando não há terra anunciado dela. *"é o sentido do terra físico"*.
+- **RN-43** (conflito de cadastro) — quando o diretório apontar a mesma embarcação para outro terra, a tela
+  **declara o conflito, nunca ignora**.
+- **RN-44** (recusa) — a recusa **resolve quando a entrega seguinte é aceita** (sai da faixa nesse momento).
+- **RN-45** (identidade) — a tela mostra o **nome e a identidade DESTA máquina**, nunca o que veio dentro da
+  chave (`terra_id` da chave não é desenhado como se fosse desta instalação).
+
+**Critério de pronto fechado (números do dono = os propostos):** 0 câmera de outra embarcação/equipamento na
+grade · 0 fluxo sem cadastro de outra máquina sem origem declarada · 1 radar por radar físico · 0 frase
+contraditória entre selo/card/`mudo_s` · 0 recusa sem nome e hora · ≥ 5 min de sinal contínuo no aceite ·
+0 divergência de endereço entre os blocos 1 e 4.
+
 ## 4. Fora de escopo (declarado)
 
 - Trocar o token desta instalação pelo de **outra** embarcação — a licença manda; nunca se adota token alheio.

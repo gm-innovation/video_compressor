@@ -1,7 +1,9 @@
 # Plano — 075 · D15 · Fase 8: a tela do terra mostra UM bordo só
 
-**Status:** plano escrito, aguardando as 4 dúvidas do dono (DÚVIDA 7 a 10) e o `aprovado`. Nada de código de
-produção antes disso. Deploy do central só com aprovado.
+**Status:** **APROVADO pelo dono em 29/12/2026** (verbatim: *"Aprovado: entrega no terra local com queda pro
+diretório, declarar conflito, recusa resolve na entrega aceita, nome desta máquina, chave
+embarcação+equipamento"*). DÚVIDAS 7–11 fechadas → RN-41 a RN-45 (`requirements.md §3.5`). Executando a Fase 8.
+Deploy do central só com aprovado.
 
 **Artefato do Reversa:** `_reversa_forward/075-token-segue-a-embarcacao/` —
 `requirements.md §3.3` (defeitos 8.1–8.9, medidos), `roadmap.md` (Fase 8, P0/P1/P2 dentro da fase),
