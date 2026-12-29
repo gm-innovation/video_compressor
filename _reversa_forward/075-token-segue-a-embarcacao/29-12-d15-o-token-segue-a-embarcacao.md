@@ -79,8 +79,13 @@ máquina de prova:
 
 ## 5. O que falta nesta frente
 
+- **Commit e push feitos:** `3295bee` no `main` (F1–F6), empurrado (`00cd3f1..3295bee`) — commit sozinho,
+  push sozinho, sem release na mesma etapa.
+- **Build 0.96.0:** o portão do ambiente agiu **no build de verdade** — `RECUSADO` no `desktop/ambiente.json`
+  que levava `LECSOR_TOKEN_INGESTAO`/`LECSOR_EMBARCACAO` (**rc=1**) e `ambiente.json sem credencial de bordo —
+  pode empacotar` no filtrado (**rc=0**); o build seguiu com o pacote **sem credencial de bordo**.
 - **Aceite na tela do Servidor 2** — a medição de hoje (29/12) mostra o serviço **de pé em `10.10.100.25`**
   (`/api/saude` ⇒ versão `0.87.3`, `de_pe: true`, anúncio fresco, embarcação `Bancada testes 2`), com o
   front em **BORDO NUNCA VISTO**; o endereço antigo (`10.10.100.63`) segue em **`http 000`**. O aceite
-  exige **instalar por cima** a versão com a D15 e conferir o **BORDO CONECTADO** na tela dele: enquanto
-  isso não acontece, a rodada **para no gate** e **não se declara fechada**.
+  exige **instalar por cima** a versão com a D15 (release `v0.96.0`) e conferir o **BORDO CONECTADO** na
+  tela dele: enquanto isso não acontece, a rodada **para no gate** e **não se declara fechada**.

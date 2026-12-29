@@ -24,7 +24,7 @@ PAPEIS = ("Captura", "Terra", "Admin", "Cliente")
 # Ordem de publicacao: o PRIMEIRO e' o `latest` do GitHub. Nova versao entra na frente.
 # A 0.8.0 nunca chegou a virar release: o que ela trazia (config do bordo vinda de terra e saude do
 # bordo no admin) entrou inteiro na 0.9.0, que e' quem publica. A nota dela fica em NOTAS abaixo.
-VERSOES_PUBLICADAS = ("0.95.0", "0.94.0", "0.93.0", "0.92.0", "0.91.0", "0.90.0", "0.89.0", "0.88.0", "0.87.3", "0.87.2", "0.87.1", "0.87.0", "0.86.1", "0.86.0", "0.85.0", "0.84.0", "0.83.0", "0.82.0", "0.81.0", "0.80.0", "0.79.0", "0.78.0", "0.77.0", "0.76.0", "0.75.0", "0.74.0", "0.73.0", "0.72.0", "0.71.0", "0.70.0", "0.69.0", "0.68.0", "0.67.0", "0.66.0", "0.65.0", "0.64.0", "0.63.0", "0.62.0", "0.61.0", "0.60.0", "0.59.0", "0.58.0", "0.57.0", "0.56.0", "0.55.0", "0.54.0", "0.53.0", "0.52.0", "0.51.0", "0.50.0", "0.49.0", "0.48.0", "0.47.0", "0.46.0", "0.45.0", "0.44.0", "0.43.0", "0.42.0", "0.41.0", "0.40.0", "0.39.0", "0.38.0", "0.37.0", "0.36.0", "0.35.0", "0.34.0", "0.33.0", "0.32.0", "0.31.0", "0.30.0", "0.29.0", "0.28.1", "0.28.0", "0.27.1", "0.27.0", "0.26.0", "0.25.0", "0.24.0", "0.23.0", "0.22.0", "0.21.0", "0.20.0", "0.19.0", "0.18.0", "0.17.0", "0.16.0", "0.15.0", "0.14.0", "0.13.2", "0.13.1", "0.13.0", "0.12.0", "0.11.1", "0.11.0", "0.10.1", "0.10.0", "0.9.1", "0.9.0", "0.7.0", "0.6.10", "0.6.9", "0.6.8", "0.6.7", "0.6.6", "0.6.5", "0.6.4", "0.6.3", "0.6.2", "0.6.1", "0.6.0", "0.5.0", "0.4.1", "0.4.0", "0.3.0", "0.2.9", "0.2.8")
+VERSOES_PUBLICADAS = ("0.96.0", "0.95.0", "0.94.0", "0.93.0", "0.92.0", "0.91.0", "0.90.0", "0.89.0", "0.88.0", "0.87.3", "0.87.2", "0.87.1", "0.87.0", "0.86.1", "0.86.0", "0.85.0", "0.84.0", "0.83.0", "0.82.0", "0.81.0", "0.80.0", "0.79.0", "0.78.0", "0.77.0", "0.76.0", "0.75.0", "0.74.0", "0.73.0", "0.72.0", "0.71.0", "0.70.0", "0.69.0", "0.68.0", "0.67.0", "0.66.0", "0.65.0", "0.64.0", "0.63.0", "0.62.0", "0.61.0", "0.60.0", "0.59.0", "0.58.0", "0.57.0", "0.56.0", "0.55.0", "0.54.0", "0.53.0", "0.52.0", "0.51.0", "0.50.0", "0.49.0", "0.48.0", "0.47.0", "0.46.0", "0.45.0", "0.44.0", "0.43.0", "0.42.0", "0.41.0", "0.40.0", "0.39.0", "0.38.0", "0.37.0", "0.36.0", "0.35.0", "0.34.0", "0.33.0", "0.32.0", "0.31.0", "0.30.0", "0.29.0", "0.28.1", "0.28.0", "0.27.1", "0.27.0", "0.26.0", "0.25.0", "0.24.0", "0.23.0", "0.22.0", "0.21.0", "0.20.0", "0.19.0", "0.18.0", "0.17.0", "0.16.0", "0.15.0", "0.14.0", "0.13.2", "0.13.1", "0.13.0", "0.12.0", "0.11.1", "0.11.0", "0.10.1", "0.10.0", "0.9.1", "0.9.0", "0.7.0", "0.6.10", "0.6.9", "0.6.8", "0.6.7", "0.6.6", "0.6.5", "0.6.4", "0.6.3", "0.6.2", "0.6.1", "0.6.0", "0.5.0", "0.4.1", "0.4.0", "0.3.0", "0.2.9", "0.2.8")
 
 
 def instaladores(versao: str) -> list:
@@ -63,6 +63,44 @@ def instaladores(versao: str) -> list:
     return achados
 
 NOTAS = {
+"0.96.0": r"""0.96.0 - O TOKEN DE INGESTAO SEGUE A EMBARCACAO (rodada 075, D15, 29/12/2026)
+
+Defeito medido no aceite do terra fisico: com a MESMA licenca nos dois lados, o terra respondia 401 ao bordo e
+o front ficava preso em BORDO NUNCA VISTO - o terra aceitava o token que veio DENTRO do pacote (de outra
+embarcacao) e recusava o token da embarcacao da licenca.
+
+O que muda (medido: vermelho na base -> verde nesta):
+
+1. O TOKEN VALE PARA A EMBARCACAO DELE. Token de outra embarcacao e' descartado na leitura do ambiente; o
+   token da propria licenca e' retomado pela CHAVE, nos TRES caminhos: boot do terra, boot do bordo e o 401
+   de uma entrega.
+
+2. 401 => RETOMA O TOKEN PELA CHAVE => UMA NOVA TENTATIVA DA MESMA ENTREGA (sem laco): a entrega nao se
+   perde por token velho.
+
+3. O INSTALADOR SAI SEM TOKEN E SEM EMBARCACAO EMBUTIDOS, com PORTAO NO BUILD: se a credencial voltar ao
+   pacote por qualquer caminho, o build PARA. O token nasce na ATIVACAO pela chave.
+
+4. AS TELAS NOMEIAM O DESCASAMENTO: a tela do bordo mostra o selo "token de outra embarcacao" com as duas
+   embarcacoes na ficha; o painel do lado terra diz que a ENTREGA CHEGOU E FOI RECUSADA, nomeando o que o
+   bordo apresentou e o que esta instalacao e' - em vez do generico "nenhuma entrega chegou".
+
+5. ROTACAO DO TOKEN DA BANCADA (quem baixa o instalador leva essa credencial): o admin roda a acao
+   "rotacionar token de ingestao" na tela de Licencas; o token antigo deixa de valer JA' NA PROXIMA ENTREGA e
+   o bordo retoma o novo pela chave. O token nao derruba quem ja' esta' no ar.
+
+Prova: tests/test-089-o-token-de-ingestao-segue-a-embarcacao.py VERMELHO na base (19 falhas nomeadas, copia do
+HEAD) e VERDE na corrigida (22 OK): a regua que segue a embarcacao, entrega 200 com o front em BORDO CONECTADO,
+o caminho 401 -> retoma pela chave -> mesma entrega, o portao do build (recusa o ambiente com credencial e
+passa com o filtrado), as telas nomeando o descasamento e a rotacao (antigo 401, novo 200). Suite da area
+test-080..090 OK.
+
+O que NAO muda: a entrega, a gravacao e o acervo do bordo seguem iguais; a bancada continua gravando.
+
+Aceite: na tela do Servidor 2 - instalacao por cima, entrega 200 e o front em BORDO CONECTADO.
+
+Fonte: feature Reversa 075-token-segue-a-embarcacao (D15, RN-33 a RN-40).
+""",
 "0.95.0": r"""0.95.0 - O GRAFICO RESPONDE AO DEDO: HOVER MOSTRA O PONTO MEDIDO (rodada 074, fase 14, 29/12/2026)
 
 Pedido do dono: "passar o mouse sobre os graficos e ver as informacoes daquele ponto".
