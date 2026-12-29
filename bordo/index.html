@@ -118,6 +118,21 @@
   .curva-pe { display: flex; justify-content: space-between; color: #7d8cab; font-size: 11.5px; margin-top: 4px; }
   .curva-nota { color: #9fb0d0; font-size: 12.5px; margin: -4px 0 14px; }
 
+  /* 074/F14 (dono, 29/12/2026: "passar o mouse sobre os gráficos e ver as informações daquele ponto"):
+     a tooltip do ponto medido, o ponto DESTACADO e a linha-guia. A tooltip e' um div FORA do `svg` — o
+     redesenho da série (`innerHTML = ''` a cada 30 s) apaga os filhos do svg, nunca a tooltip. */
+  .curva { position: relative; }
+  .grafico { touch-action: pan-y; }
+  .grafico.arrastando { touch-action: none; }
+  .grafico .guia { stroke: #8ea3c8; stroke-width: 1; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; }
+  .grafico .destaque { stroke: #0b1424; stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+  .curva-tip { position: absolute; z-index: 6; pointer-events: none; background: #16233c;
+               border: 1px solid #2c3d60; border-radius: 8px; padding: 5px 8px; font-size: 12px;
+               color: #e7edf8; white-space: nowrap; box-shadow: 0 6px 18px rgba(0, 0, 0, .35);
+               font-variant-numeric: tabular-nums; }
+  .curva-tip b { font-weight: 800; }
+  .curva-tip .tpe { display: block; color: #9fb0d0; font-size: 11px; }
+
   /* MODO TV: no PC de captura o monitor fica ligado o dia todo — este modo deixa SÓ o dashboard, grande,
      para ser lido de longe do quadro. O resto da página continua a um clique. */
   body.tv .carta { width: 100%; max-width: none; }
@@ -1570,11 +1585,57 @@ function textoMedida(s, chave, sufixo) {
    Escala FIXA de 0 a 100 % para CPU/memória/disco (o formato da curva é o que importa) e 0..máximo para
    a rede. Sem série, a tela escreve "sem série" — ela nunca inventa curva. */
 const CURVAS = [
-  { chave: 'cpu', rotulo: 'cpu', unidade: '%', teto: 100, cor: '#6ba6ff' },
-  { chave: 'mem', rotulo: 'mem', unidade: '%', teto: 100, cor: '#8b7cf6' },
-  { chave: 'disco', rotulo: 'disco', unidade: '%', teto: 100, cor: '#e0b45c' },
-  { chave: 'rede_mbps', rotulo: 'rede', unidade: ' Mbps', teto: null, cor: '#4bc48b' },
+  { chave: 'cpu', rotulo: 'cpu', nome: 'CPU', unidade: '%', teto: 100, cor: '#6ba6ff' },
+  { chave: 'mem', rotulo: 'mem', nome: 'Memória', unidade: '%', teto: 100, cor: '#8b7cf6' },
+  { chave: 'disco', rotulo: 'disco', nome: 'Disco', unidade: '%', teto: 100, cor: '#e0b45c' },
+  { chave: 'rede_mbps', rotulo: 'rede', nome: 'Rede (subindo)', unidade: ' Mbps', teto: null, cor: '#4bc48b' },
 ];
+
+/* 074/F14 — O HOVER NO PONTO (dono, 29/12/2026). Um componente só: o `desenharCurva` abaixo serve os quatro
+   cards E qualquer gráfico de série do painel — nada de implementação por card.
+     PLOTADOS : rotulo -> [{x, y, t, ms, valor}] — a MESMA tabela que gerou o `path` da linha (fonte única: o
+                hover nunca recalcula escala, então a tooltip nunca diverge do que está desenhado);
+     HOVER    : rotulo -> {ms, t} — o INSTANTE ativo, guardado fora do svg para sobreviver ao redesenho de 30 s;
+     TIPS     : rotulo -> o div da tooltip (fora do svg — o `innerHTML = ''` do redesenho não o apaga). */
+const PLOTADOS = {};
+const CFG_DAS_CURVAS = {};
+const HOVER = {};
+const TIPS = {};
+const REFS = {};
+
+function horaDoPonto(t) {
+  const d = new Date(t);
+  if (!t || isNaN(d.getTime())) return '—';
+  const dois = (n) => String(n).padStart(2, '0');
+  return dois(d.getHours()) + ':' + dois(d.getMinutes());
+}
+
+function haQuanto(ms) {
+  if (!isFinite(ms)) return '';
+  const s = Math.max(0, (Date.now() - ms) / 1000);
+  if (s < 90) return 'há poucos segundos';
+  if (s < 5400) return 'há ' + Math.round(s / 60) + ' min';
+  if (s < 172800) return 'há ' + Math.round(s / 3600) + ' h';
+  return 'há ' + Math.round(s / 86400) + ' d';
+}
+
+function valorTexto(v, cfg) {
+  return (isFinite(Number(v)) ? Number(v).toFixed(1) : '—') + (cfg && cfg.unidade ? cfg.unidade : '');
+}
+
+function xNoGrafico(svg, clientX) {
+  const r = svg.getBoundingClientRect();
+  if (!r.width) return null;
+  return ((clientX - r.left) / r.width) * 600;   // o viewBox é 600x120 com preserveAspectRatio="none"
+}
+
+function pontoMaisProximo(cfg, xv) {
+  const P = PLOTADOS[cfg.rotulo] || [];
+  if (!P.length) return null;
+  let melhor = P[0];
+  for (const p of P) { if (Math.abs(p.x - xv) < Math.abs(melhor.x - xv)) melhor = p; }
+  return melhor;
+}
 const NS_SVG = 'http://www.w3.org/2000/svg';
 
 function vazio(svg, texto) {
@@ -1624,18 +1685,27 @@ function desenharCurva(cfg, pontos, motivo) {
     if (jan) jan.textContent = '';
     vazio(svg, motivo ? ('não medido — ' + motivo)
                       : 'sem série ainda — a curva aparece com a máquina rodando');
+    PLOTADOS[cfg.rotulo] = []; REFS[cfg.rotulo] = {};   // 074/F14: sem série não há ponto sob o cursor
+    reaplicarHover(cfg);
     return;
   }
   const teto = cfg.teto || (Math.max.apply(null, vals) * 1.15 || 1);
   const x = (i) => M + (i / (pontos.length - 1)) * (L - 2 * M);
   const y = (v) => A - M - (Math.max(0, Math.min(teto, v)) / teto) * (A - 2 * M);
-  const pts = [];
+  /* 074/F14: os pontos plotados E a tabela do hover saem da MESMA passada — a tooltip lê daqui, nunca
+     recalcula a escala (era assim que ela divergiria do traço desenhado). */
+  CFG_DAS_CURVAS[cfg.rotulo] = cfg;
+  const plotados = [];
   for (let i = 0; i < pontos.length; i++) {
     const v = Number(pontos[i][cfg.chave]);
-    if (isFinite(v)) pts.push([x(i), y(v)]);
+    if (!isFinite(v)) continue;
+    const t = pontos[i].t || pontos[i].quando || pontos[i].gerado_em || '';
+    plotados.push({ x: x(i), y: y(v), t: t, ms: Date.parse(t), valor: v });
   }
+  PLOTADOS[cfg.rotulo] = plotados;
+  const pts = plotados.map((pt) => [pt.x, pt.y]);
   svg.innerHTML = '';
-  if (pts.length < 2) { vazio(svg, 'sem série ainda'); return; }
+  if (pts.length < 2) { vazio(svg, 'sem série ainda'); PLOTADOS[cfg.rotulo] = []; reaplicarHover(cfg); return; }
   const d = pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ');
   const base = (A - M).toFixed(1);
   const area = document.createElementNS(NS_SVG, 'path');
@@ -1645,11 +1715,153 @@ function desenharCurva(cfg, pontos, motivo) {
   const linha = document.createElementNS(NS_SVG, 'path');
   linha.setAttribute('d', d); linha.setAttribute('class', 'linha'); linha.setAttribute('stroke', cfg.cor);
   svg.append(area, linha);
+  /* 074/F14: o PONTO DESTACADO e a LINHA-GUIA nascem junto com a série (o redesenho apaga o svg, então
+     eles são recriados aqui) e ficam escondidos até o hover. */
+  const guia = document.createElementNS(NS_SVG, 'line');
+  guia.setAttribute('class', 'guia'); guia.setAttribute('y1', M.toFixed(1)); guia.setAttribute('y2', (A - M).toFixed(1));
+  guia.style.display = 'none';
+  const destaque = document.createElementNS(NS_SVG, 'circle');
+  destaque.setAttribute('class', 'destaque'); destaque.setAttribute('r', '3.6');
+  destaque.setAttribute('fill', cfg.cor); destaque.style.display = 'none';
+  svg.append(guia, destaque);
+  REFS[cfg.rotulo] = { guia: guia, destaque: destaque };
   if (pe) {
     pe.textContent = 'mín ' + Math.min.apply(null, vals).toFixed(1) + cfg.unidade +
                      ' · máx ' + Math.max.apply(null, vals).toFixed(1) + cfg.unidade;
   }
   if (jan) jan.textContent = vals.length + ' pontos (' + pontos.length + ')';
+  // 074/F14: a série acabou de ser redesenhada — o hover volta ao MESMO instante (ou declara que ele saiu).
+  reaplicarHover(cfg);
+}
+
+/* ---------------------------------------------- 074/F14 — o hover no ponto (dono, 29/12/2026)
+   "passar o mouse sobre os gráficos e ver as informações daquele ponto": a tooltip com horário + valor na
+   UNIDADE DO CARD, o ponto destacado e a linha-guia vertical. Mouse e dedo entram pelo MESMO caminho
+   (Pointer Events), então tablet/TV não têm implementação própria. */
+function mostrarPonto(cfg, p, rect) {
+  const svg = $('g-' + cfg.rotulo);
+  const refs = REFS[cfg.rotulo] || {};
+  if (refs.guia) {
+    refs.guia.setAttribute('x1', p.x.toFixed(1)); refs.guia.setAttribute('x2', p.x.toFixed(1));
+    refs.guia.style.display = '';
+  }
+  if (refs.destaque) {
+    refs.destaque.setAttribute('cx', p.x.toFixed(1)); refs.destaque.setAttribute('cy', p.y.toFixed(1));
+    refs.destaque.style.display = '';
+  }
+  const tip = TIPS[cfg.rotulo];
+  if (tip) {
+    const P = PLOTADOS[cfg.rotulo] || [];
+    const pos = P.indexOf(p);
+    const antigo = pos >= 0 && pos < P.length - 1;
+    tip.innerHTML = '';
+    const b = document.createElement('b'); b.textContent = horaDoPonto(p.t);
+    tip.appendChild(b);
+    tip.appendChild(document.createTextNode('  ·  ' + valorTexto(p.valor, cfg)));
+    const sub = document.createElement('span'); sub.className = 'tpe';
+    sub.textContent = (cfg.nome || cfg.rotulo) + (antigo ? '  ·  ' + haQuanto(p.ms) : '  ·  último ponto');
+    tip.appendChild(sub);
+    tip.setAttribute('data-tip-estado', 'ponto');
+    tip.setAttribute('data-tip-hora', horaDoPonto(p.t));
+    tip.setAttribute('data-tip-valor', String(p.valor));
+    tip.setAttribute('data-tip-antigo', antigo ? '1' : '0');
+    tip.style.display = 'block';
+    if (svg) {
+      // 074/F14: a posição sai do MESMO retângulo com que o ponto foi medido (o `offsetTop` misturava a
+      // origem do card com a medida da tela e jogava a tooltip para FORA do card — medido no print da
+      // bancada: a caixa aparecia 37 px abaixo do rodapé do card). E ela fica SEMPRE dentro do card.
+      const card = svg.parentElement;
+      const rc = card.getBoundingClientRect();
+      const larg = tip.offsetWidth, alt = tip.offsetHeight;
+      const cx = (rect.left - rc.left) + (p.x / 600) * rect.width;
+      const cy = (rect.top - rc.top) + (p.y / 120) * rect.height;
+      let left = Math.max(4, Math.min(rc.width - larg - 4, cx - larg / 2));
+      let top = cy - alt - 10;                       // preferido: acima do ponto
+      if (top < 2) top = cy + 12;                    // sem espaço acima, desce — nunca cobre o ponto
+      top = Math.max(2, Math.min(rc.height - alt - 2, top));   // e nunca sai do card
+      tip.style.left = left.toFixed(0) + 'px';
+      tip.style.top = top.toFixed(0) + 'px';
+    }
+  }
+  HOVER[cfg.rotulo] = { ms: p.ms, t: p.t };   // o instante ativo: sobrevive ao redesenho de 30 s
+}
+
+function limparHover(cfg) {
+  const refs = REFS[cfg.rotulo] || {};
+  if (refs.guia) refs.guia.style.display = 'none';
+  if (refs.destaque) refs.destaque.style.display = 'none';
+  const tip = TIPS[cfg.rotulo];
+  if (tip) { tip.style.display = 'none'; tip.removeAttribute('data-tip-estado'); }
+  delete HOVER[cfg.rotulo];
+}
+
+/* O ponto que estava sob o cursor SAIU da janela (a série rolou): a tooltip fecha DECLARANDO isso — nunca
+   fica mostrando um valor que não corresponde mais ao ponto (074/F14, RN-35). */
+function declararSaida(cfg, t) {
+  const tip = TIPS[cfg.rotulo];
+  delete HOVER[cfg.rotulo];
+  const refs = REFS[cfg.rotulo] || {};
+  if (refs.guia) refs.guia.style.display = 'none';
+  if (refs.destaque) refs.destaque.style.display = 'none';
+  if (!tip) return;
+  tip.innerHTML = '';
+  const b = document.createElement('b'); b.textContent = 'ponto saiu da janela';
+  tip.appendChild(b);
+  const sub = document.createElement('span'); sub.className = 'tpe';
+  sub.textContent = (cfg.nome || cfg.rotulo) + (t ? '  ·  ' + horaDoPonto(t) : '');
+  tip.appendChild(sub);
+  tip.setAttribute('data-tip-estado', 'saiu-da-janela');
+  tip.style.display = 'block';
+  tip.style.left = '8px'; tip.style.top = '4px';
+  setTimeout(() => {
+    if (tip.getAttribute('data-tip-estado') === 'saiu-da-janela') {
+      tip.style.display = 'none'; tip.removeAttribute('data-tip-estado');
+    }
+  }, 4000);
+}
+
+function reaplicarHover(cfg) {
+  const ativo = HOVER[cfg.rotulo];
+  if (!ativo) return;
+  const svg = $('g-' + cfg.rotulo);
+  if (!svg) return;
+  const P = PLOTADOS[cfg.rotulo] || [];
+  const p = P.find((x) => x.ms === ativo.ms) || P.find((x) => x.t === ativo.t);
+  if (p) { mostrarPonto(cfg, p, svg.getBoundingClientRect()); return; }
+  declararSaida(cfg, ativo.t);
+}
+
+function ligarHover(cfg) {
+  const svg = $('g-' + cfg.rotulo);
+  if (!svg) return;
+  CFG_DAS_CURVAS[cfg.rotulo] = cfg;
+  if (!TIPS[cfg.rotulo]) {
+    const tip = document.createElement('div');   // FORA do svg: o redesenho não apaga a tooltip
+    tip.className = 'curva-tip'; tip.id = 'tip-' + cfg.rotulo; tip.style.display = 'none';
+    svg.parentElement.appendChild(tip);
+    TIPS[cfg.rotulo] = tip;
+  }
+  const mover = (ev) => {
+    const xv = xNoGrafico(svg, ev.clientX);
+    if (xv === null) return;
+    const p = pontoMaisProximo(cfg, xv);
+    if (!p) return;
+    mostrarPonto(cfg, p, svg.getBoundingClientRect());
+  };
+  svg.addEventListener('pointermove', mover);
+  svg.addEventListener('pointerdown', (ev) => {   // TOQUE: tocar e arrastar mostra o mesmo tooltip
+    try { svg.setPointerCapture(ev.pointerId); } catch (e) { /* sem captura, o arrasto ainda mede */ }
+    svg.classList.add('arrastando');
+    mover(ev);
+  });
+  const soltar = (ev) => {
+    svg.classList.remove('arrastando');
+    try { svg.releasePointerCapture(ev.pointerId); } catch (e) { /* já solto */ }
+  };
+  svg.addEventListener('pointerup', soltar);
+  svg.addEventListener('pointercancel', soltar);
+  svg.addEventListener('pointerleave', () => { if (!svg.classList.contains('arrastando')) limparHover(cfg); });
+  document.addEventListener('pointerdown', (ev) => { if (!svg.contains(ev.target)) limparHover(cfg); });
 }
 
 async function carregarCurvas() {
@@ -1692,6 +1904,7 @@ if (botaoTV) {
 
 $('agora').addEventListener('click', () => { carregar(); carregarCurvas(); });
 carregar();
+for (const cfg of CURVAS) ligarHover(cfg);   // 074/F14: um caminho só para os quatro cards
 carregarCurvas();
 setInterval(carregar, 10000);
 setInterval(carregarCurvas, 30000);

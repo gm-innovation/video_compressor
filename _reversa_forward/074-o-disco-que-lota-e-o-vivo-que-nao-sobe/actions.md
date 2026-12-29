@@ -297,14 +297,14 @@ embarcação) nem com a **D-074-1** (os 19 vermelhos pré-existentes) nem com a 
 
 ## Fase 14 — o grafico responde ao dedo (hover/toque com tooltip do ponto medido)
 
-- **T132** — `bordo/index.html`: `desenharCurva` publica os pontos plotados (fonte unica do par x/y) e
+- **T132** [x] — `bordo/index.html`: `desenharCurva` publica os pontos plotados (fonte unica do par x/y) e
   `pontoMaisProximo()` resolve o indice pelo `clientX` — o hover nunca recalcula escala. [ ]
-- **T133** — `bordo/index.html`: tooltip (`div` fora do `svg`) com horario + valor na unidade do card, **ponto
+- **T133** [x] — `bordo/index.html`: tooltip (`div` fora do `svg`) com horario + valor na unidade do card, **ponto
   destacado** (`circle`) e **linha-guia vertical** (`line`), num componente so' para os quatro cards. [ ]
-- **T134** — `bordo/index.html`: hover sobrevive ao redesenho de 30 s (instante ativo reaplicado) e tooltip
+- **T134** [x] — `bordo/index.html`: hover sobrevive ao redesenho de 30 s (instante ativo reaplicado) e tooltip
   **declara e fecha** quando o ponto sai da janela; toque/arrasto por Pointer Events (mesmo caminho do mouse). [ ]
-- **T135** — `tests/test-106-o-grafico-responde-ao-hover.py` (NOVO): vermelho na 0.94.0 -> verde na corrigida +
+- **T135** [x] — `tests/test-106-o-grafico-responde-ao-hover.py` (NOVO): vermelho na 0.94.0 -> verde na corrigida +
   negativos (redesenho com tooltip aberto; ponto fora da janela declarado; toque/arrasto; os quatro cards pela
   mesma implementacao) + regressao `test-100..106`. [ ]
-- **T136** — bump na proxima release (0.95.0), commit no `main` primeiro, build, marcas no pacote, **release so'
+- **T136** [~] — bump na proxima release (0.95.0), commit no `main` primeiro, build, marcas no pacote, **release so'
   validada** e aceite com captura do tooltip num ponto antigo conferindo com a medida daquele minuto. [ ]
