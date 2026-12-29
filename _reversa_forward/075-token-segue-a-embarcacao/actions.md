@@ -54,11 +54,22 @@ A bancada segue gravando na 0.95.0 — nenhum passo desta rodada pode parar a op
 | T018 [x] | Evidência da rodada (`29-12-d15-o-token-segue-a-embarcacao.md`) com `arquivo:linha`, os dois lados do A/B e a marca nova dentro do pacote montado | `_reversa_forward/075-token-segue-a-embarcacao/` | T016 | [ ] |
 | T019 [ ] | Aceite **na tela do Servidor 2** com as duas câmeras gravando — hoje medido **de pé em `10.10.100.25`** (v0.87.3, front `nunca_visto`); exige instalar por cima a versão com a D15 — ou **bloqueio medido** declarado e rodada **parada no gate** | `10.10.100.25:8765` | T018 | [ ] |
 
+## Fase 7 — a troca de chave fala com o SERVIDOR CENTRAL e diz o que mediu (defeito do aceite da 0.96.0)
+
+| ID | Tarefa | Arquivo alvo | `[//]` | Reversa |
+|----|--------|--------------|--------|---------|
+| T020 [ ] | **P0** — a validação da troca usa `endereco_do_diretorio(lic)` (RN-22): o endereço do **servidor central**, nunca o que veio dentro da chave nova | `ground/api.py:10561-10580` |  | [ ] |
+| T021 [ ] | **P0** — re-resolve antes de desistir: se o endereço não atende, **cura** uma vez (`curar_endereco_do_terra`) e **repete** a validação; auditoria grava `antes -> depois` | `ground/api.py` | T020 | [ ] |
+| T022 [ ] | **P0** — a tela nomeia: **"servidor central"** + endereço tentado + tempo (o teto hoje é **15 s**) + motivo medido; a palavra "lado terra" sai da mensagem de erro da troca | `ground/api.py` (`_trocar_licenca`), `admin/admin.js` se preciso | T021 | [ ] |
+| T023 [ ] | **P0** — prova nova `tests/test-090-…`: **vermelho** (endereço que não atende ⇒ `TimeoutError`) → **verde** (troca validada pelo central + mensagem nomeando endereço, tempo e motivo) | `tests/test-090-troca-de-chave-fala-com-o-servidor-central.py` | T022 | [ ] |
+| T024 [ ] | **P1** — custo medido da central registrado (rota de validação + teto do timeout), sem "aumentar no escuro" | `_reversa_forward/075-token-segue-a-embarcacao/` | T023 | [ ] |
+| T025 [ ] | **P0** — aceite: na tela do Servidor 2 trocar para a **chave da bancada** ⇒ troca validada, front fora de **SEM SINAL** e entrega do bordo aceita | `10.10.100.25:8765` | T023 | [ ] |
+
 ## Resumo
 
 | Total | `[//]` | Maior cadeia de dependência |
 |-------|--------|-----------------------------|
-| 19 | 7 | T006 → T007 → T008 → T012 (e T013 → T014) |
+| 25 | 7 | T006 → T007 → T008 → T012 (e T013 → T014) |
 
 ## Dívidas desta rodada (não entram aqui)
 

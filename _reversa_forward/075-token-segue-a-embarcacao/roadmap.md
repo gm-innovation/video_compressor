@@ -107,6 +107,39 @@ admin do diretório** (`Dúvida 1`, fechada no checkpoint).
 
 ---
 
+## Fase 7 — a troca de chave fala com o SERVIDOR CENTRAL e diz o que mediu (defeito do aceite da 0.96.0)
+
+*Onde:* `ground/api.py` (`_trocar_licenca.ativar`, `:10561-10580`) — **a fase fica TODA em `api.py`**, que já
+está no `allowedPaths` medido hoje (`allowLegacyEdits: false`; liberados: `ground/api.py`,
+`ground/agente_de_ordens.py`, `ground/ingestao.py`, `admin/admin.js`, `admin/index.html`, 3 `tests/test-bug-*`).
+`ground/licenca.py` **não é tocado** (não está liberado): o `motivo` cru continua sendo gerado lá e é a **tela**
+que passa a nomear o central, o endereço e o tempo.
+
+*Defeito (medido no aceite, 29/12 14:06):* a troca de chave levou **`TimeoutError`** duas vezes; a central
+responde **200 em 0,07 s** de fora e a rede da máquina está de pé (§3.2 da `requirements.md`, fatos 7.1–7.5).
+
+- **P0 — F7.1 o endereço da validação é o do SERVIDOR CENTRAL (RN-22):** a troca passa a falar com
+  `endereco_do_diretorio(lic)` (o `diretorio` guardado e, sem ele, o lado terra do ambiente) — **nunca** o
+  endereço que veio dentro da chave nova, que é o endereço do **terra de destino** e não de quem valida.
+- **P0 — F7.2 re-resolve antes de desistir:** se o endereço não atende, o endereço é **curado** uma vez
+  (`licenca.curar_endereco_do_terra`, a mesma cura do D9/RN-25) e a validação é **repetida**; a auditoria grava
+  `antes -> depois`. Sem diretório guardado, nada é inventado.
+- **P0 — F7.3 a tela nomeia o que aconteceu:** `"não falei com o SERVIDOR CENTRAL <endereço> em <N>s
+  (<motivo medido>)"` + o endereço tentado + o motivo; a palavra "lado terra" sai da mensagem de erro da troca
+  (era o que confundia o dono, que estava no terra).
+- **P0 — F7.4 prova nova `tests/test-090-troca-de-chave-fala-com-o-servidor-central.py`:** **vermelho**
+  reproduzindo o `TimeoutError` (endereço que não atende no lugar do central) e **verde** com a troca validando
+  pelo central + a mensagem nomeando endereço e motivo; mais a asserção de que o **tempo** da validação é o
+  medido (não "aumentar timeout no escuro").
+- **P1 — F7.5 custo medido da central:** registrar o tempo real da rota de validação no central e o teto do
+  timeout (hoje **15 s**); se a rota for lenta, o número é **medido e declarado**, não chutado.
+- **P0 — F7.6 aceite:** na tela do Servidor 2, trocar para a **chave da bancada** ⇒ troca validada, front saindo
+  de **SEM SINAL** e a entrega do bordo **aceita**.
+
+**Números desta fase (fecham com o dono):** ≥1 falha nomeada antes do fix e 0 depois · 0 valor de token em
+chat/log/artefato · 1 troca validada na tela do `.25` com o front fora de SEM SINAL · 0 vermelho novo na suíte da
+área `test-080..090`.
+
 ## §10 — Critério de pronto
 
 - [x] `tests/test-089` **vermelho** no HEAD (19 falhas) e **verde** na corrigida (22 OK / rc=0), no **mesmo arquivo**.

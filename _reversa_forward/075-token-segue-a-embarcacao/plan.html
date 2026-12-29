@@ -93,6 +93,20 @@ como se fosse o desta; o terra aceita o do pacote e <b>recusa o da licença</b> 
 <tr><td>Rotação</td><td><b>0</b> token da bancada válido depois da rotação</td></tr>
 </table>
 
+<h2>3.2 Fase 7 — a troca de chave fala com o SERVIDOR CENTRAL (defeito medido no aceite da 0.96.0, 29/12 14:06)</h2>
+<p><b>Defeito (dono, verbatim):</b> <i>"trocar a chave do terra para a chave da embarcação bancada falha duas vezes com «nao falei com o lado terra (TimeoutError)» … o navegador da mesma máquina abre <code>http://187.127.60.250:8085</code> e carrega o painel central, e Muse mediu <code>/api/saude</code> da VPS respondendo 200 em 1,6 s de fora. Rede da máquina e central estão de pé; o timeout é do app."</i></p>
+<p><b>Medido por esta bancada:</b> a troca manda o POST <b>sem <code>base</code></b> (<code>ground/api.py:10579-10580</code>) e o endereço acaba vindo <b>de dentro da chave nova</b> (<code>licenca.py:543</code> → <code>base_do_terra()</code> <code>:502-518</code> → <code>endereco_do_terra()</code> <code>:249-254</code>), não do <b>servidor central</b> (RN-22, <code>endereco_do_diretorio</code>, <code>api.py:793-802</code>); o teto é <b>15 s</b> (<code>licenca.py:532</code>); a central responde <b>200 em 0,07 s</b> (<code>/api/saude</code>) e <b>404 em 0,20 s</b> em <code>POST /api/licenca/ativar</code> (ela é a 0.89.0 e não tem a rota); <code>10.10.100.63:8085</code> e <code>:8765</code> dão <b>http 000</b> (connect pendurando 6–8 s) e <code>10.10.100.25:8765</code> dá <b>200</b>.</p>
+<table>
+<tr><th>#</th><th>Fase 7 (P0 salvo indicado)</th></tr>
+<tr><td>F7.1 P0</td><td>a validação usa <code>endereco_do_diretorio(lic)</code> — o endereço do <b>servidor central</b>, nunca o que veio na chave nova</td></tr>
+<tr><td>F7.2 P0</td><td>se o endereço não atende, <b>cura</b> uma vez (<code>curar_endereco_do_terra</code>) e <b>repete</b> a validação; auditoria grava <code>antes -> depois</code></td></tr>
+<tr><td>F7.3 P0</td><td>a tela nomeia <b>"servidor central" + endereço tentado + tempo + motivo medido</b> (a palavra "lado terra" sai do erro da troca)</td></tr>
+<tr><td>F7.4 P0</td><td>prova nova <code>tests/test-090-troca-de-chave-fala-com-o-servidor-central.py</code>: <b>vermelho</b> (TimeoutError) → <b>verde</b> (troca validada + mensagem nomeando)</td></tr>
+<tr><td>F7.5 P1</td><td>custo medido da central registrado (rota + teto do timeout), sem "aumentar no escuro"</td></tr>
+<tr><td>F7.6 P0</td><td>aceite: na tela do Servidor 2, trocar para a <b>chave da bancada</b> ⇒ troca validada, front fora de <b>SEM SINAL</b> e entrega do bordo aceita</td></tr>
+</table>
+<p><b>Onde vive:</b> toda em <code>ground/api.py</code> (já liberado); <code>ground/licenca.py</code> <b>não é tocado</b> (não está liberado).</p>
+
 <h2>4. Caminhos a liberar no <code>allowedPaths</code> (ato do dono)</h2>
 <p><code>ground/ferramentas.py</code> (F1) · <code>ground/api.py</code> (F1/F4/F6) · <code>ground/agente_de_ordens.py</code> (F2) ·
 <code>desktop/construir-instaladores.sh</code> (F3) · <code>bordo/index.html</code> (F4) · <code>tests/test-089-*.py</code> (F5) ·

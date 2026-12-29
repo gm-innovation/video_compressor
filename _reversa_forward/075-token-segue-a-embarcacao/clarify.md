@@ -41,4 +41,31 @@ O mecanismo não está decidido.
 
 ## Fechadas nesta retomada (registro)
 
-- **Nenhuma.** As quatro acima saem da ordem de 29/12 e da medição do repositório; nenhuma foi respondida ainda.
+- **Rotações e régua (Dúvidas 1 e 2): fechadas na execução** — a rotação saiu como **operação do admin do
+  diretório** (`rotacionar_token_de_ingestao` + ação `rotacionar_token` + botão na tela de Licenças) e a régua
+  ficou **token-vs-env reconciliado pela chave**, com o **registro como fonte** do lado terra (D15/RN-37/RN-40).
+- **Build (Dúvida 3): liberado sem release na fase** — o release `v0.96.0` saiu **depois** do commit no `main`.
+- **Ordem (Dúvida 4): mantida** — D15 primeiro; as dívidas D-074 seguem fora desta rodada.
+
+## Fase 7 — Dúvidas abertas (defeito medido no aceite da `v0.96.0`)
+
+### [DÚVIDA] 5 — Para onde a troca de chave valida
+
+- **Opção A (recomendada)** — a validação da troca fala com o **SERVIDOR CENTRAL** (`endereco_do_diretorio`: o
+  `diretorio` guardado e, sem ele, o lado terra do ambiente) e, se ele **não atender**, o endereço é **curado uma
+  vez** (mesma cura do D9/RN-25) e a validação é **repetida**; a tela passa a dizer **"não falei com o servidor
+  central `<endereço>` em `<N>`s (`<motivo>`)"** — endereço tentado e tempo, os dois medidos.
+- **Opção B** — validar **localmente** quando esta máquina **é** o terra (sem rede nenhuma na troca), deixando o
+  central só para as máquinas que não são terra.
+- **Opção C** — A + B: valida no central e, quando o endereço do central for esta própria máquina, valida local
+  (o caminho já existe no `if not self._base_do_lado_terra()`).
+
+**Pergunta:** A, B ou C? (A é a que corrige o defeito medido com o menor raio; C cobre também o terra "sozinho".)
+
+### [DÚVIDA] 6 — Teto do timeout
+
+Hoje a validação da troca usa o default de `pedir_ao_terra` — **15 s** — e é isso que o dono viu duas vezes.
+Mantenho **15 s** (a central responde em **0,07 s**; os 15 s só são gastos quando o endereço **não atende**) ou o
+dono quer um teto menor (**8 s**) para o erro aparecer mais rápido na tela?
+
+**Pergunta:** 15 s ou 8 s?

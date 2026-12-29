@@ -79,6 +79,25 @@ D15.**
 | Segredo | **0** valor de token em chat, log, memória ou artefato do Reversa |
 | Rotação | **0** token da bancada válido depois da rotação (o antigo ⇒ 401) |
 
+### 3.2 Defeito medido nesta rodada (aceite da `v0.96.0`, 29/12/2026 14:06–14:11 — Servidor 2, terra 0.96.0)
+
+Relato do dono, verbatim: *"trocar a chave do terra para a chave da embarcação bancada falha duas vezes com
+«nao falei com o lado terra (TimeoutError)». No mesmo minuto, o navegador da mesma máquina abre
+`http://187.127.60.250:8085` e carrega o painel central, e Muse mediu `/api/saude` da VPS respondendo 200 em 1,6 s
+de fora. Rede da máquina e central estão de pé; o timeout é do app."*
+
+| # | Defeito | Medição que o sustenta | Estado |
+|---|---|---|---|
+| 7.1 | A troca de chave valida contra o **endereço errado**: o POST vai para o endereço que veio **dentro da chave nova** (e, sem ele, o `endereco` gravado na licença) — não para o **servidor central/diretório** (RN-22) | `ground/api.py:10579-10580` (`pedir_ao_terra("/api/licenca/ativar", …)` **sem `base`**) → `ground/licenca.py:543` → `base_do_terra()` `licenca.py:502-518` → `endereco_do_terra()` `licenca.py:249-254`; a regra RN-22 existe e é usada na retomada do token (`endereco_do_diretorio`, `api.py:793-802`, usado em `api.py:824,835`) | **aberto** |
+| 7.2 | Nada **re-resolve** antes de desistir: o fantasma `.63:8085` já tem cura no boot do bordo (`curar_o_bordo_no_boot`, `api.py:863-910`, D9/RN-25) e no boot do terra, mas a **troca de chave não passa por nenhuma** | `api.py:10561-10580` não chama `curar_endereco_do_terra` nem `base_do_terra(revalidar=True)` | **aberto** |
+| 7.3 | O timeout da validação é **15 s** e não é declarado na tela | default de `pedir_ao_terra` (`ground/licenca.py:532`), chamado sem `segundos` em `api.py:10579` | **aberto** |
+| 7.4 | A tela diz **"lado terra"** para o servidor central e não diz o endereço tentado nem o motivo medido — o dono estava NO terra e leu a mensagem como defeito dele | `ground/licenca.py:558` (`f"nao falei com o lado terra ({type(e).__name__})"`, sem endereço) | **aberto** |
+| 7.5 | **NÃO é** a central lenta, **NÃO é** a rede da máquina: medido de fora — `187.127.60.250:8085` `/api/saude` **200 em 0,07 s** (`/api/licenca` 200 em 0,06 s; `POST /api/licenca/ativar` **404 em 0,20 s**; `POST /api/licenca/trocar` 403 em 0,09 s; a central é a **0.89.0** e **não expõe** `/api/licenca/ativar`); e `10.10.100.63:8085`/`:8765` ⇒ **http 000**, connect pendurando 6–8 s, enquanto `10.10.100.25:8765` responde **200** | `curl` desta bancada, 29/12/2026 | medido |
+
+**Estado da D15 na instalação do dono (medido agora, 0.96.0):** `/api/licenca` ⇒ `ativada=true`, `7UBN`,
+`endereco=http://10.10.100.25:8765`, `terra_id=servidor-2`, `diretorio=http://187.127.60.250:8085`;
+`/terra/dados` ⇒ **`bordo.estado = conectado`** — a entrega do bordo está aceita (a D15 funcionou).
+
 ## 4. Fora de escopo (declarado)
 
 - Trocar o token desta instalação pelo de **outra** embarcação — a licença manda; nunca se adota token alheio.
