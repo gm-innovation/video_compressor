@@ -144,3 +144,35 @@ blocos (datas e tamanhos) continuam la'.
   dispositivo estiver livre**, com a **transicao declarada** (log + estado por camera + painel).
 - **RN-26** — **Cards sem estouro de texto na grade**, com **foto do painel NO PACOTE INSTALADO** como prova (nao
   marca no HTML).
+
+## Defeito medido no ACEITE da 0.93.0 (Muse, 29/12/2026 10:40-10:42) — conserto da Fase 13
+
+Operacao **APROVADA** (2 de 2 gravando com Cam1 e Radar nomeados, 2 paths ready, 2 ffmpeg novos do app novo, zero
+orfao, blocos regulares das duas a cada minuto — radar ~9,0 MB, Cam1 ~6,0 MB —, acervo preservado com 2.318
+blocos, cards sem estouro). **Residuo:** o card do gravador e o `/api/bordo` seguem dizendo **"gravador EM FREIO
+(tentativa 2, espera 5.0s) — erro de I/O na gravacao (muxer)"** com as duas cameras gravando — o MESMO defeito de
+estado mentiroso das rodadas anteriores, agora ao contrario (freio declarado como estado ATUAL quando e'
+HISTORICO).
+
+**Causa MEDIDA no codigo (0.93.0):** `ground/gravacao_continua.py:2732-2733` so' escreve `no ar` na **subida** e
+**somente se `falhas == 0`**; `falhas` so' volta a zero quando o processo **MORRE** depois de viver >=
+`VIDA_MINIMA_DO_GRAVADOR_S` (`:2712-2726`); com o gravador **VIVO e gravando** (o caso do aceite), `falhas`
+**nunca** zera e o freio da tentativa anterior (`:2718`) fica colado como estado atual. Faltava a medida de "estou
+gravando agora": o **bloco novo regular** da camera.
+
+## Requisitos do aceite da 0.93.0 (RN-27 a RN-31)
+
+- **RN-27** — O estado de **freio limpa por MEDIDA**: medido **bloco novo regular** da camera (nome casando
+  `NOME_BLOCO`, `mtime > quando` do freio, tamanho na faixa do perfil vigente), o estado passa a **`no ar`** —
+  sem depender de o processo ter morrido.
+- **RN-28** — O freio e' **HISTORICO**, nunca estado atual: o texto declara **`no ar`** com a **hora da ultima
+  falha** (e o motivo) como historico; a flag `freio` so' e' verdadeira quando **nao ha** bloco novo regular
+  desde o freio.
+- **RN-29** — **Estado POR CAMERA e nomeado**: `/api/bordo` e o painel mostram o estado de **cada** camera com o
+  nome; **nunca** um freio global escondendo quem grava. Uma camera em freio **real** aparece em freio **nomeada**
+  e a outra **gravando**.
+- **RN-30** — **Bloco irregular NAO limpa** o freio (tamanho fora da faixa = ainda em freio; a medida exige
+  REGULARIDADE, nao a existencia de qualquer arquivo).
+- **RN-31** — Prova **vermelho->verde** (0.93.0 x corrigida) com **processos/blocos reais** na bancada, sem
+  regressao em `test-100..105`, e release **so' validada** — entrando na **proxima** release (a bancada **segue
+  gravando**, a ordem do dono diz que nao e' urgente a ponto de parar a bancada).

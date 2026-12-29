@@ -221,3 +221,31 @@ terminal**: o gravador **não sobe** com zero processo segurando o dispositivo. 
    declarada.
 5. Nenhum texto do painel **fora** do card (`scrollWidth <= clientWidth` em **todos** os cards) + **foto** no pacote.
 6. Release **v0.93.0** publicada **só validada**.
+
+## Fase 13 (29/12/2026) — aceite da 0.93.0: o freio é HISTÓRICO, não estado
+
+Operação **aprovada** na bancada (2 de 2 gravando, 2 paths ready, zero órfão, blocos regulares das duas) com um
+resíduo: o card do gravador e o `/api/bordo` dizem **"EM FREIO (tentativa 2, espera 5.0s) — erro de I/O na
+gravação (muxer)"** com as duas câmeras gravando. Estado velho da subida que não limpou ao entrar no ar — o mesmo
+defeito de estado mentiroso, agora ao contrário.
+
+### F13.1 (P0) — a limpeza do freio por MEDIDA
+`blocos_regulares_desde(quando)`: bloco novo desta câmera (`mtime > quando` do freio, tamanho na faixa do perfil)
+⇒ `estado="no ar"` preservando `ultima_falha` como histórico. Medido no laço (2 s) e na leitura.
+
+### F13.2 (P0) — o freio é HISTÓRICO no texto
+`estado_do_gravador()`: `freio` só é `True` sem bloco novo regular desde o freio; o `texto` declara **no ar +
+última falha (hora e motivo)**.
+
+### F13.3 (P0) — estado POR CÂMERA e nomeado
+`resumo()`/`/api/bordo` publicam o estado de **cada** câmera com nome; o card de freio só aparece para a câmera em
+freio **real** — nunca um freio global escondendo quem grava.
+
+### F13.4 (P0) — provas
+`tests/test-105-...` **vermelho na 0.93.0** (freio velho + bloco novo regular ⇒ o card/API dizem freio) → **verde**
+na corrigida; negativos (sem bloco novo o freio continua estado; bloco irregular não limpa; estado misto por
+câmera) + regressão `test-100..105`.
+
+### F13.5 (P0) — release só validada + aceite
+Bump, commit no `main` primeiro, build, verificação no pacote, **release só validada** e aceite por Muse
+(instalar por cima com as duas gravando e o card declarando **no ar**).
