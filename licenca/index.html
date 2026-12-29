@@ -154,7 +154,7 @@
       return;
     }
     $('ativar').disabled = true;
-    dizer('info', 'Falando com o lado terra…');
+    dizer('info', modoTroca ? 'Falando com o servidor central…' : 'Falando com o lado terra…');
     try {
       const r = await fetch(modoTroca ? '/api/licenca/trocar' : '/api/licenca/ativar', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },

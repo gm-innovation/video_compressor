@@ -91,3 +91,46 @@ máquina de prova:
   front em **BORDO NUNCA VISTO**; o endereço antigo (`10.10.100.63`) segue em **`http 000`**. O aceite
   exige **instalar por cima** a versão com a D15 (release `v0.96.0`) e conferir o **BORDO CONECTADO** na
   tela dele: enquanto isso não acontece, a rodada **para no gate** e **não se declara fechada**.
+
+---
+
+## Fase 7 — a troca de chave fala com o SERVIDOR CENTRAL (implementada e provada em 29/12/2026)
+
+Ordem do dono (checkpoint): **"Aprovado. valida no servidor central, teto de 15s"**.
+
+**O que mudou (arquivo:linha):**
+
+- `ground/api.py` — novo `_validar_chave_no_central(chave_nova)` (método do Handler, antes de `_trocar_licenca`):
+  monta a lista de candidatos do **servidor central** = `endereco_do_diretorio(lic)` e, se diferente,
+  `base_do_lado_terra()`; tenta um a um com `TETO_CENTRAL_S = 15` (`pedir_ao_terra(..., segundos=15,
+  base=<candidato>)`), medindo o tempo de cada tentativa; grava na tentativa `{endereco, segundos, ok, motivo}`
+  (o `motivo` cru do `licenca.py` é traduzido: `"lado terra"` → `"servidor central"`); audita
+  `troca_de_chave_validada_no_servidor_central` / `troca_de_chave_sem_servidor_central`; sem nenhum central
+  atendendo devolve `{"ok": False, "sem_rede": True, "erro": "nao falei com o SERVIDOR CENTRAL — <endereços,
+  segundos e motivos> (teto de 15s por tentativa; a chave atual continua valendo)"}`.
+- `ground/api.py` — `_trocar_licenca.ativar`: no ramo remoto passou a chamar `_validar_chave_no_central(nova)`
+  (antes: `pedir_ao_terra("/api/licenca/ativar", {...})` **sem `base`** — o endereço vinha do cache/chave). A
+  troca **aceita** passou a devolver `central` (endereço, segundos, teto, tentativas) para a tela e para a prova.
+- `licenca/index.html:157` — a frase de caminho da tela: `"Falando com o servidor central…"` no modo troca
+  (a ativação continua dizendo "lado terra", que é o caminho dela).
+- `tests/test-090-troca-de-chave-fala-com-o-servidor-central.py` (novo) — 3 casos: (A) o defeito do dono
+  (cache/`endereco` num endereço que não atende, `diretorio` no central vivo): a troca tem de acertar o central;
+  (B) a re-resolução (diretório guardado fora do ar + o do ambiente vivo → duas tentativas declaradas);
+  (C) a falha declarada (nenhum central atende → mensagem nomeando central, endereços, segundos, motivo, sem
+  "lado terra", e a chave antiga mantida).
+- `.reversa/reversa-config.json` — liberados `tests/test-090-*`, `licenca/index.html` e
+  `_reversa_forward/075-token-segue-a-embarcacao/**` no `allowedPaths`.
+
+**Medições (o que a prova mediu):**
+
+| Medida | Valor medido |
+|---|---|
+| Prova no **código antigo** | **14 falhas**; caso A: `http 502 em 15.0s` — `"nao falei com o lado terra (URLError)"` (o endereço mudo consumindo o teto inteiro — a mesma forma do defeito do dono, que viu `TimeoutError`) |
+| Prova com o **conserto** | **tudo passou**; troca validada no central **em 0,1 s**; endereço do cache substituído pelo que o central respondeu |
+| Re-resolução (caso B) | tentativa 1 no guardado (2,0 s, falhou) → tentativa 2 no do ambiente (0,0 s, ok) |
+| Central real (VPS) | `/api/saude` **200 em 0,07 s**; `POST /api/licenca/ativar` **404 em 0,20 s** (é a **0.89.0**, sem a rota) |
+
+**Bloqueio declarado do aceite (F7.6):** com a validação indo para o **servidor central**, o central **precisa
+ter a rota** `POST /api/licenca/ativar`; a 0.89.0 em produção responde **404 em 0,20 s**. Até o central receber
+uma versão com a rota, a troca na tela do Servidor 2 falha **declarando o servidor central** (e não pendura mais
+15 s num endereço mudo). O aceite segue **aberto** e depende da palavra do dono sobre o central.

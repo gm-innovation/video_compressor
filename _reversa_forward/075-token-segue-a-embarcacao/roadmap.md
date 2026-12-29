@@ -107,38 +107,48 @@ admin do diretório** (`Dúvida 1`, fechada no checkpoint).
 
 ---
 
-## Fase 7 — a troca de chave fala com o SERVIDOR CENTRAL e diz o que mediu (defeito do aceite da 0.96.0)
+## Fase 7 — a troca de chave fala com o SERVIDOR CENTRAL e diz o que mediu (defeito do aceite da 0.96.0) — ✅ IMPLEMENTADA 29/12
 
-*Onde:* `ground/api.py` (`_trocar_licenca.ativar`, `:10561-10580`) — **a fase fica TODA em `api.py`**, que já
-está no `allowedPaths` medido hoje (`allowLegacyEdits: false`; liberados: `ground/api.py`,
-`ground/agente_de_ordens.py`, `ground/ingestao.py`, `admin/admin.js`, `admin/index.html`, 3 `tests/test-bug-*`).
-`ground/licenca.py` **não é tocado** (não está liberado): o `motivo` cru continua sendo gerado lá e é a **tela**
-que passa a nomear o central, o endereço e o tempo.
+*Aprovada pelo dono em 29/12: "Aprovado. valida no servidor central, teto de 15s".* *Onde:* `ground/api.py`
+(`_trocar_licenca` / novo `_validar_chave_no_central`) — **a fase ficou TODA em `api.py`**, mais a frase de
+caminho da tela (`licenca/index.html:157`) e a prova nova. `ground/licenca.py` **não foi tocado**: o `motivo`
+cru continua sendo gerado lá e quem **nomeia** o central, o endereço e o tempo é o `api.py`.
 
 *Defeito (medido no aceite, 29/12 14:06):* a troca de chave levou **`TimeoutError`** duas vezes; a central
 responde **200 em 0,07 s** de fora e a rede da máquina está de pé (§3.2 da `requirements.md`, fatos 7.1–7.5).
 
-- **P0 — F7.1 o endereço da validação é o do SERVIDOR CENTRAL (RN-22):** a troca passa a falar com
-  `endereco_do_diretorio(lic)` (o `diretorio` guardado e, sem ele, o lado terra do ambiente) — **nunca** o
-  endereço que veio dentro da chave nova, que é o endereço do **terra de destino** e não de quem valida.
-- **P0 — F7.2 re-resolve antes de desistir:** se o endereço não atende, o endereço é **curado** uma vez
-  (`licenca.curar_endereco_do_terra`, a mesma cura do D9/RN-25) e a validação é **repetida**; a auditoria grava
-  `antes -> depois`. Sem diretório guardado, nada é inventado.
-- **P0 — F7.3 a tela nomeia o que aconteceu:** `"não falei com o SERVIDOR CENTRAL <endereço> em <N>s
-  (<motivo medido>)"` + o endereço tentado + o motivo; a palavra "lado terra" sai da mensagem de erro da troca
-  (era o que confundia o dono, que estava no terra).
-- **P0 — F7.4 prova nova `tests/test-090-troca-de-chave-fala-com-o-servidor-central.py`:** **vermelho**
-  reproduzindo o `TimeoutError` (endereço que não atende no lugar do central) e **verde** com a troca validando
-  pelo central + a mensagem nomeando endereço e motivo; mais a asserção de que o **tempo** da validação é o
-  medido (não "aumentar timeout no escuro").
-- **P1 — F7.5 custo medido da central:** registrar o tempo real da rota de validação no central e o teto do
-  timeout (hoje **15 s**); se a rota for lenta, o número é **medido e declarado**, não chutado.
-- **P0 — F7.6 aceite:** na tela do Servidor 2, trocar para a **chave da bancada** ⇒ troca validada, front saindo
-  de **SEM SINAL** e a entrega do bordo **aceita**.
+- **P0 — F7.1 o endereço da validação é o do SERVIDOR CENTRAL (RN-22) — FEITO:** `_validar_chave_no_central`
+  fala com `endereco_do_diretorio(lic)` (o `diretorio` guardado) e, sem ele, o lado terra que o ambiente
+  declara (`base_do_lado_terra()`) — **nunca** o endereço do cache/chave, que é o endereço do **terra de
+  destino** e não de quem valida. O teto por tentativa é **`TETO_CENTRAL_S = 15`** e a rota do central é
+  chamada com `segundos=15` (antes ia sem teto explícito e pendurava o mesmo 15 s num endereço mudo).
+- **P0 — F7.2 re-resolve antes de desistir — FEITO (com uma correção declarada de rumo):** o primeiro
+  endereço que não atende leva a uma **segunda tentativa no outro endereço do central** (o do ambiente),
+  com a auditoria gravando **endereço + tempo + motivo de cada tentativa**. **A cura `curar_endereco_do_terra`
+  NÃO é usada aqui**, e isso é deliberado: medida na fonte, ela cura o endereço do **TERRA** (pergunta ao
+  diretório onde está o terra da chave) — para **validar a troca** ela não serve, e rodá-la gravaria o
+  endereço do terra por cima do diretório. Quem re-resolve para validar é o par (diretório guardado →
+  ambiente).
+- **P0 — F7.3 a tela nomeia o que aconteceu — FEITO:** a mensagem é
+  `"nao falei com o SERVIDOR CENTRAL — <endereço> em <N>s: <motivo medido>; ... (teto de 15s por tentativa;
+  a chave atual continua valendo)"`; a palavra "lado terra" **saiu** da mensagem de erro da troca (o
+  `motivo` cru do `licenca.py` é traduzido na borda) e o texto de caminho da tela passou a
+  `"Falando com o servidor central…"`.
+- **P0 — F7.4 prova nova — FEITA:** `tests/test-090-troca-de-chave-fala-com-o-servidor-central.py`.
+  **Vermelho no código antigo: 14 falhas**, com o caso (A) reproduzindo o defeito do dono —
+  `http 502 em 15.0s` e `"nao falei com o lado terra (URLError)"` (o endereço mudo consumindo o teto
+  inteiro); **verde com o conserto: tudo passou**, com a troca validada no central em **0,1 s**.
+- **P1 — F7.5 custo medido da central — FEITO:** a troca **aceita** passa a devolver `central`
+  (`endereco`, `segundos`, `teto`, `tentativas`) — medido na prova: central local **0,1 s** de resposta,
+  porta fechada consumindo **2,0 s** por tentativa com teto de 15 s; a central real medida hoje:
+  `/api/saude` **200 em 0,07 s** e `POST /api/licenca/ativar` **404 em 0,20 s** (a central em produção é a
+  **0.89.0** e ainda não tem a rota — declarado como bloqueio do aceite, não como lentidão).
+- **P0 — F7.6 aceite — PENDENTE (depende do dono na tela):** na tela do Servidor 2, trocar para a **chave
+  da bancada** ⇒ troca validada, front saindo de **SEM SINAL** e a entrega do bordo **aceita**.
 
-**Números desta fase (fecham com o dono):** ≥1 falha nomeada antes do fix e 0 depois · 0 valor de token em
-chat/log/artefato · 1 troca validada na tela do `.25` com o front fora de SEM SINAL · 0 vermelho novo na suíte da
-área `test-080..090`.
+**Números desta fase (fecham com o dono):** ≥1 falha nomeada antes do fix e 0 depois ✅ (14 → 0) ·
+0 valor de token em chat/log/artefato ✅ · 1 troca validada na tela do `.25` com o front fora de SEM SINAL
+⏳ (aceite) · 0 vermelho novo na suíte da área `test-084..090` ✅.
 
 ## §10 — Critério de pronto
 

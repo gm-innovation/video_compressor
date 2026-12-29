@@ -10,6 +10,9 @@
     "ground/api.py",
     "admin/admin.js",
     "admin/index.html",
-    "_reversa_forward/067-trilha-de-auditoria-de-transmissao-e-gravacao/**"
+    "_reversa_forward/067-trilha-de-auditoria-de-transmissao-e-gravacao/**",
+    "tests/test-090-troca-de-chave-fala-com-o-servidor-central.py",
+    "licenca/index.html",
+    "_reversa_forward/075-token-segue-a-embarcacao/**"
   ]
 }

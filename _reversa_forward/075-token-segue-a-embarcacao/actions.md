@@ -56,14 +56,17 @@ A bancada segue gravando na 0.95.0 — nenhum passo desta rodada pode parar a op
 
 ## Fase 7 — a troca de chave fala com o SERVIDOR CENTRAL e diz o que mediu (defeito do aceite da 0.96.0)
 
+*Aprovada pelo dono em 29/12 ("valida no servidor central, teto de 15s"). Status: **implementada e provada**; o
+aceite (T025) depende da tela do dono.*
+
 | ID | Tarefa | Arquivo alvo | `[//]` | Reversa |
 |----|--------|--------------|--------|---------|
-| T020 [ ] | **P0** — a validação da troca usa `endereco_do_diretorio(lic)` (RN-22): o endereço do **servidor central**, nunca o que veio dentro da chave nova | `ground/api.py:10561-10580` |  | [ ] |
-| T021 [ ] | **P0** — re-resolve antes de desistir: se o endereço não atende, **cura** uma vez (`curar_endereco_do_terra`) e **repete** a validação; auditoria grava `antes -> depois` | `ground/api.py` | T020 | [ ] |
-| T022 [ ] | **P0** — a tela nomeia: **"servidor central"** + endereço tentado + tempo (o teto hoje é **15 s**) + motivo medido; a palavra "lado terra" sai da mensagem de erro da troca | `ground/api.py` (`_trocar_licenca`), `admin/admin.js` se preciso | T021 | [ ] |
-| T023 [ ] | **P0** — prova nova `tests/test-090-…`: **vermelho** (endereço que não atende ⇒ `TimeoutError`) → **verde** (troca validada pelo central + mensagem nomeando endereço, tempo e motivo) | `tests/test-090-troca-de-chave-fala-com-o-servidor-central.py` | T022 | [ ] |
-| T024 [ ] | **P1** — custo medido da central registrado (rota de validação + teto do timeout), sem "aumentar no escuro" | `_reversa_forward/075-token-segue-a-embarcacao/` | T023 | [ ] |
-| T025 [ ] | **P0** — aceite: na tela do Servidor 2 trocar para a **chave da bancada** ⇒ troca validada, front fora de **SEM SINAL** e entrega do bordo aceita | `10.10.100.25:8765` | T023 | [ ] |
+| T020 [x] | **P0** — a validação da troca usa o **servidor central**: `_validar_chave_no_central` fala com `endereco_do_diretorio(lic)` e, sem ele, com `base_do_lado_terra()` (o do ambiente) — nunca o endereço do cache/chave; teto por tentativa `TETO_CENTRAL_S = 15` | `ground/api.py` |  | [x] |
+| T021 [x] | **P0** — re-resolve antes de desistir: o endereço que não atende leva à tentativa do **outro endereço do central** (ambiente), com a auditoria gravando endereço + tempo + motivo de cada tentativa. **Correção declarada:** `curar_endereco_do_terra` **não** é usado — medido na fonte, ele cura o endereço do **TERRA**, não o do central (usá-lo gravaria o endereço do terra por cima do diretório) | `ground/api.py` | T020 | [x] |
+| T022 [x] | **P0** — a tela nomeia: `"nao falei com o SERVIDOR CENTRAL — <endereço> em <N>s: <motivo>; … (teto de 15s por tentativa; a chave atual continua valendo)"`; a expressão "lado terra" sai da mensagem de erro da troca e o texto de caminho da tela passa a "Falando com o servidor central…" | `ground/api.py` (`_trocar_licenca`), `licenca/index.html:157` | T021 | [x] |
+| T023 [x] | **P0** — prova nova `tests/test-090-…`: **14 falhas no código antigo** (caso A: `http 502 em 15.0s`, "nao falei com o lado terra") → **tudo passou** (troca validada no central em **0,1 s**; tentativas, teto e tempo declarados; a chave antiga mantida na falha) | `tests/test-090-troca-de-chave-fala-com-o-servidor-central.py` | T022 | [x] |
+| T024 [x] | **P1** — custo medido da central registrado: central real `/api/saude` 200 em 0,07 s e `POST /api/licenca/ativar` **404 em 0,20 s** (a central em produção é a **0.89.0**, sem a rota); na prova, central local 0,1 s e porta fechada 2,0 s por tentativa com teto de 15 s — **nada foi aumentado no escuro** | `_reversa_forward/075-token-segue-a-embarcacao/roadmap.md` §Fase 7 | T023 | [x] |
+| T025 [ ] | **P0** — aceite: na tela do Servidor 2 trocar para a **chave da bancada** ⇒ troca validada, front fora de **SEM SINAL** e entrega do bordo aceita. **Bloqueio medido:** a central (0.89.0) **não tem** a rota `POST /api/licenca/ativar`; até ela receber a rota, a validação da troca responde 404 e a troca falha declarando o servidor central | `10.10.100.25:8765` · central `187.127.60.250:8085` | T023 | [ ] |
 
 ## Resumo
 

@@ -10547,6 +10547,62 @@ class Handler(SimpleHTTPRequestHandler):
                 f"({licenca_modulo.pegada(chave)})", self.client_address[0])
         return self._json(200, {"ok": True, "guardado": True, "licenca": licenca_modulo.resumo()})
 
+    # --------------------------------------------------------------------------------------------
+    # A TROCA DE CHAVE FALA COM O SERVIDOR CENTRAL (D15/F7 — defeito medido no aceite da 0.96.0)
+    # --------------------------------------------------------------------------------------------
+    TETO_CENTRAL_S = 15
+
+    def _validar_chave_no_central(self, chave_nova: str) -> dict:
+        """D15/F7 (dono, 29/12/2026): valida a chave NOVA no SERVIDOR CENTRAL, com o endereço e o tempo.
+
+        Ordem do checkpoint: *"valida no servidor central, teto de 15s"*. O defeito medido (aceite da
+        0.96.0, 14:06): a troca mandava o POST **sem `base`** e o endereço acabava vindo **de dentro da
+        chave nova** — o endereço do terra de DESTINO —, que depois da troca de IP da máquina não atendia:
+        `TimeoutError` depois de 15 s, duas vezes, com o dono na frente. Aqui a ordem é a do resto do
+        produto (RN-22): o **diretório** guardado e, sem ele, o lado terra que o ambiente declara; e, se o
+        primeiro **não atender**, o OUTRO endereço do central é tentado — a mesma re-resolução que o
+        D9/RN-25 faz na entrega recusada.
+
+        Devolve a resposta do central (com `central`: endereço, segundos, teto e as tentativas) ou, sem
+        nenhum central atendendo, `{"ok": False, "erro": <mensagem que NOMEIA o central, o endereço
+        tentado, o tempo e o motivo medido>, "sem_rede": True}`. Nenhum valor de chave em log.
+        """
+        lic = licenca_modulo.ler() or {}
+        candidatos: list = []
+        for bruto in (endereco_do_diretorio(lic), base_do_lado_terra()):
+            alvo = str(bruto or "").strip().rstrip("/")
+            if alvo and alvo not in candidatos:
+                candidatos.append(alvo)
+        tentativas: list = []
+        for alvo in candidatos:
+            inicio = time.monotonic()
+            try:
+                resposta = licenca_modulo.pedir_ao_terra(
+                    "/api/licenca/ativar", {"chave": chave_nova, "maquina": licenca_modulo.maquina()},
+                    segundos=self.TETO_CENTRAL_S, base=alvo) or {}
+            except Exception as e:  # noqa: BLE001
+                resposta = {"ok": False,
+                            "motivo": f"falha ao falar com o servidor central ({type(e).__name__})"}
+            decorrido = time.monotonic() - inicio
+            ok_agora = bool(resposta.get("ok"))
+            cru = str(resposta.get("motivo") or resposta.get("erro") or ("ok" if ok_agora else "sem resposta"))
+            tentativas.append({"endereco": alvo, "segundos": round(decorrido, 1),
+                               "ok": ok_agora,
+                               "motivo": cru.replace("lado terra", "servidor central")})
+            if resposta.get("ok"):
+                resposta["central"] = {"endereco": alvo, "segundos": round(decorrido, 1),
+                                       "teto": self.TETO_CENTRAL_S, "tentativas": tentativas}
+                auditar(None, "troca_de_chave_validada_no_servidor_central",
+                        f"{alvo} em {decorrido:.1f}s", "127.0.0.1")
+                return resposta
+        detalhe = "; ".join(f"{t['endereco']} em {t['segundos']}s: {t['motivo']}" for t in tentativas) \
+            or "nenhum endereço de servidor central configurado"
+        mensagem = (f"nao falei com o SERVIDOR CENTRAL — {detalhe} "
+                    f"(teto de {self.TETO_CENTRAL_S}s por tentativa; a chave atual continua valendo)")
+        auditar(None, "troca_de_chave_sem_servidor_central", mensagem, "127.0.0.1")
+        return {"ok": False, "erro": mensagem, "motivo": mensagem, "sem_rede": True,
+                "central": {"teto": self.TETO_CENTRAL_S, "tentativas": tentativas}}
+
     def _trocar_licenca(self, u) -> None:
         """Trocar a chave DESTA maquina (dono, 22/12/2026): valida a nova no
         diretorio/terra ANTES e so' entao substitui; invalida/sem rede mantem a
@@ -10576,10 +10632,19 @@ class Handler(SimpleHTTPRequestHandler):
                                         "diferente desta máquina", "esperado": conf.get("esperado", ""),
                                 "respondido": conf.get("respondido", "")}
                 return corpo
-            return licenca_modulo.pedir_ao_terra(
-                "/api/licenca/ativar", {"chave": nova, "maquina": licenca_modulo.maquina()})
+            # D15/F7: a validação fala com o SERVIDOR CENTRAL (RN-22), com o endereço e o tempo medidos —
+            # nunca com o endereço que veio dentro da chave nova (era o defeito do aceite da 0.96.0).
+            medido = self._validar_chave_no_central(nova) or {}
+            visto.clear()
+            visto.update(medido)
+            return medido
+        visto: dict = {}
         r = licenca_modulo.trocar_chave(chave, ativar)
         if r.get("ok"):
+            if visto.get("central"):
+                # F7.5: a troca ACEITA também declara em qual servidor central ela foi validada e em
+                # quanto tempo (o mesmo número que a tela mostra quando falha).
+                r["central"] = visto["central"]
             if sou_o_lado_terra() and not r.get("mesma"):
                 # a identidade nova e' esta mesma: o terra reanuncia o proprio endereco com a chave nova.
                 onde = endereco_anunciavel()
