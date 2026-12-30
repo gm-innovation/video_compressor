@@ -7554,11 +7554,11 @@ class Handler(SimpleHTTPRequestHandler):
             endereco = str(d.get("endereco") or "").strip().rstrip("/")
             maquina = str(d.get("maquina") or "").strip()
             with conexao() as c:
-                if d.get("credencial") or d.get("chave"):
-                    portao = terras_modulo.autoriza(c, d.get("terra_id", ""), d.get("credencial", ""),
-                                                    d.get("chave", ""))
-                    if not portao:
-                        return self._json(403, {"ok": False, "erro": "credencial do terra inválida"})
+                # sem credencial (do terra ou a chave da licença) não se pergunta nada: a rota nomeia
+                # terras, e nome não é dado de graça (o terra sempre tem uma das duas).
+                if not terras_modulo.autoriza(c, d.get("terra_id", ""), d.get("credencial", ""),
+                                              d.get("chave", "")):
+                    return self._json(403, {"ok": False, "erro": "credencial do terra inválida"})
                 linhas = terras_modulo.identidades_da_maquina(c, endereco, maquina)
             return self._json(200, {"ok": True, "identidades": [
                 {"id": r["id"], "nome": r["nome"], "endereco": r["endereco"], "maquina": r.get("maquina", "")}
