@@ -524,5 +524,15 @@
     "c6": "com o nucleo removido (git stash em desktop/ ground/ licenca/) a prova de runtime falha: RC=1, 5 FALHA (log %LOCALAPPDATA%/Temp/prova-080b-vermelha.log)",
     "d1": "painel = /admin na propria maquina com sessao local dispensada; nao /app; login de acesso remoto inalterado"
   },
-  "feature-anterior": "_reversa_forward/074-o-disco-que-lota-e-o-vivo-que-nao-sobe"
+  "feature-anterior": "_reversa_forward/074-o-disco-que-lota-e-o-vivo-que-nao-sobe",
+  "allowedPaths": [
+    "bordo/index.html",
+    "ground/front_do_terra.py",
+    "ground/saude_do_bordo.py",
+    "tests/test-094-o-cabecalho-do-bordo-estampa-a-versao.py",
+    "_reversa_forward/075-token-segue-a-embarcacao/requirements.md",
+    "_reversa_forward/075-token-segue-a-embarcacao/roadmap.md",
+    "_reversa_forward/075-token-segue-a-embarcacao/declaracao-pareamento-teste-2.md",
+    ".hermes/plans/2026-12-30-f11-versao-no-cabecalho-das-duas-telas.md"
+  ]
 }

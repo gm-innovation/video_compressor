@@ -363,3 +363,15 @@ com backup consistente e linha de auditoria; provas vermelho→verde das três t
   - `LECSOR-Terra-0.100.0-x64.exe` 172154174 B `a1d331f8fdd1…`
 - **ACEITE (o dono mede)**: sinal contínuo do bordo no terra do Servidor 2 por **≥ 5 min**, último sinal
   fresco, entrega aceita sem recusa nova, **foto da tela** — a Fase 10 **não fecha** sem isso (§3.8).
+
+
+## Fase 11 — A versão no cabeçalho das duas telas (dono, 30/12/2026)
+
+Entra por serem DOIS os pareamentos de aceite da F10 (30/12 09:12–09:14): bancada = bordo com terra na VPS,
+e notebook Engenharia01 = bordo com terra local no Servidor 2. Sem a versão estampada no cabeçalho do bordo
+não se sabe o que roda no notebook. RN-54/RN-55 (§3.10); prova `test-094`.
+
+- P0: bordo estampa `versao_bordo` no cabeçalho (`v` + `saude.versao_app`, o app em execução).
+- P0: prova vermelha→verde (`test-094`).
+- P1: declaração de pareamento do teste 2 (`declaracao-pareamento-teste-2.md`) — troca de chave só com
+  aprovado do dono.

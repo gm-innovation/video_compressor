@@ -974,6 +974,19 @@ function pintarDashboardDoBordo(d) {
   const gravando = proc.filter((p) => p.gravando || p.estado === 'gravando' || p.estado === 'transmitindo e gravando').length;
 
   topo.innerHTML = '';
+  /* 075 F11 (dono, 30/12/2026 — *"ele já pediu a versão estampada no cabeçalho e a tela do bordo do
+     notebook não mostra versão nenhuma"*): a versão DESTE app vai no CABEÇALHO, igual ao terra
+     (`front_do_terra.py` estampa `S('versao')`). O número é o do app que está RODANDO
+     (`saude.versao_app` = `app.getVersion()` do Electron, `ground/saude_do_bordo.py`), NÃO o do
+     instalador: é ele que prova se a instalação por cima trocou o executável ou se o app aberto
+     segurou a versão antiga. Sem medida, a tela diz "versão não informada" — nunca inventa. */
+  const cab = document.createElement('div'); cab.className = 'dash-tit';
+  const marca = document.createElement('b'); marca.textContent = 'LECSOR · BORDO';
+  const vere = document.createElement('span'); vere.id = 'versao_bordo'; vere.className = 'mono';
+  vere.style.color = 'var(--texto2)';
+  vere.textContent = (s.versao_app ? ('v' + s.versao_app) : 'versão não informada');
+  cab.append(marca, document.createTextNode(' '), vere);
+  topo.appendChild(cab);
   /* 074/F8: a ATENÇÃO tem de dizer POR QUE, na MESMA linha. Sem motivo medido não é atenção — é "Estado
      não medido", e o ponto não fica verde (era o defeito do aceite de 28/12: ponto verde, "em atenção" e
      nada transmitindo, sem motivo nenhum escrito). */

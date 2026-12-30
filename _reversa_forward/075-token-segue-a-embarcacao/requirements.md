@@ -306,3 +306,19 @@ diretório, C o endereço da chave nunca entrega, D o offline com o aprendido).
 **Fora desta frente, declarado:** `base_do_terra()` (conferência da licença, repasse e as PERGUNTAS do bordo)
 mantém a ordem D3 — a medir/propor depois, com o dono, se/quando essas falas também devem migrar para a mesma
 ordem de entrega.
+
+
+## 3.10 Fase 11 — a VERSÃO no cabeçalho das DUAS telas (dono, 30/12/2026 09:12–09:14)
+
+**Defeito nomeado pelo dono (verbatim):** *"ele já pediu a versão estampada no cabeçalho e a tela do bordo do
+notebook não mostra versão nenhuma — não dá para saber se ali roda 0.95.0 ou 0.100.0 depois de instalar por
+cima. O terra mostra v0.100.0 no cabeçalho; o bordo tem que mostrar igual, sempre, nas duas telas."*
+
+- **RN-54** — a tela do **bordo** estampa a versão no **cabeçalho**, igual à do terra. O número é o do app que
+  está **RODANDO** (`saude.versao_app`, `app.getVersion()` do Electron via `LECSOR_VERSAO_APP`,
+  `ground/saude_do_bordo.py:42-60`) — não o do instalador — porque é ele que responde "a instalação por cima
+  trocou o executável ou o app aberto segurou a versão antiga?". Sem medida: "versão não informada".
+- **RN-55** — as duas telas nomeiam a versão **sempre**; a ausência dela é declarada, nunca silenciosa.
+- **Medição em arquivo:linha (antes):** terra estampa (`front_do_terra.py:410-414`, `:439`); bordo **não**
+  (`bordo/index.html:211` + `pintarDashboardDoBordo()`, versão só no cartão de diagnóstico `:659`).
+- **Prova:** `tests/test-094-o-cabecalho-do-bordo-estampa-a-versao.py` (vermelho antes, verde depois).
