@@ -322,3 +322,33 @@ cima. O terra mostra v0.100.0 no cabeçalho; o bordo tem que mostrar igual, semp
 - **Medição em arquivo:linha (antes):** terra estampa (`front_do_terra.py:410-414`, `:439`); bordo **não**
   (`bordo/index.html:211` + `pintarDashboardDoBordo()`, versão só no cartão de diagnóstico `:659`).
 - **Prova:** `tests/test-094-o-cabecalho-do-bordo-estampa-a-versao.py` (vermelho antes, verde depois).
+
+## 3.11 Fase 12 — a TROCA LEGÍTIMA DE EMBARCAÇÃO no terra (dono, 30/12/2026 09:50 — a foto da tela)
+
+**Defeito medido pelo dono (verbatim):** *"A nova chave não foi aceita: nao falei com o SERVIDOR CENTRAL —
+@url:`http://187.127.60.250:8085` em 0.0s: esta chave é de outra identidade: ela aponta para um terra
+diferente desta máquina (teto de 15s por tentativa); a chave atual continua valendo"* — o dono digitou a chave
+do pareamento do teste 2 (embarcação `Bancada testes 2` / *Notebook*) no terra do Servidor 2.
+
+- **Causa medida (auditoria do diretório, 30/12 12:49:30, IP 189.1.136.122):**
+  `licenca_recusada_no_terra | identidade esperada vps-principal x respondida servidor-2 (a180869295e54639)`.
+  A recusa nasce **no servidor central** (`_assentar_no_terra`, `ground/api.py:10556`, rodado pelo diretório ao
+  atender `POST /api/licenca/ativar`), que conferia a chave NOVA contra o `terra_id` **dele mesmo**
+  (`conferir_terra_esperado`, `ground/licenca.py:685-688`) — a referência estava errada: a chave aponta
+  exatamente para a máquina que pediu a troca (`servidor-2`).
+- **RN-56 — a conferência de identidade da ATIVAÇÃO usa a identidade DESTA máquina, nunca a do diretório
+  consigo mesmo.** A referência é o conjunto de identidades de terra da máquina que pede a troca
+  (`LECSOR_TERRA_ID` + `licenca.json` + os ids do diretório apontados para o endereço que ela anuncia);
+  `servidor-2` entre elas aceita a troca do teste 2. RN-45 (identidade da máquina,
+  `DESKTOP-83326N1-50f06fba`) e `terra_id` (`servidor-2`) ficam **distinguidos** e a reativação na nova
+  embarcação é **auditada** (`licenca_reativada_em_outra_embarcacao`, nomeando embarcação e terra de/para).
+- **RN-57 — troca RECUSADA não conta uso na chave nova, e a tela declara a causa REAL do servidor central.**
+  O uso passou a ser registrado só na ativação **aceita** (`deferir_uso` + `registrar_uso`, uma porta só);
+  quando o central **responde e recusa**, a mensagem dele vai à tela como veio (`recusada_pelo_central`),
+  nunca embrulhada como *"nao falei com o SERVIDOR CENTRAL"* (só quando ninguém atendeu).
+- **Prova:** `tests/test-095-a-troca-legitima-de-embarcacao-no-terra.py` — **vermelho** no commit `5126ffa`
+  (a TELA do terra responde `HTTP 403 — esta chave é de outra identidade: ela aponta para um terra diferente
+  desta máquina`: a recusa da foto, reproduzida) e **verde** na árvore do conserto (HTTP 200, embarcação e
+  terra gravados, uso contado uma vez, reativação auditada, chave de terra alheio recusada com a causa).
+- **Fora desta frente:** o deploy do central na VPS (só com `aprovado`) e a troca da chave do Servidor 2 na
+  tela (o dono).

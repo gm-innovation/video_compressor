@@ -1179,7 +1179,8 @@ def token_da_embarcacao(chave: str, embarcacao_id: str) -> tuple[str, dict]:
     return licenca_modulo.normalizar(chave), (terra or {})
 
 
-def licenca_do_terra(dados: dict, contar: bool = True) -> tuple[int, dict]:
+def licenca_do_terra(dados: dict, contar: bool = True,
+                     deferir_uso: bool = False) -> tuple[int, dict]:
     """(codigo, corpo) do LADO TERRA para ativar/validar uma chave de licenca.
 
     `contar=True` e' a ATIVACAO (a maquina passa a constar no uso da licenca); `contar=False` e' a
@@ -1236,7 +1237,10 @@ def licenca_do_terra(dados: dict, contar: bool = True) -> tuple[int, dict]:
                            WHERE e.id=?""", (linha["embarcacao_id"],)).fetchone()
         usadas = [r["maquina"] for r in c.execute("SELECT maquina FROM licenca_usos WHERE licenca_id=?",
                                                   (linha["id"],)).fetchall()]
-        if nome_maquina and (contar or nome_maquina in usadas):
+        # D15/F12 (dono, 30/12/2026 09:50): a ATIVAÇÃO que vai ser ASSENTADA (lado terra) conta o uso
+        # DEPOIS de a identidade passar — a recusa não pode deixar resíduo na chave nova (medido: a troca
+        # recusada já tinha somado uso). `deferir_uso=True` adia o registro para `_assentar_no_terra`.
+        if nome_maquina and (contar or nome_maquina in usadas) and not deferir_uso:
             c.execute("""INSERT INTO licenca_usos (licenca_id,maquina) VALUES (?,?)
                          ON CONFLICT(licenca_id,maquina) DO UPDATE SET ultimo_em=datetime('now')""",
                       (linha["id"], nome_maquina))
@@ -1254,6 +1258,22 @@ def licenca_do_terra(dados: dict, contar: bool = True) -> tuple[int, dict]:
                     "cliente_nome": (emb["cliente_nome"] if emb else "") or "",
                     "maquinas": len(set(usadas) | ({nome_maquina} if nome_maquina else set()))})
     return 200, {"ok": True, "licenca": licenca}
+
+
+def registrar_uso(licenca_id: str, maquina: str) -> None:
+    """D15/F12: o uso da chave é registrado na ATIVAÇÃO ACEITA (uma porta só, e depois da identidade).
+
+    `licenca_usos` continua sendo o REGISTRO de quem usa a chave (o admin vê os PCs) — nunca um teto
+    (073/D3). O que muda aqui é o MOMENTO: recusa de identidade não deixa uso na chave nova.
+    """
+    lic_id = str(licenca_id or "").strip()
+    nome = re.sub(r"[^a-zA-Z0-9_.\-]", "-", str(maquina or "").strip())[:80]
+    if not lic_id or not nome:
+        return
+    with conexao() as c:
+        c.execute("""INSERT INTO licenca_usos (licenca_id,maquina) VALUES (?,?)
+                     ON CONFLICT(licenca_id,maquina) DO UPDATE SET ultimo_em=datetime('now')""",
+                  (lic_id, nome))
 
 
 def pode_ver_embarcacao(usuario, embarcacao_id: str) -> bool:
@@ -10553,7 +10573,39 @@ class Handler(SimpleHTTPRequestHandler):
             "configuracao": self._configuracao_do_bordo(),
         }
 
-    def _assentar_no_terra(self, chave: str, lic: dict) -> tuple[int, dict]:
+    def _identidades_de_terra(self) -> list:
+        """As identidades de terra DESTA máquina: os ids do diretório apontados para o endereço que ela
+        anuncia, mais o guardado e o do ambiente (D15/F12). É esta a referência da conferência de
+        identidade — nunca a identidade do diretório contra si mesmo."""
+        lista: list = []
+        for bruto in ((os.environ.get("LECSOR_TERRA_ID") or "").strip(),
+                      str((licenca_modulo.ler() or {}).get("terra_id") or "").strip()):
+            if bruto and bruto not in lista:
+                lista.append(bruto)
+        endereco = str(endereco_anunciavel() or "").strip().rstrip("/")
+        if endereco:
+            try:
+                with conexao() as c:
+                    for linha in c.execute("SELECT id FROM terras WHERE endereco=?",
+                                           (endereco,)).fetchall():
+                        tid = str(linha["id"] or "").strip()
+                        if tid and tid not in lista:
+                            lista.append(tid)
+            except Exception:  # noqa: BLE001
+                pass
+        return lista
+
+    def _ativacao_e_desta_maquina(self, maquina_da_requisicao) -> bool:
+        """D15/F12: quem ASSENTA a identidade é a máquina de destino. Ativação sem `maquina` no corpo
+        (técnico na própria tela) vale; com `maquina` de OUTRA máquina, quem assenta é ela — o diretório
+        só resolve e responde (não é o dono da identidade do outro)."""
+        pedida = str(maquina_da_requisicao or "").strip()
+        if not pedida:
+            return True
+        return pedida == str(licenca_modulo.maquina() or "").strip()
+
+    def _assentar_no_terra(self, chave: str, lic: dict,
+            maquina_da_requisicao: str = "") -> tuple[int, dict]:
         """073 Bloco B — o fecho do papel TERRA: confere a identidade, GRAVA e ANUNCIA o endereco.
 
         A chave tem de resolver a identidade DESTA instalacao: chave de outra identidade e' recusada
@@ -10561,18 +10613,27 @@ class Handler(SimpleHTTPRequestHandler):
         continua inteiro. O endereco anunciado e' o que a MAQUINA mede de si (ninguem digita IP); sem
         conseguir medir, o anuncio fica PENDENTE e EXPLICITO.
         """
-        ja_sou = (os.environ.get("LECSOR_TERRA_ID") or "").strip() or \
-            str(licenca_modulo.ler().get("terra_id") or "").strip()
-        conf = licenca_modulo.conferir_terra_esperado(ja_sou, lic.get("terra_id", ""))
+        # D15/F12 (dono, 30/12/2026 09:50): a conferência usa as identidades DESTA máquina (o terra que
+        # ela É), NUNCA a identidade do diretório contra si mesmo. Medido no aceite: o diretório
+        # (`vps-principal`) recusava a chave cujo terra é `servidor-2` — a própria máquina que pedia.
+        guardado_antes = str((licenca_modulo.ler() or {}).get("terra_id") or "").strip()
+        conf = licenca_modulo.conferir_identidade_da_troca(lic.get("terra_id", ""),
+                                                          self._identidades_de_terra(), guardado_antes)
         if not conf["ok"]:
             auditar(None, "licenca_recusada_no_terra",
-                    f"identidade esperada {conf.get('esperado','')} x respondida "
+                    f"identidade desta maquina {conf.get('esperado','')} x respondida "
                     f"{conf.get('respondido','')} ({licenca_modulo.pegada(chave)})",
                     self.client_address[0])
-            return 403, {"erro": "esta chave é de outra identidade: ela aponta para um terra "
-                                 "diferente desta máquina", "esperado": conf.get("esperado", ""),
-                         "respondido": conf.get("respondido", ""),
+            return 403, {"erro": "esta chave é de outro terra: ela aponta para "
+                                 f"{conf.get('respondido') or '(sem terra resolvido)'}"
+                                 + (f", e esta máquina é {conf.get('esperado')}"
+                                    if conf.get("esperado") else ", e esta máquina não é ele"),
+                         "esperado": conf.get("esperado", ""), "respondido": conf.get("respondido", ""),
                          "mantida": bool(licenca_modulo.ler())}
+        # A ATIVAÇÃO ACEITA é quem conta o uso (D15/F12): a recusa não deixa resíduo na chave nova.
+        registrar_uso(str(lic.get("id") or ""),
+                      str(maquina_da_requisicao or "").strip() or licenca_modulo.maquina())
+        antes = dict(licenca_modulo.ler() or {})
         guardado = licenca_modulo.gravar({
             "chave": chave, "licenca_id": lic.get("id", ""),
             "embarcacao_id": lic.get("embarcacao_id", ""), "embarcacao_nome": lic.get("embarcacao_nome", ""),
@@ -10596,6 +10657,16 @@ class Handler(SimpleHTTPRequestHandler):
         auditar(None, "licenca_guardada_no_terra",
                 f"{guardado.get('licenca_id','')} -> {guardado.get('embarcacao_id','')} "
                 f"({licenca_modulo.pegada(chave)})", self.client_address[0])
+        # D15/F12: a troca legítima de embarcação neste terra fica AUDITADA nomeando de onde veio e para
+        # onde foi (embarcação e terra), com a divergência de identidade declarada (RN-43/RN-45) — nunca
+        # silenciada. A auditoria anterior (o uso) permanece: aqui não se apaga trilha.
+        if (str(guardado.get("embarcacao_id") or "") != str(antes.get("embarcacao_id") or "")
+                or str(guardado.get("terra_id") or "") != guardado_antes):
+            auditar(None, "licenca_reativada_em_outra_embarcacao",
+                    f"{antes.get('embarcacao_id') or '-'} -> {guardado.get('embarcacao_id') or '-'} "
+                    f"(terra {guardado_antes or '-'} -> {guardado.get('terra_id') or '-'}; "
+                    f"divergencia={'sim' if conf.get('divergencia') else 'nao'}; "
+                    f"chave {licenca_modulo.pegada(chave)})", self.client_address[0])
         # RN-21 — o TOKEN DE INGESTAO entra na ATIVACAO, sem passo manual: tirado da CHAVE aqui (quando
         # esta maquina E' o diretorio) ou no lado terra configurado. E' o token que o bordo usa para
         # entregar; sem ele o anuncio nao levanta de pe e a ativacao NAO pode parecer completa.
@@ -10665,7 +10736,8 @@ class Handler(SimpleHTTPRequestHandler):
             return self._json(422, {"erro": "chave incompleta", "formato": "XXXX-XXXX-XXXX-XXXX",
                                     "dica": "são 16 caracteres em 4 grupos — confira se copiou tudo"})
         if not self._base_do_lado_terra():
-            codigo, corpo = licenca_do_terra({"chave": chave, "maquina": d.get("maquina")}, contar=contar)
+            codigo, corpo = licenca_do_terra({"chave": chave, "maquina": d.get("maquina")},
+                                             contar=contar, deferir_uso=True)
             if not corpo.get("ok"):
                 # chave invalida/inexistente: recusa com o erro de quem validou e NADA e' gravado (o
                 # `licenca.json` desta maquina fica como estava) — e a recusa vai para a auditoria.
@@ -10678,10 +10750,14 @@ class Handler(SimpleHTTPRequestHandler):
             auditar(None, "licenca_ativada" if contar else "licenca_conferida",
                     f"{lic.get('id','')} -> {lic.get('embarcacao_id','')} "
                     f"({licenca_modulo.pegada(chave)})", self.client_address[0])
-            if contar and sou_o_lado_terra():
+            if contar and sou_o_lado_terra() and self._ativacao_e_desta_maquina(d.get("maquina")):
                 # 073 Bloco B: no LADO TERRA a ativacao tambem ASSENTA a identidade nesta maquina e
                 # anuncia o proprio endereco — sem isto a chave era aceita e nada ficava guardado.
-                return self._json(*self._assentar_no_terra(chave, lic))
+                # D15/F12 (dono, 30/12/2026 09:50): a ativacao de OUTRA maquina (o terra que pede pelo
+                # diretorio) NAO leva a identidade do diretorio consigo — quem assenta e a maquina de
+                # destino. Sem isto o diretorio compara a chave com a identidade DELE e recusa a troca
+                # legitima (medido: `vps-principal` x `servidor-2`).
+                return self._json(*self._assentar_no_terra(chave, lic, d.get("maquina")))
             return self._json(codigo, corpo)
         r = licenca_modulo.pedir_ao_terra("/api/licenca/ativar" if contar else "/api/licenca/validar",
                                           {"chave": chave, "maquina": licenca_modulo.maquina()})
@@ -10698,7 +10774,10 @@ class Handler(SimpleHTTPRequestHandler):
         lic = dict(nova or {})
         if sou_o_lado_terra():
             # O TERRA (073): mesmo fecho do caminho local — identidade conferida, gravada e anunciada.
-            return self._json(*self._assentar_no_terra(chave, lic))
+            # D15/F12: só quando a ativação é DESTA máquina (a de outra quem assenta é ela).
+            if self._ativacao_e_desta_maquina(d.get("maquina")):
+                return self._json(*self._assentar_no_terra(chave, lic, d.get("maquina")))
+            return self._json(codigo, corpo)
         guardado = licenca_modulo.gravar({
             "chave": chave, "licenca_id": lic.get("id", ""),
             "embarcacao_id": lic.get("embarcacao_id", ""), "embarcacao_nome": lic.get("embarcacao_nome", ""),
@@ -10762,11 +10841,41 @@ class Handler(SimpleHTTPRequestHandler):
                                "ok": ok_agora,
                                "motivo": cru.replace("lado terra", "servidor central")})
             if resposta.get("ok"):
+                # D15/F12: a chave que o servidor central aceitou ainda tem de apontar para ESTE terra —
+                # a conferência é da MÁQUINA QUE PEDE A TROCA (nunca do diretório consigo mesmo). É aqui
+                # que a troca legítima de embarcação passa (`servidor-2` é esta máquina) e a chave de um
+                # terra alheio é recusada nomeando a causa.
+                terra_da_chave = str((resposta.get("licenca") or {}).get("terra_id") or "").strip()
+                conf = licenca_modulo.conferir_identidade_da_troca(
+                    terra_da_chave, self._identidades_de_terra(),
+                    str((licenca_modulo.ler() or {}).get("terra_id") or "").strip())
+                if terra_da_chave and not conf["ok"]:
+                    auditar(None, "troca_de_chave_recusada_no_terra",
+                            f"esta maquina {conf.get('esperado','')} x chave {conf.get('respondido','')}",
+                            "127.0.0.1")
+                    return {"ok": False, "erro": f"esta chave é de outro terra: ela aponta para "
+                                                f"{conf.get('respondido')}"
+                                                + (f", e esta máquina é {conf.get('esperado')}"
+                                                   if conf.get("esperado") else ""),
+                            "esperado": conf.get("esperado", ""), "respondido": conf.get("respondido", ""),
+                            "mantida": True,
+                            "central": {"endereco": alvo, "segundos": round(decorrido, 1),
+                                        "teto": self.TETO_CENTRAL_S, "tentativas": tentativas}}
                 resposta["central"] = {"endereco": alvo, "segundos": round(decorrido, 1),
                                        "teto": self.TETO_CENTRAL_S, "tentativas": tentativas}
                 auditar(None, "troca_de_chave_validada_no_servidor_central",
                         f"{alvo} em {decorrido:.1f}s", "127.0.0.1")
                 return resposta
+            # D15/F12 (dono, 30/12/2026 — foto das 09:50): quando o servidor central RESPONDE e RECUSA, a
+            # tela declara a CAUSA REAL que ele devolveu — nunca embrulha a recusa como "nao falei com o
+            # SERVIDOR CENTRAL" (foi o que o dono leu: uma recusa de identidade com cara de falta de rede).
+            if not resposta.get("sem_rede") and str(resposta.get("erro") or resposta.get("motivo") or "").strip():
+                causa = str(resposta.get("erro") or resposta.get("motivo")).strip()
+                auditar(None, "troca_de_chave_recusada_pelo_servidor_central",
+                        f"{alvo} em {decorrido:.1f}s: {causa}", "127.0.0.1")
+                return {"ok": False, "erro": causa, "motivo": causa, "recusada_pelo_central": True,
+                        "central": {"endereco": alvo, "segundos": round(decorrido, 1),
+                                    "teto": self.TETO_CENTRAL_S, "tentativas": tentativas}}
         detalhe = "; ".join(f"{t['endereco']} em {t['segundos']}s: {t['motivo']}" for t in tentativas) \
             or "nenhum endereço de servidor central configurado"
         mensagem = (f"nao falei com o SERVIDOR CENTRAL — {detalhe} "

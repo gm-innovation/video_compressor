@@ -647,6 +647,36 @@ def pedir_ao_terra(caminho_rota: str, corpo: dict, segundos: int = 15, base: str
                 "sem_rede": True, "detalhe": str(e)}
 
 
+def conferir_identidade_da_troca(terra_da_chave: str, identidades_desta_maquina, terra_guardado: str = "") -> dict:
+    """D15/F12 (dono, 30/12/2026 09:50): a conferência da ATIVAÇÃO usa a identidade DESTA máquina.
+
+    Defeito medido no aceite: o diretório comparava a chave NOVA (`terra_id` = `servidor-2`, o terra da
+    embarcação `Bancada testes 2`) com a identidade DELE MESMO (`vps-principal`) e recusava — a chave
+    apontava exatamente para a máquina que pedia a troca. Aqui a referência é o conjunto de identidades
+    de terra desta máquina (os ids que o diretório aponta para o endereço que ela anuncia, mais o
+    guardado): a chave é aceita quando o terra dela está entre elas.
+
+    Nunca recusa por "esperado vazio": sem identidade conhecida desta máquina, aceita e a divergência é
+    declarada (RN-43) — quem recusa de verdade é a chave que aponta um terra que NÃO é esta máquina.
+    """
+    chave = str(terra_da_chave or "").strip()
+    guardado = str(terra_guardado or "").strip()
+    iguais = [str(x or "").strip() for x in (identidades_desta_maquina or []) if str(x or "").strip()]
+    if not iguais:
+        iguais = [guardado] if guardado else []
+    if not chave:
+        # chave antiga/legada, sem terra resolvido: nada a conferir (não quebra o que já existe).
+        return {"ok": True, "esperado": ", ".join(dict.fromkeys(iguais)), "respondido": "",
+                "divergencia": bool(guardado), "de": guardado}
+    if not iguais:
+        return {"ok": True, "esperado": "", "respondido": chave, "divergencia": False, "de": guardado,
+                "nota": "sem identidade de terra medida nesta máquina; a chave segue (divergência a declarar)"}
+    ok = chave in iguais
+    return {"ok": ok, "esperado": ", ".join(dict.fromkeys(iguais)), "respondido": chave,
+            "divergencia": bool(guardado) and chave != guardado, "de": guardado,
+            "motivo": ("" if ok else "a chave aponta um terra que não é esta máquina")}
+
+
 def conferir_terra_esperado(esperado: str, respondido: str) -> dict:
     """070 T008: o bordo so' aceita o terra cuja identidade a chave dele espera.
     Sem identidade esperada (chave antiga) nao recusa — nada quebra no que ja' existe."""

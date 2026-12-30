@@ -394,3 +394,21 @@ não se sabe o que roda no notebook. RN-54/RN-55 (§3.10); prova `test-094`.
 - **ACEITE (o dono mede)**: nos DOIS pareamentos (bancada=bordo/terra na VPS; notebook=bordo/terra no
   Servidor 2), sinal contínuo ≥ 5 min, último sinal fresco, entrega aceita sem recusa nova, **foto das duas
   telas com a versão no cabeçalho**, caminho de entrega declarado. Laboratório não é veredito (§3.8).
+
+## Fase 12 — a troca legítima de chave (30/12/2026)
+
+- **Conserto** (`ground/licenca.py` `conferir_identidade_da_troca`; `ground/api.py` `_identidades_de_terra`,
+  `_assentar_no_terra`, `licenca_do_terra(deferir_uso=)`, `_validar_chave_no_central`): a conferência da
+  ativação usa a identidade DESTA máquina; uso só na ativação aceita; recusa respondida vai à tela com a
+  causa real (RN-56/RN-57).
+- **Prova**: `tests/test-095-…py` vermelho em `5126ffa` (403, a recusa da foto) → verde (200);
+  suíte `test-093*,test-094*,test-095*` OK (51,4 s).
+- **Resíduo de uso**: declarado em §3 do documento da frente; nada apagado; `maquinas_max` não é porteiro.
+- **`vps-principal`**: endereço espúrio (`http://10.10.100.25:8765`, anunciado pelo Servidor 2 em
+  30/12 12:47:21 sob o id do VPS) corrigido para `http://187.127.60.250:8085`, com backup
+  (`db-antes-correcao-vpsprincipal-20261230-130513.db`), registro e auditoria; **durável só após a troca da
+  chave** na tela do Servidor 2.
+- **Pendente do dono**: `aprovado` para o deploy do central na VPS (o Servidor 2 só recebe release porque a
+  mensagem de erro mudou) e a troca da chave `…7UBN` na tela do terra do Servidor 2.
+- **Aceite (§3.8)**: troca aceita na tela do dono, sinal contínuo ≥ 5 min do notebook neste terra, foto das
+  duas telas com a versão no cabeçalho, caminho de entrega declarado.
