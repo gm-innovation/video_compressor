@@ -510,3 +510,23 @@ terra, que comparava a chave nova com a identidade **herdada da chave antiga** (
   MEDIDA**; token antigo recusado com as duas embarcações nomeadas).
 - **Pendente (só com `aprovado`)**: bump 0.104.0, release, instalação no Servidor 2 e na bancada; o deploy do
   central com `scratch/deploy-075-f14/`.
+
+### Fase 14 — bump, build e release `v0.104.0` (30/12/2026)
+
+- **Bump 0.104.0**: `VERSION`, `desktop/package.json`, `VERSOES_PUBLICADAS` (novo primeiro) e `NOTAS["0.104.0"]`;
+  suíte da área **OK** (61,4 s); commit `e46a91a`; push `f7edf84..e46a91a`.
+- **Build** (máquina de dev, backgrounds encadeados, `RC_INST=0` / `RC_TL=0` / `RC_TW=0`): 4 artefatos —
+  `LECSOR-0.104.0-x64.exe` **172.159.846 B**, `LECSOR-Terra-0.104.0-x64.exe` **172.159.604 B**,
+  `lecsor-terra-0.104.0-linux-amd64.tar.gz` **182.436.309 B**, `lecsor-terra-0.104.0-windows.zip`
+  **138.756.584 B**.
+- **Verificação no pacote**: `servidor/VERSION` = **0.104.0**; `ground/api.py` do pacote com
+  `_motivo_do_token` (7), `token_de_ingestao_retomado` (1), `token_pode_valer_aqui` (5); limpeza do pacote
+  `proibidos: 0` (os três casamentos do padrão são cabeçalhos `pycore_runtime*.h` do Python embutido, não dado
+  de runtime).
+- **Release `v0.104.0`** id **`504075869`** (4 assets; `LECSOR` 172.159.846 B, `Terra` 172.159.604 B, sha256
+  local `7f336ce2…` e `e1e71b52…`; `ad4e8b4d…` linux-amd64; `e2660f2e…` windows.zip).
+- **Declarado**: o bordo da **bancada** (0.95.0) **não retoma** o token — a entrega dela só volta instalando a
+  `0.104.0` (o código da retomada entrou em `3295bee`, já presente desde a 0.102.0); o **notebook** já tem a
+  retomada no bordo e o que faltava era o terra (esta frente).
+- **Pendente (só com `aprovado`)**: deploy do central com `scratch/deploy-075-f14/` (scripts prontos, LF,
+  `bash -n` OK) e a instalação da 0.104.0 no **Servidor 2** e na **bancada** para o aceite (§3.8).
