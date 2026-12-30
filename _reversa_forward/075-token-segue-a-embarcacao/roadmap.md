@@ -452,3 +452,18 @@ terra, que comparava a chave nova com a identidade **herdada da chave antiga** (
 - **Suíte da área** (`test-093*,test-094*,test-095*,test-096*`): **OK**, 56,5 s.
 - **Pendente:** bump `0.103.0`, release e deploy do central **só com `aprovado`**; instalar no Servidor 2 e
   medir o aceite (troca aceita na tela + sinal contínuo ≥ 5 min + foto das duas telas com a versão).
+
+### Fase 13 — bump, build e release (30/12/2026)
+
+- **Bump `0.103.0`** (`VERSION`/`desktop/package.json`/`VERSOES_PUBLICADAS`/`NOTAS["0.103.0"]`), commit
+  `9a93a0b`, push `8cb4b15..9a93a0b`; suíte da área OK (53,1 s).
+- **Builds** (RC_INST/RC_TL/RC_TW = 0): 4 artefatos — `LECSOR-0.103.0-x64.exe` **172.159.006 B**,
+  `LECSOR-Terra-0.103.0-x64.exe` **172.158.767 B**, `lecsor-terra-0.103.0-linux-amd64.tar.gz`
+  **182.444.723 B**, `lecsor-terra-0.103.0-windows.zip` **138.755.435 B**.
+- **Verificação no pacote**: `servidor/VERSION` = **0.103.0**; `ground/terras.py` com
+  `identidades_da_maquina`/`_contar_uso`/`anuncio_recusado` (4 ocorrências); `ground/api.py` com
+  `/api/diretorio/identidades` (2).
+- **Release `v0.103.0`** id **`504009553`** (4 assets, `PUBLICACAO_rc=0`, **digest GitHub = sha256 local**):
+  `b296dd28…` (LECSOR), `3c491c8c…` (Terra), `d302ede7…` (linux-amd64), `d8993e77…` (windows.zip).
+- **Pendente (só com `aprovado`)**: deploy do central na VPS com `scratch/deploy-075-f13/` e a instalação da
+  0.103.0 no **Servidor 2** (Windows) para a troca da chave na tela e o aceite (§3.8).
