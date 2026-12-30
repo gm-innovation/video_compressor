@@ -24,7 +24,7 @@ PAPEIS = ("Captura", "Terra", "Admin", "Cliente")
 # Ordem de publicacao: o PRIMEIRO e' o `latest` do GitHub. Nova versao entra na frente.
 # A 0.8.0 nunca chegou a virar release: o que ela trazia (config do bordo vinda de terra e saude do
 # bordo no admin) entrou inteiro na 0.9.0, que e' quem publica. A nota dela fica em NOTAS abaixo.
-VERSOES_PUBLICADAS = ("0.103.0", "0.102.0", "0.101.0", "0.100.0", "0.99.0", "0.98.0", "0.97.0", "0.96.0", "0.95.0", "0.94.0", "0.93.0", "0.92.0", "0.91.0", "0.90.0", "0.89.0", "0.88.0", "0.87.3", "0.87.2", "0.87.1", "0.87.0", "0.86.1", "0.86.0", "0.85.0", "0.84.0", "0.83.0", "0.82.0", "0.81.0", "0.80.0", "0.79.0", "0.78.0", "0.77.0", "0.76.0", "0.75.0", "0.74.0", "0.73.0", "0.72.0", "0.71.0", "0.70.0", "0.69.0", "0.68.0", "0.67.0", "0.66.0", "0.65.0", "0.64.0", "0.63.0", "0.62.0", "0.61.0", "0.60.0", "0.59.0", "0.58.0", "0.57.0", "0.56.0", "0.55.0", "0.54.0", "0.53.0", "0.52.0", "0.51.0", "0.50.0", "0.49.0", "0.48.0", "0.47.0", "0.46.0", "0.45.0", "0.44.0", "0.43.0", "0.42.0", "0.41.0", "0.40.0", "0.39.0", "0.38.0", "0.37.0", "0.36.0", "0.35.0", "0.34.0", "0.33.0", "0.32.0", "0.31.0", "0.30.0", "0.29.0", "0.28.1", "0.28.0", "0.27.1", "0.27.0", "0.26.0", "0.25.0", "0.24.0", "0.23.0", "0.22.0", "0.21.0", "0.20.0", "0.19.0", "0.18.0", "0.17.0", "0.16.0", "0.15.0", "0.14.0", "0.13.2", "0.13.1", "0.13.0", "0.12.0", "0.11.1", "0.11.0", "0.10.1", "0.10.0", "0.9.1", "0.9.0", "0.7.0", "0.6.10", "0.6.9", "0.6.8", "0.6.7", "0.6.6", "0.6.5", "0.6.4", "0.6.3", "0.6.2", "0.6.1", "0.6.0", "0.5.0", "0.4.1", "0.4.0", "0.3.0", "0.2.9", "0.2.8")
+VERSOES_PUBLICADAS = ("0.104.0", "0.103.0", "0.102.0", "0.101.0", "0.100.0", "0.99.0", "0.98.0", "0.97.0", "0.96.0", "0.95.0", "0.94.0", "0.93.0", "0.92.0", "0.91.0", "0.90.0", "0.89.0", "0.88.0", "0.87.3", "0.87.2", "0.87.1", "0.87.0", "0.86.1", "0.86.0", "0.85.0", "0.84.0", "0.83.0", "0.82.0", "0.81.0", "0.80.0", "0.79.0", "0.78.0", "0.77.0", "0.76.0", "0.75.0", "0.74.0", "0.73.0", "0.72.0", "0.71.0", "0.70.0", "0.69.0", "0.68.0", "0.67.0", "0.66.0", "0.65.0", "0.64.0", "0.63.0", "0.62.0", "0.61.0", "0.60.0", "0.59.0", "0.58.0", "0.57.0", "0.56.0", "0.55.0", "0.54.0", "0.53.0", "0.52.0", "0.51.0", "0.50.0", "0.49.0", "0.48.0", "0.47.0", "0.46.0", "0.45.0", "0.44.0", "0.43.0", "0.42.0", "0.41.0", "0.40.0", "0.39.0", "0.38.0", "0.37.0", "0.36.0", "0.35.0", "0.34.0", "0.33.0", "0.32.0", "0.31.0", "0.30.0", "0.29.0", "0.28.1", "0.28.0", "0.27.1", "0.27.0", "0.26.0", "0.25.0", "0.24.0", "0.23.0", "0.22.0", "0.21.0", "0.20.0", "0.19.0", "0.18.0", "0.17.0", "0.16.0", "0.15.0", "0.14.0", "0.13.2", "0.13.1", "0.13.0", "0.12.0", "0.11.1", "0.11.0", "0.10.1", "0.10.0", "0.9.1", "0.9.0", "0.7.0", "0.6.10", "0.6.9", "0.6.8", "0.6.7", "0.6.6", "0.6.5", "0.6.4", "0.6.3", "0.6.2", "0.6.1", "0.6.0", "0.5.0", "0.4.1", "0.4.0", "0.3.0", "0.2.9", "0.2.8")
 
 
 def instaladores(versao: str) -> list:
@@ -63,6 +63,39 @@ def instaladores(versao: str) -> list:
     return achados
 
 NOTAS = {
+"0.104.0": r"""0.104.0 - A TROCA RETOMA O TOKEN NA HORA E A ENTREGA VOLTA (rodada 075, fase 14, 30/12/2026)
+
+A medicao do dono (30/12 11:23-11:30, duas telas) resumiu: "pareamento fechou, entrega nao". O terra do
+Servidor 2 estava em v0.103.0, a troca de chave foi ACEITA (embarcacao Notebook / Bancada testes 2, chave
+...7UBN, endereco anunciado http://10.10.100.25:8765, anuncio 14:22:28) - e o bordo ficou MUDO: "agente de
+ordens sem sinal, token de ingestao presente, nada transmitindo", 0 de 1 cameras gravando, radar desligada,
+"nenhuma entrega medida ainda".
+
+CAUSA MEDIDA (arquivo:linha + /api/bordo do Servidor 2): o processo do terra estava DE PE DESDE ANTES da troca
+e guardava o token de ingestao da embarcacao ANTIGA (`bancada`) - antes da troca, o certo. Depois da troca,
+`_token_do_bordo` montava o `esperado` com esse token VELHO, e o token CORRETO do bordo (o da embarcacao nova,
+retomado pela chave) era recusado PARA SEMPRE: o bordo levava 401, retomava pela chave (D15/RN-34), recebia o
+MESMO token certo e levava 401 de novo. A troca aceita (`_trocar_licenca`) NAO retomava o token da embarcacao
+nova, e a regra do descarte (D15/RN-33) so' rodava no boot.
+
+DUAS CAUSAS DISTINTAS, MESMA RAIZ (token x embarcacao): (a) a bancada -> VPS tem 7019 `entrega_recusada` desde
+29/12 18:53:29 (a ultima saude aceita e' do MESMO segundo, 18:53:17, e o token foi registrado 18:53:28) e o
+bordo dela e' 0.95.0, que NAO retoma o token (`token_de_ingestao_retomado`: 0 registros) - NAO e' regressao do
+deploy 0.103.0; (b) o notebook -> Servidor 2 e' o token velho no processo do terra.
+
+CONSERTO: a troca ACEITA retoma o token da embarcacao NOVA na hora, pela chave, e o grava no ambiente
+(RN-61); a regra do descarte vale a CADA entrega, nao so' no boot (RN-63); sem token desta embarcacao a recusa
+NOMEIA a causa, em vez de dizer "token de ingestao invalido" (RN-62). O valor do token NUNCA vai para tela,
+log, auditoria ou memoria - so' o nome da embarcacao e a origem.
+
+PROVA: tests/test-097-a-troca-retoma-o-token-na-hora.py, com o estado REAL - VERMELHO em 8b962c7 (11 falhas: a
+troca aceita nao retoma, a entrega com o token CERTO e' recusada e nada e' medido) e VERDE no conserto
+(retomada auditada, entrega do bordo ACEITA e MEDIDA no terra, token antigo recusado nomeando as duas
+embarcacoes). Suite da area (test-093..097) OK.
+
+Chave e token: nenhum valor neste aviso.
+""",
+
 "0.103.0": r"""0.103.0 - A IDENTIDADE DA TROCA DE CHAVE VEM DO DIRETORIO (rodada 075, fase 13, 30/12/2026)
 
 A 2a foto do dono (30/12 10:45; terra do Servidor 2 JA em v0.102.0 e central 0.102.0) mostrou a troca para a
