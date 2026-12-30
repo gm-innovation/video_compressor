@@ -473,7 +473,7 @@
     "to-do": "_reversa_forward/075-token-segue-a-embarcacao/actions.md",
     "plan-html": "_reversa_forward/075-token-segue-a-embarcacao/plan.html"
   },
-  "nota": "30/12 13:24: F12 CONSERTADA, DEPLOYADA E PUBLICADA (aprovado do dono 30/12). Codigo 37e2081 (conferir_identidade_da_troca; uso so na ativacao aceita; recusa respondida vai a tela com a causa real) + bump 9b57fa1 (0.102.0). Prova test-095 vermelho 403 (a recusa da foto) -> verde 200; suite 093/094/095 OK. Central na VPS em 0.102.0 (backup antes-0.102.0-20261230-132229; simbolos F12 no disco; fumaca: chave inexistente -> 'chave nao encontrada', sem embrulho de rede). Release v0.102.0 id 503965137, 4 assets, digest = sha256 local. vps-principal corrigido para http://187.127.60.250:8085 (backup db-antes-correcao-vpsprincipal-20261230-130513.db + registro + auditoria; duravel apos a troca da chave). PENDENTE DO DONO: instalar 0.102.0 no Servidor 2 (terra local medido em 0.101.0) e trocar a chave na tela; depois o aceite medido (2 pareamentos: bancada->VPS, notebook->Servidor 2). Observado: bordo da bancada levando 'token de ingestao invalido nesta instalacao' a cada ~10s (frente D15/T025, fora desta).",
+  "nota": "30/12 14:xx: F12-b (Fase 13, RN-58/59/60) — a identidade da troca vem do DIRETORIO; a identidade herdada da chave antiga deixa de vetar. Prova test-096 vermelho em f746898 (a 2a recusa da foto) -> verde. Aguardando 'aprovado' para bump/release/deploy do central.",
   "paused": [
     "_reversa_forward/074-o-disco-que-lota-e-o-vivo-que-nao-sobe",
     {
@@ -538,6 +538,10 @@
     "tests/test-095-a-troca-legitima-de-embarcacao-no-terra.py",
     "ground/licenca.py",
     "ground/api.py",
-    "_reversa_forward/075-token-segue-a-embarcacao/declaracao-correcao-da-troca-de-chave-teste-2.md"
+    "_reversa_forward/075-token-segue-a-embarcacao/declaracao-correcao-da-troca-de-chave-teste-2.md",
+    "ground/terras.py",
+    "tests/test-096-a-troca-de-chave-pela-identidade-do-diretorio.py",
+    "_reversa_forward/075-token-segue-a-embarcacao/declaracao-f12b-identidade-da-troca-vem-do-diretorio.md",
+    ".hermes/plans/2026-12-30-f12b-identidade-da-troca-vem-do-diretorio.md"
   ]
 }

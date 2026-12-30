@@ -431,3 +431,24 @@ não se sabe o que roda no notebook. RN-54/RN-55 (§3.10); prova `test-094`.
   `lecsor-terra-0.102.0-linux-amd64.tar.gz` `c118df0d…`, `lecsor-terra-0.102.0-windows.zip` `0a7c3d6e…`.
 - **Pendente do dono**: instalar a `0.102.0` no **Servidor 2** (o terra local medido segue `0.101.0`) e trocar
   a chave `…7UBN` na tela "Trocar chave"; depois a medição do aceite (§3.8) nos dois pareamentos.
+
+## Fase 13 — a identidade da troca vem do DIRETÓRIO (F12-b; dono, 30/12/2026 10:45)
+
+A segunda foto do dono (terra do Servidor 2 em **v0.102.0**, central 0.102.0) mostrou a troca para `…7UBN`
+recusada de novo: *"esta chave é de outro terra: ela aponta para servidor-2, e esta máquina é vps-principal"*.
+O central **aceitou** (`licenca_ativada | lic-be16a59b23eb -> Bancada testes 2`, 13:45:23); a recusa nasceu no
+terra, que comparava a chave nova com a identidade **herdada da chave antiga** (`vps-principal`).
+
+- **Código:** `ground/terras.py` (coluna `terras.maquina`; `identidades_da_maquina`; `autoriza`;
+  `_contar_uso` no anúncio; **RN-60** — endereço de outro terra recusado com o conflito declarado),
+  `ground/licenca.py` (`conferir_identidade_da_troca`: o `guardado` é declaração, não referência),
+  `ground/api.py` (`_identidades_de_terra(endereco, maquina)` do DIRETÓRIO; rota nova
+  `POST /api/diretorio/identidades`; `_validar_chave_no_central` e o ramo local de `_trocar_licenca`;
+  os anúncios levam `maquina`), tudo medido por `arquivo:linha` (requirements §3.12).
+- **Prova:** `tests/test-096-a-troca-de-chave-pela-identidade-do-diretorio.py` — **vermelho** em `f746898`
+  (`HTTP 403 — esta chave é de outro terra: ela aponta para servidor-2, e esta máquina é vps-principal`: a
+  recusa da foto) → **verde** no conserto (200; `Bancada testes 2`/`servidor-2`; pegada auditada; uso uma vez;
+  terra alheio recusado sem uso; anúncio do endereço alheio recusado).
+- **Suíte da área** (`test-093*,test-094*,test-095*,test-096*`): **OK**, 56,5 s.
+- **Pendente:** bump `0.103.0`, release e deploy do central **só com `aprovado`**; instalar no Servidor 2 e
+  medir o aceite (troca aceita na tela + sinal contínuo ≥ 5 min + foto das duas telas com a versão).

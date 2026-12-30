@@ -352,3 +352,45 @@ do pareamento do teste 2 (embarcação `Bancada testes 2` / *Notebook*) no terra
   terra gravados, uso contado uma vez, reativação auditada, chave de terra alheio recusada com a causa).
 - **Fora desta frente:** o deploy do central na VPS (só com `aprovado`) e a troca da chave do Servidor 2 na
   tela (o dono).
+
+## 3.12 Fase 13 — a IDENTIDADE DA TROCA vem do DIRETÓRIO (dono, 30/12/2026 10:45 — a segunda foto)
+
+**Defeito medido pelo dono (verbatim):** *"A nova chave não foi aceita: esta chave é de outro terra: ela aponta
+para servidor-2, e esta máquina é vps-principal — a chave atual continua valendo e nada foi desligado."* —
+com o terra do Servidor 2 **já em v0.102.0** e o central em 0.102.0. O conserto da Fase 12 acertou o LUGAR
+(a recusa saiu do diretório) e errou a REFERÊNCIA: `_identidades_de_terra()` lia o `terra_id` do **próprio
+`licenca.json`** — que carrega a identidade **herdada da chave ANTIGA** (`vps-principal`, da embarcação
+`bancada`) — e comparava a chave nova (`servidor-2`) com ela. A chave nova aponta exatamente para esta
+máquina; quem vetava era a chave velha.
+
+- **Medições (30/12/2026):** (a) o central **ACEITOU** a ativação — `auditoria_acesso`, `licenca_ativada |
+  lic-be16a59b23eb -> Bancada testes 2`, **30/12 13:45:23**; a recusa nasceu no terra, depois; (b) `licenca.json`
+  do Servidor 2: `terra_id = vps-principal` (**herdado** da chave `…VR9U`), `/api/licenca` mostra
+  `terra_id_da_chave = vps-principal` e `divergencia_da_chave`; (c) o banco LOCAL do Servidor 2 **não**
+  conhece `servidor-2` — era este o estado que derrubava; (d) o DIRETÓRIO conhece `servidor-2` em
+  `http://10.10.100.25:8765` (`diretorio_eventos` 2291, 30/12 12:08:38) — é a máquina que mede esse endereço;
+  (e) a identidade **física estável** (RN-45) é `DESKTOP-83326N1-50f06fba`; (f) o anúncio espúrio **voltou**:
+  `vps-principal` de novo com `http://10.10.100.25:8765` às **13:44:50**, sobrescrevendo a correção das 13:05
+  — a cada boot o Servidor 2 (carregando a chave da bancada) rouba o endereço do VPS.
+- **RN-58 — a referência da troca é o DIRETÓRIO.** A identidade da máquina são os `terras` que o diretório
+  conhece como sendo ela: o **endereço** que ela mede de si (`endereco_anunciavel()`) **e/ou** a **pegada**
+  (RN-45, `DESKTOP-…`, coluna nova `terras.maquina`). A identidade **herdada da chave antiga** deixa de ser
+  referência: vira **declaração** (`de`/`divergencia`) e **não veta**. Rota nova de leitura
+  `POST /api/diretorio/identidades` (mesmo portão do anúncio) responde o que a máquina já sabe de si.
+- **RN-59 — a troca reativa esta máquina FÍSICA na nova embarcação, com auditoria.** `licenca_reativada_em_outra_embarcacao`
+  grava o de/para com a **pegada** da máquina; o terra reanuncia sob o `terra_id` novo (o diretório passa a
+  conhecer a pegada dele na linha certa); o **uso é contado no anúncio autenticado** (ativação aceita) — uma
+  recusa nunca deixa uso.
+- **RN-60 — um endereço não pode ser de dois terras.** O diretório **recusa** o anúncio de um endereço que
+  outra linha já anuncia e **declara o conflito** (`evento=anuncio_recusado`); era o roubo silencioso de
+  `vps-principal` a cada boot do Servidor 2 (dono, 29/12, dúvida 8: *"declarar o conflito, nunca ignorar"*).
+- **Chave de terra ALHEIO continua recusada** com a causa real (`ela aponta para servidor-9, e esta máquina é
+  servidor-2, …`), sem trocar a licença e **sem contar uso**. Sem identidade nenhuma medida (diretório fora do
+  ar e nada local), a chave **segue** e a divergência é declarada — *"quem decide o pareamento é o dono na tela"*.
+- **Prova:** `tests/test-096-a-troca-de-chave-pela-identidade-do-diretorio.py` — monta o **estado real** (terra
+  com a chave antiga e o `terra_id` herdado, banco local SEM `servidor-2`, diretório com `servidor-2` no
+  endereço medido) e dirige o caminho da TELA. **Vermelho** em `f746898` (`HTTP 403 — esta chave é de outro
+  terra: ela aponta para servidor-2, e esta máquina é vps-principal`: a segunda foto, reproduzida) e **verde**
+  na árvore do conserto (HTTP 200; `Bancada testes 2`/`servidor-2`; pegada auditada; uso uma vez; chave de
+  terra alheio recusada sem uso; anúncio do endereço alheio recusado com o conflito declarado).
+- **Fora desta frente:** bump/release (0.103.0) e o deploy do central — só com `aprovado` do dono.

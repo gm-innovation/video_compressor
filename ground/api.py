@@ -997,11 +997,13 @@ def retomar_o_terra_no_boot() -> None:
             # gravado desta instalacao)
             r = licenca_modulo.pedir_ao_terra("/api/diretorio/anunciar",
                                               {"terra_id": lic.get("terra_id", ""), "chave": chave,
-                                               "endereco": onde}, base=alvo)
+                                               "endereco": onde, "maquina": licenca_modulo.maquina()},
+                                              base=alvo)
             levantou = bool((r or {}).get("ok"))
         elif atende:
             with conexao() as c:
-                r = terras_modulo.anunciar(c, lic.get("terra_id", ""), "", onde, False, em_iso(), chave)
+                r = terras_modulo.anunciar(c, lic.get("terra_id", ""), "", onde, False, em_iso(), chave,
+                                           licenca_modulo.maquina())
             levantou = bool((r or {}).get("ok"))
         else:
             r, levantou = {"motivo": f"nada escuta em {onde} ({detalhe})"}, False
@@ -7542,6 +7544,25 @@ class Handler(SimpleHTTPRequestHandler):
             if not (u and u["papel"] in PAPEL_ADMIN):
                 return self._json(403, {"erro": "so' o admin mexe em licenca"})
             return self._licenca_acao(u)
+        if rota == "/api/diretorio/identidades":
+            # D15/F12-b (RN-58, dono 30/12/2026): *"a conferência valida a chave no central e reativa esta
+            # máquina física na nova embarcação"*. Quem pede a troca pergunta AQUI quais terras o DIRETÓRIO
+            # conhece como sendo a máquina dele (pelo endereço que ela mede e/ou pela pegada, RN-45). É a
+            # referência da conferência — nunca a identidade herdada da chave antiga. Só leitura: mesma
+            # credencial do anúncio (credencial do terra ou a chave da licença); nada de segredo na resposta.
+            d = self._corpo()
+            endereco = str(d.get("endereco") or "").strip().rstrip("/")
+            maquina = str(d.get("maquina") or "").strip()
+            with conexao() as c:
+                if d.get("credencial") or d.get("chave"):
+                    portao = terras_modulo.autoriza(c, d.get("terra_id", ""), d.get("credencial", ""),
+                                                    d.get("chave", ""))
+                    if not portao:
+                        return self._json(403, {"ok": False, "erro": "credencial do terra inválida"})
+                linhas = terras_modulo.identidades_da_maquina(c, endereco, maquina)
+            return self._json(200, {"ok": True, "identidades": [
+                {"id": r["id"], "nome": r["nome"], "endereco": r["endereco"], "maquina": r.get("maquina", "")}
+                for r in linhas]})
         if rota in ("/api/diretorio/anunciar", "/api/diretorio/resolver"):
             # 070 T010/T011: diretorio na VPS atual. Sem sessao de proposito: quem autentica e'
             # a credencial do terra (anuncio) ou a chave do bordo (resolucao).
@@ -7550,7 +7571,7 @@ class Handler(SimpleHTTPRequestHandler):
                 if rota.endswith("/anunciar"):
                     r = terras_modulo.anunciar(c, d.get("terra_id", ""), d.get("credencial", ""),
                                                d.get("endereco", ""), bool(d.get("porta_liberada")),
-                                               em_iso(), d.get("chave", ""))
+                                               em_iso(), d.get("chave", ""), d.get("maquina", ""))
                 else:
                     chave = licenca_modulo.normalizar(d.get("chave", "")) or str(d.get("chave") or "")
                     r = terras_modulo.resolver(c, chave, em_iso())
@@ -10573,26 +10594,54 @@ class Handler(SimpleHTTPRequestHandler):
             "configuracao": self._configuracao_do_bordo(),
         }
 
-    def _identidades_de_terra(self) -> list:
-        """As identidades de terra DESTA máquina: os ids do diretório apontados para o endereço que ela
-        anuncia, mais o guardado e o do ambiente (D15/F12). É esta a referência da conferência de
-        identidade — nunca a identidade do diretório contra si mesmo."""
-        lista: list = []
-        for bruto in ((os.environ.get("LECSOR_TERRA_ID") or "").strip(),
-                      str((licenca_modulo.ler() or {}).get("terra_id") or "").strip()):
-            if bruto and bruto not in lista:
-                lista.append(bruto)
-        endereco = str(endereco_anunciavel() or "").strip().rstrip("/")
-        if endereco:
+    def _identidades_de_terra(self, endereco: str = "", maquina: str = "") -> list:
+        """D15/F12-b (RN-58, dono 30/12/2026): os terras que o DIRETÓRIO conhece como sendo ESTA máquina —
+        pelo endereço que ela mede de si (`endereco_anunciavel()`) **e/ou** pela pegada dela (RN-45,
+        `DESKTOP-...`). É ESTA a referência da troca de chave.
+
+        O `terra_id` guardado (herdado da chave ANTIGA) **não** entra: era ele que, na máquina real, vetava
+        a troca legítima (o Servidor 2 carregava `vps-principal` da chave da bancada e a chave nova aponta
+        `servidor-2`, que é a própria máquina). A identidade herdada vira só declaração/auditoria.
+        """
+        end = str(endereco or "").strip().rstrip("/")
+        if not end:
             try:
-                with conexao() as c:
-                    for linha in c.execute("SELECT id FROM terras WHERE endereco=?",
-                                           (endereco,)).fetchall():
-                        tid = str(linha["id"] or "").strip()
-                        if tid and tid not in lista:
-                            lista.append(tid)
+                end = str(endereco_anunciavel() or "").strip().rstrip("/")
+            except Exception:  # noqa: BLE001
+                end = ""
+        maq = str(maquina or "").strip() or str(licenca_modulo.maquina() or "").strip()
+        lista: list = []
+        # (a) o DIRETÓRIO (fonte única): a chave é a credencial; a resposta só nomeia terras desta máquina.
+        lic = licenca_modulo.ler() or {}
+        try:
+            base_alvo = str(endereco_do_diretorio(lic) or base_do_lado_terra() or "").strip().rstrip("/")
+        except Exception:  # noqa: BLE001
+            base_alvo = ""
+        if base_alvo:
+            try:
+                resposta = licenca_modulo.pedir_ao_terra(
+                    "/api/diretorio/identidades",
+                    {"endereco": end, "maquina": maq, "chave": str(lic.get("chave") or ""),
+                     "terra_id": str(lic.get("terra_id") or "")}, base=base_alvo) or {}
+                for item in (resposta.get("identidades") or []):
+                    tid = str((item or {}).get("id") or "").strip()
+                    if tid and tid not in lista:
+                        lista.append(tid)
             except Exception:  # noqa: BLE001
                 pass
+        # (b) o banco LOCAL — quando ESTA instalação é o diretório (ou o diretório não respondeu).
+        try:
+            with conexao() as c:
+                for linha in terras_modulo.identidades_da_maquina(c, end, maq):
+                    tid = str(linha.get("id") or "").strip()
+                    if tid and tid not in lista:
+                        lista.append(tid)
+        except Exception:  # noqa: BLE001
+            pass
+        # (c) o que o ambiente declara.
+        do_ambiente = (os.environ.get("LECSOR_TERRA_ID") or "").strip()
+        if do_ambiente and do_ambiente not in lista:
+            lista.append(do_ambiente)
         return lista
 
     def _ativacao_e_desta_maquina(self, maquina_da_requisicao) -> bool:
@@ -10708,7 +10757,7 @@ class Handler(SimpleHTTPRequestHandler):
             # esta maquina E' o diretorio: o anuncio e' local (nao ha o que pedir pela rede a si mesma)
             with conexao() as c:
                 anuncio = terras_modulo.anunciar(c, guardado.get("terra_id", ""), "", onde,
-                                                 False, em_iso(), chave)
+                                                 False, em_iso(), chave, licenca_modulo.maquina())
         else:
             anuncio = licenca_modulo.pedir_ao_terra("/api/diretorio/anunciar", {
                 "terra_id": guardado.get("terra_id", ""), "chave": chave, "endereco": onde},
@@ -10846,9 +10895,17 @@ class Handler(SimpleHTTPRequestHandler):
                 # que a troca legítima de embarcação passa (`servidor-2` é esta máquina) e a chave de um
                 # terra alheio é recusada nomeando a causa.
                 terra_da_chave = str((resposta.get("licenca") or {}).get("terra_id") or "").strip()
-                conf = licenca_modulo.conferir_identidade_da_troca(
-                    terra_da_chave, self._identidades_de_terra(),
-                    str((licenca_modulo.ler() or {}).get("terra_id") or "").strip())
+                guardado = str((licenca_modulo.ler() or {}).get("terra_id") or "").strip()
+                identidades = self._identidades_de_terra()
+                conf = licenca_modulo.conferir_identidade_da_troca(terra_da_chave, identidades, guardado)
+                # F12-b: a reativação desta máquina física na embarcação nova fica AUDITADA (RN-59) — a
+                # pegada (RN-45) e o de/para nomeados; o herdado aparece como divergência, nunca como veto.
+                if terra_da_chave and conf.get("divergencia"):
+                    auditar(None, "licenca_reativada_em_outra_embarcacao",
+                            "{} -> {} ({}; identidades={})".format(
+                                guardado or "(sem)", terra_da_chave, licenca_modulo.maquina(),
+                                ", ".join(identidades) or "(nenhuma)"),
+                            "127.0.0.1")
                 if terra_da_chave and not conf["ok"]:
                     auditar(None, "troca_de_chave_recusada_no_terra",
                             f"esta maquina {conf.get('esperado','')} x chave {conf.get('respondido','')}",
@@ -10903,14 +10960,19 @@ class Handler(SimpleHTTPRequestHandler):
                     # 073 Bloco B: no TERRA a chave nova so' vale se resolver a identidade DESTA
                     # maquina. Chave de outra identidade e' recusada AQUI, antes de qualquer troca:
                     # a licenca atual fica intacta (aceite C5).
-                    ja_sou = (os.environ.get("LECSOR_TERRA_ID") or "").strip() or \
-                        str(licenca_modulo.ler().get("terra_id") or "").strip()
-                    conf = licenca_modulo.conferir_terra_esperado(
-                        ja_sou, (corpo.get("licenca") or {}).get("terra_id", ""))
+                    # F12-b (RN-58): a referência é o que o DIRETÓRIO conhece desta máquina (endereço
+                    # medido + pegada) — a identidade herdada da chave antiga NÃO veta a troca.
+                    guardado = str(licenca_modulo.ler().get("terra_id") or "").strip()
+                    conf = licenca_modulo.conferir_identidade_da_troca(
+                        (corpo.get("licenca") or {}).get("terra_id", ""),
+                        self._identidades_de_terra(), guardado)
                     if not conf["ok"]:
                         return {"ok": False, "mantida": True,
-                                "erro": "esta chave é de outra identidade: ela aponta para um terra "
-                                        "diferente desta máquina", "esperado": conf.get("esperado", ""),
+                                "erro": "esta chave é de outro terra: ela aponta para "
+                                        + str(conf.get("respondido") or "")
+                                        + (f", e esta máquina é {conf.get('esperado')}"
+                                           if conf.get("esperado") else ""),
+                                "esperado": conf.get("esperado", ""),
                                 "respondido": conf.get("respondido", "")}
                 return corpo
             # D15/F7: a validação fala com o SERVIDOR CENTRAL (RN-22), com o endereço e o tempo medidos —
@@ -10934,11 +10996,11 @@ class Handler(SimpleHTTPRequestHandler):
                         with conexao() as c:
                             r["anuncio"] = terras_modulo.anunciar(
                                 c, (r.get("licenca") or {}).get("terra_id", ""), "", onde, False,
-                                em_iso(), chave)
+                                em_iso(), chave, licenca_modulo.maquina())
                     else:
                         r["anuncio"] = licenca_modulo.pedir_ao_terra("/api/diretorio/anunciar", {
                             "terra_id": (r.get("licenca") or {}).get("terra_id", ""),
-                            "chave": chave, "endereco": onde})
+                            "chave": chave, "endereco": onde, "maquina": licenca_modulo.maquina()})
             auditar(u, "licenca_trocada_no_bordo",
                     f"{(r.get('licenca') or {}).get('embarcacao_id','')} "
                     f"({licenca_modulo.pegada(chave)})", self.client_address[0])

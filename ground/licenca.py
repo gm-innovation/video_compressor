@@ -658,19 +658,25 @@ def conferir_identidade_da_troca(terra_da_chave: str, identidades_desta_maquina,
 
     Nunca recusa por "esperado vazio": sem identidade conhecida desta máquina, aceita e a divergência é
     declarada (RN-43) — quem recusa de verdade é a chave que aponta um terra que NÃO é esta máquina.
+
+    F12-b (dono, 30/12/2026): `identidades_desta_maquina` tem de vir do DIRETÓRIO (os terras que anunciam o
+    endereço que ela mede de si, RN-58, e/ou a pegada dela, RN-45). O `terra_guardado` (herdado da chave
+    ANTIGA) NÃO é referência: ele vira só declaração (`de`/`divergencia`), nunca veto.
     """
     chave = str(terra_da_chave or "").strip()
     guardado = str(terra_guardado or "").strip()
     iguais = [str(x or "").strip() for x in (identidades_desta_maquina or []) if str(x or "").strip()]
-    if not iguais:
-        iguais = [guardado] if guardado else []
+    # F12-b (dono, 30/12/2026): o `guardado` (o `terra_id` HERDADO da chave antiga) NÃO é referência — era
+    # ele que vetava a troca legítima na máquina real (o terra do Servidor 2 carregava `vps-principal` e a
+    # chave nova apontava `servidor-2`, que é a própria máquina). Ele segue só como DECLARAÇÃO (`de`).
     if not chave:
         # chave antiga/legada, sem terra resolvido: nada a conferir (não quebra o que já existe).
         return {"ok": True, "esperado": ", ".join(dict.fromkeys(iguais)), "respondido": "",
                 "divergencia": bool(guardado), "de": guardado}
     if not iguais:
-        return {"ok": True, "esperado": "", "respondido": chave, "divergencia": False, "de": guardado,
-                "nota": "sem identidade de terra medida nesta máquina; a chave segue (divergência a declarar)"}
+        return {"ok": True, "esperado": "", "respondido": chave, "divergencia": bool(guardado), "de": guardado,
+                "nota": "sem identidade de terra medida nesta máquina; a chave segue (divergência "
+                        "declarada) — quem decide o pareamento é o dono na tela"}
     ok = chave in iguais
     return {"ok": ok, "esperado": ", ".join(dict.fromkeys(iguais)), "respondido": chave,
             "divergencia": bool(guardado) and chave != guardado, "de": guardado,

@@ -45,7 +45,12 @@ def garantir_schema(c: sqlite3.Connection) -> None:
         endereco TEXT NOT NULL DEFAULT '', estado TEXT NOT NULL DEFAULT 'pendente',
         credencial_hash TEXT NOT NULL DEFAULT '', porta_liberada INTEGER NOT NULL DEFAULT 0,
         caminho TEXT NOT NULL DEFAULT 'pendente', criado_em TEXT NOT NULL DEFAULT '',
-        anunciado_em TEXT NOT NULL DEFAULT '')""")
+        anunciado_em TEXT NOT NULL DEFAULT '', maquina TEXT NOT NULL DEFAULT '')""")
+    # D15/F12-b (dono, 30/12/2026): a PEGADA da maquina (RN-45, `DESKTOP-...`) que anunciou — e' ela que
+    # identifica o terra fisico na troca de chave, sem depender do endereco (que muda) nem da chave antiga.
+    colunas_terras = {r[1] for r in c.execute("PRAGMA table_info(terras)")}
+    if colunas_terras and "maquina" not in colunas_terras:
+        c.execute("ALTER TABLE terras ADD COLUMN maquina TEXT NOT NULL DEFAULT ''")
     c.execute("""CREATE TABLE IF NOT EXISTS terras_migracao (
         id INTEGER PRIMARY KEY AUTOINCREMENT, em TEXT NOT NULL DEFAULT '',
         relatorio TEXT NOT NULL DEFAULT '{}')""")
@@ -269,8 +274,55 @@ def terra_para_url_legada(c: sqlite3.Connection, url: str, nome_sugerido: str = 
     return r["terra"]["id"] if r["ok"] else ""
 
 
+def _contar_uso(c: sqlite3.Connection, chave: str, maquina: str) -> None:
+    """Registra que ESTA maquina usa ESTA chave (o que o admin ve em `licenca_usos`). Nao e' teto
+    (073/D3): e' registro. Chamada so' no anuncio autenticado — recusa nunca conta uso (D15/F12)."""
+    nome = re.sub(r"[^a-zA-Z0-9_.\-]", "-", str(maquina or "").strip())[:80]
+    bruto = str(chave or "").strip()
+    if not nome or not bruto:
+        return
+    import licenca as _licenca
+    bruto = _licenca.normalizar(bruto) or bruto
+    lic = c.execute("SELECT id FROM licencas WHERE chave_hash=? OR (chave<>'' AND chave=?)",
+                    (hashlib.sha256(bruto.encode("utf-8")).hexdigest(), bruto)).fetchone()
+    if not lic:
+        return
+    try:
+        c.execute("""INSERT INTO licenca_usos (licenca_id,maquina) VALUES (?,?)
+                     ON CONFLICT(licenca_id,maquina) DO UPDATE SET ultimo_em=datetime('now')""",
+                  (str(lic["id"]), nome))
+    except sqlite3.Error:
+        pass
+
+
+def autoriza(c: sqlite3.Connection, terra_id: str = "", credencial: str = "", chave: str = "") -> bool:
+    """Quem pode falar pelo terra: a credencial dele (anúncio) ou a CHAVE da licença cuja embarcação aponta
+    para esse mesmo terra (073 Bloco B — o app do terra recebe só a chave). Sem `terra_id`, vale a chave
+    válida: a rota de identidades (RN-58) só responde o que a máquina já sabe de si (id/nome/endereço)."""
+    garantir_schema(c)
+    tid = str(terra_id or "").strip()
+    linha = c.execute("SELECT * FROM terras WHERE id=?", (tid,)).fetchone() if tid else None
+    if linha and credencial and secrets.compare_digest(str(linha["credencial_hash"] or ""),
+                                                       _hash_credencial(credencial)):
+        return True
+    bruto = str(chave or "").strip()
+    if not bruto:
+        return False
+    import licenca as _licenca
+    bruto = _licenca.normalizar(bruto) or bruto
+    lic = c.execute("SELECT embarcacao_id FROM licencas WHERE chave_hash=? OR (chave<>'' AND chave=?)",
+                    (hashlib.sha256(bruto.encode("utf-8")).hexdigest(), bruto)).fetchone()
+    if not lic:
+        return False
+    if not linha:
+        return True
+    terra_da_emb = terra_da_embarcacao(c, lic[0])
+    return bool(terra_da_emb and str(terra_da_emb.get("id") or "") == str(linha["id"]))
+
+
 def anunciar(c: sqlite3.Connection, terra_id: str, credencial: str, endereco: str,
-             porta_liberada: bool = False, em: str = "", chave: str = "") -> dict:
+             porta_liberada: bool = False, em: str = "", chave: str = "",
+             maquina: str = "") -> dict:
     """T010: o terra fisico se anuncia ao ligar. Autenticado pela credencial dele;
     credencial errada nao revela nem altera nada.
 
@@ -280,28 +332,56 @@ def anunciar(c: sqlite3.Connection, terra_id: str, credencial: str, endereco: st
     """
     garantir_schema(c)
     linha = c.execute("SELECT * FROM terras WHERE id=?", (str(terra_id or "").strip(),)).fetchone()
-    autoriza = bool(linha) and bool(credencial) and secrets.compare_digest(
-        str(linha["credencial_hash"] or ""), _hash_credencial(credencial))
-    if not autoriza and linha and str(chave or "").strip():
-        import licenca as _licenca
-        bruto = _licenca.normalizar(chave) or str(chave or "").strip()
-        lic = c.execute("SELECT embarcacao_id FROM licencas WHERE chave_hash=? OR (chave<>'' AND chave=?)",
-                        (hashlib.sha256(bruto.encode("utf-8")).hexdigest(), bruto)).fetchone()
-        if lic:
-            terra_da_emb = terra_da_embarcacao(c, lic[0])
-            autoriza = bool(terra_da_emb and str(terra_da_emb.get("id") or "") == str(linha["id"]))
-    if not autoriza:
+    if not autoriza(c, terra_id, credencial, chave):
         registrar_evento(c, "anuncio_recusado", str(terra_id or ""), "", "credencial/chave invalida", em)
         return {"ok": False, "erro": "credencial do terra inválida"}
     endereco = str(endereco or "").strip().rstrip("/")
     if not endereco or not endereco_valido(endereco):
         return {"ok": False, "erro": "endereço anunciado tem que começar com http:// ou https://"}
+    # D15/F12-b (RN-60, dono 30/12/2026): o endereco que OUTRO terra ja' anuncia nao e' sobrescrito em
+    # silencio — era assim que o Servidor 2 (carregando a chave da bancada) roubava o endereco do VPS a
+    # cada boot (`vps-principal` ficava com `10.10.100.25:8765`). O conflito e' DECLARADO (dono, 29/12,
+    # duvida 8: "declarar o conflito, nunca ignorar") e o anuncio e' recusado.
+    dono_do_endereco = c.execute(
+        "SELECT id FROM terras WHERE endereco=? AND id<>? LIMIT 1", (endereco, linha["id"])).fetchone()
+    if dono_do_endereco:
+        registrar_evento(c, "anuncio_recusado", linha["id"], "",
+                         f"endereco {endereco} ja' anunciado por {dono_do_endereco['id']}", em)
+        return {"ok": False, "recusado": True,
+                "erro": f"o endereço {endereco} já é anunciado por {dono_do_endereco['id']}: um endereço "
+                        f"não pode ser de dois terras (conflito declarado)"}
     porta = 1 if porta_liberada else int(linha["porta_liberada"] or 0)
     caminho = "direto (porta liberada)" if porta else "direto"
     c.execute("""UPDATE terras SET endereco=?, estado='anunciado', porta_liberada=?, caminho=?,
                  anunciado_em=? WHERE id=?""", (endereco, porta, caminho, em, linha["id"]))
+    if str(maquina or "").strip():
+        # a pegada de quem anunciou: e' o que identifica o terra FISICO na troca de chave (RN-45/RN-58).
+        c.execute("UPDATE terras SET maquina=? WHERE id=?", (str(maquina).strip(), linha["id"]))
+    # D15/F12-b (RN-59): a ATIVACAO ACEITA e' quem conta o uso, e o ANUNCIO e' a confirmacao dela no
+    # diretorio (a chave e' a credencial). Uma recusa de identidade nunca chega aqui — nao deixa uso.
+    _contar_uso(c, chave, maquina)
     registrar_evento(c, "anuncio", linha["id"], "", endereco, em)
     return {"ok": True, "terra": obter(c, linha["id"])}
+
+
+def identidades_da_maquina(c: sqlite3.Connection, endereco: str = "", maquina: str = "") -> list:
+    """D15/F12-b (RN-58): os terras que SÃO esta maquina física — pelo endereço que ela mede de si **ou**
+    pela pegada dela (`DESKTOP-...`, RN-45). É esta a referência da troca de chave; a identidade herdada da
+    chave antiga não entra (vira só declaração). Devolve a lista de linhas (dicts)."""
+    garantir_schema(c)
+    end = str(endereco or "").strip().rstrip("/")
+    maq = str(maquina or "").strip()
+    if not end and not maq:
+        return []
+    achados: list = []
+    if maq:
+        for r in c.execute("SELECT * FROM terras WHERE maquina<>'' AND maquina=?", (maq,)).fetchall():
+            achados.append(dict(r))
+    if end:
+        for r in c.execute("SELECT * FROM terras WHERE endereco<>'' AND endereco=?", (end,)).fetchall():
+            if str(r["id"]) not in {str(x["id"]) for x in achados}:
+                achados.append(dict(r))
+    return achados
 
 
 def resolver(c: sqlite3.Connection, chave: str, em: str = "") -> dict:
