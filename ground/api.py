@@ -5939,7 +5939,7 @@ class Handler(SimpleHTTPRequestHandler):
         # veta mais a entrega de quem ja' tem o token certo. Uma sonda por minuto, no maximo.
         global _ULTIMA_RETOMADA_POR_RECUSA
         agora = time.time()
-        if recebido and esperado and (agora - _ULTIMA_RETOMADA_POR_RECUSA) > 60.0:
+        if recebido and esperado and not do_registro and (agora - _ULTIMA_RETOMADA_POR_RECUSA) > 60.0:
             _ULTIMA_RETOMADA_POR_RECUSA = agora
             try:
                 _r2 = retomar_token_da_licenca(licenca_modulo.ler() or {})
