@@ -91,6 +91,20 @@ function licencaDaMaquina(env) {
   }
 }
 
+// 075 F16 (dono, 30/12/2026 — *"por que o agente de ordens esta' sem sinal na 0.106.0"*): o AGENTE e o
+// GRAVADOR nao dependem mais do token do pacote. A F15 tirou o token do instalador e passou a retoma-lo
+// pela CHAVE (`retomar_token_da_licenca`, `ground/api.py`) — medido no bordo do notebook: `[api] bordo:
+// token de ingestao retomado pela chave (... fonte diretorio)`. O portao que sobrava aqui exigia
+// `LECSOR_TOKEN_INGESTAO` do pacote e por isso NADA subia alem do api.py (medido 30/12: nenhum
+// `agente_de_ordens.py`, `repasse.py` ou `gravacao_continua.py` no ar). Criterio unico agora: esta
+// maquina esta ATIVADA (tem licenca guardada) — o token se obtem pela retomada pela chave.
+function licencaAtiva(env) {
+  const lic = licencaDaMaquina(env);
+  if (!String(lic.chave || '').trim()) return false;
+  const st = String(lic.status || '').trim().toLowerCase();
+  return !(st === 'revogada' || st === 'bloqueada' || st === 'vencida' || st === 'invalida');
+}
+
 // Ambiente dos processos filhos: destino do repasse, ffmpeg e python embutidos (o mediamtx chama
 // `python ground/repasse.py`, então a pasta do python precisa estar no PATH dele também).
 function amb(env, config, python) {
@@ -236,13 +250,15 @@ function subir(config) {
       ordens = 'agente de ordens: nao (esta maquina nao e a de captura)';
     } else if (!fs.existsSync(agenteOrdens)) {
       ordens = 'agente de ordens: nao vem neste pacote';
-    } else if (!String(env.LECSOR_TOKEN_INGESTAO || '').trim()) {
+    } else if (!licencaAtiva(env) && !String(env.LECSOR_TOKEN_INGESTAO || '').trim()) {
       // A EMBARCACAO vem da LICENCA, nao do ambiente (dono, 23/11/2026: "o token continua no
       // instalador" e a chave e' quem diz o barco): o proprio agente le a licenca
-      // (`licenca.embarcacao()`) e, sem ela, ESPERA a chave em vez de morrer. Por isso o unico
-      // requisito daqui e' o token do pacote.
-      ordens = ('agente de ordens: DESLIGADO — falta o LECSOR_TOKEN_INGESTAO do pacote (o instalador '
-        + 'leva o token; sem ele o cliente liga na web e nao acontece nada)');
+      // (`licenca.embarcacao()`). Desde a F15 (30/12/2026) o TOKEN tambem nao vem mais do pacote —
+      // ele e' RETOMADO pela chave no diretorio —, entao o requisito daqui e' a maquina estar
+      // ATIVADA; sem licenca E sem token do pacote (instalacao nova, sem chave) nada sobe, e o
+      // cliente ve por que na tela.
+      ordens = ('agente de ordens: DESLIGADO — esta maquina ainda nao esta ativada (sem licenca) e o '
+        + 'pacote nao traz token: ative a chave de licenca no aplicativo e o agente sobe sozinho');
     } else {
       item('agente-ordens', python, ['-u', agenteOrdens], repo,
         Object.assign({}, env, { LECSOR_PORTA_LOCAL: String((configAtual.servidorLocal || {}).portaApi || 8765) }));

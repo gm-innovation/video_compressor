@@ -75,6 +75,47 @@ def _parece_radar(nome: str) -> bool:
     return any(p in n for p in PISTAS_DE_RADAR)
 
 
+def _adotar_embarcacao_da_licenca(c, emb: str, pedida: str | None) -> tuple[bool, str]:
+    """075 F16 (medido 30/12/2026, bordo do notebook na 0.106.0): a embarcacao da PROPRIA LICENCA
+    entra no banco local quando ainda nao existe — em vez de abortar a varredura.
+
+    O defeito medido: a licenca desta maquina dizia `Bancada testes 2` (nome `Notebook`) e o banco
+    local so' tinha `bancada`; a varredura abortava em `:117` (*"a embarcacao '...' do pacote nao
+    existe no banco desta maquina"*) e **nada era publicado no lado terra** — o terra do Servidor 2
+    ficou com `tentativas={}` e `ultimo=""`, o "nunca reportou" da tela.
+
+    A embarcacao PEDIDA (parametro de quem chama) que divirja da licenca continua RECUSADA: quem
+    manda nesta maquina e' a licenca, nunca um pedido de fora (dono, 19/11/2026: *"inserir a chave da
+    licenca e assim fazer a conexao com a empresa e embarcacao cadastradas"*).
+    """
+    res = licenca.resumo()
+    da_licenca = str(res.get("embarcacao_id") or "").strip()
+    pedida_txt = str(pedida or "").strip()
+    if pedida_txt and da_licenca and pedida_txt != da_licenca:
+        return False, (f"a embarcacao pedida ('{pedida_txt}') nao e' a desta licenca "
+                       f"('{da_licenca}'): esta maquina cadastra so' na embarcacao da propria licenca")
+    if not da_licenca or da_licenca != emb:
+        return False, f"a embarcacao '{emb}' nao existe no banco desta maquina"
+    nome = str(res.get("embarcacao_nome") or emb).strip()
+    cliente = str(res.get("cliente_id") or "").strip()
+    if cliente and not c.execute("SELECT 1 FROM clientes WHERE id=?", (cliente,)).fetchone():
+        linha = c.execute("SELECT id FROM clientes ORDER BY id LIMIT 1").fetchone()
+        cliente = linha["id"] if linha else ""
+    try:
+        c.execute("INSERT OR IGNORE INTO embarcacoes (id,cliente_id,nome,imo,estado,terra_id,uid)"
+                  " VALUES (?,?,?,?,?,?,?)",
+                  (emb, cliente, nome, "", "em operacao", str(res.get("terra_id") or ""), emb))
+    except Exception as e:  # noqa: BLE001 — sem cadastro local a varredura nao tem onde pendurar
+        return False, (f"nao consegui cadastrar a embarcacao '{emb}' desta licenca "
+                       f"({type(e).__name__}: {e})")
+    try:
+        c.execute("INSERT INTO auditoria_acesso (usuario_id,email,acao,alvo,ip) VALUES (?,?,?,?,?)",
+                  (None, "", "embarcacao_da_licenca_adotada", emb, ""))
+    except Exception:  # noqa: BLE001 — auditoria nao derruba o cadastro (mesma regra do resto)
+        pass
+    return True, ""
+
+
 def varrer(embarcacao_id: str | None = None, aplicar: bool = True) -> dict:
     """Uma varredura. `aplicar=False` so' MEDE (nao escreve nada) — usado pelo relato.
 
@@ -114,10 +155,15 @@ def varrer(embarcacao_id: str | None = None, aplicar: bool = True) -> dict:
     import api
     with api.conexao() as c:
         if not c.execute("SELECT 1 FROM embarcacoes WHERE id=?", (emb,)).fetchone():
-            r["motivo"] = f"a embarcacao '{emb}' do pacote nao existe no banco desta maquina"
-            _ULTIMA.clear()
-            _ULTIMA.update(r)
-            return r
+            # F16: a embarcacao da PROPRIA licenca entra no banco local aqui (era o aborto que
+            # deixava o terra em "nunca reportou"); a pedida divergente da licenca continua recusada.
+            adotada, motivo = _adotar_embarcacao_da_licenca(c, emb, embarcacao_id)
+            if not adotada:
+                r["motivo"] = motivo
+                _ULTIMA.clear()
+                _ULTIMA.update(r)
+                return r
+            r["embarcacao_adotada"] = True
         existentes = {x["id"] for x in c.execute("SELECT id FROM cameras").fetchall()}
         fontes_radar = {x["id"]: (x["radar_fonte"] or "") for x in
                         c.execute("SELECT id,radar_fonte FROM embarcacoes").fetchall()}

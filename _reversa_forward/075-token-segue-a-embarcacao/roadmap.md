@@ -601,3 +601,50 @@ terra, que comparava a chave nova com a identidade **herdada da chave antiga** (
   antigas e **devolveu o `.zip` que faltava à `v0.105.0`** (`-> 201`, 87 s) — a 0.105.0 ficou de novo com 4
   assets, agora todos do build reconstruído (digest = sha256 local). Ela **segue contaminada** (o dono instalou
   os assets originais) e **não serve para aceite nem para instalação nova**; nada foi tocado nela depois disso.
+
+
+## F16 — O BORDO DO NOTEBOOK VOLTA A REPORTAR (30/12/2026, madrugada)
+
+**Defeito (medido pelo dono e pelo Muse, ~16:22, tudo na 0.106.0; diagnóstico aceito por escrito às ~20:32)**:
+o bordo do notebook NUNCA reportou ao terra anunciado do Servidor 2 — `/api/saude` do terra com
+`tentativas={}` e `ultimo=""`; tela do terra, seção 2: *"mudo_s — este computador de captura nunca
+reportou"*; bordo com "agente de ordens sem sinal" e radar DESLIGADO. **O defeito era do BORDO, não do
+terra** (o terra estava de pé, com o alvo certo `http://10.10.100.25:8765`).
+
+**Três causas medidas em `arquivo:linha`** (não presunção):
+1. **Radar desligado = CONFIGURAÇÃO**: o gravador só sobe com `LECSOR_GRAVACAO_CONTINUA=1`
+   (`desktop/servidor.js:275-283`; `gravacao-continua.log`: *"DESLIGADA (o admin liga com
+   LECSOR_GRAVACAO_CONTINUA=1)"*) e nenhuma câmera marcada como radar de óleo
+   (`embarcacoes.radar_fonte` vazio). Não é correção de código: é passo de preparação do teste.
+2. **Agente de ordens sem sinal = portão velho do SUBIDOR**: `desktop/servidor.js:253` só subia
+   `ground/agente_de_ordens.py` com `LECSOR_TOKEN_INGESTAO` vindo do PACOTE; depois da F15 o token é
+   RETOMADO pela chave (medido no log do bordo: *"[api] bordo: token de ingestao retomado pela chave
+   (Bancada testes 2, fonte diretorio)"*). Resultado medido: **só o `api.py` no ar** — nenhum
+   `agente_de_ordens.py`. *Mesma raiz da 0.105.0*, como o dono suspeitava.
+3. **A identidade IMPEDIA a entrega**: `ground/varredura_do_bordo.py:117` (0.106.0) abortava a varredura
+   quando a embarcação da licença não existia no banco local — medido no log do bordo, 2×: *"a embarcacao
+   'Bancada testes 2' do pacote nao existe no banco desta maquina"*. A licença diz `Bancada testes 2`
+   (**nome** `Notebook`) e o banco local só tinha `bancada`/`psv-exemplo`. Sem varredura não há cadastro
+   publicado — logo o terra nunca recebe tentativa nenhuma.
+
+**Correções (versão nova 0.107.0 — nada de asset trocado)**:
+- `ground/varredura_do_bordo.py`: função nova `_adotar_embarcacao_da_licenca` — a embarcação da PRÓPRIA
+  licença entra no banco local (id/nome/cliente da licença, com auditoria `embarcacao_da_licenca_adotada`)
+  em vez de abortar; embarcação PEDIDA divergente da licença continua RECUSADA com causa nomeada.
+- `desktop/servidor.js`: `licencaAtiva(env)` — o agente de ordens sobe com a máquina ATIVADA (licença
+  guardada), sem exigir token do pacote; sem licença E sem token o motivo aparece na tela.
+- Radar: ligar `LECSOR_GRAVACAO_CONTINUA=1` e marcar a câmera de radar de óleo — passo do ambiente de teste.
+
+**Prova (regressão permanente)**: `tests/test-108-a-embarcacao-da-licenca-entra-e-o-agente-sobe.py`
+**VERMELHO no código da 0.106.0 (9 falhas)** → **VERDE com a correção (0 falhas, rc=0)**, medido em
+30/12/2026. Cobre: varredura adota a embarcação da licença e publica as câmeras; recusa da embarcação
+pedida divergente; subidor sobe o agente sem token de pacote.
+
+**Separação obrigatória (não misturar)**: as recusas `bancada → licenca bancada` no central são do OUTRO
+pareamento (bordo da bancada 0.95.0 → central, token velho) — em 30/12 o Muse instalou a 0.106.0 na
+bancada e as recusas congelaram (422, última 17:21:42). Este defeito é do bordo do notebook.
+
+**Aceite final (regra da frente, não negociável)**: entrega aceita + sinal contínuo ≥5 min medido nas
+máquinas do dono, com foto das duas telas com a versão no cabeçalho; **install-over é a aceitação** (a
+0.107.0 instalada por cima na pasta de instalação, com `hd-escolha.json` apontando para a pasta do app
+instalado que está rodando e o acervo preservado). Instalação nas pontas: ato do dono/Muse.
