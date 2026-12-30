@@ -467,3 +467,24 @@ terra, que comparava a chave nova com a identidade **herdada da chave antiga** (
   `b296dd28…` (LECSOR), `3c491c8c…` (Terra), `d302ede7…` (linux-amd64), `d8993e77…` (windows.zip).
 - **Pendente (só com `aprovado`)**: deploy do central na VPS com `scratch/deploy-075-f13/` e a instalação da
   0.103.0 no **Servidor 2** (Windows) para a troca da chave na tela e o aceite (§3.8).
+
+### Fase 13 — deploy do central (VPS) — `aprovado` do dono, 30/12/2026
+
+- **Aplicação 1** (a partir do `HEAD` `14c21f2`): pacote `67.810.081 B`, sha256 `241d211f…`; backup
+  `/opt/pipeline/antes-0.103.0-20261230-141410` (app 1,3 G + banco copiado); `py_compile` OK; service `active`;
+  `/api/saude` **200** servindo `0.103.0`.
+- **Achado na verificação**: o corpo vazio na rota nova respondia **200** — a árvore tinha uma edição **não
+  commitada** (o portão da rota) e o deploy, corretamente, veio do commit. Fechado como manda a regra:
+  `d9c3625` ("a rota /api/diretorio/identidades exige credencial (terra ou chave)"), suíte OK (54,1 s), push.
+- **Aplicação 2** (a partir do `d9c3625`): pacote `67.810.069 B`, sha256 `e12b9f76…`; `py_compile` OK; service
+  `active`; verificação: `/api/saude` `/api/bordo` `/bordo` `/licenca` **200**, versão servida **0.103.0**;
+  símbolos da F13 no disco (`identidades_da_maquina` 1, `autoriza` 1, `_contar_uso` 1, `anuncio_recusado` 2,
+  rota nova 2, coluna `terras.maquina` **True**); **`POST /api/diretorio/identidades` sem credencial → 403**
+  (antes da correção, 200); `terras` = `vps-principal` → `http://187.127.60.250:8085`, `servidor-2` →
+  `http://10.10.100.25:8765`.
+- **Declarado**: os pacotes já publicados em `v0.103.0` (Terra `.exe`, `.zip`, `.tar.gz`) trazem o conserto da
+  F13 (verificado no pacote) mas **não** a linha do `d9c3625` (o portão da rota, que só existe no central);
+  ela entra no próximo build. O aviso `motor da trilha indisponivel (ModuleNotFoundError: 'trilha')` no log é
+  **pré-existente** e não-fatal (o serviço serve 200; é aviso dentro de `try`).
+- **Pendente**: instalar a `0.103.0` no **Servidor 2** (Windows) e trocar a chave `…7UBN` na tela; depois o
+  aceite (§3.8) — troca aceita + sinal contínuo ≥ 5 min + foto das duas telas com a versão no cabeçalho.
