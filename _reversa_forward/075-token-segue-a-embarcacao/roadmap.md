@@ -412,3 +412,22 @@ não se sabe o que roda no notebook. RN-54/RN-55 (§3.10); prova `test-094`.
   mensagem de erro mudou) e a troca da chave `…7UBN` na tela do terra do Servidor 2.
 - **Aceite (§3.8)**: troca aceita na tela do dono, sinal contínuo ≥ 5 min do notebook neste terra, foto das
   duas telas com a versão no cabeçalho, caminho de entrega declarado.
+
+### Fase 12 — publicação (30/12/2026, aprovada pelo dono)
+
+- **Bump `0.102.0`** `9b57fa1` (o conserto em `37e2081`), instaladores: `LECSOR-0.102.0-x64.exe`
+  172.156.763 B, `LECSOR-Terra-0.102.0-x64.exe` 172.156.563 B, `lecsor-terra-0.102.0-linux-amd64.tar.gz`
+  182.424.540 B, `lecsor-terra-0.102.0-windows.zip` 138.752.735 B (RC_INST/RC_TL/RC_TW = 0).
+- **Deploy do central**: `0.102.0`, backup `/opt/pipeline/antes-0.102.0-20261230-132229`, pacote 67.806.406 B
+  sha256 `42e309904e1f9a38e5c61a31db96e034f2c8546feadf01949bbd7ddd816630f5`; `/api/saude` 200 servindo
+  `0.102.0`; service `active`; símbolos F12 no disco (`conferir_identidade_da_troca` 1,
+  `_identidades_de_terra` 1, `_ativacao_e_desta_maquina` 1, `deferir_uso` 4,
+  `licenca_reativada_em_outra_embarcacao` 1, `recusada_pelo_central` 1); `vps-principal` seguia
+  `http://187.127.60.250:8085`.
+- **Fumaça no central (sem mudar estado)**: `POST /api/licenca/ativar` com chave inexistente →
+  `{"erro": "chave não encontrada"}` (a causa vem do servidor, sem o embrulho de rede).
+- **Release `v0.102.0`** id **`503965137`** (4 assets, digest GitHub = sha256 local, `latest`):
+  `LECSOR-0.102.0-x64.exe` `fddece18…`, `LECSOR-Terra-0.102.0-x64.exe` `81003ec6…`,
+  `lecsor-terra-0.102.0-linux-amd64.tar.gz` `c118df0d…`, `lecsor-terra-0.102.0-windows.zip` `0a7c3d6e…`.
+- **Pendente do dono**: instalar a `0.102.0` no **Servidor 2** (o terra local medido segue `0.101.0`) e trocar
+  a chave `…7UBN` na tela "Trocar chave"; depois a medição do aceite (§3.8) nos dois pareamentos.
