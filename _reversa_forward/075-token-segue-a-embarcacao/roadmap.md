@@ -589,3 +589,15 @@ terra, que comparava a chave nova com a identidade **herdada da chave antiga** (
   diagnosticados (é exatamente o que a dívida acima vai fechar).
 - **Push** (ordem do dono, 30/12): `e3c98a4` aprovado e enviado; o plano de escopo do passo está em
   `.hermes/plans/2026-12-30-075-f15-publicacao-0.106.0.md`.
+- **Release `v0.106.0` (id `504375147`, `draft: false`) — publicada em 30/12, 4 assets, `digest GitHub =
+  sha256 local` nos quatro** (medido por `scratch/verifica-release-106.py`):
+  `LECSOR-0.106.0-x64.exe` **172.162.904 B** `ffa0ef94a3d6701cdafffb9b049f818d5e76603b81771b9a2b56cd217faa5c6f`;
+  `LECSOR-Terra-0.106.0-x64.exe` **172.162.603 B** `3fe841fc394c23d93602e9846f208d69f2107479f723b02757d788f21e08b905`;
+  `lecsor-terra-0.106.0-linux-amd64.tar.gz` **182.431.300 B** `f87e4cfb0488761103fe4773b341ab397409ab323866dd551dc49180d72ded54`;
+  `lecsor-terra-0.106.0-windows.zip` **138.760.001 B** `9acefa84d2baa41dab029a602f687f0652a6340098f0b02ecbbe7cddeda76c03`.
+  Verificação no pacote: `VERSION` = **0.106.0** no `.tar.gz` e no `.zip`, **nenhum `ambiente.json`** em
+  nenhum dos dois e os símbolos da F15 presentes. **Nenhum asset da 0.106.0 é trocado depois de publicada.**
+- **Efeito colateral medido no ato da publicação**: o `tools/publicar-releases.py` percorre também as versões
+  antigas e **devolveu o `.zip` que faltava à `v0.105.0`** (`-> 201`, 87 s) — a 0.105.0 ficou de novo com 4
+  assets, agora todos do build reconstruído (digest = sha256 local). Ela **segue contaminada** (o dono instalou
+  os assets originais) e **não serve para aceite nem para instalação nova**; nada foi tocado nela depois disso.
