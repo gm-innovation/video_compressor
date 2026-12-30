@@ -24,7 +24,7 @@ PAPEIS = ("Captura", "Terra", "Admin", "Cliente")
 # Ordem de publicacao: o PRIMEIRO e' o `latest` do GitHub. Nova versao entra na frente.
 # A 0.8.0 nunca chegou a virar release: o que ela trazia (config do bordo vinda de terra e saude do
 # bordo no admin) entrou inteiro na 0.9.0, que e' quem publica. A nota dela fica em NOTAS abaixo.
-VERSOES_PUBLICADAS = ("0.105.0", "0.104.0", "0.103.0", "0.102.0", "0.101.0", "0.100.0", "0.99.0", "0.98.0", "0.97.0", "0.96.0", "0.95.0", "0.94.0", "0.93.0", "0.92.0", "0.91.0", "0.90.0", "0.89.0", "0.88.0", "0.87.3", "0.87.2", "0.87.1", "0.87.0", "0.86.1", "0.86.0", "0.85.0", "0.84.0", "0.83.0", "0.82.0", "0.81.0", "0.80.0", "0.79.0", "0.78.0", "0.77.0", "0.76.0", "0.75.0", "0.74.0", "0.73.0", "0.72.0", "0.71.0", "0.70.0", "0.69.0", "0.68.0", "0.67.0", "0.66.0", "0.65.0", "0.64.0", "0.63.0", "0.62.0", "0.61.0", "0.60.0", "0.59.0", "0.58.0", "0.57.0", "0.56.0", "0.55.0", "0.54.0", "0.53.0", "0.52.0", "0.51.0", "0.50.0", "0.49.0", "0.48.0", "0.47.0", "0.46.0", "0.45.0", "0.44.0", "0.43.0", "0.42.0", "0.41.0", "0.40.0", "0.39.0", "0.38.0", "0.37.0", "0.36.0", "0.35.0", "0.34.0", "0.33.0", "0.32.0", "0.31.0", "0.30.0", "0.29.0", "0.28.1", "0.28.0", "0.27.1", "0.27.0", "0.26.0", "0.25.0", "0.24.0", "0.23.0", "0.22.0", "0.21.0", "0.20.0", "0.19.0", "0.18.0", "0.17.0", "0.16.0", "0.15.0", "0.14.0", "0.13.2", "0.13.1", "0.13.0", "0.12.0", "0.11.1", "0.11.0", "0.10.1", "0.10.0", "0.9.1", "0.9.0", "0.7.0", "0.6.10", "0.6.9", "0.6.8", "0.6.7", "0.6.6", "0.6.5", "0.6.4", "0.6.3", "0.6.2", "0.6.1", "0.6.0", "0.5.0", "0.4.1", "0.4.0", "0.3.0", "0.2.9", "0.2.8")
+VERSOES_PUBLICADAS = ("0.106.0", "0.105.0", "0.104.0", "0.103.0", "0.102.0", "0.101.0", "0.100.0", "0.99.0", "0.98.0", "0.97.0", "0.96.0", "0.95.0", "0.94.0", "0.93.0", "0.92.0", "0.91.0", "0.90.0", "0.89.0", "0.88.0", "0.87.3", "0.87.2", "0.87.1", "0.87.0", "0.86.1", "0.86.0", "0.85.0", "0.84.0", "0.83.0", "0.82.0", "0.81.0", "0.80.0", "0.79.0", "0.78.0", "0.77.0", "0.76.0", "0.75.0", "0.74.0", "0.73.0", "0.72.0", "0.71.0", "0.70.0", "0.69.0", "0.68.0", "0.67.0", "0.66.0", "0.65.0", "0.64.0", "0.63.0", "0.62.0", "0.61.0", "0.60.0", "0.59.0", "0.58.0", "0.57.0", "0.56.0", "0.55.0", "0.54.0", "0.53.0", "0.52.0", "0.51.0", "0.50.0", "0.49.0", "0.48.0", "0.47.0", "0.46.0", "0.45.0", "0.44.0", "0.43.0", "0.42.0", "0.41.0", "0.40.0", "0.39.0", "0.38.0", "0.37.0", "0.36.0", "0.35.0", "0.34.0", "0.33.0", "0.32.0", "0.31.0", "0.30.0", "0.29.0", "0.28.1", "0.28.0", "0.27.1", "0.27.0", "0.26.0", "0.25.0", "0.24.0", "0.23.0", "0.22.0", "0.21.0", "0.20.0", "0.19.0", "0.18.0", "0.17.0", "0.16.0", "0.15.0", "0.14.0", "0.13.2", "0.13.1", "0.13.0", "0.12.0", "0.11.1", "0.11.0", "0.10.1", "0.10.0", "0.9.1", "0.9.0", "0.7.0", "0.6.10", "0.6.9", "0.6.8", "0.6.7", "0.6.6", "0.6.5", "0.6.4", "0.6.3", "0.6.2", "0.6.1", "0.6.0", "0.5.0", "0.4.1", "0.4.0", "0.3.0", "0.2.9", "0.2.8")
 
 
 def instaladores(versao: str) -> list:
@@ -63,6 +63,32 @@ def instaladores(versao: str) -> list:
     return achados
 
 NOTAS = {
+"0.106.0": r"""0.106.0 - A MESMA ENTREGA DA F15, EM VERSAO LIMPA (rodada 075, fase 15, 30/12/2026)
+
+Renumeracao da 0.105.0. A v0.105.0 (id 504141981) ficou CONTAMINADA: o dono instalou no notebook e no
+Servidor 2 os assets ORIGINAIS e, depois, 3 assets foram recriados por baixo da mesma versao (o .zip do
+Windows chegou a sair do ar) - duas "0.105.0" diferentes invalidam qualquer medicao de aceite. Regra do
+dono desde 22/12: correcao nova e' versao nova, nunca republicar por cima.
+
+CONTEUDO: o mesmo da F15 (commits 04d6a7b + d1ee608; `test-107` VERMELHO em cb2a30e -> verde; suite da
+area 093..107 OK). Unica mudanca alem do bump/roadmap: em `ground/api.py`, `_token_do_bordo` nao roda a
+sonda de retomada quando ha REGISTRO local (o registro e' autoritativo, D15/RN-40) - evita uma chamada ao
+diretorio por recusa e deixa o caminho do registro intacto.
+
+O token NAO e' credencial nenhuma enquanto nao nascer da chave desta instalacao:
+
+  - token que veio DENTRO DO PACOTE/instalador (origem `pacote`) nunca e' aceito — nem quando a
+    embarcacao dele coincide com a da licenca; o boot retoma o token pela CHAVE em vez de esperar 401;
+  - 401 DESCARTA o token na hora (ambiente E arquivo) e a MESMA entrega e' repetida com o token
+    retomado pela chave — inclusive quando o retomado e' igual ao recusado;
+  - se o apresentado nao bate com o cache desta maquina, o terra descarta o cache, retoma pela chave
+    e compara de novo NA MESMA rodada: o cache velho nao veta nem atrasa a entrega;
+  - a recusa repetida vira ALERTA NOMEADO na tela do bordo e na do terra, com a causa, o numero de
+    recusas, desde quando e A ACAO QUE RESOLVE — nada de laco mudo de recusa a cada 10 s;
+  - o portao do build RECUSA o pacote que leve token, embarcacao ou origem de credencial.
+
+Publicada esta versao, NENHUM asset e' trocado: correcao posterior sai como 0.107.0.""",
+
 "0.105.0": r"""0.105.0 - NENHUM CACHE DE TOKEN VENCE A ENTREGA (rodada 075, fase 15, 30/12/2026)
 
 O token NAO e' credencial nenhuma enquanto nao nascer da chave desta instalacao:
