@@ -394,3 +394,43 @@ máquina; quem vetava era a chave velha.
   na árvore do conserto (HTTP 200; `Bancada testes 2`/`servidor-2`; pegada auditada; uso uma vez; chave de
   terra alheio recusada sem uso; anúncio do endereço alheio recusado com o conflito declarado).
 - **Fora desta frente:** bump/release (0.103.0) e o deploy do central — só com `aprovado` do dono.
+
+## 3.13 Fase 14 — a TROCA retoma o TOKEN na hora; a ENTREGA volta (dono, 30/12/2026 11:23–11:30 — as duas telas)
+
+**Defeito medido pelo dono:** *"pareamento fechou, entrega não"* — terra do Servidor 2 em **v0.103.0**, troca
+**ACEITA** (embarcação `Notebook`/`Bancada testes 2`, chave `…7UBN`, endereço anunciado
+`http://10.10.100.25:8765`, anúncio **14:22:28**), mas o bordo mudo: *"agente de ordens sem sinal, token de
+ingestão presente, nada transmitindo"*, **0 de 1 câmeras gravando**, radar desligada, *"nenhuma entrega medida
+ainda"*.
+
+- **Mecanismo (medido em `arquivo:linha` + no `/api/bordo` do Servidor 2):** o processo do terra estava **de
+  pé desde antes da troca** e guardava o token de ingestão da embarcação **ANTIGA** (`bancada`) — que, antes
+  da troca, era o certo. Depois da troca, `_token_do_bordo` (`ground/api.py`) montava o `esperado` com esse
+  token **velho**, e o token **correto** do bordo (o da embarcação nova, retomado pela chave) era recusado
+  **para sempre**: o bordo levava 401, retomava pela chave (D15/RN-34), recebia o MESMO token certo e levava
+  401 de novo — *"nenhuma entrega medida"*. A troca aceita (`_trocar_licenca`) **não retomava** o token da
+  embarcação nova; a regra do descarte (D15/RN-33) só rodava no **boot**.
+- **RN-61 — a troca ACEITA retoma o token da embarcação NOVA na hora.** `_trocar_licenca` chama
+  `retomar_token_da_licenca(lic)` no ramo aceito (retomada pela CHAVE, no diretório; grava o ambiente) e
+  declara na resposta (`fonte`), com `token_de_ingestao_retomado` na auditoria. Best-effort: nada derruba a
+  troca, e o VALOR do token nunca vai para tela, log, auditoria ou memória.
+- **RN-63 — a regra do descarte vale a CADA entrega, não só no boot.** `_token_do_bordo` aplica
+  `ferramentas.token_pode_valer_aqui` ao token do ambiente: **token de outra embarcação nunca é o esperado**;
+  sem token desta embarcação, ele é retomado pela chave na própria entrega (a entrega não espera reiniciar a
+  máquina).
+- **RN-62 — sem token desta embarcação, a recusa NOMEIA a causa.** O motivo do descasamento ("o token em uso
+  é da embarcação 'bancada' e a licença é da 'Bancada testes 2'") vai na recusa (`registrar_recusa_de_entrega`
+  e o campo `causa` do 401) — nunca mais o genérico *"token de ingestão inválido nesta instalação"* quando não
+  havia token nenhum.
+- **Duas causas distintas nos dois bordos, mesma raiz:** (a) **bancada → VPS**: `entrega_recusada` desde
+  **29/12 18:53:29** (7 019 recusas até 30/12 14:33:25, ~1 a cada 10 s) e a última `saude_do_bordo_recebida`
+  em **29/12 18:53:17** — o mesmo segundo do registro do token (`tokens_ingestao[bancada]`, 29/12 18:53:28);
+  o bordo da bancada é 0.95.0 e **não retoma** (`token_de_ingestao_retomado`: 0 registros no central) → 401
+  permanente até instalar o app novo; (b) **notebook → Servidor 2**: o token velho no processo do terra (esta
+  frente). **Não é regressão do deploy 0.103.0.**
+- **Prova:** `tests/test-097-a-troca-retoma-o-token-na-hora.py` — monta o estado REAL (o terra de pé com o
+  token da embarcação antiga; a troca aceita; o bordo entregando com o token da embarcação nova). **Vermelho**
+  em `8b962c7` (11 falhas: a troca aceita não retoma o token, a entrega do bordo com o token CERTO é recusada
+  e nenhuma entrega é medida — a foto reproduzida) e **verde** na árvore do conserto (retomada no ramo aceito
+  + auditoria, entrega aceita e MEDIDA no terra, token antigo recusado com as **duas embarcações nomeadas**).
+- **Fora desta frente:** bump/release e a instalação no Servidor 2/bancada — o deploy só com `aprovado` do dono.

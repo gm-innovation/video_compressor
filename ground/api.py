@@ -5812,8 +5812,40 @@ class Handler(SimpleHTTPRequestHandler):
         # REGISTRO e' a fonte: a rotacao passa a valer JA' NA PROXIMA ENTREGA (o token antigo que viajou no
         # instalador leva 401 e a outra ponta retoma pela chave, D15/RN-34). Sem registro, nada muda.
         do_registro = token_do_registro_local()
+        # F14/RN-63 (dono, 30/12/2026 — *"por que o agente de ordens esta' sem sinal nesta maquina e
+        # nenhuma entrega foi medida"*): a regra do DESCARTE (D15/RN-33) vale a CADA entrega, nao so' no
+        # boot. Medido no Servidor 2 depois da troca de chave: o processo em execucao (de pe' desde antes
+        # da troca) guardava o token da embarcacao ANTIGA (`bancada`) e o `esperado` virava ELE — assim o
+        # token CORRETO do bordo (o da embarcacao da licenca, `Bancada testes 2`) era recusado para sempre:
+        # o bordo levava 401, retomava pela chave, recebia o MESMO token certo e levava 401 de novo —
+        # "nenhuma entrega medida". Token que nao e' da embarcacao da licenca NUNCA e' o esperado daqui.
+        _vale, motivo_do_token = False, ""
+        try:
+            import ferramentas as _ferramentas
+            _vale, motivo_do_token = _ferramentas.token_pode_valer_aqui(
+                os.environ.get("LECSOR_EMBARCACAO", ""))
+        except Exception as _e:  # noqa: BLE001
+            _vale, motivo_do_token = True, f"{type(_e).__name__}: {_e}"
         if do_registro:
             esperado = do_registro
+        elif not _vale:
+            esperado = ""
+        if not esperado:
+            # Nao ha' token DESTA embarcacao (nem registro, nem ambiente valido): retoma pela CHAVE
+            # (D15/RN-34) e deixa o motivo NOMEADO para a recusa (D15/RN-39: a tela nomeia o descasamento).
+            # O motivo do DESCASAMENTO (token de outra embarcacao) vale mais que o da retomada: e' ele que
+            # explica a recusa de quem apresentou o token errado.
+            self._motivo_do_token = motivo_do_token or ""
+            try:
+                _r = retomar_token_da_licenca(licenca_modulo.ler() or {})
+                esperado = str(_r.get("token") or "").strip()
+                if not esperado and not self._motivo_do_token:
+                    self._motivo_do_token = str(_r.get("motivo") or "")
+            except Exception as _e:  # noqa: BLE001
+                if not self._motivo_do_token:
+                    self._motivo_do_token = f"{type(_e).__name__}: {_e}"
+        else:
+            self._motivo_do_token = motivo_do_token
         recebido = (self.headers.get("Authorization") or "").strip()
         if recebido.lower().startswith("bearer "):
             recebido = recebido[7:].strip()
@@ -9252,8 +9284,14 @@ class Handler(SimpleHTTPRequestHandler):
                 # D15/RN-39 (dono, 29/12/2026 — *"as telas nomeiam o descasamento"*): a entrega CHEGOU e
                 # foi RECUSADA — o painel nomeia quem apresentou o token e qual e' a embarcacao da licenca,
                 # em vez de dizer "nenhuma entrega chegou". Nunca o valor do token.
-                rec = registrar_recusa_de_entrega(emb_apresentada, "token de ingestão inválido nesta instalação")
+                # F14/RN-62 (dono, 30/12/2026): quando NAO HA' token desta embarcacao (o processo guardava
+                # o da embarcacao antiga), a causa e' NOMEADA — "token de ingestão inválido" era mentira: nao
+                # havia token nenhum; e' o caso medido no Servidor 2 depois da troca de chave.
+                _causa = (getattr(self, "_motivo_do_token", "") or "").strip() or \
+                         "token de ingestão inválido nesta instalação"
+                rec = registrar_recusa_de_entrega(emb_apresentada, _causa)
                 return self._json(401, {"erro": "token de ingestao invalido",
+                                        "causa": _causa,
                                         "embarcacao_apresentada": emb_apresentada,
                                         "embarcacao_da_licenca": _emb_da_licenca_agora(),
                                         "recusa": rec})
@@ -10984,6 +11022,19 @@ class Handler(SimpleHTTPRequestHandler):
         visto: dict = {}
         r = licenca_modulo.trocar_chave(chave, ativar)
         if r.get("ok"):
+            # F14/RN-61 (dono, 30/12/2026 — *"pareamento fechou, entrega nao"* / *"por que o agente de ordens
+            # esta' sem sinal"*): a troca ACEITA retoma o token de ingestao da embarcacao NOVA NA HORA, pela
+            # chave, e o grava no ambiente. Sem isto o processo EM EXECUCAO (de pe' desde antes da troca)
+            # ficava com o token da embarcacao ANTIGA e `_token_do_bordo` passava a recusar a entrega do
+            # proprio bordo ate' o proximo boot — medido no Servidor 2 em 30/12: chave trocada, anuncio
+            # 14:22:28, e "nenhuma entrega medida". Best-effort: nada aqui derruba a troca (o motivo fica na
+            # auditoria e na resposta, **nunca** o valor do token).
+            try:
+                _t = retomar_token_da_licenca(licenca_modulo.ler() or {})
+                r["token_de_ingestao"] = {"ok": bool(_t.get("token")), "fonte": _t.get("fonte", ""),
+                                          "motivo": _t.get("motivo", "")}
+            except Exception as e:  # noqa: BLE001
+                r["token_de_ingestao"] = {"ok": False, "fonte": "", "motivo": f"{type(e).__name__}: {e}"}
             if visto.get("central"):
                 # F7.5: a troca ACEITA também declara em qual servidor central ela foi validada e em
                 # quanto tempo (o mesmo número que a tela mostra quando falha).

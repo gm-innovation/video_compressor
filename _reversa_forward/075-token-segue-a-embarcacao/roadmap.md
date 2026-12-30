@@ -488,3 +488,25 @@ terra, que comparava a chave nova com a identidade **herdada da chave antiga** (
   **pré-existente** e não-fatal (o serviço serve 200; é aviso dentro de `try`).
 - **Pendente**: instalar a `0.103.0` no **Servidor 2** (Windows) e trocar a chave `…7UBN` na tela; depois o
   aceite (§3.8) — troca aceita + sinal contínuo ≥ 5 min + foto das duas telas com a versão no cabeçalho.
+
+### Fase 14 — a TROCA retoma o TOKEN na hora; a ENTREGA volta (dono, 30/12/2026 11:23–11:30)
+
+- **Medição (dono, 30/12 11:23–11:30, duas telas):** terra do Servidor 2 em **v0.103.0**, troca **ACEITA**
+  (`Bancada testes 2`/`Notebook`, chave `…7UBN`, anncio `14:22:28`, endereço `http://10.10.100.25:8765`), mas
+  **sem sinal do bordo**: *"agente de ordens sem sinal, token de ingestão presente, nada transmitindo"*, **0 de
+  1 câmeras gravando**, radar desligada, *"nenhuma entrega medida ainda"*.
+- **Causa medida (arquivo:linha):** o processo do terra, de pé desde antes da troca, guardava o token da
+  embarcação **ANTIGA**; `_token_do_bordo` montava o `esperado` com ele → o token **certo** do bordo era
+  recusado para sempre (401 → retoma → mesmo token → 401). `_trocar_licenca` **não retomava** o token da
+  embarcação nova; o descarte (D15/RN-33) só rodava no boot. **Não é regressão do deploy 0.103.0.**
+- **Duas causas distintas:** (a) bancada → VPS: `entrega_recusada` desde **29/12 18:53:29** (7 019 recusas;
+  ~1 a cada 10 s) e a última `saude_do_bordo_recebida` em **29/12 18:53:17** — bordo 0.95.0 **sem retomada**
+  (`token_de_ingestao_retomado`: 0); (b) notebook → Servidor 2: o token velho no processo do terra.
+- **Conserto (F14/RN-61, RN-62, RN-63):** a troca aceita retoma o token da embarcação nova na hora (auditada,
+  resposta com `fonte`); o descarte vale a **cada entrega**; sem token desta embarcação a recusa **nomeia** a
+  causa (o campo `causa` do 401). Nada de valor de token em tela/log/auditoria.
+- **Prova `test-097`**: **vermelho** em `8b962c7` (11 falhas — a troca aceita não retoma, a entrega com o
+  token CERTO é recusada e nada é medido) e **verde** no conserto (retomada + auditoria; entrega **aceita e
+  MEDIDA**; token antigo recusado com as duas embarcações nomeadas).
+- **Pendente (só com `aprovado`)**: bump 0.104.0, release, instalação no Servidor 2 e na bancada; o deploy do
+  central com `scratch/deploy-075-f14/`.
