@@ -340,3 +340,26 @@ com backup consistente e linha de auditoria; provas vermelho→verde das três t
   nova, e **foto da tela do dono** (no Servidor 2) — mais a limpeza do ruído que o dono já viu (a varredura de
   22/12 expirada, a câmera de prova fora do cadastro pelo caminho nomeado).
 - **O aceite é no Servidor 2.** Se ele estiver fora do ar, declarar o bloqueio medido e PARAR no gate.
+
+
+### Fase 10 — publicação (29-30/12/2026)
+
+- **Bump `0.100.0`** — commit `dd5e20b`; suíte `test-093` OK (18,2 s); push `4f1902e..dd5e20b`.
+- **Implementação** — commit `4f1902e` (`licenca.endereco_de_entrega`, `agente_de_ordens`, `front_do_terra`,
+  `bordo/index.html`, `terras.resolver` devolvendo o nome, `tests/test-093-…py`).
+- **Instaladores** — `LECSOR-0.100.0-x64.exe` 172.154.419 B; `LECSOR-Terra-0.100.0-x64.exe` 172.154.174 B;
+  `lecsor-terra-0.100.0-linux-amd64.tar.gz` 182.418.219 B; `lecsor-terra-0.100.0-windows.zip` 138.750.167 B.
+  (O primeiro build do `LECSOR-Terra` falhou com `Acesso negado` porque um `LECSOR-Terra` de bancada estava
+  rodando de `desktop/dist/terra/win-unpacked`; encerrado e refeito — RC=0.)
+- **Deploy do central (VPS)** — central **0.100.0**; backup `/opt/pipeline/antes-0.100.0-20261230-114735`;
+  pacote `0.100.0.tar.gz` 67.803.493 B sha256 `4d1f14abe882fc7b40f35eac82c89133818dbb96a748671a5d004ef8c3d15b7b`;
+  `/api/saude` 200 servindo 0.100.0, `/api/bordo` `/licenca` `/bordo` 200, `POST /api/licenca/ativar` 422;
+  símbolos da F10 no disco (`endereco_de_entrega`, `TENTATIVAS_DO_ANUNCIADO`, `BACKOFF_DO_ANUNCIADO_S`,
+  `_declaracao_da_entrega`, `entrega_destino`, `CAMINHO_TXT`).
+- **Release `v0.100.0`** id **`503852702`** (4/4 assets, `latest`, digest GitHub = sha256 local):
+  - `LECSOR-0.100.0-x64.exe` 172154419 B `6129642ef701…`
+  - `lecsor-terra-0.100.0-linux-amd64.tar.gz` 182418219 B `e0a9f97f71c8…`
+  - `lecsor-terra-0.100.0-windows.zip` 138750167 B `98c55db781fd…`
+  - `LECSOR-Terra-0.100.0-x64.exe` 172154174 B `a1d331f8fdd1…`
+- **ACEITE (o dono mede)**: sinal contínuo do bordo no terra do Servidor 2 por **≥ 5 min**, último sinal
+  fresco, entrega aceita sem recusa nova, **foto da tela** — a Fase 10 **não fecha** sem isso (§3.8).
