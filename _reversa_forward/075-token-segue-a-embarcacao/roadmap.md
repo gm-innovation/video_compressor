@@ -375,3 +375,22 @@ não se sabe o que roda no notebook. RN-54/RN-55 (§3.10); prova `test-094`.
 - P0: prova vermelha→verde (`test-094`).
 - P1: declaração de pareamento do teste 2 (`declaracao-pareamento-teste-2.md`) — troca de chave só com
   aprovado do dono.
+
+
+## Fase 11 — publicação (30/12/2026)
+
+- **Implementação** `5e4c955` (test-094 vermelho 4 falhas no commit anterior → verde; suíte afetada OK).
+- **Bump `0.101.0`** `1cfa705`; instaladores: `LECSOR-0.101.0-x64.exe` 172.154.836 B,
+  `LECSOR-Terra-0.101.0-x64.exe` 172.154.546 B, `lecsor-terra-0.101.0-linux-amd64.tar.gz` 182.417.903 B,
+  `lecsor-terra-0.101.0-windows.zip` 138.750.167 B (RC_INST/RC_TL/RC_TW = 0).
+- **Deploy do central**: 0.101.0, backup `/opt/pipeline/antes-0.101.0-20261230-123025`, pacote 67.803.838 B
+  sha256 `622363f471d7c2c8ca41b6272490651c7e5a8ba37af082044f705ffebff28294`; `/api/saude` 200 servindo 0.101.0,
+  `/bordo` `/api/licenca` 200, `versao_bordo` no `bordo/index.html` do pacote, service `active`.
+- **Release `v0.101.0`** id **`503899679`** (4 assets, digest GitHub = sha256 local):
+  - `LECSOR-0.101.0-x64.exe` 172154836 B `7c02dbe1bd170d9d…`
+  - `lecsor-terra-0.101.0-linux-amd64.tar.gz` 182417903 B `034c96a90c4e3897…`
+  - `lecsor-terra-0.101.0-windows.zip` 138750167 B `39ff4589d7a0ed8e…`
+  - `LECSOR-Terra-0.101.0-x64.exe` 172154546 B `06f6803c77088e61…`
+- **ACEITE (o dono mede)**: nos DOIS pareamentos (bancada=bordo/terra na VPS; notebook=bordo/terra no
+  Servidor 2), sinal contínuo ≥ 5 min, último sinal fresco, entrega aceita sem recusa nova, **foto das duas
+  telas com a versão no cabeçalho**, caminho de entrega declarado. Laboratório não é veredito (§3.8).
