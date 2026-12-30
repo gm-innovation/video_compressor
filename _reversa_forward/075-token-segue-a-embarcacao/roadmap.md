@@ -548,5 +548,33 @@ terra, que comparava a chave nova com a identidade **herdada da chave antiga** (
   retomada aceita; (B) 401 descarta (ambiente + arquivo) e a mesma entrega passa; (C) rotação: o velho recusado
   com causa nomeada e o cache velho do terra **não veta** quem tem o vigente; (D) alerta nomeado com contagem,
   desde e ação, sem valor de token; (E) portão do build filtra e recusa.
-- **Pendente (só com `aprovado`)**: bump/build/release e o **aceite na máquina do dono** (§3.8) — deploy do
-  central e instalação do app novo no **Servidor 2** e na **bancada**.
+- **Bump/build/release (F15) — v0.105.0 CONTAMINADA, não serve para aceite nem para instalação nova**: bump
+  **0.105.0** (`VERSION`, `desktop/package.json`, `VERSOES_PUBLICADAS` e `NOTAS["0.105.0"]`), suíte da área
+  **OK** (274 s), commit `81e0b86`; build original dos quatro artefatos (`RC_INST=0` / `RC_TL=0` / `RC_TW=0`) —
+  `LECSOR-0.105.0-x64.exe` **172.162.796 B**, `LECSOR-Terra-0.105.0-x64.exe` **172.162.537 B**,
+  `lecsor-terra-0.105.0-linux-amd64.tar.gz` **182.430.670 B**, `lecsor-terra-0.105.0-windows.zip`
+  **138.759.996 B**; **release `v0.105.0` id `504141981`** publicada com 4 assets casando com o local.
+  Verificação no pacote: `VERSION` = **0.105.0** nos dois formatos do terra, **nenhum `ambiente.json`** no
+  `.tar.gz` nem no `.zip` (o pacote nasce sem token) e os símbolos da F15 presentes (`alerta_de_entrega`,
+  `recusas_contagem`, `_ULTIMA_RETOMADA_POR_RECUSA`, `LECSOR_TOKEN_ORIGEM`, `_descartar_token_recusado`).
+  **Depois disso** o guard do `_token_do_bordo` (o registro local é autoritativo ⇒ `not do_registro`, commit
+  `d1ee608`) entrou como `81e0b86..d1ee608` e os assets da 0.105.0 começaram a ser recriados — **troca de asset
+  por baixo da mesma versão, proibida** (regra do dono desde 22/12: correção nova é versão nova). Medido no
+  ato da interrupção: `v0.105.0` no ar com **3 assets** (exe, terra-exe e tar.gz reconstruídos,
+  `digest = sha256 local` nos três) e o **`.zip` do Windows ausente** (o asset antigo foi apagado e o envio
+  interrompido). Dono já havia instalado a 0.105.0 no notebook e no Servidor 2 a partir dos assets
+  **originais** ⇒ existem duas "0.105.0" diferentes ⇒ **a v0.105.0 fica declarada contaminada/mista: não serve
+  para aceite e não é instalada de novo em ninguém**.
+- **Decisão do dono (30/12 13:19) — a entrega do F15 vai na `v0.106.0`**: bump a partir do HEAD `d1ee608` com o
+  **mesmo conteúdo** da F15 (`04d6a7b` + `d1ee608`; `test-107` vermelho em `cb2a30e` → verde; suíte da área
+  093..107 OK), build único, **release nova `v0.106.0` com 4 assets** e `digest GitHub = sha256 local`
+  declarado no commit de release. Publicada, **nenhum asset da 0.106.0 é trocado** — correção posterior é
+  **0.107.0**. Se algum arquivo mudar além do bump/roadmap, a 0.106.0 deixa de ser só renumeração: declarar o
+  que mudou e rodar a prova de novo.
+- **Por que o bordo 0.95.0 precisa de release (medido, `arquivo:linha`)**: no commit do 0.95.0 (`f989e18`)
+  `ground/agente_de_ordens.py` tem **0** ocorrência de `retomar_token_da_licenca`/`_retomar_token_pela_chave`
+  e **0** de `token_pode_valer_aqui` (o mesmo em `ground/api.py` e `ground/ferramentas.py`); no HEAD
+  (0.105.0) são 6/7 retomadas e 2/11 descartes. O app 0.95.0 **nunca retoma nem descarta** o token — não se
+  cura sozinho; a bancada só volta com o app novo instalado.
+- **Pendente (só com `aprovado`)**: deploy do central com `scratch/deploy-075-f15/` (scripts prontos, LF,
+  `bash -n` OK) e a instalação da **0.105.0** no **Servidor 2** e na **bancada** para o aceite (§3.8).
