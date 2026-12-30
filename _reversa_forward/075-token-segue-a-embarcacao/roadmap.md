@@ -577,4 +577,15 @@ terra, que comparava a chave nova com a identidade **herdada da chave antiga** (
   (0.105.0) são 6/7 retomadas e 2/11 descartes. O app 0.95.0 **nunca retoma nem descarta** o token — não se
   cura sozinho; a bancada só volta com o app novo instalado.
 - **Pendente (só com `aprovado`)**: deploy do central com `scratch/deploy-075-f15/` (scripts prontos, LF,
-  `bash -n` OK) e a instalação da **0.105.0** no **Servidor 2** e na **bancada** para o aceite (§3.8).
+  `bash -n` OK) e a instalação da **0.106.0** no **Servidor 2** e na **bancada** para o aceite (§3.8).
+- **Validação desta versão (ordem do dono 15:38 — ATALHO)**: a 0.106.0 se valida pela **suíte da área** (093..107
+  verde, 30/12 15:47, 297 s) e pelo **`test-107` vermelho em `cb2a30e` → verde no HEAD**, como fecharam F11–F15.
+  A comparação **completa base `cb2a30e` × HEAD, por nome de teste**, foi interrompida por ordem do dono e fica
+  como **dívida nomeada**, a rodar **depois da release**, em paralelo, com **log preservado** e resultado
+  reportado em 30/12 à noite; **regressão nova fora da área do 075 = 0.107.0** (nenhum asset é trocado depois
+  de publicada).
+- **Medido antes da interrupção**: a suíte completa rodada no turno anterior deu **FAILED com 38 falhas** em
+  3139 s (`python -m unittest discover -s tests -p 'suite.py' -t .`) — log **não** preservado; nomes não
+  diagnosticados (é exatamente o que a dívida acima vai fechar).
+- **Push** (ordem do dono, 30/12): `e3c98a4` aprovado e enviado; o plano de escopo do passo está em
+  `.hermes/plans/2026-12-30-075-f15-publicacao-0.106.0.md`.
