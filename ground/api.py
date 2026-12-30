@@ -242,6 +242,9 @@ import sem_janela  # noqa: E402  (nenhuma janela de console no Windows; ver grou
 RAIZ = Path(__file__).resolve().parent.parent
 COMPRIMIDOS = RAIZ / "ground" / "envios" / "comprimido"
 BANCO = caminho_banco()
+# F15/RN-65: marca do ultimo `retomar_token_da_licenca` disparado por RECUSA de entrega — limita a sonda ao
+# diretorio a uma por minuto, para uma ponta insistente nao virar enxurrada de chamadas no diretorio.
+_ULTIMA_RETOMADA_POR_RECUSA = 0.0
 CAMPOS_OBRIGATORIOS = ("valor", "fonte", "data", "hardware_versao", "comando")
 PORTA_WEBRTC, PORTA_HLS, PORTA_API_MEDIAMTX = 8889, 8888, 9997
 _CACHE_METRICAS: dict = {}
@@ -707,6 +710,50 @@ def _criar_tabela_recusas(c) -> None:
     c.execute("""CREATE TABLE IF NOT EXISTS entregas_recusadas (
                     embarcacao_apresentada TEXT NOT NULL, embarcacao_da_licenca TEXT NOT NULL,
                     motivo TEXT NOT NULL, quando TEXT NOT NULL)""")
+    # F15/RN-66 (dono, 30/12/2026 11:43 — *"recusa repetida vira alerta nomeado com a ação que resolve"*):
+    # a contagem vive em tabela propria, para o painel dizer QUANTAS recusas e DESDE QUANDO sem varrer o
+    # historico a cada tela. A tabela das ultimas 20 linhas continua sendo o detalhe.
+    c.execute("""CREATE TABLE IF NOT EXISTS recusas_contagem (
+                    embarcacao_apresentada TEXT PRIMARY KEY, embarcacao_da_licenca TEXT NOT NULL,
+                    motivo TEXT NOT NULL, n INTEGER NOT NULL, desde TEXT NOT NULL, ultima TEXT NOT NULL)""")
+
+
+def alerta_de_entrega() -> dict:
+    """F15/RN-66 — a recusa REPETIDA vira ALERTA NOMEADO, com a causa e a ação que resolve.
+
+    Dono (30/12/2026 11:43): *"terra e central declaram descasamento com causa e caminho de cura na tela, sem
+    laço silencioso de recusa a cada 10 segundos: recusa repetida vira alerta nomeado com a ação que
+    resolve."* Nada de valor de token: só nomes, número de recusas, a causa e o que fazer.
+    """
+    try:
+        with conexao() as c:
+            _criar_tabela_recusas(c)
+            l = c.execute("SELECT * FROM recusas_contagem ORDER BY ultima DESC LIMIT 1").fetchone()
+        if not l:
+            return {}
+        d = dict(l)
+        apresentada = str(d.get("embarcacao_apresentada") or "").strip()
+        da_licenca = str(d.get("embarcacao_da_licenca") or "").strip()
+        motivo = str(d.get("motivo") or "")
+        descasa = bool(apresentada) and apresentada != da_licenca
+        if "retomando" in motivo or "outra embarcacao" in motivo or "outra embarcação" in motivo:
+            nome = "BORDO COM TOKEN RECUSADO"
+            acao = ("a instalação do bordo retoma o token pela chave sozinha, na próxima entrega; se a recusa "
+                    "repetir, o app dessa máquina é anterior à retomada — instale o instalador novo (0.104.0 "
+                    "ou mais) nela e a entrega volta")
+        elif "sem token" in motivo or not motivo:
+            nome = "BORDO SEM TOKEN VÁLIDO"
+            acao = ("troque a chave na tela do terra: a ativação emite o token desta embarcação e o bordo "
+                    "passa a entregar")
+        else:
+            nome = "BORDO RECUSADO NO TERRA"
+            acao = ("confira, na tela do terra, a embarcação da chave e a versão do app do bordo; a entrega "
+                    "volta quando o token do bordo for o desta embarcação")
+        return {"nome": nome, "causa": motivo, "acao": acao, "recusas": int(d.get("n") or 0),
+                "desde": d.get("desde") or "", "ultima": d.get("ultima") or "",
+                "apresentada": apresentada, "da_licenca": da_licenca, "descasa": descasa}
+    except Exception:  # noqa: BLE001
+        return {}
 
 
 def registrar_recusa_de_entrega(embarcacao_do_bordo: str, motivo: str) -> dict:
@@ -726,6 +773,18 @@ def registrar_recusa_de_entrega(embarcacao_do_bordo: str, motivo: str) -> dict:
                       " VALUES (?,?,?,?)", (emb, da_licenca, str(motivo or ""), when))
             c.execute("DELETE FROM entregas_recusadas WHERE rowid NOT IN "
                       "(SELECT rowid FROM entregas_recusadas ORDER BY quando DESC LIMIT 20)")
+            # F15/RN-66: a contagem agregada da recusa (o detalhe sao as 20 linhas acima).
+            antiga = c.execute("SELECT * FROM recusas_contagem WHERE embarcacao_apresentada=?",
+                               (emb,)).fetchone()
+            if antiga:
+                d_ant = dict(antiga)
+                c.execute("UPDATE recusas_contagem SET embarcacao_da_licenca=?, motivo=?, n=?, ultima=? "
+                          "WHERE embarcacao_apresentada=?",
+                          (da_licenca, str(motivo or ""), int(d_ant.get("n") or 0) + 1, when, emb))
+            else:
+                c.execute("INSERT INTO recusas_contagem (embarcacao_apresentada,embarcacao_da_licenca,"
+                          "motivo,n,desde,ultima) VALUES (?,?,?,?,?,?)",
+                          (emb, da_licenca, str(motivo or ""), 1, when, when))
         # A recusa também deixa rastro na auditoria (sem valor de token).
         auditar(None, "entrega_recusada", f"{emb or '(sem nome)'} -> licenca {da_licenca or '(sem embarcacao)'}",
                 "")
@@ -744,8 +803,12 @@ def ultima_recusa_de_entrega() -> dict:
         if not l:
             return {}
         d = dict(l)
+        # F15/RN-66: o painel nomeia a recusa COM o caminho de cura e a contagem da recusa repetida.
+        _al = alerta_de_entrega()
         return {"apresentada": d["embarcacao_apresentada"], "da_licenca": d["embarcacao_da_licenca"],
                 "motivo": d["motivo"], "quando": d["quando"], "total": int((n or {})["n"] if n else 0),
+                "acao": str(_al.get("acao") or ""), "alerta": str(_al.get("nome") or ""),
+                "recusas": int(_al.get("recusas") or 0), "desde": str(_al.get("desde") or ""),
                 "descasa": bool(d["embarcacao_apresentada"]) and
                            d["embarcacao_apresentada"] != d["embarcacao_da_licenca"]}
     except Exception:  # noqa: BLE001
@@ -847,12 +910,16 @@ def retomar_token_da_licenca(lic: dict | None = None) -> dict:
         return {"token": "", "embarcacao_id": emb, "fonte": "",
                 "motivo": str((r or {}).get("erro") or "o diretorio nao devolveu token")}
     os.environ["LECSOR_TOKEN_INGESTAO"] = token
+    # F15/RN-64: o token retomado/ativado e' o UNICO que vale como credencial — fica marcado como
+    # `retomado` no ambiente, para o proximo boot nao confundir com o que veio dentro do pacote.
+    os.environ["LECSOR_TOKEN_ORIGEM"] = "retomado"
     if emb:
         os.environ["LECSOR_EMBARCACAO"] = emb
     try:
         import ferramentas as ferramentas_modulo
 
-        ferramentas_modulo.gravar_ambiente({"LECSOR_TOKEN_INGESTAO": token, "LECSOR_EMBARCACAO": emb})
+        ferramentas_modulo.gravar_ambiente({"LECSOR_TOKEN_INGESTAO": token, "LECSOR_EMBARCACAO": emb,
+                                            "LECSOR_TOKEN_ORIGEM": "retomado"})
     except Exception as e:  # noqa: BLE001
         print("[api] aviso: token retomado nao gravado no ambiente:", type(e).__name__, e, flush=True)
     # Auditoria SEM o valor do token: so' a embarcacao e a fonte.
@@ -882,7 +949,10 @@ def curar_o_bordo_no_boot() -> None:
         # D15/RN-40: a ROTACAO chega por OUTRO caminho — o terra que tem o registro aceita o token do
         # registro e a entrega leva 401; o 401 entao RETOMA o token pela chave (D15/RN-34). Aqui so' entra
         # o caso da instalacao SEM token (nao se reescreve um token que existe: nada derruba a operacao).
-        if not (os.environ.get("LECSOR_TOKEN_INGESTAO") or "").strip():
+        # F15/RN-64: o token que veio do PACOTE (origem `pacote`) nao vale como credencial — a instalacao
+        # retoma o da chave NO BOOT, em vez de esperar a primeira entrega levar 401 no terra.
+        if (not (os.environ.get("LECSOR_TOKEN_INGESTAO") or "").strip()) \
+                or (os.environ.get("LECSOR_TOKEN_ORIGEM") or "").strip().lower() == "pacote":
             try:
                 r = retomar_token_da_licenca(lic)
                 if r.get("token"):
@@ -969,7 +1039,10 @@ def retomar_o_terra_no_boot() -> None:
     #    token do REGISTRO a cada entrega (`_token_do_bordo`), e quem so' tem a copia leva 401 e RETOMA
     #    pela chave (D15/RN-34). Aqui so' entra o caso da instalacao SEM token.
     try:
-        if not (os.environ.get("LECSOR_TOKEN_INGESTAO") or "").strip():
+        # F15/RN-64: o token que veio do PACOTE (origem `pacote`) nao vale como credencial — a instalacao
+        # retoma o da chave NO BOOT, em vez de esperar a primeira entrega levar 401 no terra.
+        if (not (os.environ.get("LECSOR_TOKEN_INGESTAO") or "").strip()) \
+                or (os.environ.get("LECSOR_TOKEN_ORIGEM") or "").strip().lower() == "pacote":
             r = retomar_token_da_licenca(lic)
             if not r.get("token"):
                 print(f"[api] aviso: token de ingestao nao retomado no boot ({r.get('motivo')})", flush=True)
@@ -5828,8 +5901,15 @@ class Handler(SimpleHTTPRequestHandler):
             _vale, motivo_do_token = True, f"{type(_e).__name__}: {_e}"
         if do_registro:
             esperado = do_registro
-        elif not _vale:
+        elif (not _vale) or (os.environ.get("LECSOR_TOKEN_ORIGEM") or "").strip().lower() == "pacote":
+            # F15/RN-64: o token do PACOTE nunca e' o esperado — nem quando a embarcacao dele coincide com a
+            # da licenca (foi o instalador que o distribuiu). Vale so' o do REGISTRO ou o RETOMADO pela chave.
             esperado = ""
+            if (os.environ.get("LECSOR_TOKEN_ORIGEM") or "").strip().lower() == "pacote" and not motivo_do_token:
+                # F15/RN-66: a recusa NOMEIA a causa (o dono: *"descasa, com causa e caminho de cura na
+                # tela"*) — antes o motivo ficava vazio e a tela dizia so' "token presente".
+                motivo_do_token = ("o token desta instalação veio dentro do pacote/instalador e não nasceu "
+                                   "da chave aqui")
         if not esperado:
             # Nao ha' token DESTA embarcacao (nem registro, nem ambiente valido): retoma pela CHAVE
             # (D15/RN-34) e deixa o motivo NOMEADO para a recusa (D15/RN-39: a tela nomeia o descasamento).
@@ -5849,7 +5929,33 @@ class Handler(SimpleHTTPRequestHandler):
         recebido = (self.headers.get("Authorization") or "").strip()
         if recebido.lower().startswith("bearer "):
             recebido = recebido[7:].strip()
-        return bool(esperado) and hmac.compare_digest(recebido, esperado)
+        if bool(esperado) and hmac.compare_digest(recebido, esperado):
+            return True
+        # F15/RN-65 (dono, 30/12/2026 11:43 — *"token recusado é descartado na hora, retomado pela chave no
+        # diretório e a mesma entrega é repetida com o token novo. Cache velho nunca veta nem atrasa a
+        # entrega"*): o apresentado nao bate com o cache DESTA maquina. Antes de recusar, o cache e'
+        # DESCARTADO e o token e' RETOMADO pela chave (o diretorio e' quem sabe): se o apresentado for o
+        # VIGENTE (rotacao feita no diretorio), a entrega passa NA MESMA rodada — o cache velho do terra nao
+        # veta mais a entrega de quem ja' tem o token certo. Uma sonda por minuto, no maximo.
+        global _ULTIMA_RETOMADA_POR_RECUSA
+        agora = time.time()
+        if recebido and esperado and (agora - _ULTIMA_RETOMADA_POR_RECUSA) > 60.0:
+            _ULTIMA_RETOMADA_POR_RECUSA = agora
+            try:
+                _r2 = retomar_token_da_licenca(licenca_modulo.ler() or {})
+                _novo = str(_r2.get("token") or "").strip()
+                if _novo:
+                    esperado = _novo
+            except Exception as _e:  # noqa: BLE001
+                if not self._motivo_do_token:
+                    self._motivo_do_token = f"{type(_e).__name__}: {_e}"
+            if hmac.compare_digest(recebido, esperado):
+                return True
+        if not self._motivo_do_token:
+            self._motivo_do_token = ("o token apresentado não é o vigente desta embarcação: o bordo tem de "
+                                     "descartar o token recusado, retomar pela chave e repetir a mesma "
+                                     "entrega")
+        return False
 
     def _tempo_do_cliente(self, usuario_id: str) -> int:
         """Tempo maximo que ESTE cliente configurou na tela de configuracao (ver `tempo_do_cliente`)."""
@@ -10584,15 +10690,30 @@ class Handler(SimpleHTTPRequestHandler):
                 descasa = not _vale
             except Exception as e:  # noqa: BLE001
                 motivo_token = f"{type(e).__name__}: {e}"
+        # F15/RN-66 (dono, 30/12/2026 11:43): alem do descasamento NOMEADO, a tela declara a CAUSA e o
+        # CAMINHO DE CURA desta maquina — e o alerta das recusas repetidas vem junto no payload (`alerta`).
+        _causa_aqui, _acao_aqui = "", ""
+        if token and descasa:
+            _causa_aqui = motivo_token
+            _acao_aqui = ("a instalação retoma o token pela chave sozinha na próxima entrega; se a recusa "
+                          "repetir, esta máquina tem app anterior à retomada — instale o instalador novo "
+                          "(0.104.0 ou mais)")
+        elif not token:
+            _causa_aqui = "não há token de ingestão desta embarcação nesta instalação"
+            _acao_aqui = ("troque a chave na tela do terra: a ativação emite o token desta embarcação e a "
+                          "entrega passa a sair")
         token_publico = {"presente": bool(token), "embarcacao": emb_do_token or emb_da_licenca,
                          "embarcacao_da_licenca": emb_da_licenca,
                          "descasa": bool(token) and descasa,
-                         "motivo": motivo_token if (token and descasa) else ""}
+                         "motivo": motivo_token if (token and descasa) else "",
+                         "causa": _causa_aqui, "acao": _acao_aqui}
         return {
             "ok": True,
             "maquina": licenca_modulo.maquina(),
             "licenca": lic_publica,
             "token": token_publico,
+            # F15/RN-66: a recusa REPETIDA vira alerta nomeado (causa + ação que resolve) — nunca laço mudo.
+            "alerta": alerta_de_entrega(),
             "lado_terra": {"base": base,
                            "texto": ("o cadastro desta máquina publica por aqui"
                                      if token else

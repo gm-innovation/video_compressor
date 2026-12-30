@@ -483,8 +483,11 @@ async function carregar() {
        (!tok.presente || descasaTok) ? 'ruim' : 'ok');
   ficha($('ficha-terra'), [
     ['Lado terra', terra.base || '—'],
-    ['Último aviso', terra.texto || (tok.presente ? 'enviando o cadastro desta máquina'
-                                                  : 'falta o token de ingestão no pacote')],
+    ['Último aviso', terra.texto || (tok.presente
+                                     ? (descasaTok ? ('token de ' + (tok.embarcacao || '—') + ' recusado pelo terra'
+                                                      + (tok.acao ? ' — ' + tok.acao : ''))
+                                                   : 'enviando o cadastro desta máquina')
+                                     : (tok.acao || 'sem token de ingestão desta embarcação'))],
     ['Embarcação do token', (tok.embarcacao || '—')
                             + (descasaTok ? '  (não é a desta licença)' : '')],
     ['Embarcação da licença', tok.embarcacao_da_licenca || (d.licenca || {}).embarcacao_nome || '—'],
@@ -950,6 +953,23 @@ function motivosDaAtencao(s, proc, d) {
   if (orf.segura_o_dispositivo || orfPresos.length) {
     fora.push('órfãos em dúvida segurando o dispositivo: pid ' + orfPresos.join(', '));
   }
+  /* F15/RN-66 (dono, 30/12/2026 11:43 — *"terra e central declaram descasamento com causa e caminho de cura
+     na tela, sem laço silencioso de recusa a cada 10 segundos: recusa repetida vira alerta nomeado com a
+     ação que resolve"*): o descasamento do token e a recusa repetida entram NOMEADOS, com a causa e o que
+     fazer. Só o que foi medido — nada de valor de token. */
+  const tok = (d && d.token) || {};
+  if (tok.descasa) {
+    fora.push('token de ingestão de OUTRA embarcação (' + String(tok.embarcacao || '?') + ' ≠ ' +
+      String(tok.embarcacao_da_licenca || '?') + ')' + (tok.acao ? ' — ' + tok.acao : ''));
+  } else if (d && tok.presente === false) {
+    fora.push('sem token de ingestão desta embarcação' + (tok.acao ? ' — ' + tok.acao : ''));
+  }
+  const al = (d && d.alerta) || {};
+  if (al && al.nome) {
+    fora.push(String(al.nome) + ': ' + String(al.recusas || 0) + ' recusa(s) desde ' +
+      String(al.desde || '?') + (al.causa ? ' — ' + String(al.causa) : '') +
+      (al.acao ? ' — a resolver: ' + String(al.acao) : ''));
+  }
   return fora;
 }
 /* motivosDaAtencao:fim */
@@ -1009,7 +1029,8 @@ function pintarDashboardDoBordo(d) {
   const q = document.createElement('p'); q.className = 'quando';
   q.textContent = (lic.embarcacao_nome || lic.embarcacao_id || 'máquina sem licença') +
     ' · agente de ordens ' + (ag.no_ar ? 'no ar' : 'sem sinal') +
-    ' · token de ingestão ' + (tok.presente ? 'presente' : 'ausente') +
+    ' · token de ingestão ' + (tok.presente
+      ? (tok.descasa ? 'de outra embarcação' : 'presente') : 'ausente') +
     ' · ' + (transmite ? transmite + ' fluxo(s) no ar' : 'nada transmitindo') +
     (gravando || grav.ligada ? ' · gravação full-time ativa' : '') +
     ' · abre com o Windows ' + (app.abre_com_windows === true ? 'sim'
@@ -1044,15 +1065,19 @@ function pintarDashboardDoBordo(d) {
       + (ent.nome_do_destino ? ' — ' + ent.nome_do_destino : '')
       + (ent.base ? ' (' + ent.base + ')' : '')
     : '');
+  const tokTxt = !tok.presente
+    ? (tok.acao || 'sem token de ingestão desta embarcação')
+    : (tok.descasa
+        ? ('token de ' + (tok.embarcacao || '—') + ' recusado pelo terra'
+           + (tok.acao ? ' — ' + tok.acao : ''))
+        : (ent.medido
+            ? (ent.ok ? ('última entrega aceita' + (entIdade ? ' há ' + entIdade : '')
+                         + (ent.status ? ' (HTTP ' + ent.status + ')' : ''))
+                      : ('entrega recusada' + (ent.status ? ' (HTTP ' + ent.status + ')' : '')
+                         + (ent.motivo ? ': ' + ent.motivo : '')))
+            : 'nenhuma entrega medida ainda') + caminhoTxt);
   caixa.appendChild(conexaoDoBordo('Bordo → terra (retrato)',
-    !tok.presente ? 'problema' : (ent.medido ? (ent.ok ? 'ok' : 'problema') : 'atencao'),
-    !tok.presente ? (terra.texto || 'falta o token de ingestão no pacote')
-      : (ent.medido
-          ? (ent.ok ? ('última entrega aceita' + (entIdade ? ' há ' + entIdade : '')
-                      + (ent.status ? ' (HTTP ' + ent.status + ')' : ''))
-                    : ('entrega recusada' + (ent.status ? ' (HTTP ' + ent.status + ')' : '')
-                      + (ent.motivo ? ': ' + ent.motivo : '')))
-          : 'nenhuma entrega medida ainda') + caminhoTxt));
+    !tok.presente ? 'problema' : (ent.medido ? (ent.ok ? 'ok' : 'problema') : 'atencao'), tokTxt));
   caixa.appendChild(conexaoDoBordo('Bordo → terra (vídeo)', transmite ? 'ok' : 'atencao',
     transmite ? (transmite + ' fluxo(s) subindo agora') : 'nada no ar: só sobe o que o cliente ou o admin pedir'));
   caixa.appendChild(conexaoDoBordo('Terra → bordo', 'ok',

@@ -434,3 +434,44 @@ ainda"*.
   e nenhuma entrega é medida — a foto reproduzida) e **verde** na árvore do conserto (retomada no ramo aceito
   + auditoria, entrega aceita e MEDIDA no terra, token antigo recusado com as **duas embarcações nomeadas**).
 - **Fora desta frente:** bump/release e a instalação no Servidor 2/bancada — o deploy só com `aprovado` do dono.
+
+## 3.14 Fase 15 — NENHUM CACHE DE TOKEN VENCE A ENTREGA (dono, 30/12/2026 11:43 — *"precisa resolver agora essa questão de cache, de usar token antigo, e cuidar pra que isso não aconteça mais"*)
+
+**Defeito medido:** os dois pareamentos pararam pela MESMA raiz — **token da embarcação antiga contra licença
+nova** — e a entrega não voltava porque um **cache de token** continuava mandando. Bancada 0.95.0 apresentando o
+token que veio **dentro do pacote** contra o registro novo no central (**7 019 recusas** desde 29/12 18:53);
+notebook com o token descasando da licença `…7UBN` e a retomada não fechando.
+
+- **RN-64 — token do PACOTE/INSTALADOR nunca é credencial válida.** O token que veio no arquivo da instalação
+  (ou herdado pelo processo que subiu o app) é marcado `LECSOR_TOKEN_ORIGEM=pacote`
+  (`ferramentas.carregar_ambiente`) e **nunca** é o `esperado` de `_token_do_bordo` — nem quando a embarcação
+  dele coincide com a da licença. Só valem o **REGISTRO** local (D15/RN-40) ou o token **RETOMADO pela chave**.
+  O boot retoma sozinho quando o token é de origem `pacote` (`curar_o_bordo_no_boot`/`retomar_o_terra_no_boot`),
+  em vez de esperar a primeira entrega levar 401. O portão do build (**RN-67**, `tools/portao-do-ambiente.py`)
+  recusa o pacote que leve `LECSOR_TOKEN_INGESTAO`, `LECSOR_EMBARCACAO` ou `LECSOR_TOKEN_ORIGEM`.
+- **RN-65 — token recusado é DESCARTADO na hora; a mesma entrega é repetida com o token novo.** No bordo
+  (`agente_de_ordens._descartar_token_recusado`), o 401 tira o token do **ambiente E do arquivo**
+  (`gravar_ambiente(..., remover=…)`, que agora apaga de verdade), retoma pela chave e **repete a mesma
+  entrega** — inclusive quando o retomado coincide com o recusado (a recusa pode ter sido do cache do lado
+  terra). No terra, o `_token_do_bordo` que vê o apresentado diferente do cache **descarta o cache, retoma pela
+  chave e compara de novo na mesma rodada** (no máximo uma sonda ao diretório por minuto): o cache velho não
+  veta nem atrasa a entrega. Com registro local, a rotação vale já na próxima entrega (D15/RN-40).
+- **RN-66 — recusa repetida vira ALERTA NOMEADO com a ação que resolve.** A contagem vive em
+  `recusas_contagem` (n, desde, última, motivo; o detalhe segue em `entregas_recusadas`, últimas 20) e
+  `api.alerta_de_entrega()` devolve `nome`/`causa`/`acao`/`recusas`/`desde`/`ultima` — **nunca valor de
+  token**. O alerta vai no `/api/bordo` (campo `alerta`) e a tela do bordo o exibe junto do descasamento; a
+  tela do terra declara a causa **e o caminho de cura** (`front_do_terra.py`, campo `acao`), e a recusa entra
+  com `causa`/`acao`/`recusas`/`desde`. Nada de laço mudo de recusa a cada 10 s.
+- **RN-68 — prova vermelha nos dois estados reais e verde no conserto.**
+  `tests/test-107-cache-de-token-nao-vence-a-entrega.py` monta o estado real (diretório + terra + licença +
+  `ambiente.json`) e prova: **(A)** o token do pacote não é aceito e a retomada pela chave é; **(B)** o 401
+  descarta o token (ambiente + arquivo) e a mesma entrega passa com o retomado; **(C)** a rotação no diretório —
+  o token velho é recusado com a causa nomeada onde há registro e o cache velho do terra **não veta** a entrega
+  de quem tem o token vigente; **(D)** a recusa repetida vira alerta nomeado, com contagem, desde e ação, sem
+  valor de token; **(E)** o portão do build filtra e recusa credencial de bordo. **Vermelho** em `cb2a30e` e
+  **verde** na árvore do conserto.
+- **Aceite na máquina do dono (o que ainda falta):** entrega aceita e sinal contínuo ≥ 5 min nos DOIS
+  pareamentos, vivo na grade e foto das duas telas com a versão no cabeçalho — exige **deploy do central
+  (aprovado)** e a instalação do app novo no Servidor 2 e na bancada.
+- **Fora desta frente:** bump/build/release e o deploy — commit sozinho, push sozinho, release pelo GitHub só
+  validada, deploy só com `aprovado` do dono.

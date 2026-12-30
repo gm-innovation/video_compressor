@@ -530,3 +530,23 @@ terra, que comparava a chave nova com a identidade **herdada da chave antiga** (
   retomada no bordo e o que faltava era o terra (esta frente).
 - **Pendente (só com `aprovado`)**: deploy do central com `scratch/deploy-075-f14/` (scripts prontos, LF,
   `bash -n` OK) e a instalação da 0.104.0 no **Servidor 2** e na **bancada** para o aceite (§3.8).
+
+### Fase 15 — nenhum cache de token vence a entrega (30/12/2026; ordem do dono 11:43)
+
+- **Causa (declarada antes do código):** os dois pareamentos pararam pela MESMA raiz — **token da embarcação
+  antiga contra licença nova** — e a entrega não voltava porque um **cache** continuava mandando: bancada 0.95.0
+  apresentando o token do **pacote** contra o **registro novo** no central (**7 019 recusas** de 29/12 18:53:29
+  a 30/12 14:33:25); notebook com o token descasando da licença `…7UBN` e a retomada não fechando.
+- **Conserto (F15/RN-64..RN-68):** token de origem **`pacote` nunca é credencial** (marcado em
+  `ferramentas.carregar_ambiente`; o boot retoma pela chave); o **401 descarta** o token (ambiente **e** arquivo —
+  `gravar_ambiente(..., remover=…)`) e **repete a mesma entrega** com o retomado; no terra, o cache velho é
+  descartado e retomado **na mesma rodada** (uma sonda por minuto), então o cache velho **não veta nem atrasa**;
+  a recusa repetida vira **alerta nomeado** (`recusas_contagem` + `api.alerta_de_entrega()`, exposto no
+  `/api/bordo` e na tela do terra com a **ação que resolve**); o **portão do build** recusa pacote com
+  `LECSOR_TOKEN_INGESTAO`/`LECSOR_EMBARCACAO`/`LECSOR_TOKEN_ORIGEM`. Nada de valor de token em tela/log/auditoria.
+- **Prova `test-107`**: **vermelho** em `cb2a30e` e **verde** no conserto — (A) token do pacote recusado e a
+  retomada aceita; (B) 401 descarta (ambiente + arquivo) e a mesma entrega passa; (C) rotação: o velho recusado
+  com causa nomeada e o cache velho do terra **não veta** quem tem o vigente; (D) alerta nomeado com contagem,
+  desde e ação, sem valor de token; (E) portão do build filtra e recusa.
+- **Pendente (só com `aprovado`)**: bump/build/release e o **aceite na máquina do dono** (§3.8) — deploy do
+  central e instalação do app novo no **Servidor 2** e na **bancada**.

@@ -24,7 +24,7 @@ import json
 import sys
 from pathlib import Path
 
-CREDENCIAIS = ("LECSOR_TOKEN_INGESTAO", "LECSOR_EMBARCACAO")
+CREDENCIAIS = ("LECSOR_TOKEN_INGESTAO", "LECSOR_EMBARCACAO", "LECSOR_TOKEN_ORIGEM")
 
 
 def filtrar(origem: Path, destino: Path) -> int:

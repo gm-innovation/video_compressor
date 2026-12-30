@@ -1191,6 +1191,28 @@ def entregar_saude(base: str, token: str, emb: str, retrato: dict) -> tuple[int,
     return _http("POST", f"{base}/api/saude-do-bordo", corpo, token=token, timeout=60)
 
 
+def _descartar_token_recusado() -> None:
+    """F15/RN-65 (dono, 30/12/2026 11:43): *"token recusado é descartado na hora"*.
+
+    O token que tomou 401 sai do AMBIENTE e do ARQUIVO (`ambiente.json`), para nao voltar a ser apresentado
+    no proximo boot — o cache velho nunca veta nem atrasa a entrega. O VALOR nunca vai para log; so' o fato
+    do descarte. A retomada pela chave vem em seguida (`_retomar_token_pela_chave`).
+    """
+    try:
+        os.environ.pop("LECSOR_TOKEN_INGESTAO", None)
+        os.environ["LECSOR_TOKEN_ORIGEM"] = "pacote"  # forca a retomada
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import ferramentas as _f  # noqa: PLC0415
+        _f.gravar_ambiente({}, remover=["LECSOR_TOKEN_INGESTAO", "LECSOR_TOKEN_ORIGEM"])
+    except Exception as e:  # noqa: BLE001
+        _log(f"aviso: descartei o token recusado do ambiente, mas nao do arquivo ({type(e).__name__})")
+        return
+    _log("descartei o token recusado (401): o arquivo nao guarda mais esse token")
+
+
 def _retomar_token_pela_chave() -> str:
     """D15/RN-34: o token de ingestao DA LICENCA, retomado pela chave — a regra e' UMA (o boot usa a
     MESMA: `api.retomar_token_da_licenca`, D15/RN-33/RN-21). Import tardio: o agente nao depende da API
@@ -1280,19 +1302,24 @@ def enviar_saude(base: str, token: str, emb: str, curar: bool = True) -> dict:
     # o token DA EMBARCACAO DESTA LICENCA, tirado da chave. Nunca se adota o token de outra embarcacao
     # (esse foi descartado na leitura do ambiente, D15/RN-33) e nunca se troca a embarcacao da licenca.
     if s == 401:
+        # F15/RN-65 (dono, 30/12/2026 11:43 — *"token recusado é descartado na hora, retomado pela chave no
+        # diretório e a mesma entrega é repetida com o token novo"*): o token que tomou 401 e' DESCARTADO
+        # (ambiente + arquivo) e a MESMA entrega e' repetida com o token retomado pela chave — inclusive
+        # quando o valor retomado coincide com o recusado (a recusa pode ter sido do cache do lado terra).
+        _descartar_token_recusado()
         novo = _retomar_token_pela_chave()
-        if novo and novo != token:
-            try:
-                s2, r2 = entregar_saude(base, novo, emb, retrato)
-                if s2 == 200:
-                    _log("entreguei a saude do bordo depois de RETOMAR o token pela chave (mesma entrega)")
-                    _registrar_entrega(True, s2, "", base)
-                    return r2 if isinstance(r2, dict) else {}
-                _registrar_entrega(False, s2, str((r2 or {}).get("erro") or ""), base)
-            except Exception as e:  # noqa: BLE001
-                _registrar_entrega(False, 0, f"{type(e).__name__}: {e}", base)
-        else:
+        if not novo:
             _log("aviso: o lado terra recusou a saude por token e nao consegui retomar o token pela chave")
+        try:
+            s2, r2 = entregar_saude(base, novo or token, emb, retrato)
+            if s2 == 200:
+                _log("entreguei a saude do bordo depois de DESCARTAR o token recusado e retomar pela chave "
+                     "(mesma entrega)")
+                _registrar_entrega(True, s2, "", base)
+                return r2 if isinstance(r2, dict) else {}
+            _registrar_entrega(False, s2, str((r2 or {}).get("erro") or ""), base)
+        except Exception as e:  # noqa: BLE001
+            _registrar_entrega(False, 0, f"{type(e).__name__}: {e}", base)
     if not curar:
         return {}
     curado = curar_o_endereco_do_terra(base, "entrega da saude do bordo recusada")

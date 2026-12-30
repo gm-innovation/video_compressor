@@ -97,7 +97,7 @@ def caminhos_do_ambiente() -> list[Path]:
     return [raiz.joinpath(*partes) for partes in AMBIENTE_ARQUIVOS]
 
 
-def gravar_ambiente(chaves: dict) -> str:
+def gravar_ambiente(chaves: dict, remover=None) -> str:
     """Grava chaves no `ambiente.json` desta instalacao (D8/RN-21: o token de ingestao entra na ATIVACAO).
 
     Preserva o que ja' estava e escreve no arquivo que existe (cria `ground/ambiente.json` se nenhum
@@ -121,6 +121,11 @@ def gravar_ambiente(chaves: dict) -> str:
     for chave, valor in (chaves or {}).items():
         if str(valor or "").strip():
             dados[chave] = str(valor).strip()
+    # F15/RN-65 (dono, 30/12/2026 11:43 — *"token recusado é descartado na hora"*): a remocao tem de
+    # apagar a chave do arquivo de verdade (o `if` acima nunca remove) — senao o token recusado volta a
+    # ser apresentado no proximo boot.
+    for chave in (remover or []):
+        dados.pop(str(chave), None)
     alvo.parent.mkdir(parents=True, exist_ok=True)
     alvo.write_text(json.dumps(dados, ensure_ascii=False, indent=2), encoding="utf-8")
     return str(alvo)
@@ -213,6 +218,15 @@ def carregar_ambiente() -> dict:
             if isinstance(valor, str) and valor.strip() and not os.environ.get(chave, "").strip():
                 os.environ[chave] = valor.strip()
     descarte = descartar_token_de_outra_embarcacao()
+    # F15/RN-64 (dono, 30/12/2026 11:43 — *"token do pacote/instalador nunca é apresentado como credencial
+    # válida: pacote nasce sem token, bordo só usa token retomado pela licença ou emitido para a embarcação
+    # dele"*): o token que veio no ARQUIVO (ou herdado do processo que subiu o app) não nasceu da chave
+    # NESTA instalação — ele é marcado `pacote` e nunca vale como credencial. Só a retomada/ativação marca
+    # `retomado`. O portão do build (D15/RN-35) já impede que o instalador leve token; esta marca protege o
+    # caso do arquivo que sobreviveu de uma instalação antiga.
+    if (os.environ.get("LECSOR_TOKEN_INGESTAO") or "").strip() \
+            and not (os.environ.get("LECSOR_TOKEN_ORIGEM") or "").strip():
+        os.environ["LECSOR_TOKEN_ORIGEM"] = "pacote"
     if descarte:
         faltando["LECSOR_TOKEN_INGESTAO"] = descarte
     for chave in ("LECSOR_TOKEN_INGESTAO", "LECSOR_EMBARCACAO", "LECSOR_LADO_TERRA_API"):

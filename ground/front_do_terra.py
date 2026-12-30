@@ -163,6 +163,12 @@ def _bordo(buscar, emb: str = "", entrega: dict | None = None) -> dict:
     # em vez do genérico "nenhuma entrega chegou".
     recusa = saude.get("recusas") or {}
     descasa = bool(recusa.get("descasa"))
+    # F15/RN-66 (dono, 30/12/2026 11:43 — *"terra e central declaram descasamento com causa e caminho de
+    # cura na tela, sem laço silencioso de recusa a cada 10 segundos"*): a tela do terra diz o que FAZER,
+    # não só o que houve. O caminho de cura é o mesmo do lado bordo: a entrega retoma o token pela chave.
+    acao_descasa = ("o app do bordo retoma o token pela chave sozinho e repete a mesma entrega; se a recusa "
+                    "repetir, o app dessa máquina é anterior à retomada — instale o instalador novo (0.104.0 "
+                    "ou mais) nela")
     if estado == "nunca_visto":
         if descasa:
             causa = (f"a entrega CHEGOU e foi recusada: o bordo apresentou a embarcação "
@@ -190,6 +196,7 @@ def _bordo(buscar, emb: str = "", entrega: dict | None = None) -> dict:
         "estado_classificado": _txt(item.get("estado")) or _txt(atual.get("estado")),
         # D15/RN-39: o descasamento (entrega recusada por token de outra embarcação) vai nomeado para a tela.
         "descasa": descasa,
+        "acao": acao_descasa if descasa else "",
         "entrega_recusada": ({k: recusa.get(k) for k in ("apresentada", "da_licenca", "motivo", "quando", "total")}
                              if descasa else {}),
         "problemas": [{"sinal": _txt(s.get("sinal")), "estado": _txt(s.get("estado")),
